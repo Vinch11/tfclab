@@ -317,7 +317,7 @@ export function AthleteProfile({
                 {formData.nom || "Athlète"}
               </h3>
               <div className="flex items-center gap-3 mt-1 flex-wrap">
-                <span className="text-sm text-muted-foreground">{formData.sexe === "M" ? "Homme" : "Femme"}</span>
+                <span className="text-sm text-muted-foreground">{formData.sexe === "M" ? "Homme" : formData.sexe === "F" ? "Femme" : "Sexe non renseigné"}</span>
                 <span className="text-sm px-2 py-0.5 rounded-full bg-accent/10 text-accent">
                   {getObjectifLabel(formData.objectif)}
                 </span>
