@@ -65,32 +65,44 @@ describe("ancrage : les valeurs mesurées reprennent les cohortes lues", () => {
   it("course sur route : tranches de Gordon 2017", () => {
     expect(ref("vo2max", "Marathon", "finisher", "run")).toMatchObject({ point: 46.5, tier: "measured" });
     expect(ref("vo2max", "Marathon", "age_group", "run")).toMatchObject({ point: 53.1, tier: "measured" });
-    expect(ref("vo2max", "10K", "competitor", "run")).toMatchObject({ point: 59.5, tier: "measured" });
+    // Chronos de l'application : Compétiteur 3 h–3 h 30, Qualifiable 2 h 45–3 h (hommes).
+    expect(ref("vo2max", "10K", "competitor", "run")).toMatchObject({ point: 55.7, tier: "measured" });
+    expect(ref("vo2max", "Marathon", "elite", "run")).toMatchObject({ point: 63.3, tier: "measured" });
   });
-  it("Qualifiable et Elite en course : dérivés, jamais présentés comme mesurés", () => {
-    expect(ref("vo2max", "Marathon", "elite", "run")!.tier).toBe("derived");
-    expect(ref("vo2max", "Marathon", "world_class", "run")!.tier).toBe("derived");
+  it("Elite en course (sous 2 h 35) : dérivé du chrono, jamais présenté comme mesuré", () => {
+    const r = ref("vo2max", "Marathon", "world_class", "run")!;
+    expect(r.tier).toBe("derived");
+    // 16,34 km/h × 204,2 / 60 = 55,6 ml/kg/min à l'allure marathon, soutenue à 82 % de la VO₂max.
+    expect(r.point).toBeCloseTo((42.195 / (155 / 60)) * 204.2 / 60 / 0.82, 0);
   });
   it("triathlon compétiteur : cohorte Assis 2024 pour la course", () => {
     expect(ref("vo2max", "IM", "competitor", "run")).toMatchObject({ point: 56.3, tier: "measured" });
     expect(ref("vma", "703", "competitor", "run")).toMatchObject({ point: 16.69, tier: "measured" });
   });
-  it("triathlon hors compétiteur : échelle course réduite de 5,4 %, dérivée", () => {
-    const road = ref("vo2max", "Marathon", "age_group", "run")!.point;
-    const tri = ref("vo2max", "IM", "age_group", "run")!;
-    expect(tri.tier).toBe("derived");
-    expect(tri.point).toBeCloseTo(road * (56.3 / 59.5), 0);
+  it("triathlon hors compétiteur : échelle course sur route du même niveau, dérivée", () => {
+    for (const a of ["finisher", "age_group", "elite", "world_class"]) {
+      const tri = ref("vo2max", "IM", a, "run")!;
+      expect(tri.tier).toBe("derived");
+      expect(tri.point).toBe(ref("vo2max", "Marathon", a, "run")!.point);
+    }
   });
-  it("ultra-trail : cohortes régionale et nationale mesurées", () => {
-    expect(ref("vo2max", "TrailUltra", "age_group", "run")).toMatchObject({ point: 57.33, tier: "measured" });
-    expect(ref("vo2max", "TrailUltra", "competitor", "run")).toMatchObject({ point: 63.39, tier: "measured" });
-    expect(ref("vo2max", "TrailShort", "competitor", "run")!.point).toBe(59.5);
+  it("ultra-trail : régionaux = Compétiteur, nationaux = Qualifiable, mesurés", () => {
+    expect(ref("vo2max", "TrailUltra", "competitor", "run")).toMatchObject({ point: 57.33, tier: "measured" });
+    expect(ref("vo2max", "TrailUltra", "elite", "run")).toMatchObject({ point: 63.39, tier: "measured" });
+    expect(ref("vo2max", "TrailShort", "competitor", "run")!.point).toBe(55.7);
   });
-  it("vélo : cyclistes entraînés, juniors et professionnels mesurés ; milieu dérivé", () => {
-    expect(ref("vo2max", "IM", "age_group", "bike")).toMatchObject({ point: 56.2, tier: "measured" });
-    expect(ref("vo2max", "IM", "elite", "bike")).toMatchObject({ point: 74.54, tier: "measured" });
-    expect(ref("vo2max", "IM", "world_class", "bike")).toMatchObject({ point: 82.64, tier: "measured" });
-    expect(ref("vo2max", "IM", "competitor", "bike")!.tier).toBe("derived");
+  it("vélo du triathlète : VO₂max course du même niveau × 0,91, jamais des cyclistes purs", () => {
+    for (const a of IDEAL_AMBITIONS) {
+      const bike = ref("vo2max", "IM", a, "bike")!;
+      expect(bike.tier).toBe("derived");
+      expect(bike.point).toBeCloseTo(ref("vo2max", "IM", a, "run")!.point * 0.91, 1);
+      expect(bike.evidenceIds).toEqual(expect.arrayContaining(["kohrt-1990", "vleck-2012"]));
+      expect(bike.evidenceIds).not.toContain("pro-u23-junior-2022");
+    }
+    // Qualifiable 70.3 : 63,3 × 0,91 = 57,6 (zone 54,1–61,1), et non plus 74,5 (juniors de 16 ans).
+    expect(ref("vo2max", "703", "elite", "bike")).toMatchObject({ point: 57.6, low: 54.1, high: 61.1 });
+    // Seuil Qualifiable ≈ 3,9 W/kg pour un groupe à 91 % masculin.
+    expect(ref("ftpkg", "703", "elite", "bike")!.point).toBeCloseTo(3.94, 2);
   });
   it("seuil vélo : toujours dérivé, puissance au VO₂max recoupée avec les cohortes lues", () => {
     for (const a of IDEAL_AMBITIONS) expect(ref("ftpkg", "703", a, "bike")!.tier).toBe("derived");
@@ -98,10 +110,12 @@ describe("ancrage : les valeurs mesurées reprennent les cohortes lues", () => {
     const check = (vo2: number, measured: number) => expect(Math.abs((vo2 - 7) / 10.8 - measured) / measured).toBeLessThan(0.06);
     check(82.64, 7.31); check(79.79, 6.94); check(74.54, 6.64); check(56.2, 4.4);
   });
-  it("les ordres de grandeur restent plausibles (marathon compétiteur, VMA 17–18 km/h)", () => {
+  it("les ordres de grandeur restent plausibles (marathon compétiteur 3 h–3 h 30 : VMA 16–17 km/h, allure ≈ 80 %)", () => {
     const vma = ref("vma", "Marathon", "competitor", "run")!;
-    expect(vma.point).toBeGreaterThan(16.5);
-    expect(vma.point).toBeLessThan(18.5);
+    expect(vma.point).toBeGreaterThan(15.8);
+    expect(vma.point).toBeLessThan(17);
+    // Triathlètes compétitifs mesurés (16,69) et marathoniens Compétiteur (16,3) restent proches.
+    expect(Math.abs(ref("vma", "703", "competitor", "run")!.point - vma.point)).toBeLessThan(0.5);
   });
 });
 
@@ -119,18 +133,18 @@ describe("ajustement à l'athlète : sexe et âge", () => {
     }
   });
 
-  it("une femme de 51 ans : idéal plus bas que celui du groupe masculin de référence (vélo, Compétiteur)", () => {
-    // 65,35 × 0,913 = 59,66 ; −0,39 × (51 − 35) = −6,24 → 53,42
+  it("une femme de 51 ans : idéal plus bas que celui du groupe mixte de référence (vélo, Compétiteur)", () => {
+    // 56,3 × 0,91 = 51,2 (54 % d'hommes) ; × 0,913 / (0,54 + 0,46 × 0,913) ; −0,39 × (51 − 42) → 45,18
     const r = at("vo2max", "IM", "competitor", "bike", 51, "F")!;
-    expect(r.point).toBeCloseTo(53.42, 1);
+    expect(r.point).toBeCloseTo(51.2 * 0.913 / (0.54 + 0.46 * 0.913) - 0.39 * 9, 1);
     expect(r.point).toBeLessThan(ref("vo2max", "IM", "competitor", "bike")!.point);
     expect(r.tier).toBe("derived");
     expect(r.adjustment).toMatch(/femme, 51 ans/);
   });
 
-  it("un homme de 51 ans : seule la baisse liée à l'âge s'applique à une cohorte masculine", () => {
-    // Cyclistes entraînés (42,1 ans) : 56,2 − 0,65 × (51 − 42,1) = 50,4
-    expect(at("vo2max", "IM", "age_group", "bike", 51, "M")!.point).toBeCloseTo(50.4, 1);
+  it("un homme de 51 ans : seule la baisse liée à l'âge s'applique à un groupe masculin", () => {
+    // Elite course (hommes, 40 ans) : 67,8 − 0,65 × (51 − 40) = 60,65
+    expect(at("vo2max", "Marathon", "world_class", "run", 51, "M")!.point).toBeCloseTo(60.65, 1);
   });
 
   it("une cohorte mixte est ramenée à un sexe avant d'ajuster : l'idéal d'un homme y est plus haut que la moyenne du groupe", () => {

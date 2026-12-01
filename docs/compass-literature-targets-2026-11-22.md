@@ -233,3 +233,32 @@ Décisions :
 ### 12 ter. Une seule hiérarchie (retour du coach : « la priorité devrait être les limiteurs dans leur ordre »)
 
 La carte « Limiteurs hiérarchisés » n'affiche plus deux listes (écarts face à l'idéal, puis « priorité du moteur ») qui pouvaient se contredire. Il n'y a qu'un classement, par écart face à l'idéal sourcé ; chaque ligne indique si le moteur de plans la cible (« Bloc d'entraînement ciblé par le moteur », « Aussi retenu par le moteur »), et les facteurs retenus par le moteur sans écart face à l'idéal sont listés à part. Affichage seul : le moteur choisit toujours le bloc selon son repère interne TFCL ; l'aligner sur ce classement modifierait les plans et reste une décision distincte.
+
+## 13. Révision du 1er décembre 2026 (retour du coach : idéal vélo irréaliste pour un triathlète Qualifiable)
+
+**Constat.** L'idéal VO₂max vélo Qualifiable (74,5) venait de 13 cyclistes juniors de 16 ans, Elite (82,6) de cyclistes professionnels, Compétiteur (65,4) d'un milieu sans cohorte. Le seuil vélo idéal, calculé à partir de ces valeurs, montait à 5,25 W/kg en Qualifiable. En vérifiant toute la grille, trois autres décalages sont apparus.
+
+**Corrections (affichage seul, plans inchangés) :**
+
+1. *Course, correspondance ambition → chrono* alignée sur les chronos indicatifs de l'application (marathon hommes) : Compétiteur 3 h–3 h 30 → Gordon 3–3,5 h, **55,7 ± 4,8** (mesuré ; avant 59,5, moyenne avec la tranche plus rapide) ; Qualifiable 2 h 45–3 h → Gordon 2,5–3 h, **63,3 ± 7,7** (mesuré ; avant 67 dérivé) ; Elite sous 2 h 35 → **67,8** dérivé (allure marathon 16,3 km/h × coût 204,2 / 60 = 55,6, soutenue à 80–84 % de la VO₂max). Part d'hommes et âge par tranche repris du texte de Gordon (3–3,5 h : 12 hommes sur 15 sexés, 43,6 ans ; 2,5–3 h : 10 sur 11, 40,0 ans).
+2. *Triathlon, course* : les triathlètes compétitifs d'Assis (56,3) sont au niveau des marathoniens Compétiteur (55,7). La réduction de 5,4 % (qui venait du 59,5 surestimé) est retirée : les autres ambitions reprennent l'échelle route.
+3. *Triathlon, vélo* : VO₂max vélo = VO₂max course du même niveau × **0,91**, rapport mesuré chez des triathlètes (Kohrt 1990, 10 très entraînés : 70,3 / 75,4 = 0,93 ; Vleck 2012, 8 groupes d'âge : 56,7 / 63,8 = 0,89). Plus aucun repère de cyclistes purs.
+4. *Ultra-trail* : régionaux (57,3) → Compétiteur, nationaux (63,4) → Qualifiable. Ils étaient placés un cran plus bas et dépassaient la route du même niveau.
+5. *VMA* : coût 205,2 en Compétiteur (Gordon 3–3,5 h) ; 196,5 en Qualifiable et Elite (vitesse au VO₂max mesurée par Quittmann chez des hommes au niveau 2 h 30–3 h). L'extrapolation à 190 est retirée.
+6. *Scénario VMA du radar* (`vmaReference`) : il était décalé d'un niveau (Compétiteur lu sur 3 h 30–4 h). Aligné sur les mêmes chronos ; Elite reprend le groupe 2 h 30–3 h, signalé comme inférieur au niveau visé.
+
+**Nouvelle grille (groupe de référence, non ajusté à l'âge et au sexe ; M = mesuré, D = dérivé)**
+
+| Facteur | Découverte | Confirmé | Compétiteur | Qualifiable | Elite |
+|---|---|---|---|---|---|
+| VO₂max course, route | 46,5 M | 53,1 M | 55,7 M | 63,3 M | 67,8 D |
+| VO₂max course, ultra-trail | 46,5 M | 53,1 M | 57,3 M | 63,4 M | 67,8 D |
+| VO₂max course, triathlon | 46,5 D | 53,1 D | 56,3 M | 63,3 D | 67,8 D |
+| VMA route (km/h) | 13,0 D | 15,5 D | 16,3 D | 19,3 D | 20,7 D |
+| VMA triathlon (km/h) | 13,0 D | 15,5 D | 16,69 M | 19,3 D | 20,7 D |
+| VO₂max vélo, triathlon | 42,3 D | 48,3 D | 51,2 D | 57,6 D | 61,7 D |
+| Seuil vélo, triathlon (W/kg) | 2,75 D | 3,21 D | 3,44 D | 3,94 D | 4,25 D |
+
+Exemple : homme de 40 ans, 70.3 Qualifiable → VO₂max vélo 58,1 (zone 54,5–61,6), seuil 3,97 W/kg.
+
+**Limites.** Le rapport vélo / course repose sur 18 triathlètes hommes ; Elite reste dérivé partout ; la correspondance ambition → chrono reste une décision de coaching.
