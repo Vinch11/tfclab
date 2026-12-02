@@ -7,6 +7,7 @@ import { publishedRaceStatistics } from './raceStatistics';
 import { getVmaReference } from './vmaReference';
 import { compassDisplaySport } from './sportPresentation';
 import { contextualTriathlonCohort } from './referenceRegistry';
+import { idealReference, type IdealFactor } from './idealReferences';
 
 /** Demi-largeur de la zone VLamax affichée (mmol/L/s) : marge de base d'une estimation (±0,06 → 0,05 arrondi bas). */
 const VLAMAX_ZONE_HALF_WIDTH = 0.05;
@@ -14,12 +15,15 @@ const VLAMAX_ZONE_HALF_WIDTH = 0.05;
 export interface ProfileComparison {
   key: string; label: string; value: number | null; unit: string; source: string;
   observationLabel?: string;
-  reference: { low: number; high: number; kind: 'coaching' | 'cohort' | 'goal'; evidence: 'extrapolation' | 'observed_mean' | 'race_speed'; note?: string } | null;
+  reference: { low: number; high: number; kind: 'coaching' | 'cohort' | 'goal' | 'ideal'; evidence: 'extrapolation' | 'observed_mean' | 'race_speed' | 'ideal_reference'; note?: string } | null;
+  /** Cible interne du moteur de plans (repère TFCL), conservée pour information quand l'idéal sourcé sert de repère. */
+  engineTarget?: number | null;
   status: 'below' | 'inside' | 'above' | 'unavailable' | 'missing';
   position: number | null; lowPosition: number | null; highPosition: number | null;
   scaleMin: number; scaleMax: number;
 }
 
+const IDEAL_AXES = new Set(['vo2max', 'vma', 'ftpkg']);
 const labels: Record<string, string> = { raceSpeed: 'Allure course', vo2max: 'VO₂max', vma: 'VMA', vlamax: 'VLamax', ftpkg: 'Seuil / poids', tte: 'TTE', fatmax: 'FatMax', threshold: 'Allure au seuil' };
 const positive = (n: number | null | undefined) => n != null && Number.isFinite(n) && n > 0 ? n : null;
 
@@ -59,7 +63,7 @@ export function compareProfileAxis(axis: RadarAxis, sport: 'run' | 'bike', input
   const scaleMax = max + span * .35;
   const position = (n: number) => (n - scaleMin) / (scaleMax - scaleMin) * 100;
   return {
-    key: axis.key, observationLabel, label: labels[axis.key] ?? axis.shortLabel, value, unit: axis.unit, source: axis.source ?? 'unknown', reference,
+    key: axis.key, observationLabel, label: labels[axis.key] ?? axis.shortLabel, value, unit: axis.unit, source: axis.source ?? 'unknown', reference, engineTarget: target,
     status: value == null ? 'missing' : !reference ? 'unavailable' : value < reference.low ? 'below' : value > reference.high ? 'above' : 'inside',
     position: value == null || !reference ? null : position(value),
     lowPosition: reference ? position(reference.low) : null, highPosition: reference ? position(reference.high) : null,
@@ -79,6 +83,15 @@ export function buildProfileComparisons(input: CoachingCompassInput, compass: TF
   return sports.map(sport => {
     const axes = view.disciplineAxes?.[sport] ?? (sport === 'run' ? view.runningDiagnostic?.axes : undefined) ?? view.axes;
     const metrics = axes.map(axis => {
+      // Un seul repère par facteur sur toute la page : quand un idéal sourcé existe (VO₂max, VMA,
+      // seuil / poids), le radar l'utilise, comme l'état des facteurs. La cible TFCL du moteur reste
+      // dans engineTarget, pour information.
+      if (IDEAL_AXES.has(axis.key)) {
+        const ideal = idealReference(axis.key as IdealFactor, { objective: input.objectif, ambition: input.ambition, sport, age: input.athleteAge, sex: input.athleteSex });
+        if (ideal) return compareProfileAxis(axis, sport, input, {
+          kind: 'ideal', evidence: 'ideal_reference', low: ideal.low, high: ideal.high, note: ideal.basis,
+        });
+      }
       if (sport === 'run' && axis.key === 'vo2max' && cohort) {
         const population = performance.distance?.km === 42.195 ? 'Groupe mixte, sans ajustement par âge.' : 'Hommes ayant déjà terminé un marathon, sans ajustement par âge.';
         const origin = scenario ? `Comparaison indirecte. TFCL retient « ${scenario.label} » pour cette ambition (${stats?.category}). Les deux études suivent des athlètes différents.` : 'Groupe correspondant au chrono personnel.';

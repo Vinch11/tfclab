@@ -61,8 +61,9 @@ function demandRow(metrics: ProfileComparison[], objective: string): FactorRow |
 function row(metric: ProfileComparison, ideal: IdealReference | null): FactorRow {
   const base = { key: metric.key, label: metric.label, unit: ideal?.unit ?? metric.unit, value: metric.value, observation: metric.observationLabel };
   if (ideal) {
-    const engine = metric.reference && metric.reference.kind === "coaching"
-      ? `Le radar utilise le repère TFCL : ${fmt(metric.reference.low)}${metric.reference.high !== metric.reference.low ? "–" + fmt(metric.reference.high) : ""} ${metric.unit}, la cible interne du moteur de plans.` : null;
+    // Le radar affiche le même idéal ; la cible TFCL du moteur n'est rappelée qu'à titre d'information.
+    const engine = metric.engineTarget != null && metric.engineTarget > 0
+      ? `Cible interne du moteur de plans (repère TFCL) : ${fmt(metric.engineTarget)} ${metric.unit}. Valeur de coaching, non issue d’études ; elle ne sert ni au radar ni à cet état.` : null;
     return { ...base, zone: { low: ideal.low, high: ideal.high, point: ideal.point }, tier: ideal.tier,
       state: metric.value == null ? "missing" : idealState(metric.value, ideal), basis: ideal.basis, evidence: ideal.evidenceIds, engineNote: engine,
       adjustment: ideal.adjustment };

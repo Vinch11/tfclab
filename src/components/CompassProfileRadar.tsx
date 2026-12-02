@@ -11,7 +11,7 @@ const formatValue = (m: ProfileComparison) => {
   const estimated = m.source === 'records' || m.source.startsWith('estimat') || m.source === 'power_model' || m.source === 'test';
   return (estimated ? '≈ ' : '') + display(m, m.value);
 };
-const referenceKind = (m: ProfileComparison) => m.reference?.kind === 'cohort' ? 'Moyenne publiée' : m.reference?.kind === 'goal' ? 'Objectif personnel' : 'Repère TFCL';
+const referenceKind = (m: ProfileComparison) => m.reference?.kind === 'cohort' ? 'Moyenne publiée' : m.reference?.kind === 'goal' ? 'Objectif personnel' : m.reference?.kind === 'ideal' ? 'Idéal' : 'Repère TFCL';
 const referenceLabel = (m: ProfileComparison) => m.reference ? referenceKind(m) + ' · ' + (m.reference.high !== m.reference.low ? format(m.reference.low) + '–' + display(m, m.reference.high) : display(m, m.reference.low)) : 'sans repère chiffré';
 const point = (index: number, count: number, radius: number) => {
   const angle = -Math.PI / 2 + index * 2 * Math.PI / count;
@@ -24,7 +24,7 @@ const maxRadius = 155;
 function radius(m: ProfileComparison, value: number) {
   if (!m.reference) return null;
   const { low, high } = m.reference;
-  const anchor = m.key === 'vlamax' ? (low + high) / 2 : low;
+  const anchor = m.key === 'vlamax' || m.reference.kind === 'ideal' ? (low + high) / 2 : low;
   return anchor > 0 ? targetRadius * value / anchor : null;
 }
 const rangeStatus = { below: 'Sous la plage', inside: 'Dans la plage', above: 'Au-dessus de la plage', missing: '', unavailable: '' };
@@ -67,7 +67,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
             {p && <><circle cx={p.x} cy={p.y} r="7" className="compass-radar-dot-halo" /><circle cx={p.x} cy={p.y} r="3.5" className="compass-radar-dot" /></>}
             <text x={label.x} y={label.y - 9} textAnchor="middle" className="compass-radar-label">{m.label}{m.reference?.kind === 'cohort' ? ' · cohorte' : ''}</text>
             <text x={label.x} y={label.y + 13} textAnchor="middle" className="compass-radar-value">{formatValue(m)}</text>
-            {m.reference && <text x={label.x} y={label.y + 31} textAnchor="middle" className="compass-radar-label">{m.reference.kind === 'cohort' ? 'Moy.' : m.reference.kind === 'goal' ? 'Visé' : 'TFCL'} {m.key === 'raceSpeed' ? display(m, m.reference.low) : format(m.reference.low)}{band && '–' + format(m.reference.high)}</text>}
+            {m.reference && <text x={label.x} y={label.y + 31} textAnchor="middle" className="compass-radar-label">{m.reference.kind === 'cohort' ? 'Moy.' : m.reference.kind === 'goal' ? 'Visé' : m.reference.kind === 'ideal' ? 'Idéal' : 'TFCL'} {m.key === 'raceSpeed' ? display(m, m.reference.low) : format(m.reference.low)}{(band || (m.reference.kind === 'ideal' && m.reference.high !== m.reference.low)) && '–' + format(m.reference.high)}</text>}
             {band && m.value != null && <text x={label.x} y={label.y + 47} textAnchor="middle" className="compass-radar-label">{rangeStatus[m.status]}</text>}
           </g>;
         })}
