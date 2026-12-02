@@ -15,7 +15,7 @@ const triathlon = {
   presentation: {
     sport: "triathlon",
     disciplineAxes: {
-      bike: [axis("vo2max", 68, 62, "ml/kg/min"), axis("ftpkg", 3.4, 4, "W/kg"), axis("tte", 41, 50, "min", "observed")],
+      bike: [axis("vo2max", 52, 62, "ml/kg/min"), axis("ftpkg", 3.1, 4, "W/kg"), axis("tte", 41, 50, "min", "observed")],
       run: [axis("vo2max", 52, 52, "ml/kg/min"), axis("vma", 14.2, null, "km/h")],
     },
   },
@@ -48,8 +48,8 @@ describe("État des facteurs face à l'idéal", () => {
     const bikeFtp = byLabel("Seuil / poids", "Vélo");
     expect(bikeFtp).toHaveTextContent("Sous la zone");
     expect(bikeFtp).toHaveTextContent("Dérivé");
-    expect(bikeFtp).toHaveTextContent("Idéal 4,28–4,8 W/kg");
-    // Vélo VO₂max 68 dans la zone dérivée 62,05–68,65.
+    expect(bikeFtp).toHaveTextContent("Idéal 3,24–3,64 W/kg");
+    // Vélo VO₂max 52 dans la zone dérivée 48,67–53,73 (course de triathlète × 0,91).
     expect(byLabel("VO₂max", "Vélo")).toHaveTextContent("Dans la zone");
   });
 

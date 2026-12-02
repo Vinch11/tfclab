@@ -1,5 +1,5 @@
 /** Display-only evidence inventory. Never import this registry into prescription. */
-export const COMPASS_REFERENCE_VERSION = '2026-11-22.1';
+export const COMPASS_REFERENCE_VERSION = '2026-12-01.1';
 export const compassEvidence = [
   {
     id: 'joyner-coyle-2008', title: 'Joyner & Coyle · 2008',
@@ -81,6 +81,18 @@ export const compassEvidence = [
     population: '56 cyclistes d’endurance entraînés : 36 hommes, 20 femmes, 16 à 64 ans.',
     protocol: 'Test incrémental avec lactate. VO₂max hommes 56,2 ± 9,6 ml/kg/min, puissance au VO₂max 4,4 ± 0,7 W/kg ; baisse de 0,65 ml/kg/min par an chez les hommes (0,39 chez les femmes).',
     limitation: 'Étude transversale : la pente d’âge décrit des groupes, pas l’évolution d’un athlète.',
+  },
+  {
+    id: 'kohrt-1990', title: 'Ventilatory threshold and maximal oxygen uptake during cycling and running in triathletes · Med Sci Sports Exerc · 1990', url: 'https://pubmed.ncbi.nlm.nih.gov/2355824/',
+    population: '10 triathlètes hommes très entraînés.',
+    protocol: 'VO₂max sur ergocycle et sur tapis chez les mêmes athlètes : 70,3 ± 6,0 contre 75,4 ± 7,3 ml/kg/min ; vélo = 93,2 % de la course.',
+    limitation: 'Petit échantillon masculin, protocoles de 1990. Sert au rapport vélo / course, pas à une valeur cible.',
+  },
+  {
+    id: 'vleck-2012', title: 'Vleck et al. · Reliability and validity of physiological data obtained within a cycle-run transition test in age-group triathletes · J Sports Sci Med · 2012', url: 'https://jssm.org/jssm-11-736.xml-Fulltext',
+    population: '8 triathlètes hommes de groupe d’âge spécialistes du distance olympique, 30 ans.',
+    protocol: 'VO₂max course 63,8 ± 1,9 ; VO₂peak vélo 56,7 ± 5,1 ml/kg/min (rapport 0,89) ; puissance maximale vélo 332 ± 9 W pour 75,6 kg.',
+    limitation: 'Petit échantillon masculin ; VO₂peak vélo mesuré dans un test enchaîné course-vélo-course.',
   },
   {
     id: 'fat-normative-2018', title: 'Contextualising maximal fat oxidation during exercise: determinants and normative values · Front Physiol · 2018', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5974542/',

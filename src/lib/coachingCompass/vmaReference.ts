@@ -35,12 +35,15 @@ export function vmaReferencePosition(value: number | null, reference: VmaReferen
 
 // Gordon et al. 2017, table 1: VO₂max and gross oxygen cost at LT2.
 // These are paired group means, not individually measured vVO₂max.
+// Correspondance alignée sur les chronos indicatifs de l'application (RUNNING_TIME_HINTS, hommes) :
+// Confirmé 3 h 30–4 h 15, Compétiteur 3 h–3 h 30, Qualifiable 2 h 45–3 h. Aucun groupe publié n'est
+// plus rapide que 2 h 30–3 h : le niveau Elite (sous 2 h 35) reprend ce groupe, signalé comme inférieur.
 const marathonGroups = {
   finisher: { time: '> 4 h 30', vo2: 46.5, cost: 214.3, costSd: 13.7 },
-  age_group: { time: '4 h–4 h 30', vo2: 53.0, cost: 204.4, costSd: 7.7 },
-  competitor: { time: '3 h 30–4 h', vo2: 53.2, cost: 208.0, costSd: 14.0 },
-  elite: { time: '3 h–3 h 30', vo2: 55.7, cost: 205.2, costSd: 10.0 },
-  world_class: { time: '2 h 30–3 h', vo2: 63.3, cost: 204.2, costSd: 17.3 },
+  age_group: { time: '3 h 30–4 h', vo2: 53.2, cost: 208.0, costSd: 14.0 },
+  competitor: { time: '3 h–3 h 30', vo2: 55.7, cost: 205.2, costSd: 10.0 },
+  elite: { time: '2 h 30–3 h', vo2: 63.3, cost: 204.2, costSd: 17.3 },
+  world_class: { time: '2 h 30–3 h (groupe publié le plus rapide, sous le niveau Elite visé)', vo2: 63.3, cost: 204.2, costSd: 17.3 },
 } satisfies Record<AmbitionLevel, { time: string; vo2: number; cost: number; costSd: number }>;
 
 export function getVmaReference(objective: string, ambition: string): VmaReference | null {

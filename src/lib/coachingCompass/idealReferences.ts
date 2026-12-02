@@ -45,62 +45,72 @@ const ZONE_SD = 0.5;
 type Anchor = { point: number; sd: number; age: number; menShare: number; tier: IdealTier; evidenceIds: readonly string[]; basis: string };
 
 // ── Course à pied : VO₂max (ml/kg/min) ─────────────────────────────────────
-// Échelle de niveau de performance, indépendante de la distance : un 5 000 m en
-// moins de 20 min (63,2 ± 4,5, Quittmann) retombe sur la tranche 2 h 30–3 h du
-// marathon (63,3 ± 7,7, Gordon). L'ambition est lue comme un niveau de chrono.
+// Échelle de niveau de performance, indépendante de la distance. Correspondance
+// alignée sur les chronos indicatifs de l'application (RUNNING_TIME_HINTS,
+// marathon hommes) : Découverte > 4 h 30, Confirmé 3 h 30–4 h 15, Compétiteur
+// 3 h–3 h 30, Qualifiable 2 h 45–3 h, Elite sous 2 h 35. Révision du 1er décembre
+// 2026 : Compétiteur moyennait auparavant les tranches 2 h 30–3 h et 3 h–3 h 30
+// (59,5), soit un niveau au-dessus de son propre chrono ; Qualifiable était dérivé
+// (67) alors que la tranche 2 h 30–3 h est mesurée.
+// Effectifs, part d'hommes et âge par tranche : Gordon 2017, texte des résultats et tableau 1.
 const RUN_VO2MAX: Record<AmbitionLevel, Anchor> = {
   finisher: { point: 46.5, sd: 5.2, age: 42.1, menShare: 0.29, tier: 'measured', evidenceIds: ['gordon-2017'],
-    basis: 'Marathoniens récréatifs de plus de 4 h 30 (n = 17), VO₂max 46,5 ± 5,2.' },
+    basis: 'Marathoniens récréatifs de plus de 4 h 30 (n = 17, dont 12 femmes) : VO₂max 46,5 ± 5,2.' },
   age_group: { point: 53.1, sd: 6.6, age: 43, menShare: 0.65, tier: 'measured', evidenceIds: ['gordon-2017'],
     basis: 'Marathoniens de 3 h 30 à 4 h 30 : 53,2 (3,5–4 h) et 53,0 (4–4,5 h).' },
-  competitor: { point: 59.5, sd: 6.3, age: 41.8, menShare: 0.85, tier: 'measured', evidenceIds: ['gordon-2017', 'quittmann-2022'],
-    basis: 'Marathoniens de 2 h 30 à 3 h 30 : 63,3 (2,5–3 h) et 55,7 (3–3,5 h) ; hommes à moins de 20 min au 5 000 m : 63,2 ± 4,5.' },
-  elite: { point: 67, sd: 4.5, age: 30, menShare: 0.5, tier: 'derived', evidenceIds: ['gordon-2017', 'casado-2022'],
-    basis: 'Entre le haut de la tranche 2 h 30–3 h (63,3) et le bas de la plage publiée pour les élites (67–85 ; marathonienne au record du monde ≈ 70).' },
-  world_class: { point: 75, sd: 5, age: 30, menShare: 0.5, tier: 'derived', evidenceIds: ['gordon-2017', 'casado-2022'],
-    basis: 'Plage publiée pour les coureurs élites (67–85 ml/kg/min) ; point placé dans le tiers inférieur de la plage, sans cohorte chiffrée.' },
+  competitor: { point: 55.7, sd: 4.8, age: 43.6, menShare: 0.8, tier: 'measured', evidenceIds: ['gordon-2017'],
+    basis: 'Marathoniens de 3 h à 3 h 30, le chrono Compétiteur de l’application (n = 23) : VO₂max 55,7 ± 4,8.' },
+  elite: { point: 63.3, sd: 7.7, age: 40, menShare: 0.91, tier: 'measured', evidenceIds: ['gordon-2017', 'quittmann-2022'],
+    basis: 'Marathoniens de 2 h 30 à 3 h, le chrono Qualifiable de l’application (n = 11, dont 10 hommes) : VO₂max 63,3 ± 7,7. Recoupé : hommes à moins de 20 min au 5 000 m, 63,2 ± 4,5.' },
+  world_class: { point: 67.8, sd: 4.5, age: 40, menShare: 1, tier: 'derived', evidenceIds: ['gordon-2017', 'casado-2022'],
+    basis: 'Chrono Elite de l’application (hommes sous 2 h 35, 16,3 km/h) : 55,6 ml/kg/min à l’allure marathon (coût 204,2 ml/kg/km de la tranche 2 h 30–3 h), soutenus à 80–84 % de la VO₂max → 66,2 à 69,5 ; milieu 67,8. Bas de la plage publiée pour les élites (67–85).' },
 };
 
-// Triathlète amateur compétitif préparant un 70.3 ou un Ironman : VO₂max course
-// 56,3 ± 5,56 (n = 13), soit 5,4 % sous l'échelle du coureur pur (59,5).
-const TRI_RUN_FACTOR = 56.3 / 59.5;
+// Triathlon, course : triathlètes amateurs compétitifs préparant un 70.3 ou un
+// Ironman, VO₂max course 56,3 ± 5,56 (n = 13). Ils se situent au niveau des
+// marathoniens Compétiteur (55,7) : les autres ambitions reprennent l'échelle
+// course sur route du même niveau, sans réduction (l'ancienne réduction de 5,4 %
+// venait de la valeur Compétiteur surestimée, 59,5).
 const TRI_COMPETITOR_RUN: Anchor = { point: 56.3, sd: 5.56, age: 42, menShare: 0.54, tier: 'measured', evidenceIds: ['assis-2024'],
   basis: 'Triathlètes amateurs compétitifs préparant un 70.3 ou un Ironman (n = 13) : VO₂max sur tapis 56,3 ± 5,56.' };
 
 // Ultra-trail, hommes : régionaux 57,3 ± 7,7 (n = 25) ; nationaux 63,4 ± 4,3 (n = 19).
+// Régional = haut du classement de sa catégorie (Compétiteur) ; national = niveau
+// de qualification (Qualifiable). Révision du 1er décembre 2026 : ils étaient
+// placés un cran plus bas (Confirmé, Compétiteur), au-dessus de la route du même niveau.
 const ULTRA_TRAIL: Partial<Record<AmbitionLevel, Anchor>> = {
-  age_group: { point: 57.33, sd: 7.66, age: 38.8, menShare: 1, tier: 'measured', evidenceIds: ['trail-2020'],
+  competitor: { point: 57.33, sd: 7.66, age: 38.8, menShare: 1, tier: 'measured', evidenceIds: ['trail-2020'],
     basis: 'Ultra-traileurs hommes de niveau régional (n = 25) : VO₂peak 57,3 ± 7,7.' },
-  competitor: { point: 63.39, sd: 4.26, age: 33.5, menShare: 1, tier: 'measured', evidenceIds: ['trail-2020'],
+  elite: { point: 63.39, sd: 4.26, age: 33.5, menShare: 1, tier: 'measured', evidenceIds: ['trail-2020'],
     basis: 'Ultra-traileurs hommes de niveau national (n = 19) : VO₂peak 63,4 ± 4,3.' },
 };
 
-// ── Vélo : VO₂max (ml/kg/min) ──────────────────────────────────────────────
-const BIKE_VO2MAX: Record<AmbitionLevel, Anchor> = {
-  finisher: { point: 46.5, sd: 5.2, age: 42.1, menShare: 0.29, tier: 'derived', evidenceIds: ['gordon-2017'],
-    basis: 'Aucune cohorte cycliste de ce niveau lue : valeur de l’échelle course du même niveau (46,5).' },
-  age_group: { point: 56.2, sd: 9.6, age: 42.1, menShare: 1, tier: 'measured', evidenceIds: ['cyclists-age-2007'],
-    basis: 'Cyclistes d’endurance entraînés, hommes (n = 36, 17–64 ans) : VO₂max 56,2 ± 9,6.' },
-  competitor: { point: 65.35, sd: 6.6, age: 30, menShare: 1, tier: 'derived', evidenceIds: ['cyclists-age-2007', 'pro-u23-junior-2022'],
-    basis: 'Milieu entre les cyclistes entraînés (56,2) et le niveau juniors compétitifs (74,5) ; aucune cohorte intermédiaire lue.' },
-  elite: { point: 74.54, sd: 3.55, age: 16.4, menShare: 1, tier: 'measured', evidenceIds: ['pro-u23-junior-2022'],
-    basis: 'Cyclistes juniors de compétition (n = 13) : VO₂max 74,5 ± 3,6. Correspondance à valider.' },
-  world_class: { point: 82.64, sd: 3.54, age: 26.1, menShare: 1, tier: 'measured', evidenceIds: ['pro-u23-junior-2022'],
-    basis: 'Cyclistes professionnels d’équipe UCI Pro-Team (n = 14) : VO₂max 82,6 ± 3,5.' },
-};
+// ── Vélo (triathlon) : VO₂max (ml/kg/min) ──────────────────────────────────
+// Révision du 1er décembre 2026 : les repères venaient de cyclistes purs (juniors de
+// 16 ans pour Qualifiable, professionnels pour Elite), trop hauts pour des triathlètes.
+// Ils sont désormais tirés de la VO₂max course du même niveau, multipliée par le
+// rapport vélo / course mesuré chez des triathlètes : 0,932 chez 10 triathlètes très
+// entraînés (70,3 contre 75,4) et 0,889 chez 8 triathlètes de groupe d'âge (56,7 contre
+// 63,8) ; moyenne pondérée 0,913, arrondie à 0,91.
+const TRI_BIKE_RUN_RATIO = 0.91;
+const bikeVo2Anchor = (run: Anchor): Anchor => ({
+  point: round(run.point * TRI_BIKE_RUN_RATIO, 1), sd: run.sd * TRI_BIKE_RUN_RATIO, age: run.age, menShare: run.menShare, tier: 'derived',
+  evidenceIds: [...new Set([...run.evidenceIds, 'kohrt-1990', 'vleck-2012'])],
+  basis: `VO₂max course de triathlète du même niveau (${fr(run.point)}) × 0,91 : rapport vélo / course mesuré chez des triathlètes (0,93 chez des très entraînés, 0,89 chez des groupes d’âge).`,
+});
 
 // ── Règles de dérivation ───────────────────────────────────────────────────
 // Coût énergétique de la course (ml/kg/km) : vVO₂max = VO₂max × 60 / coût.
-//   >4,5 h : 214,3 · 3,5–4,5 h : 206 (moyenne 208,0 et 204,4) · 2,5–3,5 h : 204,7
-//   (moyenne 204,2 et 205,2), tous Gordon 2017 au seuil LT2 ;
-//   5 000 m < 20 min : 196,5 (Quittmann : 63,2 ml/kg/min pour 5,36 m/s).
-//   Classe mondiale : 190, extrapolation sans cohorte (économie meilleure que 196,5).
+//   >4,5 h : 214,3 · 3,5–4,5 h : 206 (moyenne 208,0 et 204,4) · 3–3,5 h : 205,2,
+//   tous Gordon 2017 au seuil LT2 ;
+//   Qualifiable et Elite : 196,5, vitesse au VO₂max mesurée (Quittmann : 63,2 ml/kg/min
+//   pour 5,36 m/s, hommes au même niveau de VO₂max que la tranche 2 h 30–3 h).
 const RUN_COST: Record<AmbitionLevel, { cost: number; tier: IdealTier }> = {
   finisher: { cost: 214.3, tier: 'derived' },
   age_group: { cost: 206, tier: 'derived' },
-  competitor: { cost: 204.7, tier: 'derived' },
+  competitor: { cost: 205.2, tier: 'derived' },
   elite: { cost: 196.5, tier: 'derived' },
-  world_class: { cost: 190, tier: 'derived' },
+  world_class: { cost: 196.5, tier: 'derived' },
 };
 const TRI_COMPETITOR_VMA = { point: 16.69, sd: 1.65, age: 42, menShare: 0.54 } as const; // Assis 2024, mesuré
 // Coût énergétique implicite de la cohorte Assis (56,3 ml/kg/min pour 16,69 km/h).
@@ -171,9 +181,8 @@ function runVo2Anchor(key: string, kind: string, ambition: AmbitionLevel): Ancho
   if (kind !== 'tri') return road;
   if (ambition === 'competitor') return TRI_COMPETITOR_RUN;
   return {
-    point: round(road.point * TRI_RUN_FACTOR, 1), sd: road.sd, age: road.age, menShare: road.menShare, tier: 'derived',
-    evidenceIds: [...new Set([...road.evidenceIds, 'assis-2024'])],
-    basis: `Échelle course du même niveau (${road.point}) réduite de 5,4 % : rapport 56,3 / 59,5 entre triathlètes compétitifs et coureurs du même niveau.`,
+    ...road, tier: 'derived', evidenceIds: [...new Set([...road.evidenceIds, 'assis-2024'])],
+    basis: `Échelle course sur route du même niveau (${fr(road.point)}) : les triathlètes compétitifs (56,3) se situent au niveau des marathoniens Compétiteur (55,7). ${road.basis}`,
   };
 }
 
@@ -200,7 +209,7 @@ export function idealReference(
   });
 
   if (factor === 'vo2max') {
-    const a = ctx.sport === 'run' ? runVo2Anchor(obj.key, obj.kind, ambition) : BIKE_VO2MAX[ambition];
+    const a = ctx.sport === 'run' ? runVo2Anchor(obj.key, obj.kind, ambition) : bikeVo2Anchor(runVo2Anchor(obj.key, obj.kind, ambition));
     const p = personalise(a.point, a.sd, a, ctx.sport === 'run' ? SEX_RATIO.run : SEX_RATIO.bike, AGE_SLOPE, who, 'ml/kg/min');
     return build({ factor, sport: ctx.sport, unit: 'ml/kg/min', tier: a.tier, evidenceIds: a.evidenceIds, basis: a.basis }, p);
   }
@@ -222,12 +231,12 @@ export function idealReference(
     { point, sd: adjusted.sd * 60 / cost, adjusted: adjusted.adjusted, note: adjusted.note });
   }
   if (ctx.sport !== 'bike') return null;
-  const vo2 = BIKE_VO2MAX[ambition];
+  const vo2 = bikeVo2Anchor(runVo2Anchor(obj.key, obj.kind, ambition));
   const adjusted = personalise(vo2.point, vo2.sd, vo2, SEX_RATIO.bike, AGE_SLOPE, who, 'ml/kg/min');
   const point = round(THRESHOLD_FRACTION * POWER_PER_KG(adjusted.point), 2);
   return build({ factor, sport: 'bike', unit: 'W/kg', tier: 'derived',
-    evidenceIds: [...new Set([...vo2.evidenceIds, 'gordon-2017', 'pro-u23-junior-2022'])],
-    basis: `0,84 × puissance au VO₂max (${round(POWER_PER_KG(vo2.point), 2)} W/kg pour ${vo2.point} ml/kg/min) ; fraction mesurée chez des coureurs et des cyclistes.` },
+    evidenceIds: [...new Set([...vo2.evidenceIds, 'pro-u23-junior-2022', 'cyclists-age-2007'])],
+    basis: `0,84 × puissance au VO₂max (${fr(round(POWER_PER_KG(vo2.point), 2))} W/kg pour ${fr(vo2.point)} ml/kg/min de VO₂max vélo) ; fraction du seuil mesurée chez des coureurs et des cyclistes.` },
   { point, sd: THRESHOLD_FRACTION * adjusted.sd / 10.8, adjusted: adjusted.adjusted, note: adjusted.note });
 }
 
