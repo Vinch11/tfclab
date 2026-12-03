@@ -52,9 +52,10 @@ export default function DashboardProfileHarness() {
           profile={<CompassProfileComparison input={input} compass={compass} athleteName="Athlète fictif" />}
           states={buildFactorStates(input, compass)}
           factors={<DashboardFactorStates input={input} compass={compass} />}
-          testChecklist={<DashboardTestChecklist input={input} today="2027-03-01" renderExporter={(route) => <p data-testid="exporter">Exporteur Nolio : {route}</p>} />}
           compass={<p>Compass complet</p>} bilans={<p>Bilans</p>} analyses={<p>Analyses</p>}
         />
+        {/* La checklist détaillée vit dans la carte « Profil » de l’onglet Fiche athlète ; rendue ici seule pour l’e2e. */}
+        <DashboardTestChecklist input={input} today="2027-03-01" renderExporter={(route) => <p data-testid="exporter">Exporteur Nolio : {route}</p>} />
         {reports && <CloudDataProvider><ExportTools athlete={athlete} dashboardInput={input} snapshots={[snapshot,prior]} tests={[testRide]} ambition="competitor" open onOpenChange={setReports}/></CloudDataProvider>}
     </main>
   );
