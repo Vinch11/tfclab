@@ -36,7 +36,27 @@ export interface TestItem {
   /** Résumé du protocole ; le protocole détaillé et l'envoi vers Nolio passent par `day`. */
   protocol: string[];
   day: DayKey;
+  /** Bloc de la page de saisie du Day (Track Day, Bike Day) et efforts à faire ; `n` absent hors Day à blocs. */
+  block: { n: number | null; what: string };
 }
+
+/**
+ * Bloc à faire pour chaque test, tel que numéroté sur les pages de saisie : Track Day (bloc 1
+ * neuromusculaire, bloc 3 vitesse critique) et Bike Day (bloc 1 sprints, bloc 2 puissance critique).
+ */
+export const TEST_BLOCK: Record<TestKey, TestItem["block"]> = {
+  vo2max: { n: null, what: "test maximal en laboratoire" },
+  "sprint-bike": { n: 1, what: "sprints de 10 s et 30 s" },
+  "map5-bike": { n: 2, what: "12, 5 et 3 min maximaux" },
+  "ftp-bike": { n: 2, what: "12, 5 et 3 min maximaux" },
+  "cp-bike": { n: 2, what: "12, 5 et 3 min maximaux" },
+  "sprint-run": { n: 1, what: "2 sprints de 30 m et un 15 s maximal" },
+  "vma-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
+  "threshold-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
+  "cs-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
+  "durability-bike": { n: null, what: "2 blocs de 10 min, au début et à la fin d’une sortie longue" },
+  "durability-run": { n: null, what: "2 blocs de 10 min, au début et à la fin d’une sortie longue" },
+};
 
 const DAY_MS = 86400000;
 const dateOnly = (iso: string) => iso.slice(0, 10);
@@ -92,9 +112,9 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
   const critical = parseStoredCriticalMetrics(input.criticalMetrics);
   const durability = parseStoredDurability(input.criticalMetrics);
   const items: TestItem[] = [];
-  const add = (item: Omit<TestItem, "status" | "lastDate" | "ageDays" | "valueText" | "message"> & { valueText: string | null; date: string | null; note?: string }) => {
+  const add = (item: Omit<TestItem, "status" | "lastDate" | "ageDays" | "valueText" | "message" | "block"> & { valueText: string | null; date: string | null; note?: string }) => {
     const { date, valueText, ...rest } = item;
-    items.push({ ...rest, ...describe(valueText, date, rest.validityDays, today) });
+    items.push({ ...rest, block: TEST_BLOCK[rest.key], ...describe(valueText, date, rest.validityDays, today) });
   };
 
   add({ key: "vo2max", label: "VO₂max", sport: "both", feeds: "VO₂max (plafond aérobie)", validityDays: other, day: "lab", protocol: P.vo2,
