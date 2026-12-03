@@ -7,7 +7,7 @@ import { publishedRaceStatistics } from './raceStatistics';
 import { getVmaReference } from './vmaReference';
 import { compassDisplaySport } from './sportPresentation';
 import { contextualTriathlonCohort } from './referenceRegistry';
-import { idealReference, type IdealFactor } from './idealReferences';
+import { idealReference, type IdealFactor, type IdealReference } from './idealReferences';
 
 /** Demi-largeur de la zone VLamax affichée (mmol/L/s) : marge de base d'une estimation (±0,06 → 0,05 arrondi bas). */
 const VLAMAX_ZONE_HALF_WIDTH = 0.05;
@@ -16,8 +16,10 @@ export interface ProfileComparison {
   key: string; label: string; value: number | null; unit: string; source: string;
   observationLabel?: string;
   reference: { low: number; high: number; kind: 'coaching' | 'cohort' | 'goal' | 'ideal'; evidence: 'extrapolation' | 'observed_mean' | 'race_speed' | 'ideal_reference'; note?: string } | null;
-  /** Cible interne du moteur de plans (repère TFCL), conservée pour information quand l'idéal sourcé sert de repère. */
+  /** Cible interne du moteur de plans (repère TFCL). */
   engineTarget?: number | null;
+  /** Idéal tiré des études, affiché pour comparaison à côté du repère TFCL. */
+  ideal?: IdealReference | null;
   status: 'below' | 'inside' | 'above' | 'unavailable' | 'missing';
   position: number | null; lowPosition: number | null; highPosition: number | null;
   scaleMin: number; scaleMax: number;
@@ -83,14 +85,16 @@ export function buildProfileComparisons(input: CoachingCompassInput, compass: TF
   return sports.map(sport => {
     const axes = view.disciplineAxes?.[sport] ?? (sport === 'run' ? view.runningDiagnostic?.axes : undefined) ?? view.axes;
     const metrics = axes.map(axis => {
-      // Un seul repère par facteur sur toute la page : quand un idéal sourcé existe (VO₂max, VMA,
-      // seuil / poids), le radar l'utilise, comme l'état des facteurs. La cible TFCL du moteur reste
-      // dans engineTarget, pour information.
+      // Un seul repère par facteur sur toute la page, le même que le moteur de plans : la cible TFCL
+      // (décision du coach, 03/12/2026). L'idéal des études l'accompagne pour comparaison ; il ne sert
+      // de repère que si le moteur n'a pas de cible pour ce facteur.
       if (IDEAL_AXES.has(axis.key)) {
         const ideal = idealReference(axis.key as IdealFactor, { objective: input.objectif, ambition: input.ambition, sport, age: input.athleteAge, sex: input.athleteSex });
-        if (ideal) return compareProfileAxis(axis, sport, input, {
+        const engine = compareProfileAxis(axis, sport, input);
+        if (engine.reference?.kind === 'coaching') return { ...engine, ideal };
+        if (ideal) return { ...compareProfileAxis(axis, sport, input, {
           kind: 'ideal', evidence: 'ideal_reference', low: ideal.low, high: ideal.high, note: ideal.basis,
-        });
+        }), ideal };
       }
       if (sport === 'run' && axis.key === 'vo2max' && cohort) {
         const population = performance.distance?.km === 42.195 ? 'Groupe mixte, sans ajustement par âge.' : 'Hommes ayant déjà terminé un marathon, sans ajustement par âge.';

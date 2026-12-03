@@ -30,8 +30,17 @@ describe("classement des écarts à l'idéal", () => {
     expect(states("Marathon", "age_group", { presentation: { sport: "run", axes: [axis("vo2max", 70, 50, "ml/kg/min"), axis("vma", 22, null, "km/h")] } }).ranked).toEqual([]);
   });
 
-  it("l'âge et le sexe de l'athlète déplacent l'idéal, donc le classement", () => {
-    const compass = { presentation: { sport: "run", axes: [axis("vo2max", 52, 50, "ml/kg/min")] } };
+  it("le repère TFCL du moteur, quand il existe, décide du classement (même repère que le radar)", () => {
+    const compass = { presentation: { sport: "run", axes: [axis("vo2max", 52, 54, "ml/kg/min")] } };
+    const s = states("Marathon", "competitor", compass, { athleteAge: 55, athleteSex: "F" });
+    const r = s.sections[0].rows.find(r => r.key === "vo2max")!;
+    expect(r).toMatchObject({ tier: "coaching", state: "below", zone: { low: 54, high: 54 } });
+    expect(r.engineNote).toMatch(/Pour comparaison, idéal des études/);
+    expect(s.ranked.map(x => x.r.key)).toContain("vo2max"); // 52 sous 54, même si l'idéal d'une femme de 55 ans est plus bas
+  });
+
+  it("sans cible du moteur, l'âge et le sexe de l'athlète déplacent l'idéal, donc le classement", () => {
+    const compass = { presentation: { sport: "run", axes: [axis("vo2max", 52, null, "ml/kg/min")] } };
     const young = states("Marathon", "competitor", compass, { athleteAge: 30, athleteSex: "M" });
     const older = states("Marathon", "competitor", compass, { athleteAge: 55, athleteSex: "F" });
     const z = (s: ReturnType<typeof states>) => s.sections[0].rows.find(r => r.key === "vo2max")!.zone!;

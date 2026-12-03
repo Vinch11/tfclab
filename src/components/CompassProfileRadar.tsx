@@ -85,6 +85,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
       {active?.key === 'tte' && <p className="mt-1 text-xs text-muted-foreground">Temps tenu en continu au seuil de la discipline. Un arrêt volontaire donne une durée minimale. Les minutes du repère sont une estimation de coaching.</p>}
       {active?.reference?.kind === 'cohort' && active.value != null && <p className="text-sm">Écart à la moyenne publiée · {active.value > active.reference.low ? '+' : ''}{format(active.value - active.reference.low)} {active.unit}</p>}
       {active?.reference?.note && <p className="text-xs text-muted-foreground">{active.reference.note}</p>}
+      {active?.reference?.kind === 'coaching' && active.ideal && <p className="text-xs text-muted-foreground">Pour comparaison, idéal des études · {format(active.ideal.low)}{active.ideal.high !== active.ideal.low ? '–' + format(active.ideal.high) : ''} {active.ideal.unit}</p>}
       {!complete && <p className="mt-3 text-center text-xs text-muted-foreground">Un point apparaît quand la mesure et son repère sont disponibles.</p>}
       {axes.some(m => !m.reference) && <p className="mt-2 text-center text-xs text-muted-foreground">{axes.filter(m => !m.reference).map(m => m.label).join(' · ')} : référence non établie, valeur personnelle uniquement.</p>}
     </> : <div className="py-16 text-center"><p className="text-lg font-semibold">Profil à compléter</p><p className="mt-2 text-sm text-muted-foreground">Données insuffisantes pour un profil comparé.</p></div>}

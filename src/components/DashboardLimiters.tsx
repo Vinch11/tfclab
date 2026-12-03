@@ -72,7 +72,7 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
           ) : <p className="priority-detail text-sm">Aucun écart mesuré : tous les facteurs mesurés sont dans la zone idéale ou au-dessus.</p>}
           {offList.length > 0 && (
             <p className="priority-detail text-xs leading-relaxed">
-              Retenu par le moteur de plans sans écart face à l’idéal : {offList.map(f => f.title + (f.facts ? " (" + f.facts + ")" : "")).join(" ; ")}.
+              Retenu par le moteur de plans sans écart face au repère : {offList.map(f => f.title + (f.facts ? " (" + f.facts + ")" : "")).join(" ; ")}.
             </p>
           )}
           {observed.length > 0 && (

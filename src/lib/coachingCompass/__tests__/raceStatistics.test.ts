@@ -23,21 +23,19 @@ it('selects published race comparisons by population and ambition without a time
   expect(tri?.rows[0].minutes).toBeCloseTo(756 + 7 / 60);
   expect(tri?.scenario).toBeNull();
 });
-it('radar and factor states share one reference per factor: the sourced ideal', () => {
-  const ref = (input: CoachingCompassInput, sport: number, key: string) => comparisons(input)[sport].metrics.find(m => m.key === key)?.reference;
-  const ideal = idealReference('vo2max', { objective: 'Semi', ambition: 'competitor', sport: 'run', age: 42, sex: 'M' })!;
-  expect(ref(runner, 0, 'vo2max')).toMatchObject({ kind: 'ideal', low: ideal.low, high: ideal.high });
-  // Un chrono visé ne remplace plus l'idéal sur le radar : le groupe publié reste décrit sous le graphique.
-  expect(ref({ ...runner, performanceGoal: { minutes: 90 } }, 0, 'vo2max')?.kind).toBe('ideal');
+it('radar and factor states share one reference per factor: the engine (TFCL) target, ideal for comparison', () => {
+  const metric = (input: CoachingCompassInput, sport: number, key: string) => comparisons(input)[sport].metrics.find(m => m.key === key);
+  const vo2 = metric(runner, 0, 'vo2max')!;
+  expect(vo2.reference?.kind).toBe('coaching');
+  expect(vo2.reference?.low).toBe(vo2.engineTarget);
+  expect(vo2.ideal).toMatchObject(idealReference('vo2max', { objective: 'Semi', ambition: 'competitor', sport: 'run', age: 42, sex: 'M' })!);
   expect(comparisons(runner)[0].metrics.some(m => m.key === 'raceSpeed')).toBe(false);
   const triInput = { ...runner, objectif: 'IM', sportFocus: 'triathlon' } as CoachingCompassInput;
-  const tri = comparisons(triInput);
-  expect(ref(triInput, 1, 'vma')).toMatchObject({ kind: 'ideal' });
-  expect(tri.flatMap(g => g.metrics).some(m => m.reference?.kind === 'cohort')).toBe(false);
-  // Même état partout : sous, dans ou au-dessus de la zone.
+  expect(comparisons(triInput).flatMap(g => g.metrics).some(m => m.reference?.kind === 'cohort')).toBe(false);
+  // Même zone et même état sur le radar et dans la liste.
   for (const input of [runner, triInput, { ...runner, vo2max: 70 }]) {
     const states = buildFactorStates(input, computeCoachingCompass(input));
-    for (const g of comparisons(input)) for (const m of g.metrics.filter(m => m.reference?.kind === 'ideal' && m.value != null)) {
+    for (const g of comparisons(input)) for (const m of g.metrics.filter(m => ['vo2max', 'vma', 'ftpkg'].includes(m.key) && m.reference && m.value != null)) {
       const row = states.sections.find(s => s.sport === g.sport)!.rows.find(r => r.key === m.key)!;
       expect(row.zone).toMatchObject({ low: m.reference!.low, high: m.reference!.high });
       expect(row.state).toBe(m.status);
