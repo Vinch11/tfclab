@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Plus, User, Target, ChevronRight, Trash2, Bike, Footprints, Waves, Download, Copy, Pencil, Eye, EyeOff, Search } from "lucide-react";
 import { useAthletes } from "@/contexts/AthleteContext";
 import { useCloudDataContext } from "@/contexts/CloudDataContext";
+import { ProfileCompletenessChip } from "@/components/AthleteProfileCompleteness";
 import { useAuth } from "@/contexts/AuthContext";
 import { getObjectifLabel } from "@/types/athlete";
 import { SportType } from "@/types/snapshotNolio";
@@ -484,6 +485,7 @@ export default function AthletesListPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-medium truncate">{athlete.nom}</span>
+                      <ProfileCompletenessChip athleteId={athlete.id} />
                       {athlete.is_hidden && <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground truncate">

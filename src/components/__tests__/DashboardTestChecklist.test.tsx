@@ -57,7 +57,7 @@ describe("Tests à faire pour cet athlète", () => {
   it("tout est à jour côté Days : le dit, et le plan complet reste disponible", () => {
     const fresh = { ...input, durabilityPairs: [{ day: "2026-11-15", sport: "bike", between: 120, target: "200", early: "200", late: "200", hr1: 140, hr2: 146, rpe1: 4, rpe2: 6, context: "home-trainer" }, { day: "2026-11-16", sport: "run", between: 60, target: "5:30", early: "5:30", late: "5:30", hr1: 150, hr2: 156, rpe1: 4, rpe2: 6, context: "piste" }], criticalMetrics: { cycling: { critical: 260, reserve: 18000, status: "confirmed", latestEffortDate: "2026-11-10", efforts: [], warnings: [] },
       running: { critical: 4.2, reserve: 200, status: "confirmed", latestEffortDate: "2026-11-10", efforts: [], warnings: [] } } } as unknown as CoachingCompassInput;
-    render(<DashboardTestChecklist input={fresh} today="2026-11-20" />);
+    render(<DashboardTestChecklist input={fresh} today="2026-11-20" renderExporter={() => null} />);
     expect(screen.getByRole("region", { name: "Tout tester en quelques jours" })).toHaveTextContent("Tous les tests programmables par les Days sont à jour.");
     expect(screen.queryByRole("button", { name: "Voir et envoyer le plan des tests à faire" })).toBeNull();
     expect(screen.getByRole("button", { name: "Voir et envoyer le plan complet" })).toBeInTheDocument();
@@ -65,5 +65,10 @@ describe("Tests à faire pour cet athlète", () => {
   it("sans checklist (débutant), rien n'est rendu", () => {
     const { container } = render(<DashboardTestChecklist input={{ ...input, objectif: "StartToRun" } as CoachingCompassInput} today="2026-11-20" />);
     expect(container).toBeEmptyDOMElement();
+  });
+  it("sans envoi possible (fiche d'un autre athlète que celui sélectionné), aucun bouton d'envoi", () => {
+    render(<DashboardTestChecklist input={input} today="2026-11-20" embedded />);
+    expect(screen.queryByRole("button", { name: /Voir et envoyer/ })).toBeNull();
+    expect(screen.getByText("Détail des tests, protocoles et envoi vers Nolio")).toBeInTheDocument();
   });
 });
