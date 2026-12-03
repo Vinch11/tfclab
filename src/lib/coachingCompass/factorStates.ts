@@ -58,19 +58,29 @@ function demandRow(metrics: ProfileComparison[], objective: string): FactorRow |
 }
 
 
+const zoneText = (low: number, high: number) => fmt(low) + (high !== low ? "–" + fmt(high) : "");
+const stateOf = (metric: ProfileComparison): FactorRow["state"] =>
+  metric.value == null && !metric.observationLabel ? "missing" : !metric.reference ? "none"
+    : metric.status === "unavailable" || metric.status === "missing" ? "missing" : metric.status;
+
 function row(metric: ProfileComparison, ideal: IdealReference | null): FactorRow {
   const base = { key: metric.key, label: metric.label, unit: ideal?.unit ?? metric.unit, value: metric.value, observation: metric.observationLabel };
+  const ref = metric.reference;
+  // Même repère que le radar et le moteur de plans : la cible TFCL quand elle existe ; l'idéal des
+  // études est rappelé pour comparaison (décision du coach, 03/12/2026).
+  if (ideal && ref?.kind === "coaching") {
+    return { ...base, zone: { low: ref.low, high: ref.high, point: ref.low === ref.high ? ref.low : null }, tier: "coaching", state: stateOf(metric),
+      basis: "Cible interne du moteur de plans : c’est elle qui guide le classement des limiteurs et les plans. Valeur de coaching TFCL, non issue d’études. " + ideal.basis,
+      evidence: ideal.evidenceIds, adjustment: ideal.adjustment,
+      engineNote: `Pour comparaison, idéal des études : ${zoneText(ideal.low, ideal.high)} ${ideal.unit} (${ideal.tier === "measured" ? "mesuré" : "dérivé"}).` };
+  }
   if (ideal) {
-    const engine = metric.reference && metric.reference.kind === "coaching"
-      ? `Le radar utilise le repère TFCL : ${fmt(metric.reference.low)}${metric.reference.high !== metric.reference.low ? "–" + fmt(metric.reference.high) : ""} ${metric.unit}, la cible interne du moteur de plans.` : null;
     return { ...base, zone: { low: ideal.low, high: ideal.high, point: ideal.point }, tier: ideal.tier,
-      state: metric.value == null ? "missing" : idealState(metric.value, ideal), basis: ideal.basis, evidence: ideal.evidenceIds, engineNote: engine,
+      state: metric.value == null ? "missing" : idealState(metric.value, ideal), basis: ideal.basis, evidence: ideal.evidenceIds, engineNote: null,
       adjustment: ideal.adjustment };
   }
-  const ref = metric.reference;
   return { ...base, zone: ref ? { low: ref.low, high: ref.high, point: ref.low === ref.high ? ref.low : null } : null,
-    tier: ref?.kind === "cohort" ? "cohort" : "coaching",
-    state: metric.value == null && !metric.observationLabel ? "missing" : !ref ? "none" : metric.status === "unavailable" || metric.status === "missing" ? "missing" : metric.status,
+    tier: ref?.kind === "cohort" ? "cohort" : "coaching", state: stateOf(metric),
     basis: ref?.note ?? null, evidence: [], engineNote: null };
 }
 
@@ -208,7 +218,7 @@ export interface FactorStates {
 export function buildFactorStates(input: CoachingCompassInput, compass: TFCLCoachingCompassResult, today: string = todayIso()): FactorStates {
   const sections = buildProfileComparisons(input, compass).map(g => {
     const rows = g.metrics.filter(m => SHOWN.has(m.key)).map(m => row(m, IDEAL_FACTORS.has(m.key)
-      ? idealReference(m.key as IdealFactor, { objective: input.objectif, ambition: input.ambition, sport: g.sport, age: input.athleteAge, sex: input.athleteSex }) : null));
+      ? m.ideal ?? idealReference(m.key as IdealFactor, { objective: input.objectif, ambition: input.ambition, sport: g.sport, age: input.athleteAge, sex: input.athleteSex }) : null));
     const bilanAge = input.snapshotDate ? ageDays(input.snapshotDate, today) : null;
     for (const r of rows) {
       // Une valeur ancienne n'est jamais retirée : seule la lecture change, pour avertir qu'il faudrait retester.

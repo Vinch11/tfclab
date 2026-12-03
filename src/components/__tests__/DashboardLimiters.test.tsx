@@ -56,7 +56,7 @@ describe("Limiteurs hiérarchisés", () => {
   it("un facteur retenu par le moteur mais sans écart face à l'idéal est listé à part", () => {
     const other = { ...factor("FatMax", "FatMax", "Écart modeste", "55 % · repère 60 %"), sport: undefined };
     render(<DashboardLimiters flow={{ ...flow, others: [other] } as unknown as Flow} states={states} objective="10 km" ambition="Compétiteur" />);
-    expect(region()).toHaveTextContent("Retenu par le moteur de plans sans écart face à l’idéal : FatMax (55 % · repère 60 %)");
+    expect(region()).toHaveTextContent("Retenu par le moteur de plans sans écart face au repère : FatMax (55 % · repère 60 %)");
   });
 
   it("la VLamax à vérifier garde son rang dans la hiérarchie, avec un petit message au coach", () => {

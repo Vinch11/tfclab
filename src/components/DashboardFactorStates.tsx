@@ -12,7 +12,7 @@ const TIER = {
   derived: { label: "Dérivé", hint: "Calculé à partir de cohortes publiées", cls: "bg-[var(--lavender)] text-primary" },
   cohort: { label: "Cohorte", hint: "Moyenne publiée, sans seuil de réussite", cls: "bg-[var(--mint)] text-accent" },
   observed: { label: "Observé", hint: "Mesure de l’athlète, sans cible publiée", cls: "bg-[var(--lavender)] text-primary" },
-  coaching: { label: "Repère de coaching", hint: "Valeur TFCL sans cohorte publiée", cls: "bg-muted text-muted-foreground" },
+  coaching: { label: "Repère TFCL", hint: "Cible du moteur de plans, valeur de coaching", cls: "bg-muted text-muted-foreground" },
 } as const;
 const STATE = {
   below: { text: "Sous la zone", cls: "bg-[#fff0ce] text-[#3d2e13]" },
@@ -41,7 +41,7 @@ function FactorTile({ r }: { r: FactorRow }) {
           {r.observation ?? (r.value != null ? fmt(r.value) : "non renseigné")}
           {!missing && <span className="ml-1 text-sm font-medium tracking-normal text-muted-foreground">{r.unit}</span>}
         </p>
-        {zoneText && <p className="text-sm tabular-nums text-muted-foreground">Idéal <strong className="font-semibold text-foreground">{zoneText} {r.unit}</strong></p>}
+        {zoneText && <p className="text-sm tabular-nums text-muted-foreground">{r.tier === "coaching" ? "Repère TFCL" : "Idéal"} <strong className="font-semibold text-foreground">{zoneText} {r.unit}</strong></p>}
       </div>
       {r.value != null && r.zone && r.zone.low > 0 && (
         <ReferenceGauge value={r.value} target={r.zone.point ?? (r.zone.low + r.zone.high) / 2} range={range} unit={r.unit} name={r.label} showLabels={false} />
@@ -52,7 +52,7 @@ function FactorTile({ r }: { r: FactorRow }) {
       </p>
       {r.caption && <p className="text-xs text-muted-foreground">{r.caption}</p>}
       <MeasureStatus r={r} />
-      {r.engineNote && <p className="text-xs leading-relaxed text-muted-foreground">{r.engineNote} C’est une valeur de coaching, non issue d’études ; elle sert au classement du Compass et aux plans, pas à l’idéal sourcé ci-dessus.</p>}
+      {r.engineNote && <p className="text-xs leading-relaxed text-muted-foreground">{r.engineNote}</p>}
       {(r.basis || r.adjustment || links.length > 0) && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer py-1 font-medium text-foreground">D’où vient cette valeur</summary>
@@ -66,8 +66,8 @@ function FactorTile({ r }: { r: FactorRow }) {
 }
 
 /**
- * État de chaque facteur du profil face à l’idéal de l’objectif et de l’ambition.
- * Affichage seul : lit les mêmes valeurs que le Compass, ne touche ni le classement ni les plans.
+ * État de chaque facteur du profil face au repère TFCL du moteur (même repère que le radar),
+ * avec l’idéal des études pour comparaison. Affichage seul : ne touche ni le classement ni les plans.
  * Le classement des écarts vit dans la carte « Limiteurs hiérarchisés ».
  */
 export function DashboardFactorStates({ input, compass }: { input: CoachingCompassInput; compass: TFCLCoachingCompassResult }) {
@@ -78,7 +78,7 @@ export function DashboardFactorStates({ input, compass }: { input: CoachingCompa
   return (
     <section aria-labelledby="dashboard-factors" className="ui-card min-w-0 space-y-5 rounded-3xl border bg-card p-5 sm:p-7">
       <div>
-        <h2 id="dashboard-factors" className="text-xl font-semibold tracking-[-0.04em] sm:text-2xl">État des facteurs face à l’idéal</h2>
+        <h2 id="dashboard-factors" className="text-xl font-semibold tracking-[-0.04em] sm:text-2xl">État des facteurs face aux repères</h2>
         <p className="text-sm text-muted-foreground">Objectif {objective} · ambition {ambition}</p>
       </div>
       <div className={"grid gap-6 " + (sections.length > 1 ? "md:grid-cols-2" : "")}>
@@ -95,9 +95,9 @@ export function DashboardFactorStates({ input, compass }: { input: CoachingCompa
       <details className="text-xs leading-relaxed text-muted-foreground">
         <summary className="cursor-pointer py-1 font-medium text-foreground">Comment lire ces repères</summary>
         « Mesuré » : moyenne d’une cohorte publiée du niveau correspondant. « Dérivé » : calculé à partir de cohortes publiées par une règle écrite, faute de cohorte directe.
-        « Observé » : mesure propre à l’athlète (seuil critique, réserve anaérobie, durabilité), affichée sans cible ni classement faute de norme publiée. « Repère de coaching » : valeur TFCL sans cohorte publiée. Natation : aucune cohorte lue, aucun idéal affiché.
+        « Observé » : mesure propre à l’athlète (seuil critique, réserve anaérobie, durabilité), affichée sans cible ni classement faute de norme publiée. « Repère TFCL » : cible du moteur de plans, valeur de coaching sans cohorte publiée ; c’est le repère du radar, du classement des limiteurs et des plans. Quand un idéal des études existe, il est rappelé dessous pour comparaison. Natation : aucune cohorte lue, aucun idéal affiché.
         La zone est la moyenne ± ½ écart-type : une largeur de lecture, pas un seuil de réussite.
-        Ces repères ne modifient ni le classement des limiteurs ni les plans.
+        L’idéal des études est affiché pour comparaison : il ne modifie ni le classement des limiteurs ni les plans.
       </details>
     </section>
   );

@@ -2,14 +2,14 @@ import { test, expect } from '@playwright/test';
 
 test('the dashboard shows the profile, every factor against its ideal and the ranked limiters without a click', async ({ page }) => {
   await page.goto('/__e2e/dashboard-profile');
-  const factors = page.getByRole('region', { name: 'État des facteurs face à l’idéal' });
+  const factors = page.getByRole('region', { name: 'État des facteurs face aux repères' });
   await expect(factors).toBeVisible();
   await expect(factors).toContainText('Objectif Ironman · ambition Compétiteur');
   await expect(factors.getByRole('heading', { name: 'Vélo' })).toBeVisible();
   await expect(factors.getByRole('heading', { name: 'Course à pied' })).toBeVisible();
-  // Fiche fictive : femme de 51 ans, donc idéaux ajustés (Dérivé) ; VLamax et TTE restent des repères de coaching.
-  await expect(factors.getByText('Repère de coaching', { exact: true }).first()).toBeVisible();
-  await expect(factors.getByText('Dérivé', { exact: true }).first()).toBeVisible();
+  // Même repère que le radar et le moteur (repère TFCL) ; l'idéal des études est rappelé pour comparaison.
+  await expect(factors.getByText('Repère TFCL', { exact: true }).first()).toBeVisible();
+  await expect(factors.getByText(/Pour comparaison, idéal des études/).first()).toBeVisible();
   await expect(factors.getByText('Puissance critique (CP)')).toBeVisible();
   await expect(factors.getByText('Vitesse critique (CS)')).toBeVisible();
   // Triathlon : mesurée en vélo, « À mesurer » en course, donc deux tuiles.
