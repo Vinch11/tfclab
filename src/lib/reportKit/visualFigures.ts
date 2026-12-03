@@ -12,8 +12,9 @@ export const pace = (seconds: number) => {
 export const chartFigure = (title: string, diagram: string, reading: string, source: string, referenceHTML = '') =>
   `<figure class="lab-figure"><figcaption><h3>${esc(title)}</h3><small>${esc(source)}</small></figcaption>${diagram}<p class="figure-reading">${esc(reading)}</p>${referenceHTML ? `<small>${referenceHTML}</small>` : ''}</figure>`;
 
-/** `opts.display` : affichage d'une valeur (ex. allure) ; `opts.sentence` : phrase pédagogique sous le cadran. */
-export function rangeGauge(row: FactorRow, source?: string, athlete = false, opts: { display?: (v: number) => string; sentence?: string } = {}): string {
+/** `opts.display` : affichage d'une valeur (ex. allure) ; `opts.sentence` : phrase pédagogique sous le cadran ;
+ * `opts.note` : précision coach (ex. idéal des études à côté du repère TFCL). */
+export function rangeGauge(row: FactorRow, source?: string, athlete = false, opts: { display?: (v: number) => string; sentence?: string; note?: string } = {}): string {
   const show = opts.display ?? ((v: number) => fmt(v) + ' ' + row.unit);
   if (!positive(row.value) || !row.zone || !positive(row.zone.high) || !positive(row.zone.low)) return '';
   const { low, high } = row.zone;
@@ -47,7 +48,7 @@ export function rangeGauge(row: FactorRow, source?: string, athlete = false, opt
     <circle cx="${x}" cy="${y}" r="5" fill="white" stroke="${blue}" stroke-width="3"/>
     ${opts.display ? '' : `<text x="22" y="101">0</text><text x="171" y="101" text-anchor="end">${fmt(top)}</text>`}</svg>
     <strong>${opts.display ? esc(show(row.value)) : `${fmt(row.value)} <small>${esc(row.unit)}</small>`}</strong>
-    ${source ? `<small>${esc(source)}</small>` : ''}<span><i></i> ${esc(target)}</span><small>${level}</small>${opts.sentence ? `<p class="gauge-note">${esc(opts.sentence)}</p>` : ''}</figure>`;
+    ${source ? `<small>${esc(source)}</small>` : ''}<span><i></i> ${esc(target)}</span><small>${level}</small>${opts.note ? `<small>${esc(opts.note)}</small>` : ''}${opts.sentence ? `<p class="gauge-note">${esc(opts.sentence)}</p>` : ''}</figure>`;
 }
 
 /** Cadran à mesurer : on montre le repère qui manque et le test qui le donne, plutôt que de le cacher. */

@@ -95,9 +95,11 @@ export function extraGauges(d: any, sport: Sport, rows: FactorRow[], athlete: bo
     const vma = positive(snap.vma) ? snap.vma : positive(d?.effectiveRefs?.vma) ? d.effectiveRefs.vma : null;
     const csKmh = critical.running ? critical.running.critical * 3.6 : null;
     const thrKmh = csKmh ?? (positive(snap.pace_threshold_sec_per_km) ? 3600 / snap.pace_threshold_sec_per_km : null);
-    const vmaRef = rows.find(r => r.key === 'vma')?.zone;
+    const vmaRow = rows.find(r => r.key === 'vma');
+    const vmaRef = vmaRow?.zone;
     if (thrKmh && vmaRef && positive(vmaRef.low)) {
-      gauges.push({ row: row('thresholdSpeed', csKmh ? 'Vitesse critique (CS)' : 'Allure au seuil', 'km/h', thrKmh, vmaRef.low * 0.86, vmaRef.high * 0.86, 'derived'),
+      // Même niveau de preuve que le repère VMA dont il découle (repère TFCL ou idéal des études).
+      gauges.push({ row: row('thresholdSpeed', csKmh ? 'Vitesse critique (CS)' : 'Allure au seuil', 'km/h', thrKmh, vmaRef.low * 0.86, vmaRef.high * 0.86, vmaRow?.tier === 'coaching' ? 'coaching' : 'derived'),
         display: v => `${pace(3600 / v)}/km`, sentence: gaugeSentence('thresholdSpeed', 'run', athlete),
         basis: 'Repère VMA de l’objectif × 0,86 (seuil ≈ 82–90 % de la VMA).' });
     } else if (!thrKmh) pending.push({ label: 'Vitesse critique (CS)', need: 'Track Day : 1 500 m, 3 000 m et 1 000 m maximaux', sentence: gaugeSentence('thresholdSpeed', 'run', athlete) });

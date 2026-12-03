@@ -322,7 +322,8 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
             r,
             axis?.value === r.value && axis.source ? metricSourceLabel(axis.source, r.key) : undefined,
             !coach,
-            { sentence: gaugeSentence(r.key, sport, !coach) },
+            // Édition coach : l'idéal des études est rappelé à côté du repère TFCL, comme sur le tableau de bord.
+            { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? r.engineNote ?? undefined : undefined },
           );
         })
         .filter(Boolean);
