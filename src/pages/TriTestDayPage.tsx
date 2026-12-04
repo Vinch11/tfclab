@@ -5,7 +5,8 @@
  */
 
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
-import { saveDaySnapshot } from "@/lib/diagnostic/daySnapshot";
+import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot";
+import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SidebarLayout } from "@/components/SidebarLayout";
@@ -25,11 +26,13 @@ export default function TriTestDayPage() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
-  const { addSnapshot, setActiveSnapshot, snapshots } = useCloudDataContext() as any;
+  const { addSnapshot, updateSnapshot, setActiveSnapshot, snapshots } = useCloudDataContext() as any;
   const [activeTab, setActiveTab] = useState("diagnostic");
   const [staffMode, setStaffMode] = useState(() => localStorage.getItem("vlab-staff-mode") === "true");
 
   const [testDate, setTestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saveMode, setSaveMode] = useState<DaySaveMode>("complete");
+  const saveBase = dayCampaignBase(snapshots, currentAthlete?.id, currentAthlete?.active_snapshot_id, testDate);
   const [distance, setDistance] = useState<"IM" | "703" | "olympic">("IM");
 
   // Statut de complétion par discipline (saisi manuellement par le coach après réalisation)
@@ -81,7 +84,7 @@ export default function TriTestDayPage() {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
     }
-    const { snapshot: snap, carried } = await saveDaySnapshot({
+    const { snapshot: snap, carried, completed } = await saveDaySnapshot({
       day: {
       athlete_id: currentAthlete.id,
       date: testDate,
@@ -97,11 +100,11 @@ export default function TriTestDayPage() {
       vo2max: vo2maxEst > 0 ? Math.round(vo2maxEst * 10) / 10 : null,
       coach_notes: `TFCL Tri Test Day™ — Distance ${distance} · Statut: nage ${swimDone}, vélo ${bikeDone}, run ${runDone}`,
     } as any,
-      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, setActiveSnapshot,
+      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
     if (snap) {
       clearStorageOnly();
-      toast({ title: "Bilan de campagne mis à jour et activé", description: carried.length ? `${carried.length} valeur(s) des Days précédents reprise(s).` : "Premier Day de la campagne." });
+      toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
       navigate(`/athlete/${currentAthlete.id}`);
     } else {
       toast({ title: "Échec création snapshot", variant: "destructive" });
@@ -285,8 +288,9 @@ export default function TriTestDayPage() {
             <p className="text-[11px] text-muted-foreground leading-relaxed bg-background/60 rounded p-2 border border-border/60">
               Examiner la VLamax estimée séparément à vélo et en course. Vérifier la tenue de l’allure après le vélo sur un enchaînement daté.
             </p>
+            <DaySaveTarget base={saveBase} mode={saveMode} onModeChange={setSaveMode} />
             <Button className="w-full" onClick={handleCreate} disabled={!currentAthlete}>
-              Créer snapshot triathlon
+              {daySaveLabel(saveMode, saveBase)}
             </Button>
             <button
               type="button"

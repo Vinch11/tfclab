@@ -6,6 +6,7 @@ import { objectiveDemands } from "@/lib/coachingCompass/objectiveDemands";
 import { computeVLamaxEffectif } from "@/lib/vlamaxEffectif";
 import { calculateAge } from "@/lib/ageAdjustment";
 import { latestPairs } from "./durabilityDay";
+import { fieldTestDates } from "./daySnapshot";
 import { buildTestChecklist, type DayKey, type TestChecklist, type TestItem } from "./athleteTestChecklist";
 
 /**
@@ -58,7 +59,7 @@ export function completenessInput(athlete: DbAthlete, snapshots: DbSnapshot[], t
     athleteId: athlete.id, objectif, sportOverride: "cap", activeSnapshotId: snapshot.id, snapshots: [snapshot], tests, raceRecords: null,
   });
   return {
-    objectif, sportFocus, snapshotDate: snapshot.date ?? null,
+    objectif, sportFocus, snapshotDate: snapshot.date ?? null, fieldTestDates: fieldTestDates(snapshot),
     criticalMetrics: (snapshot as { critical_metrics?: unknown }).critical_metrics,
     durabilityPairs: latestPairs(tests, athlete.id),
     vo2max: snapshot.vo2max ?? athlete.vo2max ?? null, vma: refs.vma, ftp: refs.ftp, poids: refs.weightKg,
