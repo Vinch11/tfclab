@@ -80,7 +80,7 @@ interface AthleteObjectiveManagerProps {
 
 
 // Tous les objectifs disponibles groupés par catégorie
-const OBJECTIF_GROUPS = {
+export const OBJECTIF_GROUPS = {
   triathlon: {
     label: "🏊 Triathlon",
     icon: "🏊",

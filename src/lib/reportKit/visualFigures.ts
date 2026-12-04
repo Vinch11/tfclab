@@ -68,10 +68,20 @@ interface Plot {
   xText?: (v: number) => string;
   yText?: (v: number) => string;
   scatter?: boolean;
+  /** Axe horizontal logarithmique (durées de 5 s à 5 min : les sprints ne s'entassent plus à gauche). */
+  xLog?: boolean;
+  /** Graduations horizontales imposées (ex. 0:05, 0:30, 1:00, 5:00). */
+  xTicks?: number[];
   guides?: { value: number; label: string }[];
   xGuides?: { value: number; label: string; unit: string }[];
 }
 const colors = [blue, teal, '#b76227'];
+/** Pas « rond » (1, 2, 2,5 ou 5 × 10ⁿ) pour des graduations lisibles : 0, 50, 100… au lieu de 67,9, 135,9… */
+export function niceStep(span: number, count = 3): number {
+  const raw = Math.abs(span) / count || 1;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].find((m) => m * p >= raw) ?? 10) * p;
+}
 // Keep extremes when a device supplies thousands of samples, and leave breaks for missing samples.
 function screenPoints(points: Dot[]): Dot[] {
   if (points.length <= 320) return points;
@@ -115,22 +125,33 @@ export function tracePlot(plot: Plot): string {
     ymax = Math.max(ymax, g.value);
   }
   const pad = (ymax - ymin || Math.abs(ymax) * 0.2 || 1) * 0.12;
-  const ylo = Math.max(0, ymin - pad),
-    yhi = ymax + pad;
-  const X = (v: number) => 57 + ((v - xmin) / (xmax - xmin)) * 385;
+  // Graduations rondes : les bornes s'alignent sur un pas de 1, 2, 2,5 ou 5 × 10ⁿ.
+  const step = niceStep(ymax + pad - Math.max(0, ymin - pad));
+  const ylo = Math.max(0, Math.floor((ymin - pad) / step) * step),
+    yhi = Math.ceil((ymax + pad) / step) * step;
+  const log = !!plot.xLog && xmin > 0;
+  const xs = (v: number) => (log ? Math.log(v) : v);
+  const X = (v: number) => 57 + ((xs(v) - xs(xmin)) / (xs(xmax) - xs(xmin))) * 385;
   const Y = (v: number) => 148 - ((v - ylo) / (yhi - ylo)) * 118;
   const xt = plot.xText ?? fmt,
     yt = plot.yText ?? fmt;
+  // Axe des durées (min:s) : pas de 5 s, 10 s… 1 min, 5 min plutôt que 8:20.
+  const timeSteps = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  const xStep = plot.xText === pace ? timeSteps.find((t) => t >= (xmax - xmin) / 2) ?? 3600 : niceStep(xmax - xmin, 2);
+  const inner = Math.ceil(xmin / xStep) * xStep;
+  const xTicks = (plot.xTicks ?? (log ? [] : [inner, ...(inner + xStep < xmax ? [inner + xStep] : [])]).filter((v) => v > xmin && v < xmax))
+    .filter((v) => Math.abs(X(v) - X(xmin)) > 30 && Math.abs(X(xmax) - X(v)) > 30);
+  const yTicks: number[] = [];
+  for (let v = ylo; v <= yhi + step / 2; v += step) yTicks.push(Math.round(v * 1000) / 1000);
   const axis =
-    Array.from({ length: 4 }, (_, i) => {
-      const v = ylo + ((yhi - ylo) * i) / 3,
-        y = Y(v);
+    yTicks.map((v) => {
+      const y = Y(v);
       return `<path d="M57 ${y} H442" stroke="#cfdfeb" stroke-dasharray="3 4"/><text x="49" y="${y + 4}" text-anchor="end">${esc(yt(v))}</text>`;
     }).join('') +
-    [xmin, (xmin + xmax) / 2, xmax]
+    [xmin, ...xTicks, xmax]
       .map(
-        (v, i) =>
-          `<text x="${X(v)}" y="168" text-anchor="${['start', 'middle', 'end'][i]}">${esc(xt(v))}</text>`,
+        (v, i, all) =>
+          `<text x="${X(v)}" y="168" text-anchor="${i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'middle'}">${esc(xt(v))}</text>`,
       )
       .join('');
   const paths = traces
@@ -178,7 +199,8 @@ export function tracePlot(plot: Plot): string {
   const legend =
     traces.map((t, i) => `<span><i style="background:${colors[i % 3]}"></i>${esc(t.label)}</span>`).join('') +
     (plot.guides ?? [])
-      .map((g) => `<span>┄ ${esc(g.label)} · ${esc(yt(g.value))} ${esc(plot.yLabel)}</span>`)
+      // Unité seule (« 188 W »), pas le titre de l'axe (« 188 Puissance (W) »).
+      .map((g) => `<span>┄ ${esc(g.label)} · ${esc(yt(g.value))} ${esc(/\(([^)]+)\)/.exec(plot.yLabel)?.[1] ?? (/\s/.test(plot.yLabel) ? '' : plot.yLabel))}</span>`)
       .join('');
   const verticalKey = vertical
     .map(

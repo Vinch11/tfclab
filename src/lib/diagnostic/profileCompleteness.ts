@@ -22,6 +22,8 @@ export interface ProfileCompleteness {
   toDo: { day: DayKey; label: string; tests: string[]; blocks: { n: number | null; what: string; tests: string[] }[] }[];
   /** Tests faits mais à refaire (validité dépassée ou date inconnue). */
   toRedo: { label: string; since: string }[];
+  /** Valeurs récentes mais peu plausibles entre elles : test à refaire pour confirmer. */
+  toCheck: { label: string; reason: string }[];
   /** Nombre d'éléments manquants affichés (champs + tests à faire + tests à refaire). */
   count: number;
   checklist: TestChecklist;
@@ -97,8 +99,32 @@ export function summarise(fiche: string[], input: CoachingCompassInput | null, c
     since: i.ageDays != null ? (i.ageDays >= 60 ? `${Math.round(i.ageDays / 30)} mois` : `${i.ageDays} jours`) : "date inconnue",
   }));
   const noBilan = input == null;
-  const count = fiche.length + (noBilan ? 1 : 0) + toDo.reduce((n, g) => n + g.tests.length, 0) + toRedo.length;
-  return { fiche, noBilan, toDo, toRedo, count, checklist, input };
+  const redone = new Set(toRedo.map(r => r.label));
+  const toCheck = input ? consistencyChecks(input).filter(c => ![...redone].some(l => l.startsWith(c.label))) : [];
+  const count = fiche.length + (noBilan ? 1 : 0) + toDo.reduce((n, g) => n + g.tests.length, 0) + toRedo.length + toCheck.length;
+  return { fiche, noBilan, toDo, toRedo, toCheck, count, checklist, input };
+}
+
+/**
+ * Valeurs récentes mais incohérentes entre elles, signe qu'un test a été sous-estimé :
+ * - allure seuil au-delà de 90 % de la VMA (repère 82–90 %) → VMA probablement sous-estimée ;
+ * - seuil vélo au-delà de 90 % de la puissance attendue à cette VO₂max ((VO₂max − 7) / 10,8 W/kg,
+ *   habituellement 75–88 %) → VO₂max probablement sous-estimée.
+ * Cas réel : Emanuela (04/12/2026), seuil course à 91 % de la VMA, seuil vélo à 95 % de la puissance à VO₂max.
+ */
+export function consistencyChecks(input: CoachingCompassInput): { label: string; reason: string }[] {
+  const out: { label: string; reason: string }[] = [];
+  const vma = (input as { vma?: number | null }).vma, pace = (input as { paceThresholdSecPerKm?: number | null }).paceThresholdSecPerKm;
+  if (positive(vma) && positive(pace)) {
+    const ratio = 3600 / pace / vma;
+    if (ratio > 0.9 && ratio < 1.2) out.push({ label: "VMA course", reason: `allure seuil à ${Math.round(ratio * 100)} % de la VMA (habituel 82–90 %) : VMA probablement sous-estimée` });
+  }
+  const vo2 = (input as { vo2max?: number | null }).vo2max, ftp = (input as { ftp?: number | null }).ftp, kg = (input as { poids?: number | null }).poids;
+  if (positive(vo2) && vo2 > 7 && positive(ftp) && positive(kg)) {
+    const share = ftp / kg / ((vo2 - 7) / 10.8);
+    if (share > 0.9 && share < 1.3) out.push({ label: "VO₂max", reason: `seuil vélo à ${Math.round(share * 100)} % de la puissance attendue à cette VO₂max (habituel 75–88 %) : VO₂max probablement sous-estimée` });
+  }
+  return out;
 }
 
 /** Ligne résumée, lisible d'un coup d'œil : « poids · Track Day : bloc 1 (sprint), bloc 3 (VMA, CS) · à refaire : VO₂max ». */
@@ -108,6 +134,7 @@ export function completenessLine(p: ProfileCompleteness): string {
     ...(p.noBilan ? ["premier bilan"] : []),
     ...p.toDo.map(g => g.label + " : " + g.blocks.map(b => (b.n ? `bloc ${b.n}` : b.what) + ` (${b.tests.join(", ")})`).join(", ")),
     ...(p.toRedo.length ? ["à refaire : " + p.toRedo.map(r => r.label.replace(/\s*\(.*\)$/, "")).join(", ")] : []),
+    ...(p.toCheck.length ? ["à vérifier : " + p.toCheck.map(c => c.label).join(", ")] : []),
   ];
   return parts.join(" · ");
 }

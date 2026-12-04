@@ -103,6 +103,12 @@ export function AthleteProfileCompleteness({ athleteId, today }: { athleteId: st
             <ul className="space-y-0.5">{p.toRedo.map(r => <li key={r.label}>{r.label} <span className="text-muted-foreground">· {r.since}</span></li>)}</ul>
           </div>
         )}
+        {p.toCheck.length > 0 && (
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">À vérifier (valeurs peu cohérentes entre elles)</p>
+            <ul className="space-y-0.5">{p.toCheck.map(c => <li key={c.label}><span className="font-medium">{c.label}</span> <span className="text-muted-foreground">· {c.reason}</span></li>)}</ul>
+          </div>
+        )}
         {done && <p className="text-muted-foreground">Fiche remplie et tests à jour.</p>}
         {p.input && p.checklist.items.length > 0 && (
           <DashboardTestChecklist embedded input={p.input} today={today}

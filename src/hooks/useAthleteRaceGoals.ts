@@ -332,6 +332,31 @@ export function useAthleteRaceGoals(athleteId: string | null) {
   }, [athleteId, queryClient]);
 
   // ═══════════════════════════════════════════════════════════════════════════
+  // UPDATE RACE GOAL (nom, distance, date) — relu après écriture
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  const updateRaceGoal = useCallback(async (goalId: string, patch: Partial<Pick<RaceGoal, 'race_name' | 'race_type' | 'race_date' | 'race_format'>>): Promise<boolean> => {
+    setSaving(true);
+    try {
+      const { data, error } = await supabase
+        .from('athlete_race_goals')
+        .update(patch)
+        .eq('id', goalId)
+        .select('id')
+        .single();
+      if (error || data?.id !== goalId) throw error ?? new Error('readback');
+      queryClient.invalidateQueries({ queryKey: ['athlete-race-goals', athleteId] });
+      return true;
+    } catch (error) {
+      console.error('Error updating race goal:', error);
+      toast.error("La course n’a pas pu être modifiée");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }, [athleteId, queryClient]);
+
+  // ═══════════════════════════════════════════════════════════════════════════
   // UPDATE RACE FORMAT (continuous ↔ lcw_3day) — réversible
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -378,6 +403,7 @@ export function useAthleteRaceGoals(athleteId: string | null) {
     updateAthleteGoal,
     restoreRaceGoal,
     updateRaceGoalDate,
+    updateRaceGoal,
     updateRaceGoalFormat,
 
     refetch,

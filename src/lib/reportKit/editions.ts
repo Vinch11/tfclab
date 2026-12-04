@@ -55,7 +55,7 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
       const citations = r.evidence.map(id => compassEvidence.find(e => e.id === id)).filter(Boolean);
       const tier = detailed ? tierName[r.tier] : 'Repère de ton objectif';
       const engineLabel = detailed ? (lead ? 'Bloc ciblé par le moteur' : 'Également retenu par le moteur') : (lead ? 'C’est la priorité de ton plan' : 'Aussi travaillé dans ton plan');
-      return `<div class="gap-row"><div class="gap-caption"><div><small>${sportName[sport]} · ${tier}</small><b>${rank + 1}. ${esc(r.label)}</b></div><strong>${fmt(gap)} %</strong></div>
+      return `<div class="gap-row"><div class="gap-caption"><div><small>${sportName[sport]} · ${tier}</small><b>${rank + 1}. ${esc(r.label)}</b></div><strong>${gap > 0 && gap < 0.5 ? '< 1' : fmt(Math.round(gap))} %</strong></div>
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
     ${detailed && r.engineNote ? `<p>${esc(r.engineNote)}</p>` : ''}

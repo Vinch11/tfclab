@@ -3,7 +3,7 @@
 // =============================================
 
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ import { calculateAge, computeAgeAdjustmentIndex, AGE_METHODOLOGY } from "@/lib/
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { AMBITION_DEFINITIONS, AMBITION_LEVELS_ORDERED, DEFAULT_AMBITION, getAmbitionDefinition, getRunningTimeHint, isRunningObjectiveWithTimes } from "@/types/ambitionLevel";
-import { AthleteObjectiveManager } from "@/components/AthleteObjectiveManager";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { QuickRaceTimeCard } from "@/components/QuickRaceTimeCard";
 import { ProfileChoiceDialog } from "@/components/ProfileChoiceDialog";
@@ -52,17 +51,9 @@ export default function AthleteEditPage() {
     Boolean(editingAthlete?.refs?.vegetarian),
   );
   
-  // Cloud-based race goals
-  const { 
-    raceGoals, 
-    addRaceGoal, 
-    deleteRaceGoal, 
-    updateAthleteGoal,
-    restoreRaceGoal,
-    updateRaceGoalDate,
-    loading: goalsLoading 
-  } = useAthleteRaceGoals(editingAthlete?.id ?? null);
-  
+  // Objectif principal (les courses se gèrent dans la carte « Courses et objectifs » de la fiche).
+  const { updateAthleteGoal } = useAthleteRaceGoals(editingAthlete?.id ?? null);
+
   // Handle objective change (updates athlete goal + local state)
   const handleObjectifChange = async (newObjectif: ObjectifType) => {
     setObjectif(newObjectif);
@@ -70,31 +61,7 @@ export default function AthleteEditPage() {
       await updateAthleteGoal(newObjectif);
     }
   };
-  
-  // Handle adding a new race goal
-  const handleAddRaceGoal = async (goal: {
-    athlete_id: string;
-    race_type: string;
-    race_name: string | null;
-    race_date: string;
-    plan_start_date: string | null;
-  }) => {
-    if (!editingAthlete?.id) return;
-    await addRaceGoal({
-      athlete_id: editingAthlete.id,
-      race_type: goal.race_type,
-      race_name: goal.race_name,
-      race_date: goal.race_date,
-      plan_start_date: goal.plan_start_date,
-    });
-  };
-  
-  // Handle restoring a race goal
-  const handleRestoreRaceGoal = async (goal: any) => {
-    await restoreRaceGoal(goal);
-    setObjectif(goal.race_type as ObjectifType);
-  };
-  
+
   // Calcul de l'âge et de l'AAI pour affichage informatif
   const age = calculateAge(dateNaissance);
   const ageIndex = computeAgeAdjustmentIndex(age);
@@ -327,28 +294,14 @@ export default function AthleteEditPage() {
               </Select>
             </div>
 
-            {/* Objectif avec historique Cloud */}
-            {!isNew && editingAthlete?.id ? (
-              <AthleteObjectiveManager
-                athleteId={editingAthlete.id}
-                currentGoal={objectif}
-                raceGoals={raceGoals}
-                onGoalChange={handleObjectifChange}
-                onAddRaceGoal={handleAddRaceGoal}
-                onDeleteRaceGoal={deleteRaceGoal}
-                onRestoreRaceGoal={handleRestoreRaceGoal}
-                onUpdateRaceGoalDate={updateRaceGoalDate}
-                loading={goalsLoading}
-                compact
-                className="border-0 shadow-none px-0"
-              />
-            ) : (
+            {/* Objectif principal. Les courses (ajout, nom, date) se gèrent dans l’onglet Fiche athlète
+                du tableau de bord, carte « Courses et objectifs » (décision du coach, 04/12/2026). */}
               <div className="space-y-1.5">
                 <Label className="text-xs flex items-center gap-1">
                   <Target className="h-3.5 w-3.5" />
                   Objectif
                 </Label>
-                <Select value={objectif} onValueChange={(v) => setObjectif(v as ObjectifType)}>
+                <Select value={objectif} onValueChange={(v) => (!isNew && editingAthlete?.id ? handleObjectifChange(v as ObjectifType) : setObjectif(v as ObjectifType))}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -365,6 +318,11 @@ export default function AthleteEditPage() {
                   </SelectContent>
                 </Select>
               </div>
+            {!isNew && editingAthlete?.id && (
+              <p className="text-xs text-muted-foreground">
+                Les courses (nom, distance, date) se gèrent dans la fiche athlète :{" "}
+                <Link className="font-medium underline" to="/?vue=bilans&courses=1" onClick={() => setSelectedAthleteId(editingAthlete.id)}>Courses et objectifs</Link>.
+              </p>
             )}
           </CardContent>
         </Card>
