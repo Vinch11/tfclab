@@ -28,17 +28,29 @@ export interface Teaching { why: string; action: string; feel: string }
  * l'athlète le sentira. `state` = position du bilan face au repère ; `null` si rien d'utile à dire
  * (ex. une valeur déjà au-dessus d'un repère « plus c'est haut, mieux c'est »).
  */
-export function priorityTeaching(key: string, state: string, family: ObjectiveFamily): Teaching | null {
+export function priorityTeaching(key: string, state: string, family: ObjectiveFamily, sport?: string): Teaching | null {
   const below = state === 'below';
   switch (key) {
-    case 'tte':
-      return below ? {
-        why: family === 'long-tri' ? 'Sur un triathlon longue distance, c’est ce qui te permet de garder ta puissance à vélo sans le payer ensuite à pied.'
-          : long(family) ? 'Sur une course longue, c’est ce qui te permet de garder ton allure jusqu’au bout sans exploser.'
-          : 'C’est ce qui te permet de tenir ton allure de course jusqu’à la ligne.',
-        action: 'On allonge progressivement tes blocs au seuil, de quelques minutes par semaine.',
-        feel: 'Un même bloc au seuil te paraîtra plus facile, puis tu pourras le prolonger.',
-      } : null;
+    case 'tte': {
+      if (!below) return null;
+      // Texte propre au sport : en triathlon, le TTE vélo et le TTE course sont deux priorités distinctes
+      // (rapport du 04/12/2026 : la course reprenait le texte du vélo).
+      const run = sport === 'run';
+      return {
+        why: run
+          ? family === 'long-tri' ? 'Sur un triathlon longue distance, c’est ce qui te permet de tenir ton allure à pied jusqu’à la ligne, même après des heures de vélo.'
+            : long(family) ? 'Sur une course longue, c’est ce qui te permet de garder ton allure jusqu’au bout sans exploser.'
+            : 'C’est ce qui te permet de tenir ton allure de course jusqu’à la ligne.'
+          : family === 'long-tri' ? 'Sur un triathlon longue distance, c’est ce qui te permet de garder ta puissance à vélo sans le payer ensuite à pied.'
+            : 'C’est ce qui te permet de tenir ta puissance sur les efforts longs à vélo.',
+        action: run
+          ? 'En course à pied, on allonge progressivement tes blocs à l’allure seuil, de quelques minutes par semaine.'
+          : 'À vélo, on allonge progressivement tes blocs au seuil, de quelques minutes par semaine.',
+        feel: run
+          ? 'Ton allure seuil te paraîtra plus facile à tenir, puis tu pourras la garder plus longtemps.'
+          : 'Un même bloc au seuil te paraîtra plus facile, puis tu pourras le prolonger.',
+      };
+    }
     case 'vma':
       return below ? {
         why: 'C’est ton plafond en course à pied : plus il est haut, plus ton allure de course représente un effort modéré pour toi.',

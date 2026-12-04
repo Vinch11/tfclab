@@ -63,7 +63,7 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
     ${detailed && r.engineNote ? `<p>${esc(r.engineNote)}</p>` : ''}
-    ${!detailed ? teachHTML(priorityTeaching(r.key, r.state, family)) : ''}
+    ${!detailed ? teachHTML(priorityTeaching(r.key, r.state, family, sport)) : ''}
     ${verify ? `<p class="estimate">À vérifier. Le modèle monte jusqu’à ${fmt(verify.modelHigh)} mmol/L/s${verify.observed != null ? `, avec une estimation de terrain à ${fmt(verify.observed)} mmol/L/s${verify.observedDate ? ' le ' + esc(dateLabel(verify.observedDate)) : ''}` : ''}. L’écart affiché peut refléter cette incertitude.</p>` : ''}
     ${index >= 0 ? `<p><b>${engineLabel}</b>${detailed && engine[index].facts ? ' · ' + esc(engine[index].facts) : ''}</p>` : ''}
     ${detailed && r.basis ? `<p>${esc(r.basis)} ${esc(r.adjustment ?? '')}</p>` : ''}${detailed && citations.length ? `<small>${citations.map(e => `<a href="${esc(e.url)}">${esc(e.title)}</a>`).join(' · ')}</small>` : ''}</div>`;
