@@ -81,7 +81,19 @@ export function AthleteProfileCompleteness({ athleteId, today }: { athleteId: st
           <div>
             <p className="text-xs font-medium text-muted-foreground">Tests à faire</p>
             <ol className="list-decimal space-y-0.5 pl-5">
-              {p.toDo.map(g => <li key={g.day}><span className="font-medium">{g.label}</span> <span className="text-muted-foreground">→ {g.tests.join(", ")}</span></li>)}
+              {p.toDo.map(g => (
+                <li key={g.day}>
+                  <span className="font-medium">{g.label}</span>
+                  <ul className="space-y-0.5 pt-0.5">
+                    {g.blocks.map(b => (
+                      <li key={String(b.n) + b.what}>
+                        {b.n ? <span className="font-medium">Bloc {b.n}</span> : null}{b.n ? " · " : ""}{b.what}
+                        <span className="text-muted-foreground"> → {b.tests.join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
             </ol>
           </div>
         )}

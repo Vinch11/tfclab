@@ -17,7 +17,15 @@ describe("profil : ce qui manque, en mots simples", () => {
     expect(cpDay.tests).toEqual(expect.arrayContaining(["PMA 5 min", "CP"]));
     expect(cpDay.tests).not.toContain("seuil");
     expect(p.count).toBe(3 + p.toDo.reduce((n, g) => n + g.tests.length, 0) + p.toRedo.length);
-    expect(completenessLine(p)).toMatch(/^date de naissance · sexe · poids · .*Track Day \(/);
+    expect(completenessLine(p)).toMatch(/^date de naissance · sexe · poids · /);
+    // Chaque test dit quel bloc de quel Day faire (numéros des pages de saisie).
+    expect(track.blocks).toEqual([
+      { n: 1, what: "2 sprints de 30 m et un 15 s maximal", tests: ["sprint"] },
+      { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)", tests: ["VMA", "allure seuil", "CS"] },
+    ]);
+    expect(cpDay.blocks).toEqual([{ n: 2, what: "12, 5 et 3 min maximaux", tests: ["PMA 5 min", "CP"] }]);
+    expect(completenessLine(p)).toContain("Track Day : bloc 1 (sprint), bloc 3 (VMA, allure seuil, CS)");
+    expect(completenessLine(p)).toContain("Bike Day · Puissance critique : bloc 2 (PMA 5 min, CP)");
   });
 
   it("une valeur ancienne est « à refaire », pas « à faire »", () => {

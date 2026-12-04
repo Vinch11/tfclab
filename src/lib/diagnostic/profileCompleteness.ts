@@ -17,8 +17,8 @@ export interface ProfileCompleteness {
   fiche: string[];
   /** Aucun bilan : rien à lire tant qu'un premier bilan n'existe pas. */
   noBilan: boolean;
-  /** Tests jamais faits, groupés par Day, dans l'ordre de la checklist. */
-  toDo: { day: DayKey; label: string; tests: string[] }[];
+  /** Tests jamais faits, groupés par Day puis par bloc de la page de saisie, dans l'ordre de la checklist. */
+  toDo: { day: DayKey; label: string; tests: string[]; blocks: { n: number | null; what: string; tests: string[] }[] }[];
   /** Tests faits mais à refaire (validité dépassée ou date inconnue). */
   toRedo: { label: string; since: string }[];
   /** Nombre d'éléments manquants affichés (champs + tests à faire + tests à refaire). */
@@ -85,8 +85,11 @@ export function summarise(fiche: string[], input: CoachingCompassInput | null, c
     // FTP déduite de la CP : inutile de la demander à part quand la CP est aussi à faire.
     if (item.key === "ftp-bike" && checklist.items.some(i => i.key === "cp-bike" && i.status === "missing")) continue;
     const day = item.day === "cs-day" ? "track-day" : item.day;
-    const group = toDo.find(g => g.day === day) ?? (toDo.push({ day, label: DAY_LABEL[day], tests: [] }), toDo[toDo.length - 1]);
-    if (!group.tests.includes(SHORT[item.key])) group.tests.push(SHORT[item.key]);
+    const group = toDo.find(g => g.day === day) ?? (toDo.push({ day, label: DAY_LABEL[day], tests: [], blocks: [] }), toDo[toDo.length - 1]);
+    const short = SHORT[item.key];
+    if (!group.tests.includes(short)) group.tests.push(short);
+    const block = group.blocks.find(b => b.n === item.block.n) ?? (group.blocks.push({ ...item.block, tests: [] }), group.blocks[group.blocks.length - 1]);
+    if (!block.tests.includes(short)) block.tests.push(short);
   }
   const toRedo = checklist.items.filter(i => i.status === "stale").map(i => ({
     label: i.label,
@@ -97,12 +100,12 @@ export function summarise(fiche: string[], input: CoachingCompassInput | null, c
   return { fiche, noBilan, toDo, toRedo, count, checklist, input };
 }
 
-/** Ligne résumée, lisible d'un coup d'œil : « poids · Track Day (VMA, CS) · à refaire : VO₂max ». */
+/** Ligne résumée, lisible d'un coup d'œil : « poids · Track Day : bloc 1 (sprint), bloc 3 (VMA, CS) · à refaire : VO₂max ». */
 export function completenessLine(p: ProfileCompleteness): string {
   const parts = [
     ...p.fiche,
     ...(p.noBilan ? ["premier bilan"] : []),
-    ...p.toDo.map(g => `${g.label} (${g.tests.join(", ")})`),
+    ...p.toDo.map(g => g.label + " : " + g.blocks.map(b => (b.n ? `bloc ${b.n}` : b.what) + ` (${b.tests.join(", ")})`).join(", ")),
     ...(p.toRedo.length ? ["à refaire : " + p.toRedo.map(r => r.label.replace(/\s*\(.*\)$/, "")).join(", ")] : []),
   ];
   return parts.join(" · ");

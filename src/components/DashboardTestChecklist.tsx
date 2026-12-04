@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, ClipboardList, Hourglass, Circle } from "lucide-react";
 import { buildTestChecklist, buildTestingPlan, type DayKey, type TestItem, type TestStatus } from "@/lib/diagnostic/athleteTestChecklist";
+import { DAY_LABEL as DAY_NAME } from "@/lib/diagnostic/profileCompleteness";
 import type { CoachingCompassInput } from "@/lib/coachingCompass/types";
 import type { TestPlans, TestRoute } from "@/components/TestSessionsNolioExport";
 
@@ -25,6 +26,7 @@ function Row({ item, onOpen }: { item: TestItem; onOpen?: (route: TestRoute) => 
         <div>
           <h4 className="text-sm font-semibold leading-snug">{item.label}</h4>
           <p className="text-xs text-muted-foreground">{SPORT[item.sport]} · alimente : {item.feeds}</p>
+          <p className="text-xs text-muted-foreground">À faire : {DAY_NAME[item.day]}{item.block.n ? " · bloc " + item.block.n : ""} · {item.block.what}</p>
         </div>
         <span className={"ui-badge inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs " + st.cls}><st.Icon aria-hidden className="size-3.5" />{st.label}</span>
       </div>
