@@ -30,8 +30,14 @@ describe('textes pédagogiques du rapport athlète (04/12/2026)', () => {
   });
 
   it('chaque priorité dit pourquoi elle compte, ce qu’on va faire et comment l’athlète le sentira', () => {
-    const tte = priorityTeaching('tte', 'below', 'long-tri')!;
+    const tte = priorityTeaching('tte', 'below', 'long-tri', 'bike')!;
     expect(tte.why).toMatch(/garder ta puissance à vélo sans le payer ensuite à pied/);
+    // TTE course : texte propre à la course, jamais celui du vélo (rapport du 04/12/2026).
+    const run = priorityTeaching('tte', 'below', 'long-tri', 'run')!;
+    expect(run.why).toMatch(/tenir ton allure à pied jusqu’à la ligne, même après des heures de vélo/);
+    expect(run.why).not.toMatch(/puissance à vélo/);
+    expect(run.action).toMatch(/^En course à pied/);
+    expect(priorityTeaching('tte', 'below', 'long-run', 'run')!.why).toMatch(/Sur une course longue/);
     expect(priorityTeaching('vo2max', 'above', 'long-tri')).toBeNull();
     expect(priorityTeaching('vlamax', 'above', 'long-tri')!.why).toMatch(/brûle vite tes sucres/);
     const row = { key: 'tte', label: 'TTE', unit: 'min', value: 43, observation: null, zone: { low: 52, high: 52, point: 52 }, tier: 'coaching', state: 'below', basis: null, evidence: [], engineNote: null };
@@ -41,5 +47,8 @@ describe('textes pédagogiques du rapport athlète (04/12/2026)', () => {
     expect(athlete).toContain('<b>Comment tu le sentiras :</b>');
     expect(athlete).toContain('plus il y a de marge de progrès');
     expect(gapFigure([{ r: row, sport: 'bike', gap: 17.3 }] as never, true)).not.toContain('Pour ta course');
+    const both = gapFigure([{ r: row, sport: 'bike', gap: 17.3 }, { r: { ...row, value: 48 }, sport: 'run', gap: 7.7 }] as never, false, undefined, 'long-tri');
+    expect(both.match(/sans le payer ensuite à pied/g)).toHaveLength(1);
+    expect(both).toContain('tenir ton allure à pied jusqu’à la ligne');
   });
 });
