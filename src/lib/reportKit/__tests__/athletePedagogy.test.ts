@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { bikeProfileReading, objectiveFamily, priorityTeaching, runLandmarkReading } from '../athletePedagogy';
+import { gapFigure } from '../editions';
+
+describe('textes pédagogiques du rapport athlète (04/12/2026)', () => {
+  it('famille d’épreuve depuis la clé ou le libellé', () => {
+    expect(objectiveFamily('IM')).toBe('long-tri');
+    expect(objectiveFamily('Ironman')).toBe('long-tri');
+    expect(objectiveFamily('703')).toBe('long-tri');
+    expect(objectiveFamily('Marathon')).toBe('long-run');
+    expect(objectiveFamily('Semi-marathon')).toBe('short-run');
+    expect(objectiveFamily('Olympique')).toBe('short-tri');
+  });
+
+  it('profil vélo d’Emanuela : 222 W sur 5 min, seuil 188 W → profil d’endurance, atout sur Ironman', () => {
+    const t = bikeProfileReading(222, 188, 'long-tri', true)!;
+    expect(t).toMatch(/^Ta puissance sur 5 min \(222 W\) est 18 % au-dessus de ton seuil \(188 W\)\. Tu as un profil d’endurance plutôt qu’explosif\./);
+    expect(t).toMatch(/atout sur un triathlon longue distance/);
+    expect(bikeProfileReading(300, 200, 'long-tri', true)).toMatch(/profil explosif/);
+    expect(bikeProfileReading(205, 200, 'long-tri', true)).toMatch(/test de 5 min n’est pas allé au bout/);
+    expect(bikeProfileReading(null, 200, 'long-tri', true)).toBeNull();
+  });
+
+  it('VMA / seuil : 91 % → endurance remarquable ou VMA sous-estimée, avec l’usage de chaque allure', () => {
+    const t = runLandmarkReading(13, 305, true)!;
+    expect(t).toMatch(/^Ton allure au seuil \(5:05\/km\) représente 91 % de ta VMA \(4:37\/km\)\./);
+    expect(t).toMatch(/VMA est sous-estimée\. Le prochain Track Day le dira\./);
+    expect(t).toMatch(/l’allure VMA \(4:37\/km\) sert aux fractions courtes/);
+    expect(runLandmarkReading(16, 270, false)).toMatch(/^L’allure au seuil .* dans la plage habituelle/);
+  });
+
+  it('chaque priorité dit pourquoi elle compte, ce qu’on va faire et comment l’athlète le sentira', () => {
+    const tte = priorityTeaching('tte', 'below', 'long-tri')!;
+    expect(tte.why).toMatch(/garder ta puissance à vélo sans le payer ensuite à pied/);
+    expect(priorityTeaching('vo2max', 'above', 'long-tri')).toBeNull();
+    expect(priorityTeaching('vlamax', 'above', 'long-tri')!.why).toMatch(/brûle vite tes sucres/);
+    const row = { key: 'tte', label: 'TTE', unit: 'min', value: 43, observation: null, zone: { low: 52, high: 52, point: 52 }, tier: 'coaching', state: 'below', basis: null, evidence: [], engineNote: null };
+    const athlete = gapFigure([{ r: row, sport: 'bike', gap: 17.3 }] as never, false, undefined, 'long-tri');
+    expect(athlete).toContain('<b>Pour ta course :</b>');
+    expect(athlete).toContain('<b>Ce qu’on va faire :</b>');
+    expect(athlete).toContain('<b>Comment tu le sentiras :</b>');
+    expect(athlete).toContain('plus il y a de marge de progrès');
+    expect(gapFigure([{ r: row, sport: 'bike', gap: 17.3 }] as never, true)).not.toContain('Pour ta course');
+  });
+});

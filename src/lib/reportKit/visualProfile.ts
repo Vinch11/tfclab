@@ -1,4 +1,5 @@
 import type { DbSnapshot, DbTest } from '@/hooks/useCloudData';
+import { bikeProfileReading, objectiveFamily, runLandmarkReading, type ObjectiveFamily } from './athletePedagogy';
 import {
   profileCurveHistory,
   CURVE_STATUS_LABELS,
@@ -101,7 +102,7 @@ function historyFigures(d: Dossier, sport: Sport, coach: boolean, includeShared:
   return views.join('');
 }
 
-function runningLandmarks(s: DbSnapshot): string {
+function runningLandmarks(s: DbSnapshot, tu = false): string {
   const rows = [
     { label: 'VMA', speed: s.vma },
     {
@@ -120,12 +121,13 @@ function runningLandmarks(s: DbSnapshot): string {
   return chartFigure(
     'De la vitesse maximale à l’allure soutenue',
     diagram,
-    'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
+    // Lecture pédagogique (rapport du 04/12/2026) : ce que montre l'écart VMA / seuil et l'usage de chaque allure.
+    runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, tu) ?? 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
     'Repères enregistrés · course à pied',
   );
 }
 
-function bikeLandmarks(s: DbSnapshot): string {
+function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = false): string {
   const efforts = [
     [5, s.pmax_5s],
     [30, s.p30s_w],
@@ -144,13 +146,14 @@ function bikeLandmarks(s: DbSnapshot): string {
     traces: [{ label: 'Puissance par durée', points }],
     source: 'Valeurs enregistrées · vélo',
     guides: valid(s.ftp) ? [{ value: s.ftp, label: 'FTP du bilan' }] : [],
-    reading: points.length
+    // Lecture du profil (endurant / polyvalent / explosif) depuis la puissance 5 min et le seuil.
+    reading: bikeProfileReading(s.map5min_w, s.ftp, family, tu) ?? (points.length
       ? 'De ' +
         pace(points[0].x) +
         ' à ' +
         pace(points[points.length - 1].x) +
         ', chaque point correspond à la puissance consignée pour cette durée. La FTP donne un autre repère pour les efforts prolongés.'
-      : '',
+      : ''),
   });
 }
 
@@ -348,7 +351,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
   const terrain = sports
     .map(
       (sport) =>
-        (snapshot ? (sport === 'run' ? runningLandmarks(snapshot) : bikeLandmarks(snapshot)) : '') +
+        (snapshot ? (sport === 'run' ? runningLandmarks(snapshot, !coach) : bikeLandmarks(snapshot, objectiveFamily(d.athlete.goal), !coach)) : '') +
         (snapshot ? criticalFigure(sport === 'bike' ? critical.cycling : critical.running, sport,
           d.reportBrief?.sections.find(s => s.sport === sport)?.rows ?? [], coach) : '') +
         pairedFigure(pairs.find(pair => pair.sport === sport), coach) +

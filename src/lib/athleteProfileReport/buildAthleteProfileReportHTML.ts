@@ -9,6 +9,7 @@ import { fmt } from '../coachingCompass/factorStates';
 import { metricSourceLabel } from '../coachingCompass/presentation';
 import { garminBoxHTML } from '../reportKit/garminBox';
 import type { AthleteProfileReportInput } from './types';
+import { objectiveFamily } from '../reportKit/athletePedagogy';
 
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
@@ -75,7 +76,7 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     sport: sports[0], logo: d.logoBase64 });
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
     ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Tu peux déjà t’appuyer sur ta VO₂max, commune à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, tu peux déjà t’appuyer sur ton résultat de ${esc(support.r.label)}.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}).</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : rich(d.profileNarrative)}</p>`}
-    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief)}${swimGapNote(d.swimming?.gauge)}` : ''}
+    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel))}${swimGapNote(d.swimming?.gauge)}` : ''}
     ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${esc(flow.title)}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.nextRace].filter(Boolean).join(' · '), true)}
