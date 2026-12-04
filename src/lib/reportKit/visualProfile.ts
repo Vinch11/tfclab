@@ -20,7 +20,7 @@ import type { PerformanceReportInput } from '../performanceReport/types';
 
 type Sport = 'bike' | 'run';
 interface Dossier {
-  athlete: { id: string };
+  athlete: { id: string; goal?: string | null };
   effectiveSnapshot: DbSnapshot | null;
   snapshotHistory: DbSnapshot[];
   tests: DbTest[];
