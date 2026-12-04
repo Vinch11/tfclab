@@ -1,4 +1,5 @@
-import { saveDaySnapshot } from "@/lib/diagnostic/daySnapshot";
+import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot";
+import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { fitCriticalEfforts, type CriticalEffort } from "@/lib/criticalEfforts";
 import { toStoredCritical } from "@/lib/criticalMetrics";
@@ -58,12 +59,14 @@ export default function BikeTrackDayPage() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
-  const { addSnapshot, setActiveSnapshot, snapshots, updateAthlete } = useCloudDataContext() as any;
+  const { addSnapshot, updateSnapshot, setActiveSnapshot, snapshots, updateAthlete } = useCloudDataContext() as any;
 
   const [activeTab, setActiveTab] = useState("diagnostic");
   const [staffMode, setStaffMode] = useState(() => localStorage.getItem("vlab-staff-mode") === "true");
 
   const [testDate, setTestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saveMode, setSaveMode] = useState<DaySaveMode>("complete");
+  const saveBase = dayCampaignBase(snapshots, currentAthlete?.id, currentAthlete?.active_snapshot_id, testDate);
   const [setup, setSetup] = useState<"ht" | "route">("ht");
   const [tempC, setTempC] = useState("");
 
@@ -280,7 +283,7 @@ export default function BikeTrackDayPage() {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
     }
-    const { snapshot: snap, carried } = await saveDaySnapshot({
+    const { snapshot: snap, carried, completed } = await saveDaySnapshot({
       day: {
       athlete_id: currentAthlete.id,
       date: testDate,
@@ -307,11 +310,11 @@ export default function BikeTrackDayPage() {
 
       coach_notes: `TFCL Bike Day™ — ${setup === "ht" ? "Home trainer" : "Route"} — T° ${tempC || "?"}°C — P12' ${fmt(num(p12min), 0)}W · PMA 5' ${fmt(calc.map, 0)}W · P3' ${fmt(calc.cp3, 0)}W · CP ${fmt(calc.cp, 0)}W · W' ${fmt(calc.wPrime, 0)}J · FTP ${calc.ftpOrigin === "cp_test" ? "= CP × 0,965" : calc.ftpOrigin === "test_20min" ? "test 20 min" : "rampe"} · VO2max est. ${fmt(calc.vo2maxEst, 1)}ml/kg/min · sprint 10 s ${fmt(calc.p10, 0)} W${heightCm > 0 ? ` · taille ${heightCm}cm` : ""} · VLamax [${calc.vlamaxFormula}, confiance ${calc.vlamaxConfidenceLabel.toLowerCase()}]${calc.vlamaxWarnings.length > 0 ? ` (⚠ ${calc.vlamaxWarnings.join(" · ")})` : ""}`,
     } as any,
-      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, setActiveSnapshot,
+      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
     if (snap) {
       clearStorageOnly();
-      toast({ title: "Bilan de campagne mis à jour et activé", description: carried.length ? `${carried.length} valeur(s) des Days précédents reprise(s).` : "Premier Day de la campagne." });
+      toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
       navigate(`/athlete/${currentAthlete.id}`);
     } else {
       toast({ title: "Échec création snapshot", variant: "destructive" });
@@ -696,8 +699,9 @@ export default function BikeTrackDayPage() {
                 </div>
               );
             })()}
+            <DaySaveTarget base={saveBase} mode={saveMode} onModeChange={setSaveMode} />
             <Button className="w-full" disabled={!canCreate} onClick={handleCreate}>
-              <Save className="h-4 w-4" /> Créer snapshot depuis ces résultats
+              <Save className="h-4 w-4" /> {daySaveLabel(saveMode, saveBase)}
             </Button>
             <button
               type="button"

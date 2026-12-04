@@ -109,6 +109,8 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
   const run = input.sportFocus === "run" || input.sportFocus === "triathlon" || (input.sportFocus == null && (kind === "road" || kind === "trail"));
   const other = TEST_VALIDITY_DAYS.other, crit = TEST_VALIDITY_DAYS.critical;
   const bilan = input.snapshotDate;
+  // Un bilan complété par un Day garde la date propre de chaque test ; sinon, la date du bilan.
+  const dated = (...fields: string[]) => fields.map(f => input.fieldTestDates?.[f]).filter((d): d is string => !!d).sort().pop() ?? bilan;
   const critical = parseStoredCriticalMetrics(input.criticalMetrics);
   const durability = parseStoredDurability(input.criticalMetrics);
   const items: TestItem[] = [];
@@ -118,15 +120,15 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
   };
 
   add({ key: "vo2max", label: "VO₂max", sport: "both", feeds: "VO₂max (plafond aérobie)", validityDays: other, day: "lab", protocol: P.vo2,
-    valueText: num(input.vo2max) ? fmt(input.vo2max) + " ml/kg/min" : null, date: bilan });
+    valueText: num(input.vo2max) ? fmt(input.vo2max) + " ml/kg/min" : null, date: dated("vo2max") });
   if (bike) {
     const sprint = [input.pmax5s, input.p30sW, input.p60sW].some(num);
     add({ key: "sprint-bike", label: "Sprint vélo (5 s, 30 s, 60 s)", sport: "bike", feeds: "VLamax, puissance pic", validityDays: other, day: "bike-day", protocol: P.sprintBike,
-      valueText: sprint ? [num(input.pmax5s) ? fmt(input.pmax5s) + " W (5 s)" : null, num(input.p30sW) ? fmt(input.p30sW) + " W (30 s)" : null].filter(Boolean).join(" · ") : null, date: bilan });
+      valueText: sprint ? [num(input.pmax5s) ? fmt(input.pmax5s) + " W (5 s)" : null, num(input.p30sW) ? fmt(input.p30sW) + " W (30 s)" : null].filter(Boolean).join(" · ") : null, date: dated("pmax_5s", "p30s_w", "p60s_w") });
     add({ key: "map5-bike", label: "Puissance 5 min (PMA)", sport: "bike", feeds: "Plafond aérobie vélo", validityDays: other, day: "cp-day", protocol: P.map5,
-      valueText: num(input.map5minW) ? fmt(input.map5minW) + " W" : null, date: bilan });
+      valueText: num(input.map5minW) ? fmt(input.map5minW) + " W" : null, date: dated("map5min_w") });
     add({ key: "ftp-bike", label: "FTP / seuil vélo", sport: "bike", feeds: "FTP/kg", validityDays: other, day: "cp-day", protocol: P.ftp,
-      valueText: num(input.ftp) ? fmt(input.ftp) + " W" : null, date: bilan });
+      valueText: num(input.ftp) ? fmt(input.ftp) + " W" : null, date: dated("ftp") });
     const cp = critical.cycling;
     add({ key: "cp-bike", label: "Puissance critique (CP) et W′", sport: "bike", feeds: "Seuil critique, réserve anaérobie", validityDays: crit, day: "cp-day", protocol: P.cpBike,
       valueText: cp ? "CP " + fmt(Math.round(cp.critical)) + " W · W′ " + fmt(Math.round(cp.reserve / 100) / 10) + " kJ" : null, date: cp?.latestEffortDate || null,
@@ -136,12 +138,12 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
     const ref = input.vlamaxRunReference;
     const tested = !!ref && num(ref.value) && /test|labo|reference/i.test(ref.source ?? "");
     add({ key: "sprint-run", label: "Sprint course (15 s, 30 m)", sport: "run", feeds: "VLamax course", validityDays: other, day: "track-day", protocol: P.sprintRun,
-      valueText: tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: bilan,
+      valueText: tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: dated("sprint_15s_distance", "vlamax_run"),
       note: !tested && ref && num(ref.value) ? "Valeur estimée, sans sprint testé." : undefined });
     add({ key: "vma-run", label: "VMA course (6 min ou 1500 m)", sport: "run", feeds: "VMA, plafond aérobie course", validityDays: other, day: "track-day", protocol: P.vma,
-      valueText: num(input.vma) ? fmt(input.vma) + " km/h" : null, date: bilan });
+      valueText: num(input.vma) ? fmt(input.vma) + " km/h" : null, date: dated("vma") });
     add({ key: "threshold-run", label: "Allure seuil course (Track Day 1 500 m + 3 000 m)", sport: "run", feeds: "Allure au seuil", validityDays: other, day: "track-day", protocol: P.threshold,
-      valueText: num(input.paceThresholdSecPerKm) ? pace(input.paceThresholdSecPerKm) : null, date: bilan });
+      valueText: num(input.paceThresholdSecPerKm) ? pace(input.paceThresholdSecPerKm) : null, date: dated("pace_threshold_sec_per_km") });
     const cs = critical.running;
     add({ key: "cs-run", label: "Vitesse critique (CS) et D′", sport: "run", feeds: "Seuil critique, réserve anaérobie", validityDays: crit, day: "track-day", protocol: P.cs,
       valueText: cs ? "CS " + fmt(Math.round(cs.critical * 36) / 10) + " km/h · D′ " + fmt(Math.round(cs.reserve)) + " m" : null, date: cs?.latestEffortDate || null,

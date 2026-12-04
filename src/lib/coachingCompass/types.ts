@@ -195,6 +195,8 @@ export interface CoachingCompassInput {
   ftpSource?: string | null;
   tss7d: number | null;
   snapshotDate: string | null;
+  /** Date de test par champ quand un Day a complété le bilan (field_sources[champ].testDate). */
+  fieldTestDates?: Record<string, string>;
   snapshotUpdatedAt: string | null;
   
   // Puissances vélo

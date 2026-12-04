@@ -9,7 +9,8 @@
  */
 
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
-import { saveDaySnapshot } from "@/lib/diagnostic/daySnapshot";
+import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot";
+import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SidebarLayout } from "@/components/SidebarLayout";
@@ -44,12 +45,14 @@ export default function SwimPoolDayPage() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
-  const { addSnapshot, setActiveSnapshot, snapshots } = useCloudDataContext() as any;
+  const { addSnapshot, updateSnapshot, setActiveSnapshot, snapshots } = useCloudDataContext() as any;
 
   const [activeTab, setActiveTab] = useState("diagnostic");
   const [staffMode, setStaffMode] = useState(() => localStorage.getItem("vlab-staff-mode") === "true");
 
   const [testDate, setTestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saveMode, setSaveMode] = useState<DaySaveMode>("complete");
+  const saveBase = dayCampaignBase(snapshots, currentAthlete?.id, currentAthlete?.active_snapshot_id, testDate);
   const [poolLen, setPoolLen] = useState<"25" | "50">("25");
 
   const effectiveRefs = useMemo(
@@ -127,7 +130,7 @@ export default function SwimPoolDayPage() {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
     }
-    const { snapshot: snap, carried } = await saveDaySnapshot({
+    const { snapshot: snap, carried, completed } = await saveDaySnapshot({
       day: {
       athlete_id: currentAthlete.id,
       date: testDate,
@@ -141,11 +144,11 @@ export default function SwimPoolDayPage() {
       coach_notes: `TFCL Pool Day™ — Bassin ${poolLen}m — CSS ${fmtPace(calc.cssPer100)}/100m · V max ${fmt(calc.vMax, 2)} m/s · CSS/Vmax ${fmt(calc.ratioCssVmax * 100, 0)}%${heightCm > 0 ? ` · taille ${heightCm}cm` : ""}`,
 
     } as any,
-      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, setActiveSnapshot,
+      snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
     if (snap) {
       clearStorageOnly();
-      toast({ title: "Bilan de campagne mis à jour et activé", description: carried.length ? `${carried.length} valeur(s) des Days précédents reprise(s).` : "Premier Day de la campagne." });
+      toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
       navigate(`/athlete/${currentAthlete.id}`);
     } else {
       toast({ title: "Échec création snapshot", variant: "destructive" });
@@ -359,8 +362,9 @@ export default function SwimPoolDayPage() {
                 </div>
               );
             })()}
+            <DaySaveTarget base={saveBase} mode={saveMode} onModeChange={setSaveMode} />
             <Button className="w-full" disabled={!canCreate} onClick={handleCreate}>
-              <Save className="h-4 w-4" /> Créer snapshot depuis ces résultats
+              <Save className="h-4 w-4" /> {daySaveLabel(saveMode, saveBase)}
             </Button>
             <button
               type="button"

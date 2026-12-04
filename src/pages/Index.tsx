@@ -35,6 +35,7 @@ import { ExportTools } from "@/components/ExportTools";
 import { SnapshotManager } from "@/components/SnapshotManager";
 import { CriticalEffortsPanel } from "@/components/CriticalEffortsPanel";
 import { AthleteProfileCompleteness, ProfileCompletenessChip } from "@/components/AthleteProfileCompleteness";
+import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { LowCRRJustificationCard } from "@/components/LowCRRJustificationCard";
 import { DashboardRecommendationsCard } from "@/components/DashboardRecommendationsCard";
 import { SnapshotEvolutionChart } from "@/components/SnapshotEvolutionChart";
@@ -967,6 +968,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       ftpSource: effectiveCloudSnapshot.ftp ? originDisplaySource(readThresholdOrigin(effectiveCloudSnapshot.field_sources, "ftp")) : null,
       tss7d: effectiveCloudSnapshot.tss_7d ?? null,
       snapshotDate: effectiveCloudSnapshot.date ?? null,
+      fieldTestDates: fieldTestDates(effectiveCloudSnapshot),
       snapshotUpdatedAt: effectiveCloudSnapshot.updated_at ?? null,
       pmax5s: effectiveCloudSnapshot.pmax_5s ?? null,
       p30sW: effectiveCloudSnapshot.p30s_w ?? null,
