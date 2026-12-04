@@ -52,3 +52,24 @@ describe('textes pédagogiques du rapport athlète (04/12/2026)', () => {
     expect(both).toContain('tenir ton allure à pied jusqu’à la ligne');
   });
 });
+
+import { bikeProfileExample, carbsExample, IMAGE, priorityExample, runSessionExamples } from '../athletePedagogy';
+
+describe('exemples « Concrètement pour toi » avec les chiffres de l’athlète', () => {
+  const zones = (sport: string, id: string) => ({ 'bike:Z5': '181–195 W', 'bike:Z6': '195–222 W', 'bike:Z2': '127–146 W', 'run:Z5': '5:02–5:25/km' } as Record<string, string>)[`${sport}:${id}`] ?? null;
+
+  it('TTE : séance au seuil avec ses watts et la progression vers son repère', () => {
+    expect(priorityExample('tte', 'below', 'bike', 43, 52, zones)).toBe('Aujourd’hui, tu tiens 43 min à ton seuil (181–195 W). En séance : 2 × 22 min à 181–195 W, avec 5 min faciles entre les deux. Chaque semaine, ajoute quelques minutes par bloc : quand 2 × 26 min passent bien, tu approches ton repère de 52 min.');
+    expect(priorityExample('tte', 'below', 'run', 48, 52, zones)).toMatch(/5:02–5:25\/km/);
+    expect(priorityExample('vma', 'below', 'run', 13, 15, zones)).toMatch(/30 s à 4:37\/km/);
+    expect(priorityExample('tte', 'inside', 'bike', 55, 52, zones)).toBeNull();
+  });
+
+  it('profil, séances course, glucides et images sans vocabulaire technique', () => {
+    expect(bikeProfileExample(222, 188, 'long-tri', true)).toMatch(/bosse de 2 km, reste autour de 188 W/);
+    expect(runSessionExamples(13, 305)).toMatch(/10 × 30 s à 4:37\/km .* 3 × 10 min à 5:05\/km/);
+    expect(carbsExample('Vélo', [45, 45], 360)).toMatch(/^Vélo : sur environ 6 h, cela fait 270 g de glucides au total, l’équivalent d’environ 11 gels de 25 g/);
+    expect(carbsExample('Vélo', [45, 45], 40)).toBeNull();
+    expect(Object.values(IMAGE).join(' ')).not.toMatch(/moteur|compass/i);
+  });
+});

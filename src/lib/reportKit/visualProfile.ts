@@ -1,5 +1,5 @@
 import type { DbSnapshot, DbTest } from '@/hooks/useCloudData';
-import { bikeProfileReading, objectiveFamily, runLandmarkReading, type ObjectiveFamily } from './athletePedagogy';
+import { bikeProfileExample, bikeProfileReading, objectiveFamily, runLandmarkReading, runSessionExamples, type ObjectiveFamily } from './athletePedagogy';
 import {
   profileCurveHistory,
   CURVE_STATUS_LABELS,
@@ -122,7 +122,7 @@ function runningLandmarks(s: DbSnapshot, tu = false): string {
     'De la vitesse maximale à l’allure soutenue',
     diagram,
     // Lecture pédagogique (rapport du 04/12/2026) : ce que montre l'écart VMA / seuil et l'usage de chaque allure.
-    runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, tu) ?? 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
+    [runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, tu), runSessionExamples(s.vma, s.pace_threshold_sec_per_km)].filter(Boolean).join(' ') || 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
     'Repères enregistrés · course à pied',
   );
 }
@@ -147,7 +147,7 @@ function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = fa
     source: 'Valeurs enregistrées · vélo',
     guides: valid(s.ftp) ? [{ value: s.ftp, label: 'FTP du bilan' }] : [],
     // Lecture du profil (endurant / polyvalent / explosif) depuis la puissance 5 min et le seuil.
-    reading: bikeProfileReading(s.map5min_w, s.ftp, family, tu) ?? (points.length
+    reading: [bikeProfileReading(s.map5min_w, s.ftp, family, tu), bikeProfileExample(s.map5min_w, s.ftp, family, tu)].filter(Boolean).join(' ') || (points.length
       ? 'De ' +
         pace(points[0].x) +
         ' à ' +

@@ -191,7 +191,7 @@ export interface AthleteProfileReportInput {
   /** Prochain bilan : mêmes tests à faire / refaire / vérifier que la carte Profil de la fiche. */
   nextBilan?: { toDo: { label: string; blocks: { n: number | null; what: string; tests: string[] }[] }[]; toRedo: { label: string; since: string }[]; toCheck: { label: string; reason: string }[] } | null;
   /** Glucides à prévoir en course, tirés de la simulation de course (même calcul que la page /race). */
-  raceCarbs?: { label: string; gh: [number, number] }[] | null;
+  raceCarbs?: { label: string; gh: [number, number]; minutes?: number | null }[] | null;
   glossary: Array<{ term: string; definition: string }>;
   logoBase64?: string | null;
 }
