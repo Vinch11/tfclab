@@ -26,6 +26,26 @@ const NEXT_STEP: Record<string, string> = {
   'Vérifier le facteur prioritaire': 'Avant de lancer le premier bloc, ton coach vérifiera ce repère avec toi lors d’un prochain test.',
   'Compléter la comparaison': 'Il manque encore quelques tests pour choisir ton premier chantier. Ton coach te dira lesquels.',
 };
+/** Tests du prochain bilan, mêmes listes que la carte Profil de la fiche (blocs numérotés des pages Day). */
+function nextBilanHTML(n: AthleteProfileReportInput['nextBilan']): string {
+  if (!n || (!n.toDo.length && !n.toRedo.length && !n.toCheck.length)) return '';
+  const todo = n.toDo.flatMap(g => g.blocks.map(b => `<li><b>${esc(g.label)}</b>${b.n ? ` · bloc ${b.n}` : ''} : ${esc(b.what)} → ${esc(b.tests.join(', '))}</li>`));
+  const redo = [...n.toRedo.map(r => `<li><b>${esc(r.label)}</b> · dernier test il y a ${esc(r.since)}</li>`),
+    ...n.toCheck.map(c => `<li><b>${esc(c.label)}</b> · ${esc(c.reason)}</li>`)];
+  return `<div class="keep-together">${todo.length ? `<h3>Tests à faire au prochain bilan</h3><ul>${todo.join('')}</ul>` : ''}${redo.length ? `<h3>À refaire pour confirmer</h3><ul>${redo.join('')}</ul>` : ''}</div>`;
+}
+
+/** Noms de blocs du moteur (« Semaine Endurance Longue ») traduits pour l'athlète. */
+const PLAIN_BLOCK: Record<string, string> = {
+  'Semaine Développement VO₂max': 'développer ton plafond aérobie (VO₂max)',
+  'Semaine Endurance Métabolique': 'économiser tes sucres à allure soutenue',
+  'Semaine Endurance Longue': 'tenir l’effort plus longtemps',
+  'Semaine Renforcement Durabilité': 'mieux résister à la fatigue en fin d’effort',
+  'Semaine Puissance Neuromusculaire': 'gagner en force et en vitesse',
+  'Semaine Générale': 'consolider tes bases',
+};
+export const plainBlock = (block: string) => PLAIN_BLOCK[block] ?? block.replace(/^Semaine\s+/i, '').toLowerCase();
+
 export function athleteNextStep(decision: string | null | undefined): string {
   if (!decision) return 'Ton coach précisera le premier chantier avec toi.';
   return NEXT_STEP[decision] ?? `Le premier chantier proposé est « ${decision} ».`;
@@ -59,8 +79,7 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${esc(flow.title)}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.nextRace].filter(Boolean).join(' · '), true)}
-    ${decision ? `<p class="edition-deck">Le premier chantier proposé est « ${esc(decision.block)} »${decision.durationWeeks > 0 && !d.roadmap ? `, sur ${decision.durationWeeks} semaines` : ''}.</p>
-      ${decision.athleteMessage ? `<p>${rich(decision.athleteMessage)}</p>` : ''}
+    ${decision ? `${decision.athleteMessage ? `<p class="edition-deck">${rich(decision.athleteMessage)}</p>` : `<p class="edition-deck">Ton premier chantier : ${esc(plainBlock(decision.block))}${decision.durationWeeks > 0 && !d.roadmap ? `, sur ${decision.durationWeeks} semaines` : ''}.</p>`}
       ${decision.workouts.length ? `<div class="keep-together"><h3>À quoi cela ressemble à l’entraînement</h3><ul>${decision.workouts.slice(0, 3).map(w => `<li>${rich(w)}</li>`).join('')}</ul></div>` : ''}` :
       `<div class="note next-step"><b>Prochaine étape avec ton coach</b><p>${esc(athleteNextStep(flow?.decision))}</p></div>`}
     ${calendarPreview(d.calendar, true, true)}`);
@@ -95,12 +114,16 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const review = chapter('suivi', 'Ce que tu observeras avec ton coach', `
     <p class="edition-deck">${esc(flow?.instruction ?? 'Reprends un effort de référence dans des conditions comparables et note ton ressenti.')} </p>
     <p>Garde ensemble le résultat, la durée, le terrain et ton ressenti sur 10. Au prochain bilan, ton coach pourra voir si le même effort te coûte moins ou si tu tiens plus longtemps.</p>
+    ${nextBilanHTML(d.nextBilan)}
     ${!flow && d.nextSteps.length ? `<ul>${d.nextSteps.map(s => `<li>${rich(s)}</li>`).join('')}</ul>` : ''}
     ${!brief && targets.length ? `<h3>Écart à ta cible « ${esc(d.ambitionLabel)} »</h3>${targets.map(t => `<p>${esc(t.label)} · ${num(t.current, t.decimals)} / ${num(t.target, t.decimals)} ${esc(t.unit)} · écart restant ${Math.max(0, Math.round(100 - t.progress!))} %</p>`).join('')}` : ''}`);
   const illustrations = d.visuals;
   const portrait = visualChapter('empreinte','Ton profil en un regard','L’aiguille bleue représente ton bilan. Le vert situe le repère utilisé pour ton objectif. Chaque cadran se lit dans sa propre unité.', illustrations?.portrait ?? '');
   const terrain = visualChapter('terrain','De tes tests à tes séances','Ces repères viennent de tes efforts enregistrés. Ils donnent un sens concret aux sensations et aux chiffres de ta montre.', illustrations?.terrain ?? '');
-  const fuels = visualChapter('carburants','Ce qui alimente ton effort à vélo','Voici comment ton profil influence le recours aux graisses et aux glucides selon les watts que tu développes.', illustrations?.metabolism ?? '');
+  // Glucides à avaler en course : ceux de la simulation de course (même calcul que la page /race),
+  // à côté de la dépense du modèle, pour que la dépense ne soit pas lue comme une consigne (04/12/2026).
+  const carbs = d.raceCarbs?.length ? `<div class="note keep-together"><b>À prévoir en course</b><p>${d.raceCarbs.map(c => `${esc(c.label)} : ${c.gh[0]}–${c.gh[1]} g de glucides par heure`).join(' · ')}.</p><p>Calculé par la simulation de course à partir de ton profil. Ton coach l’ajustera à l’entraînement selon ta tolérance digestive.</p></div>` : '';
+  const fuels = visualChapter('carburants','Ce qui alimente ton effort à vélo','Voici comment ton profil influence le recours aux graisses et aux glucides selon les watts que tu développes.', (illustrations?.metabolism ?? '') + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
   const nav:[string,string][]=[['portrait','Ton profil']];
   if (portrait) nav.push(['empreinte','Tes jauges']);

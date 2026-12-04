@@ -45,7 +45,9 @@ export function rich(s: unknown): string {
 
 export function num(v: number | null | undefined, decimals = 1): string {
   if (v == null || !Number.isFinite(v)) return "—";
-  return v.toFixed(decimals).replace(".", ",");
+  // Arrondi décimal (15,45 → 15,5), comme les jauges : toFixed seul donnait 15,4 sur la page sport.
+  const f = 10 ** decimals;
+  return (Math.round(v * f) / f).toFixed(decimals).replace(".", ",");
 }
 
 /** Feuille de style commune à tous les rapports. */

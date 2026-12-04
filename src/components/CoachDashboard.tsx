@@ -74,6 +74,13 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
     else query.delete("vue");
     return { search: query.toString() };
   };
+  // Lien vers la carte « Courses et objectifs » de l'onglet Fiche athlète, ouverte.
+  const coursesLink = () => {
+    const query = new URLSearchParams(search);
+    query.set("vue", "bilans");
+    query.set("courses", "1");
+    return { search: query.toString() };
+  };
   const title = express ? "Premiers repères physiologiques" : flow?.title ?? "Renseigner le premier bilan";
   const detail = express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
     flow?.detail ?? "Ajoute les résultats de terrain pour comparer le profil de cet athlète à son objectif.";
@@ -94,7 +101,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
       </div>}
       {snapshot && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary" to={linkTo("bilans")}>Ouvrir la fiche athlète <ArrowRight className="size-4" /></Link>}
       <div className="mt-auto w-full border-t pt-1">
-        {nextRace && <p className="my-2 text-sm leading-relaxed"><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong></p>}
+        {nextRace && <Link to={coursesLink()} className="my-2 block text-sm leading-relaxed hover:opacity-80" aria-label={"Prochaine course : " + nextRace.name + ", voir et modifier les courses"}><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong> <span className="text-xs font-medium text-primary underline">Modifier</span></Link>}
         {onOpenEditions && <button type="button" onClick={onOpenEditions} className={actionClass + " w-full"}><FolderOpen aria-hidden className="size-5 shrink-0 text-primary" /> Rapports coach et athlète {arrow}</button>}
         <button type="button" onClick={onOpenReport} className={actionClass + " w-full"}><Flag className="size-5 shrink-0 text-primary" /> Bilan pré-objectif {arrow}</button>
         <Link to="/diagnostic/tests" className={actionClass}><FlaskConical className="size-5 shrink-0 text-primary" /> Tests de terrain {arrow}</Link>

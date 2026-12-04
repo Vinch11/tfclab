@@ -41,3 +41,18 @@ describe("profil : ce qui manque, en mots simples", () => {
     expect(completenessLine(p)).toBe("sexe · poids · premier bilan");
   });
 });
+
+import { consistencyChecks } from "../profileCompleteness";
+
+describe("valeurs récentes mais incohérentes : à vérifier (04/12/2026)", () => {
+  it("seuil course au-delà de 90 % de la VMA, seuil vélo au-delà de 90 % de la puissance à VO₂max", () => {
+    // Cas d'Emanuela : VMA 13 km/h, seuil 5:05/km (91 %) ; VO₂max 48, FTP 188 W pour 52 kg (95 %).
+    const checks = consistencyChecks({ vma: 13, paceThresholdSecPerKm: 305, vo2max: 48, ftp: 188, poids: 52 } as never);
+    expect(checks.map(c => c.label)).toEqual(["VMA course", "VO₂max"]);
+    expect(checks[0].reason).toMatch(/91 % de la VMA/);
+    expect(checks[1].reason).toMatch(/95 % de la puissance attendue/);
+  });
+  it("profil cohérent : rien à vérifier", () => {
+    expect(consistencyChecks({ vma: 16, paceThresholdSecPerKm: 270, vo2max: 58, ftp: 240, poids: 60 } as never)).toEqual([]);
+  });
+});

@@ -137,6 +137,8 @@ function bikeLandmarks(s: DbSnapshot): string {
     title: 'Des accélérations aux efforts soutenus',
     xLabel: 'Durée (min:s)',
     xText: pace,
+    xLog: true,
+    xTicks: [30, 60],
     yLabel: 'Puissance (W)',
     scatter: true,
     traces: [{ label: 'Puissance par durée', points }],

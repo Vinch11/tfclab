@@ -1,4 +1,8 @@
 import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
+import { buildProfileCompleteness } from "@/lib/diagnostic/profileCompleteness";
+import { buildRaceCard, raceKindFromObjective } from "@/lib/raceSimulation/raceCard";
+import { raceCardAthlete } from "@/lib/raceSimulation/raceCardData";
+import type { AthleteProfileReportInput } from "@/lib/athleteProfileReport/types";
 import { readVo2max } from "@/lib/snapshotTestDays";
 import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { computePotentielEffectifRich, type PotentielPhysiologiqueEffectif, getWeightsBySport } from "@/lib/potentielPhysiologiqueEffectif";
@@ -9677,6 +9681,27 @@ function buildBeginnerReportHTML(payload: ExportPayload, logoBase64: string): st
 // COMPONENT
 // =============================================
 
+/**
+ * Rapport athlète : tests du prochain bilan (même calcul que la carte Profil de la fiche) et glucides
+ * à prévoir en course (même simulation que la page /race). Absent si indisponible.
+ */
+export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[], tests: DbTest[]): Pick<AthleteProfileReportInput, "nextBilan" | "raceCarbs"> {
+  const p = buildProfileCompleteness(athlete, snapshots, tests);
+  const nextBilan = { toDo: p.toDo, toRedo: p.toRedo, toCheck: p.toCheck };
+  const { kind } = raceKindFromObjective(athlete.goal);
+  let raceCarbs: AthleteProfileReportInput["raceCarbs"] = null;
+  if (kind) {
+    try {
+      const card = buildRaceCard({ kind, athlete: raceCardAthlete(athlete, snapshots, undefined, tests) });
+      const name: Record<string, string> = { bike: "Vélo", run: "Course à pied" };
+      raceCarbs = card.segments.filter(s => s.carbs && (s.sport === "bike" || s.sport === "run"))
+        .map(s => ({ label: name[s.sport] ?? s.label, gh: [Math.round(s.carbs!.gh[0]), Math.round(s.carbs!.gh[1])] as [number, number] }));
+      if (!raceCarbs.length) raceCarbs = null;
+    } catch { raceCarbs = null; }
+  }
+  return { nextBilan, raceCarbs };
+}
+
 export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
   const { logoUrl } = useAppLogo();
   const calibration = useCalibrationEvidence(athlete.id);
@@ -9750,7 +9775,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
           html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences);
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false) });
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false), ...athleteReportExtras(athlete, snapshots, tests) });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }

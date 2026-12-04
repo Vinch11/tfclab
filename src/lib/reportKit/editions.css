@@ -243,7 +243,8 @@
   .edition .tte-block .tte-numbers strong {font-size:16pt}
   .edition .sport-intro .chapter-detail {font-size:8.5pt}
   .edition .sport-intro p {font-size:9.5pt;line-height:1.4;margin:1.5mm 0}
-  .edition #preparation:has(.journey-map li:nth-child(5)),
+  /* Rapport du 04/12/2026 : la trajectoire forcée sur une nouvelle page laissait une demi-page vide
+     après les carburants ; elle suit maintenant le chapitre précédent (chaque étape reste d'un seul tenant). */
   .edition .edition-section:has(>.sport-intro + .sport-diagram .zone-table) {
     page-break-before:always;
     break-before:page;
