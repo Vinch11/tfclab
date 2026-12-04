@@ -9695,7 +9695,7 @@ export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[],
       const card = buildRaceCard({ kind, athlete: raceCardAthlete(athlete, snapshots, undefined, tests) });
       const name: Record<string, string> = { bike: "Vélo", run: "Course à pied" };
       raceCarbs = card.segments.filter(s => s.carbs && (s.sport === "bike" || s.sport === "run"))
-        .map(s => ({ label: name[s.sport] ?? s.label, gh: [Math.round(s.carbs!.gh[0]), Math.round(s.carbs!.gh[1])] as [number, number] }));
+        .map(s => ({ label: name[s.sport] ?? s.label, gh: [Math.round(s.carbs!.gh[0]), Math.round(s.carbs!.gh[1])] as [number, number], minutes: s.timeMin ?? null }));
       if (!raceCarbs.length) raceCarbs = null;
     } catch { raceCarbs = null; }
   }

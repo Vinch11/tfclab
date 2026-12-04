@@ -59,7 +59,7 @@ export function priorityTeaching(key: string, state: string, family: ObjectiveFa
       } : null;
     case 'vo2max':
       return below ? {
-        why: 'C’est la taille de ton moteur aérobie : elle fixe la puissance et la vitesse que tu peux soutenir quelques minutes, et donne de la marge à toutes tes allures.',
+        why: 'C’est ton plafond d’oxygène : il fixe la puissance et la vitesse que tu peux soutenir quelques minutes, et donne de la marge à toutes tes allures.',
         action: 'Des intervalles de 3 à 5 minutes à intensité élevée, une à deux fois par semaine selon la période.',
         feel: 'Les efforts intenses de quelques minutes deviendront plus soutenables.',
       } : null;
@@ -128,4 +128,95 @@ export function runLandmarkReading(vma: number | null | undefined, thresholdSecP
       ? ` C’est dans la plage habituelle (82–90 %) : ${tu ? 'ton endurance' : 'l’endurance'} tire bien parti de ${tu ? 'ta' : 'la'} vitesse maximale.`
       : ` C’est sous la plage habituelle (82–90 %) : il y a de la marge pour tenir plus longtemps une allure proche de ${tu ? 'ta' : 'la'} VMA. Les blocs au seuil sont ${tu ? 'ta' : 'la'} meilleure progression.`;
   return `${head}${meaning} À l’entraînement, l’allure VMA (${vmaPace}) sert aux fractions courtes (30/30, 400 m), l’allure au seuil (${thr}) aux blocs longs de 8 à 20 minutes.`;
+}
+
+// ── Exemples concrets « avec tes chiffres » (demande du coach du 04/12/2026) ─────────────
+
+/** Plage d'une zone du plan pour un sport (ex. Z5 vélo → « 181–195 W »), ou null. */
+export type ZoneLookup = (sport: string, zone: string) => string | null;
+
+/** Une image simple pour chaque notion clé. */
+export const IMAGE: Record<string, string> = {
+  tte: 'Imagine une voiture poussée à son régime maximal : le TTE, c’est le temps qu’elle tient avant de chauffer.',
+  vma: 'C’est ta vitesse de pointe tenable quelques minutes, comme le régime maximal d’une voiture.',
+  vo2max: 'C’est comme la cylindrée d’une voiture : la quantité d’oxygène que ton corps peut utiliser.',
+  vlamax: 'C’est la vitesse à laquelle tu vides ton réservoir de sucre quand tu accélères.',
+  fatmax: 'C’est l’intensité où ton corps roule surtout aux graisses, un carburant dont tu as d’énormes réserves.',
+  ftpkg: 'C’est le rapport poids/puissance, comme pour une voiture : à puissance égale, plus léger monte plus vite.',
+};
+
+const minutes = (v: number) => `${Math.round(v)} min`;
+
+/** Encadré « Concrètement pour toi » d'une priorité, avec les zones et valeurs de l'athlète. */
+export function priorityExample(key: string, state: string, sport: string, value: number | null, target: number | null, zone: ZoneLookup): string | null {
+  const below = state === 'below';
+  const z = (id: string) => zone(sport, id);
+  switch (key) {
+    case 'tte': {
+      const z5 = z('Z5');
+      if (!below || !ok(value) || !z5) return null;
+      const half = Math.max(8, Math.round(value / 2));
+      const goal = ok(target) ? Math.ceil(target / 2) : null;
+      return `Aujourd’hui, tu tiens ${minutes(value)} à ton seuil (${z5}). En séance : 2 × ${half} min à ${z5}, avec 5 min faciles entre les deux. Chaque semaine, ajoute quelques minutes par bloc${goal ? ` : quand 2 × ${goal} min passent bien, tu approches ton repère de ${minutes(target!)}` : ''}.`;
+    }
+    case 'vma': {
+      if (!below || !ok(value)) return null;
+      const p = paceTxt(3600 / value);
+      return `Séance type : 2 séries de 8 × 30 s à ${p} (ta VMA), avec 30 s de footing lent entre chaque répétition et 3 min entre les séries. Ajoute une répétition par série chaque semaine.`;
+    }
+    case 'vo2max': {
+      const z6 = z('Z6');
+      if (!below || !z6) return null;
+      return sport === 'run'
+        ? `Séance type : 5 × 3 min à ${z6}, avec 2 min de footing entre chaque.`
+        : `Séance type : 5 × 4 min à ${z6}, avec 3 min faciles entre chaque.`;
+    }
+    case 'ftpkg': {
+      const z4 = z('Z4b') ?? z('Z4a');
+      if (!below || !z4) return null;
+      return `Séance type : 3 × 12 min à ${z4}, avec 4 min faciles entre chaque ; une fois par semaine, une montée de 10 min à basse cadence (60–70 tr/min) dans la même zone.`;
+    }
+    case 'vlamax': {
+      const z2 = z('Z2');
+      if (state !== 'above' || !z2) return null;
+      return `Sortie type : 2 h 30 à 3 h à ${z2}, sans accélération au-dessus de cette plage, même dans les bosses.`;
+    }
+    case 'fatmax': {
+      const z2 = z('Z2');
+      if (!below || !z2) return null;
+      return `Sortie longue type : 2 h 30 à ${z2}, en mangeant régulièrement dès la première heure.`;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Exemple concret pour le profil vélo : quoi faire dans une bosse ou une relance. */
+export function bikeProfileExample(map5: number | null | undefined, ftp: number | null | undefined, family: ObjectiveFamily, tu: boolean): string | null {
+  if (!ok(map5) || !ok(ftp)) return null;
+  const r = map5 / ftp;
+  if (r < 1.15) return null;
+  if (r < 1.25) return long(family)
+    ? `Concrètement : sur une bosse de 2 km, ${tu ? 'reste autour de ' + watt(ftp) + ', même si tu as envie de pousser plus' : 'rester autour de ' + watt(ftp)}. La réserve au-dessus du seuil est petite : mieux vaut perdre 20 secondes dans la montée que plusieurs minutes à la fin de l’épreuve.`
+    : `Concrètement : des séances de 6 × 3 min à ${watt(map5 * 0.95)}–${watt(map5)} aident à mieux répondre aux changements de rythme.`;
+  return long(family)
+    ? `Concrètement : dans une relance ou une bosse courte, ${tu ? 'ne dépasse pas' : 'ne pas dépasser'} ${watt(map5)} plus de 30 secondes, puis ${tu ? 'reviens' : 'revenir'} à ton allure de course.`
+    : null;
+}
+
+/** Séances types avec les allures de l'athlète. */
+export function runSessionExamples(vma: number | null | undefined, thresholdSecPerKm: number | null | undefined): string | null {
+  if (!ok(vma) || !ok(thresholdSecPerKm)) return null;
+  return `Concrètement : séance VMA type, 10 × 30 s à ${paceTxt(3600 / vma)} avec 30 s de footing entre chaque ; séance seuil type, 3 × 10 min à ${paceTxt(thresholdSecPerKm)} avec 2 min de récupération.`;
+}
+
+/** Glucides à prévoir sur la durée d'un segment, en équivalent gels de 25 g. */
+export function carbsExample(label: string, gh: [number, number], minutesOnCourse: number | null | undefined): string | null {
+  if (!ok(minutesOnCourse) || minutesOnCourse < 60) return null;
+  const h = minutesOnCourse / 60;
+  const lo = Math.round(gh[0] * h / 5) * 5, hi = Math.round(gh[1] * h / 5) * 5;
+  const total = lo === hi ? `${lo} g` : `${lo} à ${hi} g`;
+  const gels = Math.round(((lo + hi) / 2) / 25);
+  const dur = h >= 1.5 ? `${(Math.round(h * 2) / 2).toString().replace('.', ',')} h` : `${Math.round(minutesOnCourse)} min`;
+  return `${label} : sur environ ${dur}, cela fait ${total} de glucides au total, l’équivalent d’environ ${gels} gels de 25 g (ou de boisson et de barres). Commence dès la première demi-heure et répartis toutes les 15 à 20 minutes.`;
 }

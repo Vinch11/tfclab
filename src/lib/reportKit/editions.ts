@@ -1,5 +1,5 @@
 import { compassEvidence } from '../coachingCompass/referenceRegistry';
-import { priorityTeaching, type ObjectiveFamily, type Teaching } from './athletePedagogy';
+import { IMAGE, priorityExample, priorityTeaching, type ObjectiveFamily, type Teaching, type ZoneLookup } from './athletePedagogy';
 import { esc, rich } from './index';
 import { sportPhoto } from './story';
 import { fmt, planFactorIndex, type FactorRow, type RankedGap } from '../coachingCompass/factorStates';
@@ -40,9 +40,11 @@ export function referenceRange(r: FactorRow): string {
 }
 
 /** Rapport athlète : pourquoi la priorité compte, ce qu'on va faire, comment l'athlète le sentira. */
-const teachHTML = (t: Teaching | null) => t ? `<p><b>Pour ta course :</b> ${esc(t.why)}</p><p><b>Ce qu’on va faire :</b> ${esc(t.action)}</p><p><b>Comment tu le sentiras :</b> ${esc(t.feel)}</p>` : '';
+const teachHTML = (t: Teaching | null, image?: string | null, example?: string | null) => t ? `${image ? `<p><b>En image :</b> ${esc(image)}</p>` : ''}<p><b>Pour ta course :</b> ${esc(t.why)}</p><p><b>Ce qu’on va faire :</b> ${esc(t.action)}</p><p><b>Comment tu le sentiras :</b> ${esc(t.feel)}</p>${example ? `<div class="note example"><b>Concrètement pour toi</b><p>${esc(example)}</p></div>` : ''}` : '';
 
-export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other'): string {
+export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other', zone?: ZoneLookup): string {
+  // Une image par notion : le TTE vélo et le TTE course ne la répètent pas.
+  const imaged = new Set<string>();
   if (!gaps.length) return '<p>Les comparaisons disponibles ne font ressortir aucun écart classé.</p>';
   // Common scale for the displayed distances. Text retains units, direction and uncertainty.
   const engine = brief?.flow.lead ? [brief.flow.lead, ...brief.flow.others] : [];
@@ -63,7 +65,7 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
     ${detailed && r.engineNote ? `<p>${esc(r.engineNote)}</p>` : ''}
-    ${!detailed ? teachHTML(priorityTeaching(r.key, r.state, family, sport)) : ''}
+    ${!detailed ? teachHTML(priorityTeaching(r.key, r.state, family, sport), imaged.has(r.key) ? null : (imaged.add(r.key), IMAGE[r.key] ?? null), zone ? priorityExample(r.key, r.state, sport, r.value, r.zone?.low ?? null, zone) : null) : ''}
     ${verify ? `<p class="estimate">À vérifier. Le modèle monte jusqu’à ${fmt(verify.modelHigh)} mmol/L/s${verify.observed != null ? `, avec une estimation de terrain à ${fmt(verify.observed)} mmol/L/s${verify.observedDate ? ' le ' + esc(dateLabel(verify.observedDate)) : ''}` : ''}. L’écart affiché peut refléter cette incertitude.</p>` : ''}
     ${index >= 0 ? `<p><b>${engineLabel}</b>${detailed && engine[index].facts ? ' · ' + esc(engine[index].facts) : ''}</p>` : ''}
     ${detailed && r.basis ? `<p>${esc(r.basis)} ${esc(r.adjustment ?? '')}</p>` : ''}${detailed && citations.length ? `<small>${citations.map(e => `<a href="${esc(e.url)}">${esc(e.title)}</a>`).join(' · ')}</small>` : ''}</div>`;

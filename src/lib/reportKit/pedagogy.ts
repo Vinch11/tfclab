@@ -161,6 +161,18 @@ function landmarksHTML(input: SportDiagramInput): string {
     <p class="diagram-note">Les repères situent tes seuils dans la grille ; ils ne déplacent pas les zones. Une estimation se confirme par un test.</p></div>`;
 }
 
+/** Édition athlète : à quoi sert chaque zone, en mots simples (sans SL1 / SV2 / lipolyse). */
+const ZONE_USE: Record<string, string> = {
+  Z1: 'Récupération, échauffement, retour au calme',
+  Z2: 'Sorties longues : la base de ton endurance',
+  Z3: 'Endurance active, sorties longues rythmées',
+  Z4a: 'Allure marathon, effort long et soutenu',
+  Z4b: 'Allure semi, effort soutenu mais contrôlé',
+  Z5: 'Seuil : blocs de 8 à 30 minutes',
+  Z6: 'VMA / VO₂max : intervalles de 1 à 5 minutes',
+  Z7: 'Sprints et accélérations de quelques secondes',
+};
+
 function zonesHTML(input: SportDiagramInput): string {
   const rows = input.zones.filter(z => (z.absolute && z.absolute !== '—') || z.pctRef);
   if (!rows.length) return '';
@@ -172,9 +184,9 @@ function zonesHTML(input: SportDiagramInput): string {
     const reference = absolute && z.pctRef ? [z.pctRef, z.refLabel].filter(Boolean).join(' · ') : z.refLabel;
     return `<tr class="zone-row" data-zone="${esc(z.id)}">
       <td><span class="zone-id" style="background:${color}">${esc(z.id)}</span></td>
-      <td><div class="zone-name">${esc(z.label)}</div><div class="zone-condition">${esc(z.condition)}</div></td>
-      <td><div class="zone-absolute">${esc(absolute ?? z.pctRef)}</div>${reference ? `<div class="zone-reference">${esc(reference)}</div>` : ''}</td>
-      <td class="zone-hr">${z.heartRate ? esc(z.heartRate) + '<small>fréquence cardiaque</small>' : '—'}</td>
+      <td><div class="zone-name">${esc(z.label)}</div><div class="zone-condition">${esc(input.athlete ? ZONE_USE[z.id] ?? z.condition : z.condition)}</div></td>
+      <td><div class="zone-absolute">${esc(absolute ?? z.pctRef)}</div>${reference && !input.athlete ? `<div class="zone-reference">${esc(reference)}</div>` : ''}</td>
+      <td class="zone-hr">${z.heartRate ? esc(z.heartRate) + (input.athlete ? '' : '<small>fréquence cardiaque</small>') : '—'}</td>
     </tr>`;
   }).join('');
   return `<div class="diagram-block zones-block"><h4>Zones d’effort · de la récupération à l’intensité maximale</h4>

@@ -9,7 +9,7 @@ import { fmt } from '../coachingCompass/factorStates';
 import { metricSourceLabel } from '../coachingCompass/presentation';
 import { garminBoxHTML } from '../reportKit/garminBox';
 import type { AthleteProfileReportInput } from './types';
-import { objectiveFamily } from '../reportKit/athletePedagogy';
+import { carbsExample, objectiveFamily } from '../reportKit/athletePedagogy';
 
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
@@ -74,9 +74,15 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     intro: `${firstName}, voici ce que tes efforts racontent déjà. On part de tes repères pour comprendre ce qui te rapproche de ton objectif et choisir la suite de ton entraînement.`,
     meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
     sport: sports[0], logo: d.logoBase64 });
+  // Plages de zones du plan, pour les exemples « Concrètement pour toi » (mêmes chiffres que les séances).
+  const zoneLookup = (sport: string, id: string) => {
+    const set = d.zoneSets.find(z => sport === 'run' ? /course/i.test(z.sportLabel) : /vélo/i.test(z.sportLabel));
+    const abs = set?.zones.find(z => z.id === id)?.absolute;
+    return abs && abs !== '—' ? abs : null;
+  };
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
     ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Tu peux déjà t’appuyer sur ta VO₂max, commune à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, tu peux déjà t’appuyer sur ton résultat de ${esc(support.r.label)}.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}).</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : rich(d.profileNarrative)}</p>`}
-    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel))}${swimGapNote(d.swimming?.gauge)}` : ''}
+    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel), zoneLookup)}${swimGapNote(d.swimming?.gauge)}` : ''}
     ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${esc(flow.title)}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.nextRace].filter(Boolean).join(' · '), true)}
@@ -123,7 +129,8 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const terrain = visualChapter('terrain','De tes tests à tes séances','Ces repères viennent de tes efforts enregistrés. Ils donnent un sens concret aux sensations et aux chiffres de ta montre.', illustrations?.terrain ?? '');
   // Glucides à avaler en course : ceux de la simulation de course (même calcul que la page /race),
   // à côté de la dépense du modèle, pour que la dépense ne soit pas lue comme une consigne (04/12/2026).
-  const carbs = d.raceCarbs?.length ? `<div class="note keep-together"><b>À prévoir en course</b><p>${d.raceCarbs.map(c => `${esc(c.label)} : ${c.gh[0]}–${c.gh[1]} g de glucides par heure`).join(' · ')}.</p><p>Calculé par la simulation de course à partir de ton profil. Ton coach l’ajustera à l’entraînement selon ta tolérance digestive.</p></div>` : '';
+  const carbExamples = (d.raceCarbs ?? []).map(c => carbsExample(c.label, c.gh, c.minutes)).filter(Boolean);
+  const carbs = d.raceCarbs?.length ? `<div class="note keep-together"><b>À prévoir en course</b><p>${d.raceCarbs.map(c => `${esc(c.label)} : ${c.gh[0]}–${c.gh[1]} g de glucides par heure`).join(' · ')}.</p>${carbExamples.map(t => `<p>${esc(t!)}</p>`).join('')}<p>Calculé par la simulation de course à partir de ton profil. Ton coach l’ajustera à l’entraînement selon ta tolérance digestive.</p></div>` : '';
   const fuels = visualChapter('carburants','Ce qui alimente ton effort à vélo','Voici comment ton profil influence le recours aux graisses et aux glucides selon les watts que tu développes.', (illustrations?.metabolism ?? '') + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
   const nav:[string,string][]=[['portrait','Ton profil']];
