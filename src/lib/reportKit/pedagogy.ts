@@ -71,6 +71,9 @@ export const PEDAGOGY_CSS = GARMIN_BOX_CSS + `
 /* Impression : une zone ne se coupe jamais entre deux pages. */
 .zone-table tr,.zone-row,.landmark-table tr{break-inside:avoid;page-break-inside:avoid}
 .zone-table td{break-inside:avoid}
+/* Safari (WebKit) ignore break-inside sur les lignes de tableau : à l'impression, chaque zone devient
+   un bloc en grille, que tous les moteurs gardent d'un seul tenant (rapport du 05/12/2026, Z2 coupée). */
+@media print{.zone-table,.zone-table tbody,.zone-table thead{display:block}.zone-table td,.zone-table th{display:block;min-width:0}.zone-table tr{display:grid;grid-template-columns:10% 39% 29% 22%;align-items:center}.zone-table .zone-row{border-top:1px solid ${RK.lineSoft};break-inside:avoid;page-break-inside:avoid}.zone-table .zone-row td{border-top:0}}
 .zone-id{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:${RK.surface};font-size:11px;font-weight:700}
 .zone-name{font-size:12px;line-height:1.35;color:${RK.ink};font-weight:600}
 .zone-condition{font-size:10px;line-height:1.4;color:${RK.muted};margin-top:2px}
