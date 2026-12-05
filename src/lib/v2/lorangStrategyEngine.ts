@@ -17,6 +17,7 @@ import { canGuidePrescription } from "@/lib/limiterPrescription";
 
 import { METHOD_VERSION_DISPLAY } from './scientificGovernance';
 import { type AerobicWeaknessDetail } from './unifiedLimiterDetection';
+import { thresholdProgression } from './thresholdProgression';
 import {
   getVlamaxTarget as _getVlamaxTargetCanonical,
   type VlamaxTargetRange as _CanonicalVlamaxTargetRange,
@@ -28,10 +29,10 @@ import {
  * Sans TTE connue : prescription générique.
  */
 export function thresholdRepsForTte(tteMin: number | null | undefined): string {
-  if (typeof tteMin !== "number" || !Number.isFinite(tteMin) || tteMin <= 0) return "2×20-30min au seuil pour augmenter le TTE";
-  const rep = Math.max(6, Math.min(30, Math.round((tteMin * 0.5) / 2) * 2));
-  const reps = tteMin < 30 ? 3 : 2;
-  if (rep >= 20) return `${reps}×${rep}min au seuil (TTE ${Math.round(tteMin)} min), puis +5 min par semaine jusqu'à 2×30min`;
+  const prog = thresholdProgression(tteMin);
+  if (!prog || typeof tteMin !== "number") return "2×20-30min au seuil pour augmenter le TTE";
+  const { rep, reps } = prog;
+  if (prog.long) return `${reps}×${rep}min au seuil (TTE ${Math.round(tteMin)} min), puis +5 min par semaine jusqu'à 2×30min`;
   return `${reps}×${rep}min au seuil (TTE ${Math.round(tteMin)} min), puis +2 à 3 min par répétition chaque semaine vers 2×20-30min`;
 }
 

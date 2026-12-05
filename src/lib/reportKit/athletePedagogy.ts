@@ -6,6 +6,8 @@
  * ce qu'on va faire. Affichage seul : rien ici ne modifie les plans.
  */
 
+import { thresholdProgression } from '@/lib/v2/thresholdProgression';
+
 export type ObjectiveFamily = 'long-tri' | 'short-tri' | 'long-run' | 'short-run' | 'other';
 
 /** Famille d'épreuve, depuis la clé ou le libellé de l'objectif (« IM », « Ironman », « Marathon »…). */
@@ -127,7 +129,7 @@ export function runLandmarkReading(vma: number | null | undefined, thresholdSecP
     : ratio >= 0.82
       ? ` C’est dans la plage habituelle (82–90 %) : ${tu ? 'ton endurance' : 'l’endurance'} tire bien parti de ${tu ? 'ta' : 'la'} vitesse maximale.`
       : ` C’est sous la plage habituelle (82–90 %) : il y a de la marge pour tenir plus longtemps une allure proche de ${tu ? 'ta' : 'la'} VMA. Les blocs au seuil sont ${tu ? 'ta' : 'la'} meilleure progression.`;
-  return `${head}${meaning} À l’entraînement, l’allure VMA (${vmaPace}) sert aux fractions courtes (30/30, 400 m), l’allure au seuil (${thr}) aux blocs longs de 8 à 20 minutes.`;
+  return `${head}${meaning} À l’entraînement, l’allure VMA (${vmaPace}) sert aux fractions courtes (30/30, 400 m), l’allure au seuil (${thr}) aux blocs longs de 8 à 30 minutes.`;
 }
 
 // ── Exemples concrets « avec tes chiffres » (demande du coach du 04/12/2026) ─────────────
@@ -146,6 +148,12 @@ export const IMAGE: Record<string, string> = {
 };
 
 const minutes = (v: number) => `${Math.round(v)} min`;
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** Séance VMA type, unique pour tout le rapport (priorité VMA et page VMA / seuil). */
+export function vmaSession(vma: number): string {
+  return `Séance VMA type : 10 × 30 s à ${paceTxt(3600 / vma)} (ta VMA), avec 30 s de footing lent entre chaque.`;
+}
 
 /** Encadré « Concrètement pour toi » d'une priorité, avec les zones et valeurs de l'athlète. */
 export function priorityExample(key: string, state: string, sport: string, value: number | null, target: number | null, zone: ZoneLookup): string | null {
@@ -154,15 +162,18 @@ export function priorityExample(key: string, state: string, sport: string, value
   switch (key) {
     case 'tte': {
       const z5 = z('Z5');
-      if (!below || !ok(value) || !z5) return null;
-      const half = Math.max(8, Math.round(value / 2));
-      const goal = ok(target) ? Math.ceil(target / 2) : null;
-      return `Aujourd’hui, tu tiens ${minutes(value)} à ton seuil (${z5}). En séance : 2 × ${half} min à ${z5}, avec 5 min faciles entre les deux. Chaque semaine, ajoute quelques minutes par bloc${goal ? ` : quand 2 × ${goal} min passent bien, tu approches ton repère de ${minutes(target!)}` : ''}.`;
+      const prog = thresholdProgression(value);
+      if (!below || !ok(value) || !z5 || !prog) return null;
+      // Même progression que le plan (thresholdRepsForTte) : l'athlète lit une seule consigne.
+      const next = prog.long
+        ? 'Chaque semaine, ajoute 5 min par bloc, jusqu’à 2 × 30 min'
+        : 'Chaque semaine, ajoute 2 à 3 min par bloc, jusqu’à 2 × 20 à 30 min';
+      const rec = prog.long ? 5 : 3;
+      return `Aujourd’hui, tu tiens ${minutes(value)} à ton seuil (${z5}). En séance : ${prog.reps} × ${prog.rep} min à ${z5}, avec ${rec} min faciles entre les blocs. ${next}${ok(target) ? ` : c’est ce qui te rapproche de ton repère de ${minutes(target)}` : ''}.`;
     }
     case 'vma': {
       if (!below || !ok(value)) return null;
-      const p = paceTxt(3600 / value);
-      return `Séance type : 2 séries de 8 × 30 s à ${p} (ta VMA), avec 30 s de footing lent entre chaque répétition et 3 min entre les séries. Ajoute une répétition par série chaque semaine.`;
+      return `${vmaSession(value)} Ajoute 2 répétitions chaque semaine, jusqu’à 16.`;
     }
     case 'vo2max': {
       const z6 = z('Z6');
@@ -207,7 +218,7 @@ export function bikeProfileExample(map5: number | null | undefined, ftp: number 
 /** Séances types avec les allures de l'athlète. */
 export function runSessionExamples(vma: number | null | undefined, thresholdSecPerKm: number | null | undefined): string | null {
   if (!ok(vma) || !ok(thresholdSecPerKm)) return null;
-  return `Concrètement : séance VMA type, 10 × 30 s à ${paceTxt(3600 / vma)} avec 30 s de footing entre chaque ; séance seuil type, 3 × 10 min à ${paceTxt(thresholdSecPerKm)} avec 2 min de récupération.`;
+  return `Concrètement, ${lowerFirst(vmaSession(vma))} Pour le seuil, des blocs de 8 à 30 min à ${paceTxt(thresholdSecPerKm)}, allongés de semaine en semaine.`;
 }
 
 /** Glucides à prévoir sur la durée d'un segment, en équivalent gels de 25 g. */
