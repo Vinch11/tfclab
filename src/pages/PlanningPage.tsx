@@ -16,6 +16,7 @@ import {
   CalendarDays,
   RefreshCw,
   FileText,
+  CalendarRange,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { WORKOUT_SYNC_SUSPENDED } from "@/lib/syncWorkoutsToCloud";
@@ -38,6 +39,15 @@ const sections = [
     route: "/planning/ai-brief",
     color: "text-sky-500",
     bgColor: "bg-sky-500/10",
+  },
+  {
+    id: "nolio-plan",
+    title: "Plan IA rangé dans Nolio",
+    description: "Le plan écrit par l'IA, relu depuis votre bibliothèque Nolio : ligne du temps, semaines et PDF",
+    icon: CalendarRange,
+    route: "/planning/nolio-plan",
+    color: "text-indigo-500",
+    bgColor: "bg-indigo-500/10",
   },
   {
     id: "templates",

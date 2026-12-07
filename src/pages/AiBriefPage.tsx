@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ClipboardCopy, Download, Pencil, RotateCcw, Check, X, AlertTriangle, ArrowLeft } from "lucide-react";
+import { ClipboardCopy, Download, Pencil, RotateCcw, Check, X, AlertTriangle, ArrowLeft, CalendarRange } from "lucide-react";
 import { toast } from "sonner";
 import { SidebarLayout } from "@/components/SidebarLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -151,6 +151,7 @@ export default function AiBriefPage() {
             <div className="flex flex-wrap gap-2">
               <Button className="min-h-11 gap-2" onClick={copy}><ClipboardCopy className="size-4" /> Copier le brief</Button>
               <Button variant="outline" className="min-h-11 gap-2" onClick={download}><Download className="size-4" /> Télécharger (.md)</Button>
+              <Button asChild variant="outline" className="min-h-11 gap-2"><Link to="/planning/nolio-plan"><CalendarRange className="size-4" /> Plan rangé dans Nolio</Link></Button>
             </div>
             <p className="text-xs text-muted-foreground">Les valeurs TFCL font foi ; votre saisie remplace toujours la valeur calculée. L'IA doit montrer un récapitulatif avant toute écriture dans Nolio.</p>
 
@@ -185,7 +186,7 @@ export default function AiBriefPage() {
             ))}
             <Card>
               <CardHeader className="p-4 pb-2"><CardTitle className="text-base">6–7. Format attendu et auto-vérification</CardTitle></CardHeader>
-              <CardContent className="p-4 pt-0 text-sm text-muted-foreground">Textes fixes, inclus dans le brief copié : plan en deux étapes (vue d'ensemble validée, puis séances), cibles en % de la FTP Nolio après mise à jour de la FTP TFCL dans Nolio, récapitulatif avant toute écriture, et liste de contrôle que l'IA applique avant de rendre le plan.</CardContent>
+              <CardContent className="p-4 pt-0 text-sm text-muted-foreground">Textes fixes, inclus dans le brief copié : plan en deux étapes (vue d'ensemble validée, puis séances), plan enregistré comme modèle dans votre bibliothèque Nolio (pas dans le calendrier), cibles vélo en % de la FTP Nolio, récapitulatif avant toute écriture, et liste de contrôle que l'IA applique avant de rendre le plan.</CardContent>
             </Card>
           </>
         )}

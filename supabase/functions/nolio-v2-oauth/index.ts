@@ -1,5 +1,5 @@
 // Nolio API v2 — OAuth connection (team/partner app) + read-only probe.
-// Actions (POST JSON {action}): start | exchange | status | probe | disconnect | training_history (Brief IA).
+// Actions (POST JSON {action}): start | exchange | status | probe | disconnect | training_history (Brief IA) | plan_templates | plan_template (plans IA rangés en modèles).
 // Tokens never leave the server. Read-only: no write call to Nolio.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -7,12 +7,13 @@ import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioPr
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
+import { templateContent, templateSummaries } from "./planTemplate.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
 const TOKEN_URL = "https://www.nolio.io/api/token/";
 const API = "https://www.nolio.io/api/v2/";
 const REDIRECT_URI = "https://tfcl.twoforcoaching.be/nolio-v2/callback";
-const SCOPES = "metrics:read real:read planned:read settings:read team:read";
+const SCOPES = "metrics:read real:read planned:read settings:read team:read library:read";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -142,7 +143,7 @@ Deno.serve(async (req) => {
       return json({ connected: false });
     }
 
-    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history") {
+    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history" || action === "plan_templates" || action === "plan_template") {
       if (!conn && !personalKey) return json({ error: "not_connected" }, 400);
       let token = conn ? String(conn.access_token) : personalKey;
       if (!token) return json({ error: "not_connected" }, 403);
@@ -254,6 +255,25 @@ Deno.serve(async (req) => {
           return null;
         };
         return json({laps:list.map(clean),available:list.length>0});
+      }
+      if (action === 'plan_templates' || action === 'plan_template') {
+        // Modèles de plan de la bibliothèque du coach (lecture seule, scope library:read).
+        const scopeError = (status: number, data: unknown) => status === 403 && (data as {error?:{code?:string}})?.error?.code === 'missing_scope';
+        if (action === 'plan_templates') {
+          const first = await get('library/plan_frames/?limit=1');
+          if (scopeError(first.status, first.data)) return json({error:'library_scope_missing'},403);
+          let list;
+          try { list = await collection('library/plan_frames/'); } catch { return json({error:'templates_read_failed'},502); }
+          return json({ complete: list.complete, templates: templateSummaries(list.items) });
+        }
+        if (typeof body.template !== 'string' || !/^pfr_[A-Za-z0-9_-]+$/.test(body.template)) return json({error:'invalid_template_request'},400);
+        const [header, content] = await Promise.all([get(`library/plan_frames/${body.template}/`), get(`library/plan_frames/${body.template}/content/`)]);
+        if (scopeError(header.status, header.data) || scopeError(content.status, content.data)) return json({error:'library_scope_missing'},403);
+        if (header.status === 404 || content.status === 404) return json({error:'template_not_found'},404);
+        if (header.status >= 400 || content.status >= 400 || !content.data || typeof content.data !== 'object') return json({error:'template_read_failed'},502);
+        let sports;
+        try { sports = await collection('sports/'); } catch { return json({error:'template_read_failed'},502); }
+        return json({ complete: sports.complete, template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>) });
       }
       if (action === 'training_history') {
         // Brief IA : séances et compétitions réalisées d'un athlète accessible, réduites à date / sport / durée / distance / charge.

@@ -387,9 +387,9 @@ export const OUTPUT_FORMAT = [
   "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés, tests).",
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
   "Cibles : vélo en % de la métrique Nolio « FTP » ; course en allure /km ; natation en allure /100 m ; un RPE pour chaque bloc principal.",
-  "Dans Nolio : créer d'abord la course A (objectif principal), puis un cycle par phase, des notes aux dates de test, puis les séances structurées.",
-  "Watts affichés dans Nolio : Nolio calcule les watts à partir de la FTP enregistrée dans Nolio, pas de celle de TFCL. Avant d'envoyer les séances, inscrire dans Nolio la FTP de travail de ce brief, datée du jour, et la mettre à jour après chaque test ; de même pour toute autre métrique utilisée en %.",
-  "Avant toute écriture dans Nolio : montrer au coach un récapitulatif de ce qui sera ajouté et attendre son accord.",
+  "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
+  "Dans la description de la première séance de chaque semaine, terminer par « Cette semaine · <thème de la semaine>. <consigne de la semaine> » : TFCL s'en sert pour afficher et imprimer le plan.",
+  "Watts affichés dans Nolio : Nolio calcule les watts à partir de la FTP enregistrée dans Nolio au moment où le coach applique le modèle. Rappeler au coach d'inscrire d'abord dans Nolio la FTP de travail de ce brief, datée du jour, et de la mettre à jour après chaque test ; de même pour toute autre métrique utilisée en %.",
 ];
 
 export const SELF_CHECK = [
