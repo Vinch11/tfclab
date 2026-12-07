@@ -4864,7 +4864,7 @@ export const WorkoutLibrary: LibraryWorkout[] = [
     tags: ["Billat", "MLSS", "seuil", "lactate", "endurance", "Z4"],
     structure: [
       { part: "Warm-up", text: "15 min Z1→Z2 + 4×80m strides", zones: ["Z1", "Z2"] },
-      { part: "Main", text: "30-45 min à vitesse MLSS (seuil lactique maximal stable — Z3-Z4, ~85-88% VMA, ~lactate 3-4 mmol/L). Réf : Billat 2004 — le MLSS est l'intensité maximale où la clairance du lactate égale sa production. C'est la zone d'entraînement avec le meilleur ratio stimulus/fatigue pour améliorer l'endurance. Observer : FC stable (± 3 bpm), sensation 'difficile mais soutenable', capable de prononcer des mots isolés. Progression : S1=20 min, S2=25 min, S3=30 min, S4=35 min, S5=40 min.", zones: ["Z3", "Z4"] },
+      { part: "Main", text: "30-45 min à vitesse MLSS (seuil lactique maximal stable — Z4b-Z5, juste sous la vitesse critique, ~lactate 3-4 mmol/L). Réf : Billat 2004 — le MLSS est l'intensité maximale où la clairance du lactate égale sa production. C'est la zone d'entraînement avec le meilleur ratio stimulus/fatigue pour améliorer l'endurance. Observer : FC stable (± 3 bpm), sensation 'difficile mais soutenable', capable de prononcer des mots isolés. Progression : S1=30 min, S2=35 min, S3=40 min, S4=45 min.", zones: ["Z4b", "Z5"] },
       { part: "Cool-down", text: "10 min Z1 + marche 5 min", zones: ["Z1"] }
     ],
     variants: {
@@ -5682,7 +5682,7 @@ export const WorkoutLibrary: LibraryWorkout[] = [
     tags: ["Canova", "Variation of Pace", "VOP", "marathon", "alternance", "Fartlek structuré"],
     structure: [
       { part: "Warm-up", text: "15 min Z1→Z2 + 4×80m strides", zones: ["Z1", "Z2"] },
-      { part: "Main", text: "Fartlek structuré Canova : 6×[2 km à allure marathon + 1 km à allure semi-marathon]. Total : 18 km spécifiques. Allure marathon : Z4 bas (ex: 4:00/km pour sub-2h48). Allure semi-marathon : Z4 haut (ex: 3:48/km). RPE : alternance 7.5/10 → 8.5/10. LOGIQUE MÉTABOLIQUE : l'alternance force l'organisme à basculer répétitivement entre différentes filières énergétiques, simulant les variations naturelles de la course. Canova : 'Un marathonien doit être capable de s'adapter à tous les rythmes.' Progressions : S1=4×(2+1), S2=5×(2+1), S3=6×(2+1).", zones: ["Z4"] },
+      { part: "Main", text: "Fartlek structuré Canova : 6×[2 km à allure marathon + 1 km à allure semi-marathon]. Total : 18 km spécifiques. Allure marathon : un peu plus lente que l'allure semi (dérivée du temps cible). Allure semi-marathon : allure de l'objectif. RPE : alternance 7.5/10 → 8.5/10. LOGIQUE MÉTABOLIQUE : l'alternance force l'organisme à basculer répétitivement entre différentes filières énergétiques, simulant les variations naturelles de la course. Canova : 'Un marathonien doit être capable de s'adapter à tous les rythmes.' Progressions : S1=4×(2+1), S2=5×(2+1), S3=6×(2+1).", zones: ["Z4"] },
       { part: "Cool-down", text: "10 min Z1 + marche 5 min. Ravitaillement toutes les 30 min pendant la séance (30g CHO/h).", zones: ["Z1"] }
     ],
     variants: {

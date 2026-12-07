@@ -85,6 +85,8 @@ const CSS_RX = /(?<!\d[:']\d{2}\s*[-–]\s*)(\d)[:'](\d{2})\s*\/\s*100\s*m/gi;
 const CSS_RANGE_RX = /(\d)[:'](\d{2})\s*[-–]\s*(\d)[:'](\d{2})\s*\/\s*100\s*m/gi;
 const BPM_RX = /(?<![\d.-])(\d{2,3})\s*bpm\b/gi;
 const BPM_RANGE_RX = /(?<![\d.-])(\d{2,3})\s*[-–]\s*(\d{2,3})\s*bpm\b/gi;
+/** « métronome (180 bpm) », « musique 175 bpm », « cadence 180 bpm » : une cadence, pas une FC. */
+const CADENCE_CONTEXT_RX = /(m[ée]tronome|musique|cadence|foul[ée]e|pas\s*\/\s*min|tempo\s+musical)(?:(?!\bFC\b|cardiaque)[^.|;\n,]){0,30}$/i;
 
 const PCT_FTP_RX = /\b(\d{1,3})\s*%\s*FTP\b/gi;
 const PCT_VMA_RX = /\b(\d{1,3})\s*%\s*VMA\b/gi;
@@ -411,7 +413,8 @@ function checkSessionText(
 
   // ─── 1e-range) FC RANGE "140-150bpm" → "Zx-Zy" ──────────────────────
   if (t.fcMax) {
-    text = text.replace(BPM_RANGE_RX, (match, b1, b2) => {
+    text = text.replace(BPM_RANGE_RX, (match, b1, b2, offset: number, whole: string) => {
+      if (CADENCE_CONTEXT_RX.test(whole.slice(Math.max(0, offset - 40), offset))) return match;
       tokens += 2;
       const bA = Number(b1); const bB = Number(b2);
       const pctA = Math.round((bA / t.fcMax!) * 100);
@@ -440,7 +443,9 @@ function checkSessionText(
 
   // ─── 1e) FC bpm → Zone (semi-ouvert + gap_mapped) ───────────────────
   if (t.fcMax) {
-    text = text.replace(BPM_RX, (match, bStr) => {
+    text = text.replace(BPM_RX, (match, bStr, offset: number, whole: string) => {
+      // Cadence (métronome, musique, pas/foulées) : battements par minute ≠ fréquence cardiaque.
+      if (CADENCE_CONTEXT_RX.test(whole.slice(Math.max(0, offset - 40), offset))) return match;
       tokens++;
       const b = Number(bStr);
       const pct = Math.round((b / t.fcMax!) * 100);

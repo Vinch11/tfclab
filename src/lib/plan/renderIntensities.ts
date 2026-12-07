@@ -16,6 +16,7 @@
  */
 import { TRAINING_ZONES_MIRROR, canonicalizeZoneLabel, z4Union, getZoneMirror, type ZoneId } from "@/lib/plan/trainingZonesMirror";
 import type { TargetTable } from "@/lib/plan/targetTable";
+import { annotateRacePaces } from "@/lib/plan/racePaceText";
 
 export type SportKind = "bike" | "run" | "trail" | "brick" | "swim" | "strength" | "recovery" | "rest";
 
@@ -186,6 +187,9 @@ export function enrichWithAbsoluteValues(
   // Fiches écrites avec l'ancien vocabulaire à 6 zones (« Z4a (95-100% FTP) ») :
   // le pourcentage prescrit fait foi, l'étiquette est recalée sur la grille de
   // l'athlète (mêmes zones que ses séances et sa montre) — jamais l'inverse.
+  // Allure spécifique (semi, marathon, 10 km, « @ allure course ») d'un objectif course
+  // sur route : lue sur l'allure de l'objectif, jamais sur l'étiquette de zone de la fiche.
+  if (isRun) out = annotateRacePaces(out, targetTable);
   out = harmonizeZoneLabels(out, targetTable, sport);
   // Allure de course triathlon : la puissance de l'athlète (raceBikePower,
   // même source que la simulation et les rapports) remplace le % générique.

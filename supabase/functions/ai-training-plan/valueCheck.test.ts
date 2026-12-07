@@ -207,3 +207,25 @@ Deno.test("SKIP quand targetTable absent", () => {
   assertEquals(r.totalTokens, 0);
   assert(r.traces[0].includes("SKIP"));
 });
+
+Deno.test("cadence en bpm (métronome, musique) : jamais traduite en zone FC", () => {
+  const chunk = mkChunk([{
+    day: "mardi", sport: "strength", zones: [],
+    title: "Cadence + posture coureur",
+    details: "Exécution : utilise application métronome (180 bpm) ou musique 180 bpm, synchronise la pose pied.",
+  }]);
+  const out = applyValueCheck([chunk], targetTable);
+  const details = out.chunks[0].weeks[0].sessions[0].details as string;
+  assert(details.includes("métronome (180 bpm)"), details);
+  assert(!/\bZ[1-7]\b/.test(details), details);
+});
+
+Deno.test("une FC après une cadence reste traduite en zone", () => {
+  const chunk = mkChunk([{
+    day: "mardi", sport: "bike", zones: ["Z2"],
+    title: "Endurance", details: "90' cadence 85-90 rpm, FC 140 bpm",
+  }]);
+  const out = applyValueCheck([chunk], targetTable);
+  const details = out.chunks[0].weeks[0].sessions[0].details as string;
+  assert(!details.includes("140 bpm"), details);
+});

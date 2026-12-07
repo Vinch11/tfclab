@@ -43,6 +43,7 @@ import { useCloudDataContext } from "@/contexts/CloudDataContext";
 import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import { CriticalSessionProposals } from "@/components/CriticalSessionProposals";
 import { buildTargetTable } from "@/lib/plan/targetTable";
+import { raceTargetCoherence, resolveRacePacesForExport } from "@/lib/plan/racePaceText";
 import { buildPhaseLabelMap, displayPhase } from "@/lib/plan/phaseDisplayLabel";
 import { derivePhasesFromWeeks, computePhaseLimiterFocus } from "@/engines/plan/planValidator";
 import { limiterKeyLabel } from "@/lib/limiterSessionPatterns";
@@ -1392,9 +1393,9 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
         sport: s.sport ?? lib?.sport ?? null,
         title: cleanPlanText(s.title),
         id: lib?.id ?? null,
-        details: cleanPlanText(s.details),
+        details: resolveRacePacesForExport(cleanPlanText(s.details), s.sport ?? lib?.sport ?? null, targetTable),
         isRest: false,
-        structure: nolioStructureForSession({ details: s.details, durationMin: (s as { durationMin?: number }).durationMin, sport: s.sport ?? lib?.sport ?? null }, lib?.structure ?? null),
+        structure: nolioStructureForSession({ details: resolveRacePacesForExport(s.details, s.sport ?? lib?.sport ?? null, targetTable), durationMin: (s as { durationMin?: number }).durationMin, sport: s.sport ?? lib?.sport ?? null }, lib?.structure ?? null),
         wbalProfile: lib?.wbalProfile ?? null,
         avoid: lib?.avoid ?? undefined,
         notes: lib?.notes ?? undefined,
@@ -2072,6 +2073,19 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
         );
       })()}
 
+      {/* Cohérence objectif ↔ vitesse critique (coach uniquement) : même modèle que la simulation
+          de course. Signal seulement — l'objectif et les séances ne sont pas modifiés. */}
+      {(() => {
+        const coherence = raceTargetCoherence(targetTable, gapContext?.ambitionEffective ?? gapContext?.ambition ?? null);
+        if (!coherence?.message) return null;
+        return (
+          <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+            <AlertDescription className="text-xs">
+              <strong>Objectif vs vitesse critique.</strong> {coherence.message}
+            </AlertDescription>
+          </Alert>
+        );
+      })()}
 
       {/* Strategic Recap */}
       {plan.strategicRecap && (
