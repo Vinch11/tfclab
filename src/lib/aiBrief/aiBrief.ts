@@ -20,8 +20,8 @@ import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLe
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-/** tfcl = calculé par TFCL · estimate = estimation (montre, modèle) · coach = saisi par le coach · default = valeur par défaut du brief · missing = à compléter. */
-export type BriefSource = "tfcl" | "estimate" | "coach" | "default" | "missing";
+/** tfcl = calculé par TFCL · nolio = lu dans Nolio · estimate = estimation (montre, modèle) · coach = saisi par le coach · default = valeur par défaut du brief · missing = à compléter. */
+export type BriefSource = "tfcl" | "nolio" | "estimate" | "coach" | "default" | "missing";
 
 export interface BriefField {
   key: string;
@@ -81,10 +81,21 @@ export interface AiBrief {
   completeness: { filled: number; total: number; missing: string[] };
 }
 
+export interface AiBriefNolioReading {
+  /** Athlète Nolio lu (usr_…), choisi par le coach. */
+  athlete: string;
+  text: string;
+  from: string;
+  to: string;
+  readAt: string;
+}
+
 export interface AiBriefOverrides {
   fields?: Record<string, string>;
   texts?: Partial<Record<BriefTextKey, string>>;
   notes?: string;
+  /** Dernière lecture Nolio : texte de la situation actuelle (remplacé par la saisie du coach s'il y en a une). */
+  nolio?: AiBriefNolioReading;
   updatedAt?: string;
 }
 
@@ -131,9 +142,14 @@ export function readAiBriefOverrides(refs: unknown): AiBriefOverrides {
   for (const [k, v] of Object.entries(obj(raw.fields))) if (typeof v === "string" && v.trim()) fields[k] = v;
   const texts: Partial<Record<BriefTextKey, string>> = {};
   for (const k of TEXT_KEYS) { const v = obj(raw.texts)[k]; if (typeof v === "string" && v.trim()) texts[k] = v; }
+  const n = obj(raw.nolio);
+  const nolio = typeof n.athlete === "string" && /^usr_[A-Za-z0-9_-]+$/.test(n.athlete) && typeof n.text === "string" && n.text.trim()
+    && typeof n.from === "string" && typeof n.to === "string" && typeof n.readAt === "string"
+    ? { athlete: n.athlete, text: n.text, from: n.from, to: n.to, readAt: n.readAt } : undefined;
   return {
     fields, texts,
     notes: typeof raw.notes === "string" && raw.notes.trim() ? raw.notes : undefined,
+    ...(nolio ? { nolio } : {}),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
   };
 }
@@ -147,9 +163,10 @@ export function withAiBriefOverrides(refs: unknown, overrides: AiBriefOverrides,
       fields: clean(overrides.fields),
       texts: clean(overrides.texts as Record<string, string>),
       ...(overrides.notes?.trim() ? { notes: overrides.notes } : {}),
+      ...(overrides.nolio ? { nolio: { ...overrides.nolio } } : {}),
       updatedAt: now,
     },
-  } as Json;
+  } as unknown as Json;
 }
 
 // ─── Construction ───────────────────────────────────────────────────────────
@@ -327,17 +344,17 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
   ].filter((z): z is BriefZoneTable => !!z && (z.sport === "run" || !kind || isTriathlon(kind)));
   const { targets: raceTargets, missing: raceTargetsMissing } = raceTargetsFor(kind, input.raceAthlete, mainRace?.race_format === "lcw_3day", input.today);
 
-  const text = (key: BriefTextKey, auto: string | null, required: boolean): BriefText => {
+  const text = (key: BriefTextKey, auto: string | null, required: boolean, autoSource: BriefSource = "tfcl"): BriefText => {
     const v = overrides.texts?.[key];
-    return v?.trim() ? { key, value: v.trim(), auto, source: "coach", required } : { key, value: auto, auto, source: auto ? (key === "rules" ? "default" : "tfcl") : "missing", required };
+    return v?.trim() ? { key, value: v.trim(), auto, source: "coach", required } : { key, value: auto, auto, source: auto ? autoSource : "missing", required };
   };
   const limitersAuto = input.limiters.length ? input.limiters.map((l, i) => formatLimiter(l, i + 1)).join("\n") : null;
   const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
   const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon" });
 
-  const situation = text("situation", null, true);
+  const situation = text("situation", overrides.nolio?.text ?? null, true, "nolio");
   const limiters = text("limiters", limitersAuto, true);
-  const rules = text("rules", rulesAuto, true);
+  const rules = text("rules", rulesAuto, true, "default");
 
   const requiredItems: { label: string; ok: boolean }[] = [
     ...frame.filter(f => f.required).map(f => ({ label: f.label, ok: !!f.value })),
@@ -359,7 +376,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
 // ─── Texte à confier à l'IA ─────────────────────────────────────────────────
 
 const TODO = "[À compléter]";
-const SOURCE_TAG: Record<BriefSource, string> = { tfcl: "TFCL", estimate: "estimation", coach: "coach", default: "par défaut", missing: "manquant" };
+const SOURCE_TAG: Record<BriefSource, string> = { tfcl: "TFCL", nolio: "Nolio", estimate: "estimation", coach: "coach", default: "par défaut", missing: "manquant" };
 const cell = (s: string | null | undefined) => (s ?? "").replace(/\|/g, "/").replace(/\n+/g, " ");
 
 export const AI_INSTRUCTION = "Tu es l'assistant de préparation du coach. Tu prescris, le coach valide. N'invente aucune donnée : si une valeur manque ou te paraît incohérente, signale-la et pose la question avant de continuer. Si Nolio est connecté, relis d'abord les 12 dernières semaines de l'athlète dans Nolio et signale tout écart avec la section 3.";
