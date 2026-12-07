@@ -22,15 +22,17 @@ export function formatFicheText(raw: string): string {
   if (!raw) return "";
   const escaped = escapeHTML(raw);
 
-  // Try numbered list: split on " N) " patterns (>= 2 occurrences)
-  const numMatches = escaped.match(/\b\d+\)\s/g);
-  if (numMatches && numMatches.length >= 2) {
+  // Try numbered list: split on " N) " patterns (>= 2 occurrences, starting at "1) ").
+  // Une année entre parenthèses (« McKeon et al. (2015) ») n'est jamais un numéro de liste.
+  const LIST_MARK = /(?<![(\d])\b([1-9]|[1-3]\d)\)\s/g;
+  const numMatches = escaped.match(LIST_MARK);
+  const firstIdx = escaped.search(/(?<![(\d])\b1\)\s/);
+  if (numMatches && numMatches.length >= 2 && firstIdx >= 0) {
     // Capture any intro before first "1) "
-    const firstIdx = escaped.search(/\b1\)\s/);
     const intro = firstIdx > 0 ? escaped.slice(0, firstIdx).trim() : "";
-    const rest = firstIdx >= 0 ? escaped.slice(firstIdx) : escaped;
+    const rest = escaped.slice(firstIdx);
     const parts = rest
-      .split(/\s*\b(\d+)\)\s+/)
+      .split(/\s*(?<![(\d])\b([1-9]|[1-3]\d)\)\s+/)
       .filter((p) => p !== "");
     // parts = [num, text, num, text, ...]
     const items: string[] = [];

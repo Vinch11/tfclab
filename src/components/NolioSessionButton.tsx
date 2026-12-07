@@ -4,6 +4,8 @@
  */
 import { nolioStructureForSession } from "@/lib/plan/nolioSessionStructure";
 import {cleanPlanText} from '@/lib/plan/planText';
+import { resolveRacePacesForExport } from "@/lib/plan/racePaceText";
+import { useTargetTable } from "@/components/plan/TargetTableContext";
 import { useState, useMemo, type MouseEvent } from "react";
 import { addDays, format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -56,6 +58,7 @@ export function sessionKey(
 export function NolioSessionButton({ session, ctx, sessionIndex = 0 }: Props) {
   const key = sessionKey(ctx.athleteId, session.weekNumber, session.dayIndex, sessionIndex);
   const initiallySent = ctx.isSent(key);
+  const targetTable = useTargetTable();
   const [sent, setSent] = useState(initiallySent);
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -107,9 +110,9 @@ export function NolioSessionButton({ session, ctx, sessionIndex = 0 }: Props) {
         sport: session.sport ?? lib?.sport ?? null,
         title: cleanPlanText(session.title),
         id: lib?.id ?? null,
-        details: cleanPlanText(session.details),
+        details: resolveRacePacesForExport(cleanPlanText(session.details), session.sport ?? lib?.sport ?? null, targetTable),
         isRest: false,
-        structure: nolioStructureForSession({ details: session.details, durationMin: (session as { durationMin?: number }).durationMin, sport: session.sport ?? lib?.sport ?? null }, lib?.structure ?? null),
+        structure: nolioStructureForSession({ details: resolveRacePacesForExport(session.details, session.sport ?? lib?.sport ?? null, targetTable), durationMin: (session as { durationMin?: number }).durationMin, sport: session.sport ?? lib?.sport ?? null }, lib?.structure ?? null),
         wbalProfile: lib?.wbalProfile ?? null,
         avoid: lib?.avoid ?? undefined,
         notes: lib?.notes ?? undefined,

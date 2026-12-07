@@ -129,6 +129,9 @@ function parseDurationRange(m: string): [number, number] | null {
   return [a, b];
 }
 
+/** Borne haute (min) d'une plage pouvant décrire la durée d'une séance. */
+const MAX_SESSION_RANGE_MIN = 600;
+
 function formatMinutes(n: number): string {
   if (n < 60) return `${n}'`;
   const h = Math.floor(n / 60);
@@ -257,6 +260,9 @@ export function resolveWideDurationRanges(
     const [a, b] = range;
     const amplitude = b - a;
     if (amplitude <= 30) return match; // plage étroite acceptable
+    // Au-delà de 10 h, ce n'est pas la durée d'une séance mais un délai
+    // (« courbatures normales 48-72h », « récupération 24-48h ») : jamais résolu.
+    if (b > MAX_SESSION_RANGE_MIN) return match;
 
     // 1) Résolution matrice (prioritaire)
     const mx = tryMatrixResolve(a, b, opts);

@@ -59,7 +59,7 @@ describe("offline scope inventory and combinatorial planning contracts",()=>{
     preparationIssues:Object.fromEntries(Object.entries(preparationIssues).filter(([key])=>!key.startsWith('catalogue_week_'))),
     weekly:weekly.map(({missingSports:_missingSports,...week})=>week),
     limiterOrder:targetCalibrationTransitions.find(change=>change.id===identity.id)?.before ?? identity.limiterOrder}));
-  expect(createHash('sha256').update(JSON.stringify(invariants)).digest('hex')).toBe('8bc0026bdae78626c303923369e42a04cf6ff63ee38e8d054709a7d40641e2a9');
+  expect(createHash('sha256').update(JSON.stringify(invariants)).digest('hex')).toBe('b8a60b86c56cc9b7a06a9de27bb3d0b8575de8778e3df18fc1d07461c7cd47aa');
   expect(rows.filter(r=>Object.keys(r.preparationIssues).some(k=>k.startsWith('preflight_'))).map(r=>r.id)).toEqual(planningBaseline.blockedIds);
   expect(rows.reduce((sum,r)=>sum+(r.preparationIssues.catalogue_week_sport_shortfall??0),0)).toBe(0);
   const diversity=rows.flatMap(r=>(r.residuals??[]).flatMap(w=>(w.catalogue??[]).map(c=>({id:r.id,week:w.week,sport:c.sport}))));

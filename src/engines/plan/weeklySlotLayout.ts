@@ -55,6 +55,8 @@ export interface WeeklySlotLayout {
 }
 
 const DAY_ORDER: DayName[] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+/** Plafond de la sortie longue en semaine de décharge, en multiple du plancher décharge. */
+const RECOVERY_LONG_CAP_FACTOR = 1.3;
 
 function midpoint(r: { min: number; max: number }): number {
   return Math.round((r.min + r.max) / 2);
@@ -153,6 +155,15 @@ function buildLayout(
     !(opts.dayBans ?? []).some(b => b.day === d &&
       (b.sport === "any" || b.sport === sport || (sport === "brick" && (b.sport === "bike" || b.sport === "run"))));
   const hasSportOn = (d: DayName, s: LayoutSport) => findDay(d).slots.some(x => x.sport === s);
+  // Semaine de décharge : la sortie longue a aussi un plafond (plancher décharge × 1,3),
+  // sinon le modèle reconduisait la SL des semaines de charge (2h20 en décharge).
+  const recoveryLongCap = (min: number | undefined): number | undefined =>
+    weekType === "recovery" && min && min > 0 ? Math.round((min * RECOVERY_LONG_CAP_FACTOR) / 5) * 5 : undefined;
+  const hasAdjacentKeyRun = (d: DayName): boolean => {
+    const i = DAY_ORDER.indexOf(d);
+    return [DAY_ORDER[(i + 6) % 7], DAY_ORDER[(i + 1) % 7]].some(n =>
+      findDay(n).slots.some(x => (x.sport === "run" || x.sport === "brick") && (x.isKeySession || x.isLongSession) && !x.isActivation));
+  };
   const remaining: Record<LayoutSport, number> = { ...targets,
     bike: effectiveSessionQuota({ bike: { min: targets.bike, max: targets.bike } }, targets.brick).bike.min,
   };
@@ -197,6 +208,7 @@ function buildLayout(
     findDay(longBikeDay).slots.push({
       sport: "bike", isLongSession: true, isKeySession: true,
       minDurationMin: floors.slLongRideMin,
+      maxDurationMin: recoveryLongCap(floors.slLongRideMin),
     });
     remaining.bike--;
   }
@@ -207,6 +219,7 @@ function buildLayout(
     findDay(longRunDay).slots.push({
       sport: "run", isLongSession: true, isKeySession: true,
       minDurationMin: floors.slLongRunMin,
+      maxDurationMin: recoveryLongCap(floors.slLongRunMin),
     });
     remaining.run--;
   }
@@ -309,7 +322,9 @@ function buildLayout(
       findDay(d).slots.push(
         isTaperish
           ? { sport: "run", isActivation: true, minDurationMin: 20, maxDurationMin: 30 }
-          : { sport: "run", isKeySession: !hasSportOn(d, "bike") },
+          // Deux séances qualité course pas à moins de 48 h (règle d'en-tête) : un créneau
+          // collé à une qualité ou à la sortie longue course reste une séance facile.
+          : { sport: "run", isKeySession: !hasSportOn(d, "bike") && !hasAdjacentKeyRun(d) },
       );
       remaining.run--;
     }
@@ -441,7 +456,7 @@ export function formatWeeklySlotLayoutLine(weekNumber: number, layout: WeeklySlo
     const inner = d.slots.map(s => {
       const tags: string[] = [SPORT_LABEL[s.sport]];
       if (s.isRaceEvent) tags.push("COMPÉTITION DÉCLARÉE — événement officiel (custom=true, catalogId=null), pas une activation ni une simulation");
-      else if (s.isLongSession) tags.push(`SL ≥${s.minDurationMin ?? "?"}min`);
+      else if (s.isLongSession) tags.push(s.maxDurationMin ? `SL ${s.minDurationMin ?? "?"}-${s.maxDurationMin}min (décharge : ne pas reconduire la SL des semaines de charge)` : `SL ≥${s.minDurationMin ?? "?"}min`);
       else if (s.isActivation) tags.push(`(activation ${s.minDurationMin ?? 20}-${s.maxDurationMin ?? 30}min : Z1 + 4-5×30" allure course)`);
       else if (s.isKeySession) tags.push("(qualité) priorité : dose selon domaine/récupération, pas intensité obligatoire");
       return tags.join(" ");

@@ -89,3 +89,16 @@ describe("postProcessSessionText", () => {
     expect(stats.durationRangesResolved).toBe(1);
   });
 });
+
+describe("délais ≠ durées de séance (plan semi 07/12/2026 : « Courbatures normales 61h10 »)", () => {
+  it.each(["Courbatures normales 48-72h les 2 premières semaines", "récupération 24-48h avant la prochaine séance dure"])("%s reste inchangé", (txt) => {
+    for (const phase of ["base", "build", "peak"]) {
+      const r = resolveWideDurationRanges(txt, { phase });
+      expect(r.text).toBe(txt);
+      expect(r.resolved).toBe(0);
+    }
+  });
+  it("une vraie plage de séance (1h-4h) est toujours résolue", () => {
+    expect(resolveWideDurationRanges("SL 1h-4h Z2", { phase: "build" }).resolved).toBe(1);
+  });
+});
