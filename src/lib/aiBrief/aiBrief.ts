@@ -1,0 +1,422 @@
+/**
+ * BRIEF IA — dossier de prescription à confier à une IA connectée à Nolio (07/12/2026).
+ *
+ * Une question : qu'est-ce qu'une IA doit savoir pour écrire un plan digne du coach ?
+ * Le brief rassemble les données TFCL (bilan de référence, grille de zones ancrée,
+ * repères de course de la carte de course, limiteurs du diagnostic) en huit sections,
+ * puis le coach complète ce qui manque. Règles :
+ * - Les valeurs TFCL font foi ; une saisie du coach remplace toujours la valeur calculée.
+ * - Aucune valeur inventée : une donnée absente reste « À compléter ».
+ * - Lecture seule : rien ici ne modifie le bilan, les limiteurs ni le moteur de plans.
+ */
+import type { Json } from "@/integrations/supabase/types";
+import type { EffectiveRefs } from "@/lib/effectiveRefs";
+import type { DbSnapshot } from "@/hooks/useCloudData";
+import { anchoredBikeGrid, anchoredRunGrid, ANCHOR_SOURCE_LABELS, type AnchoredGrid } from "@/lib/zones/anchoredZoneGrid";
+import { readThresholdOrigin, THRESHOLD_ORIGIN_OPTIONS, isMeasuredOrigin, type ThresholdField } from "@/lib/zones/thresholdOrigin";
+import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
+import { buildRaceCard, isTriathlon, raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "@/lib/raceSimulation/raceCard";
+import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLevel";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+/** tfcl = calculé par TFCL · estimate = estimation (montre, modèle) · coach = saisi par le coach · default = valeur par défaut du brief · missing = à compléter. */
+export type BriefSource = "tfcl" | "estimate" | "coach" | "default" | "missing";
+
+export interface BriefField {
+  key: string;
+  label: string;
+  value: string | null;
+  source: BriefSource;
+  /** Provenance, date ou consigne affichée sous la valeur. */
+  detail: string | null;
+  /** Valeur calculée par TFCL (pour revenir en arrière après une saisie). */
+  auto: string | null;
+  required: boolean;
+  multiline?: boolean;
+  placeholder?: string;
+}
+
+export interface BriefText {
+  key: BriefTextKey;
+  value: string | null;
+  auto: string | null;
+  source: BriefSource;
+  required: boolean;
+}
+export type BriefTextKey = "situation" | "limiters" | "rules";
+
+export interface BriefLimiter {
+  metric: string;
+  status: "limiting" | "acceptable" | "optimal" | "unknown";
+  value: number | null;
+  target: number | null;
+  note?: string | null;
+}
+
+export interface BriefZoneTable {
+  sport: "bike" | "run";
+  title: string;
+  source: string;
+  measured: boolean;
+  rows: { zone: string; range: string; hr: string | null }[];
+  alerts: string[];
+}
+
+export interface BriefRaceTarget { segment: string; target: string; time: string | null; carbs: string | null }
+
+export interface AiBrief {
+  athleteName: string;
+  generatedAt: string;
+  raceKind: RaceKind | null;
+  frame: BriefField[];
+  references: BriefField[];
+  zones: BriefZoneTable[];
+  raceTargets: BriefRaceTarget[];
+  raceTargetsMissing: string[];
+  situation: BriefText;
+  limiters: BriefText;
+  rules: BriefText;
+  coachNotes: string | null;
+  completeness: { filled: number; total: number; missing: string[] };
+}
+
+export interface AiBriefOverrides {
+  fields?: Record<string, string>;
+  texts?: Partial<Record<BriefTextKey, string>>;
+  notes?: string;
+  updatedAt?: string;
+}
+
+export interface AiBriefRaceGoal { race_type: string; race_name: string | null; race_date: string; race_format?: string | null }
+
+export interface AiBriefInput {
+  athleteName: string;
+  athlete: { goal?: string | null; sex?: string | null; birth_date?: string | null; refs?: unknown };
+  refs: EffectiveRefs;
+  snapshot: DbSnapshot | null;
+  raceGoals: AiBriefRaceGoal[];
+  /** Limiteurs classés (ordre du diagnostic, ou ordre validé par le coach). */
+  limiters: BriefLimiter[];
+  /** Données de la carte de course (même lecture que la simulation). */
+  raceAthlete: RaceCardAthlete | null;
+  today: string;
+}
+
+// ─── Formatage ──────────────────────────────────────────────────────────────
+
+const positive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+const frDate = (iso: string | null | undefined) => iso ? iso.slice(0, 10).split("-").reverse().join("/") : null;
+const frNum = (n: number, digits = 0) => n.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const frShort = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+export function formatMinSec(totalSec: number): string {
+  const s = Math.round(totalSec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+export function formatClock(totalSec: number): string {
+  const s = Math.round(totalSec);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+}
+const fmtMinutes = (min: number) => { const t = Math.round(min); const h = Math.floor(t / 60); return h ? `${h} h ${String(t % 60).padStart(2, "0")}` : `${t} min`; };
+
+// ─── Stockage des saisies du coach (athletes.refs.aiBrief) ───────────────────
+
+const obj = (v: unknown): Record<string, unknown> => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
+const TEXT_KEYS: BriefTextKey[] = ["situation", "limiters", "rules"];
+
+export function readAiBriefOverrides(refs: unknown): AiBriefOverrides {
+  const raw = obj(obj(refs).aiBrief);
+  const fields: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(raw.fields))) if (typeof v === "string" && v.trim()) fields[k] = v;
+  const texts: Partial<Record<BriefTextKey, string>> = {};
+  for (const k of TEXT_KEYS) { const v = obj(raw.texts)[k]; if (typeof v === "string" && v.trim()) texts[k] = v; }
+  return {
+    fields, texts,
+    notes: typeof raw.notes === "string" && raw.notes.trim() ? raw.notes : undefined,
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
+  };
+}
+
+/** Nouvelles refs de l'athlète avec les saisies du brief ; toutes les autres clés sont conservées. */
+export function withAiBriefOverrides(refs: unknown, overrides: AiBriefOverrides, now = new Date().toISOString()): Json {
+  const clean = (r: Record<string, string> | undefined) => Object.fromEntries(Object.entries(r ?? {}).filter(([, v]) => typeof v === "string" && v.trim()));
+  return {
+    ...obj(refs),
+    aiBrief: {
+      fields: clean(overrides.fields),
+      texts: clean(overrides.texts as Record<string, string>),
+      ...(overrides.notes?.trim() ? { notes: overrides.notes } : {}),
+      updatedAt: now,
+    },
+  } as Json;
+}
+
+// ─── Construction ───────────────────────────────────────────────────────────
+
+/** Catégorie d'âge triathlon : âge au 31 décembre de l'année de course, par tranches de 5 ans. */
+export function ageGroup(birthDate: string | null | undefined, sex: string | null | undefined, raceDate: string | null): string | null {
+  if (!birthDate) return null;
+  const year = Number((raceDate ?? new Date().toISOString()).slice(0, 4));
+  const age = year - Number(birthDate.slice(0, 4));
+  if (!Number.isFinite(age) || age < 10 || age > 100) return null;
+  const low = age < 18 ? null : age < 25 ? 18 : Math.floor(age / 5) * 5;
+  const letter = sex === "F" ? "F" : sex === "M" ? "M" : null;
+  if (low == null || !letter) return null;
+  return low === 18 ? `${letter}18–24` : `${letter}${low}–${low + 4}`;
+}
+
+const ORIGIN_LABEL = (field: ThresholdField, snapshot: DbSnapshot | null) => {
+  const origin = readThresholdOrigin(snapshot?.field_sources, field);
+  const label = origin ? THRESHOLD_ORIGIN_OPTIONS[field].find(o => o.value === origin)?.label ?? null : null;
+  return { origin, label };
+};
+
+function field(key: string, label: string, auto: string | null, opts: { detail?: string | null; source?: BriefSource; required?: boolean; multiline?: boolean; placeholder?: string } = {}): BriefField {
+  return { key, label, value: auto, auto, source: auto == null ? "missing" : opts.source ?? "tfcl", detail: opts.detail ?? null, required: opts.required ?? false, multiline: opts.multiline, placeholder: opts.placeholder };
+}
+
+function applyFieldOverride(f: BriefField, overrides: AiBriefOverrides): BriefField {
+  const v = overrides.fields?.[f.key];
+  return v?.trim() ? { ...f, value: v.trim(), source: "coach", detail: f.auto ? `Saisie du coach (TFCL : ${f.auto})` : "Saisie du coach" } : f;
+}
+
+/** Course A : prochaine course datée du type de l'objectif principal, sinon prochaine course datée. */
+export function pickMainRace(goal: string | null | undefined, goals: AiBriefRaceGoal[], today: string): AiBriefRaceGoal | null {
+  const upcoming = goals.filter(g => g.race_date >= today).sort((a, b) => a.race_date.localeCompare(b.race_date));
+  const mainKind = raceKindFromObjective(goal).kind;
+  return upcoming.find(g => mainKind && raceKindFromObjective(g.race_type).kind === mainKind) ?? upcoming[0] ?? null;
+}
+
+const DISTANCES: Partial<Record<RaceKind, string>> = {
+  IM: "3,8 km / 180 km / 42,2 km", "703": "1,9 km / 90 km / 21,1 km", Olympic: "1,5 km / 40 km / 10 km",
+  Sprint: "0,75 km / 20 km / 5 km", Marathon: "42,2 km", Semi: "21,1 km", "10K": "10 km",
+};
+
+function buildFrame(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind: RaceKind | null): BriefField[] {
+  const { athlete } = input;
+  const raceLabel = mainRace
+    ? `${mainRace.race_name?.trim() || RACE_LABEL[raceKindFromObjective(mainRace.race_type).kind ?? "IM"] || mainRace.race_type} — ${frDate(mainRace.race_date)}${kind && DISTANCES[kind] ? ` (${DISTANCES[kind]})` : ""}${mainRace.race_format === "lcw_3day" ? ", format Long Course Weekend (3 jours)" : ""}`
+    : null;
+  const others = input.raceGoals
+    .filter(g => g.race_date >= input.today && g !== mainRace)
+    .sort((a, b) => a.race_date.localeCompare(b.race_date))
+    .map(g => `${g.race_name?.trim() || g.race_type} (${frDate(g.race_date)})`);
+  const rawAmbition = obj(athlete.refs).ambition;
+  const ambition = typeof rawAmbition === "string" && rawAmbition.trim() ? AMBITION_DEFINITIONS[normalizeAmbitionLevel(rawAmbition)]?.label ?? null : null;
+  const group = ageGroup(athlete.birth_date, athlete.sex, mainRace?.race_date ?? null);
+  return [
+    field("race_a", "Course A", raceLabel, { required: true, detail: mainRace ? "Courses et objectifs de la fiche athlète" : "Aucune course datée : ajoutez-la dans « Courses et objectifs »", placeholder: "Nom, date, distances" }),
+    field("goal_type", "Type d'objectif", "Performance maximale : allures et watts de course fixés par les tests et répétitions, jamais par un chrono visé", { source: "default", detail: "À changer si l'objectif est un temps cible ou de finir" }),
+    field("ambition", "Niveau d'ambition", ambition, { detail: ambition ? "Profil de l'athlète" : null }),
+    field("category", "Catégorie", group, { detail: group ? "Âge au 31 décembre de l'année de course" : "Date de naissance ou sexe manquant" }),
+    field("races_b", "Courses B", others.length ? others.join(" ; ") : null, { detail: others.length ? "Courses et objectifs de la fiche athlète" : null, placeholder: "Aucune, ou nom et date" }),
+    field("hours", "Heures disponibles par semaine", null, { required: true, placeholder: "Ex. 8 à 12 h, jours longs possibles le week-end" }),
+    field("max_volume", "Volume maximal accepté", null, { required: true, placeholder: "Ex. 15 h en semaine de pic" }),
+    field("rest_days", "Jours de repos", null, { required: true, placeholder: "Ex. lundi" }),
+    field("equipment", "Matériel", null, { required: true, placeholder: "Capteur de puissance, home trainer, piscine 25/50 m, montre…" }),
+    field("strength", "Force", null, { placeholder: "Studio, salle, maison ; expérience en musculation" }),
+    field("constraints", "Contraintes", null, { multiline: true, placeholder: "Travail, voyages, famille, blessures passées…" }),
+  ];
+}
+
+function buildReferences(input: AiBriefInput): BriefField[] {
+  const { refs, snapshot, raceAthlete } = input;
+  const snapDate = frDate(snapshot?.date);
+  const testDates = fieldTestDates(snapshot);
+  const dated = (key: string) => frDate(testDates[key]) ?? snapDate;
+  const ftp = ORIGIN_LABEL("ftp", snapshot);
+  const pace = ORIGIN_LABEL("pace_threshold_sec_per_km", snapshot);
+  const vma = ORIGIN_LABEL("vma", snapshot);
+  const originDetail = (o: { origin: string | null; label: string | null }, date: string | null) =>
+    [o.label ?? "Provenance non renseignée", date ? `bilan du ${date}` : null].filter(Boolean).join(" · ");
+  const sourceOf = (origin: ReturnType<typeof readThresholdOrigin>) => origin === "watch" || origin === "calculator" ? "estimate" : "tfcl";
+  const out: BriefField[] = [];
+  out.push(field("ftp", "FTP vélo", positive(refs.ftp) ? `${Math.round(refs.ftp)} W` : null, { required: true, source: sourceOf(ftp.origin), detail: positive(refs.ftp) ? originDetail(ftp, dated("ftp")) + (isMeasuredOrigin(ftp.origin) ? "" : " · à confirmer par un test") : null }));
+  if (positive(refs.ftp) && positive(refs.weightKg)) out.push(field("ftp_kg", "FTP / kg", `${frNum(refs.ftp / refs.weightKg, 2)} W/kg`, { detail: "Calculé (FTP / poids)" }));
+  out.push(field("css", "CSS natation", positive(refs.css) ? `${formatMinSec(refs.css)}/100 m` : null, { required: true, detail: positive(refs.css) ? `Bilan du ${dated("css") ?? "?"}` : null }));
+  out.push(field("vma", "VMA", positive(refs.vma) ? `${frNum(refs.vma, 1)} km/h` : null, { required: true, source: sourceOf(vma.origin), detail: positive(refs.vma) ? originDetail(vma, dated("vma")) : null }));
+  const paceSec = snapshot?.pace_threshold_sec_per_km;
+  out.push(field("threshold_pace", "Allure seuil course", positive(paceSec) ? `${formatMinSec(paceSec)}/km` : null, { source: sourceOf(pace.origin), detail: positive(paceSec) ? originDetail(pace, dated("pace_threshold_sec_per_km")) : null }));
+  out.push(field("fc_max", "FC max", positive(refs.fcMax) ? `${Math.round(refs.fcMax)} bpm` : null, { detail: positive(refs.fcMax) ? (refs.carriedFrom?.fcMax ? `Bilan du ${frDate(refs.carriedFrom.fcMax)}` : snapDate ? `Bilan du ${snapDate}` : null) : null }));
+  out.push(field("weight", "Poids", positive(refs.weightKg) ? `${frNum(refs.weightKg, 1)} kg` : null, { required: true, detail: positive(refs.weightKg) ? (refs.carriedFrom?.weightKg ? `Bilan du ${frDate(refs.carriedFrom.weightKg)}` : snapDate ? `Bilan du ${snapDate}` : null) : null }));
+  const vlaRun = raceAthlete?.vlamaxRun, vlaBike = raceAthlete?.vlamaxBike;
+  if (vlaRun) out.push(field("vlamax_run", "VLamax course", `${frNum(vlaRun.value, 2)} mmol/L/s`, { source: vlaRun.measured ? "tfcl" : "estimate", detail: vlaRun.measured ? "Mesurée (labo ou mode Staff)" : "Estimation TFCL sans test lactate : oriente le type de travail, jamais une zone" }));
+  if (vlaBike) out.push(field("vlamax_bike", "VLamax vélo", `${frNum(vlaBike.value, 2)} mmol/L/s`, { source: vlaBike.measured ? "tfcl" : "estimate", detail: vlaBike.measured ? "Mesurée (labo ou mode Staff)" : "Estimation TFCL sans test lactate : oriente le type de travail, jamais une zone" }));
+  const chrono = (key: string, label: string, sec: number | null | undefined, date: string | null | undefined) => {
+    if (positive(sec)) out.push(field(key, label, formatClock(sec), { detail: date ? `Réalisé le ${frDate(date)}` : "Date non renseignée" }));
+  };
+  chrono("time_10k", "Chrono 10 km", snapshot?.time_10k_sec, snapshot?.time_10k_date);
+  chrono("time_half", "Chrono semi-marathon", snapshot?.time_half_sec, snapshot?.time_half_date);
+  chrono("time_marathon", "Chrono marathon", snapshot?.time_marathon_sec, snapshot?.time_marathon_date);
+  const carb = raceAthlete?.carbToleranceGH;
+  out.push(field("carb_tolerance", "Glucides tolérés à l'entraînement", positive(carb) ? `${Math.round(carb)} g/h` : null, { detail: positive(carb) ? "Fiche athlète" : null, placeholder: "Ex. 60 g/h sans troubles" }));
+  const sweat = raceAthlete?.sweatRateMlH;
+  if (positive(sweat)) out.push(field("sweat", "Taux de sueur", `${Math.round(sweat)} ml/h${raceAthlete?.saltySweater ? ", sueur salée" : ""}`, { detail: "Test de sueur de la fiche athlète" }));
+  return out;
+}
+
+function zoneTable(grid: AnchoredGrid | null, sport: "bike" | "run"): BriefZoneTable | null {
+  if (!grid) return null;
+  const rows = grid.zones.map(z => {
+    let range: string;
+    if (sport === "bike") range = z.max == null ? `> ${Math.round(z.min)} W` : z.min <= 0 ? `< ${Math.round(z.max)} W` : `${Math.round(z.min)}–${Math.round(z.max)} W`;
+    else {
+      const pace = (kmh: number) => formatMinSec(3600 / kmh);
+      range = z.max == null ? `plus vite que ${pace(z.min)}/km` : z.min <= 0 ? `plus lent que ${pace(z.max)}/km` : `${pace(z.max)}–${pace(z.min)}/km`;
+    }
+    return { zone: z.id, range, hr: z.hr ? `${z.hr[0]}–${z.hr[1]} bpm` : null };
+  });
+  const critical = sport === "bike" ? `${Math.round(grid.critical)} W` : `${formatMinSec(3600 / grid.critical)}/km`;
+  return {
+    sport, title: sport === "bike" ? `Vélo — seuil critique ${critical}` : `Course — vitesse critique ${critical}`,
+    source: ANCHOR_SOURCE_LABELS[grid.source], measured: grid.measured, rows, alerts: grid.alerts,
+  };
+}
+
+function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, lcw: boolean, today: string): { targets: BriefRaceTarget[]; missing: string[] } {
+  if (!kind || !athlete) return { targets: [], missing: [] };
+  const card = buildRaceCard({ kind, lcw, athlete, today });
+  const targets = card.segments
+    .filter(s => s.sport === "swim" || s.sport === "bike" || s.sport === "run")
+    .map(s => ({
+      segment: s.label,
+      target: s.target?.text ?? "Non calculé",
+      time: s.timeMin != null ? fmtMinutes(s.timeMin) : null,
+      carbs: s.carbs?.text ?? null,
+    }));
+  return { targets, missing: card.missing.map(m => `${m.label} (${m.why})`) };
+}
+
+function formatLimiter(l: BriefLimiter, rank: number): string {
+  const status = l.status === "limiting" ? "limitant" : l.status === "acceptable" ? "sous-optimal" : l.status === "optimal" ? "dans la cible" : "à confirmer";
+  const values = l.note ? l.note : positive(l.value) && positive(l.target) ? `valeur ${frShort(l.value)}, cible TFCL ${frShort(l.target)}` : null;
+  return `${rank}. ${l.metric} — ${status}${values ? ` (${values})` : ""}`;
+}
+
+/** Règles de prescription TFCL par défaut, adaptées à la discipline et à l'âge. Le coach peut les réécrire. */
+export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean }): string {
+  const r: string[] = [];
+  r.push("Allures de course : les watts et allures du jour J sont fixés par des tests et des répétitions en conditions de course (deux répétitions dans les 8 dernières semaines), jamais par un chrono visé.");
+  r.push("Zones et tests : utiliser uniquement la grille TFCL (section 2). Prévoir un test de seuil en fin de reprise puis toutes les 6 à 8 semaines" + (opts.triathlon ? ", et un test CSS toutes les 8 semaines" : "") + ". Après chaque test, écrire la nouvelle valeur et les zones mises à jour.");
+  r.push("Progression : partir du niveau actuel (section 3), pas d'un niveau passé ; hausse de volume d'environ 10 % par semaine en moyenne, jamais plus de 15 % d'une semaine à l'autre.");
+  r.push(opts.masters
+    ? "Charge et récupération : deux semaines de charge puis une semaine allégée de 30 à 40 % (athlète de 50 ans et plus)."
+    : "Charge et récupération : deux à trois semaines de charge puis une semaine allégée de 30 à 40 %.");
+  r.push("Séances exigeantes : trois par semaine en général ; quatre possibles pour un athlète confirmé si les semaines précédentes ont été bien tolérées. Répartition de l'intensité pyramidale à polarisée selon la phase.");
+  r.push("Phase spécifique (8 à 12 dernières semaines) : l'essentiel du travail intense à l'allure de course de chaque discipline ; travail au-dessus du seuil seulement en rappels courts, jamais en semaine de pic.");
+  r.push(opts.masters
+    ? "Force : deux séances par semaine en période foncière avec des charges lourdes (3 à 6 répétitions, exercices de base), une séance d'entretien en phase spécifique, arrêt 10 jours avant la course."
+    : "Force : une à deux séances par semaine en période foncière avec des charges lourdes (3 à 6 répétitions, exercices de base), une séance d'entretien en phase spécifique, arrêt 10 jours avant la course.");
+  if (opts.longCourse) r.push("Ravitaillement : entraîner l'intestin sur les sorties longues, de 40 g/h environ jusqu'à la cible de course ; noter après chaque sortie longue les glucides pris (g/h) et les troubles digestifs.");
+  if (opts.triathlon) r.push("Enchaînements : une course enchaînée après le vélo chaque semaine dès la phase de construction ; au moins 4 séances en eau libre avant la course si elle se nage en eau libre.");
+  r.push("Chaleur : si la course risque d'être chaude, 2 à 3 séances d'acclimatation dans les 3 dernières semaines.");
+  r.push("Affûtage : 1 à 2 semaines selon la distance, volume réduit de 40 à 60 %, intensité de course maintenue en rappels courts.");
+  r.push("Voyages et imprévus : pour chaque semaine clé, prévoir une variante réduite ou sans matériel.");
+  return r.map((x, i) => `${i + 1}. ${x}`).join("\n");
+}
+
+export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = {}): AiBrief {
+  const mainRace = pickMainRace(input.athlete.goal, input.raceGoals, input.today);
+  const kind = raceKindFromObjective(mainRace?.race_type ?? input.athlete.goal).kind;
+  const frame = buildFrame(input, mainRace, kind).map(f => applyFieldOverride(f, overrides));
+  const references = buildReferences(input).map(f => applyFieldOverride(f, overrides));
+  const zones = [
+    zoneTable(input.snapshot ? anchoredBikeGrid(input.snapshot, { fcMax: input.refs.fcMax, today: input.today }) : null, "bike"),
+    zoneTable(input.snapshot ? anchoredRunGrid(input.snapshot, { fcMax: input.refs.fcMax, today: input.today, ambition: (obj(input.athlete.refs).ambition as string) ?? null }) : null, "run"),
+  ].filter((z): z is BriefZoneTable => !!z && (z.sport === "run" || !kind || isTriathlon(kind)));
+  const { targets: raceTargets, missing: raceTargetsMissing } = raceTargetsFor(kind, input.raceAthlete, mainRace?.race_format === "lcw_3day", input.today);
+
+  const text = (key: BriefTextKey, auto: string | null, required: boolean): BriefText => {
+    const v = overrides.texts?.[key];
+    return v?.trim() ? { key, value: v.trim(), auto, source: "coach", required } : { key, value: auto, auto, source: auto ? (key === "rules" ? "default" : "tfcl") : "missing", required };
+  };
+  const limitersAuto = input.limiters.length ? input.limiters.map((l, i) => formatLimiter(l, i + 1)).join("\n") : null;
+  const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
+  const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon" });
+
+  const situation = text("situation", null, true);
+  const limiters = text("limiters", limitersAuto, true);
+  const rules = text("rules", rulesAuto, true);
+
+  const requiredItems: { label: string; ok: boolean }[] = [
+    ...frame.filter(f => f.required).map(f => ({ label: f.label, ok: !!f.value })),
+    ...references.filter(f => f.required).map(f => ({ label: f.label, ok: !!f.value })),
+    { label: "Situation actuelle", ok: !!situation.value },
+    { label: "Limiteurs et chantiers", ok: !!limiters.value },
+  ];
+  return {
+    athleteName: input.athleteName,
+    generatedAt: input.today,
+    raceKind: kind,
+    frame, references, zones, raceTargets, raceTargetsMissing,
+    situation, limiters, rules,
+    coachNotes: overrides.notes?.trim() || null,
+    completeness: { filled: requiredItems.filter(i => i.ok).length, total: requiredItems.length, missing: requiredItems.filter(i => !i.ok).map(i => i.label) },
+  };
+}
+
+// ─── Texte à confier à l'IA ─────────────────────────────────────────────────
+
+const TODO = "[À compléter]";
+const SOURCE_TAG: Record<BriefSource, string> = { tfcl: "TFCL", estimate: "estimation", coach: "coach", default: "par défaut", missing: "manquant" };
+const cell = (s: string | null | undefined) => (s ?? "").replace(/\|/g, "/").replace(/\n+/g, " ");
+
+export const AI_INSTRUCTION = "Tu es l'assistant de préparation du coach. Tu prescris, le coach valide. N'invente aucune donnée : si une valeur manque ou te paraît incohérente, signale-la et pose la question avant de continuer. Si Nolio est connecté, relis d'abord les 12 dernières semaines de l'athlète dans Nolio et signale tout écart avec la section 3.";
+
+export const DATA_PRIORITY_RULE = "Priorité des données : les valeurs TFCL de ce brief font foi (seuils, CSS, VMA, allures, zones). Les données Nolio servent à vérifier : si une valeur Nolio (test plus récent ou estimation tirée des séances) s'écarte de plus de 5 % de la valeur TFCL, construire quand même le plan sur la valeur TFCL et signaler l'écart en tête du plan avec ses causes possibles. Ne jamais remplacer une valeur TFCL de sa propre initiative.";
+
+export const OUTPUT_FORMAT = [
+  "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés, tests).",
+  "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
+  "Cibles : vélo en % de la métrique Nolio « FTP » ; course en allure /km ; natation en allure /100 m ; un RPE pour chaque bloc principal.",
+  "Dans Nolio : créer d'abord la course A (objectif principal), puis un cycle par phase, des notes aux dates de test, puis les séances structurées.",
+  "Watts affichés dans Nolio : Nolio calcule les watts à partir de la FTP enregistrée dans Nolio, pas de celle de TFCL. Avant d'envoyer les séances, inscrire dans Nolio la FTP de travail de ce brief, datée du jour, et la mettre à jour après chaque test ; de même pour toute autre métrique utilisée en %.",
+  "Avant toute écriture dans Nolio : montrer au coach un récapitulatif de ce qui sera ajouté et attendre son accord.",
+];
+
+export const SELF_CHECK = [
+  "Les volumes partent du niveau actuel (section 3) et respectent la progression.",
+  "Le rythme charge / semaine allégée est tenu sur tout le plan.",
+  "Aucune semaine ne dépasse le volume maximal accepté ni les heures disponibles.",
+  "Le nombre de séances exigeantes par semaine respecte les règles.",
+  "Toutes les cibles viennent de la grille TFCL et des seuils en vigueur, jamais des zones de la montre.",
+  "Chaque test est suivi de la nouvelle valeur et des zones mises à jour.",
+  "La phase spécifique est surtout à l'allure de course, sans travail au-dessus du seuil en semaine de pic.",
+  "La force est prévue selon les règles.",
+  "Le ravitaillement progresse vers la cible de course (si épreuve longue).",
+  "L'affûtage respecte la durée prévue.",
+  "La somme des séances correspond au volume annoncé pour chaque semaine.",
+  "Les données manquantes, douteuses ou contradictoires avec Nolio sont listées en tête du plan.",
+];
+
+export function renderAiBriefMarkdown(b: AiBrief): string {
+  const L: string[] = [];
+  const fieldsTable = (fields: BriefField[]) => {
+    L.push("| Élément | Valeur | Source et fiabilité |", "| --- | --- | --- |");
+    for (const f of fields) L.push(`| ${cell(f.label)} | ${cell(f.value ?? TODO)} | ${cell([SOURCE_TAG[f.source], f.detail].filter(Boolean).join(" · "))} |`);
+  };
+  L.push(`# Brief de prescription IA — ${b.athleteName}`, "", `Généré par TFCLab le ${frDate(b.generatedAt)}.`, "");
+  L.push("## 0. Mode d'emploi", "", "Ce brief se colle dans une IA (ChatGPT ou Claude) connectée à Nolio. Commencer par la vue d'ensemble, la faire valider, puis demander les séances quelques semaines à la fois.", "", `**Consigne pour l'IA :** ${AI_INSTRUCTION}`, "");
+  L.push("## 1. Objectif et cadre", "");
+  fieldsTable(b.frame);
+  L.push("", "## 2. Repères chiffrés", "", DATA_PRIORITY_RULE, "");
+  fieldsTable(b.references);
+  for (const z of b.zones) {
+    L.push("", `### Zones TFCL — ${z.title}`, "", `Ancrage : ${z.source}${z.measured ? " (mesuré)" : " (estimation)"}.`, "", "| Zone | Plage | FC |", "| --- | --- | --- |");
+    for (const r of z.rows) L.push(`| ${r.zone} | ${cell(r.range)} | ${cell(r.hr ?? "—")} |`);
+    if (z.alerts.length) L.push("", ...z.alerts.map(a => `- Alerte : ${a}`));
+  }
+  if (b.raceTargets.length) {
+    L.push("", "### Repères de course TFCL (point de départ, à confirmer en répétition)", "", "| Segment | Cible | Temps estimé | Glucides |", "| --- | --- | --- | --- |");
+    for (const t of b.raceTargets) L.push(`| ${cell(t.segment)} | ${cell(t.target)} | ${cell(t.time ?? "—")} | ${cell(t.carbs ?? "—")} |`);
+    if (b.raceTargetsMissing.length) L.push("", `Données manquantes pour ces repères : ${b.raceTargetsMissing.join(" ; ")}.`);
+  }
+  L.push("", "## 3. Situation actuelle", "", b.situation.value ?? `${TODO} 12 dernières semaines d'après Nolio : volume par sport, dernière séance par sport, coupures, courses récentes, blessures.`);
+  L.push("", "## 4. Limiteurs et chantiers prioritaires", "", b.limiters.value ?? `${TODO} Chantiers du rapport TFCL, par ordre de priorité.`);
+  L.push("", "## 5. Règles de prescription TFCL", "", "Ces règles priment sur toute autre méthode.", "", b.rules.value ?? TODO);
+  if (b.coachNotes) L.push("", "### Notes du coach", "", b.coachNotes);
+  L.push("", "## 6. Format de sortie attendu", "", ...OUTPUT_FORMAT.map((x, i) => `${i + 1}. ${x}`));
+  L.push("", "## 7. Auto-vérification avant de rendre le plan", "", "Vérifier chaque point, puis lister à la fin du plan ceux qui n'ont pas pu être respectés, avec la raison.", "", ...SELF_CHECK.map(x => `- [ ] ${x}`), "");
+  return L.join("\n");
+}

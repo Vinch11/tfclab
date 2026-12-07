@@ -29,6 +29,7 @@ const TestsPage = lazy(() => import("./pages/TestsPage"));
 const LabPage = lazy(() => import("./pages/LabPage"));
 const AthletesListPage = lazy(() => import("./pages/AthletesListPage"));
 const AITrainingPlanPage = lazy(() => import("./pages/AITrainingPlanPage"));
+const AiBriefPage = lazy(() => import("./pages/AiBriefPage"));
 const TemplatesPage = lazy(() => import("./pages/TemplatesPage"));
 const RaceSimulationPage = lazy(() => import("./pages/RaceSimulationPage"));
 const DurabilityDayPage = lazy(() => import("./pages/DurabilityDayPage"));
@@ -167,6 +168,7 @@ export default function App() {
                   {/* ═══════════════════════════════════════════ */}
                   <Route path="/planning" element={<ProtectedRoute><PlanningPage /></ProtectedRoute>} />
                   <Route path="/planning/ai-plan" element={<ProtectedRoute><AITrainingPlanPage /></ProtectedRoute>} />
+                  <Route path="/planning/ai-brief" element={<ProtectedRoute><AiBriefPage /></ProtectedRoute>} />
                   <Route path="/debug/plan-qa" element={<ProtectedRoute><CoachOnlyGate><PlanQAPage /></CoachOnlyGate></ProtectedRoute>} />
                   {/* Dev-only — harness Playwright, jamais dans un build de prod (import.meta.env.DEV statiquement false). Pas de ProtectedRoute : exprès, voir MobileNavHarness.tsx. */}
                   {import.meta.env.DEV && <Route path="/__e2e/mobile-nav" element={<MobileNavHarness />} />}

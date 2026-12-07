@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, Flag, FlaskConical, FolderOpen, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, Users } from "lucide-react";
 import { QuickObjectiveSelector } from "@/components/QuickObjectiveSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -169,6 +169,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
           <div className="flex flex-wrap gap-2">
             <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
             <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
+            <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
           </div>
           {reference}
         </> : <>
@@ -184,6 +185,9 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
               </Button>
               <Button asChild variant="outline" className="min-h-11">
                 <Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link>
+              </Button>
+              <Button asChild variant="outline" className="min-h-11">
+                <Link to="/planning/ai-brief"><FileText /> Brief IA</Link>
               </Button>
             </div>
             {flow?.gap && <FieldMetricComparison metric={flow.gap} hypothesis={flow.lead?.hypothesis} />}

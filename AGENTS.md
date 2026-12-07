@@ -6,6 +6,8 @@
 
 - Plan contracts: see `src/engines/plan/AGENTS.md`.
 
+- The AI brief (`/planning/ai-brief`, `lib/aiBrief`) is a read-only projection for an external AI connected to Nolio: TFCL values (reference snapshot, anchored grid, race card, diagnostic limiters) prefill it, coach entries in `athletes.refs.aiBrief` always override them, missing data stays « À compléter », and it never writes snapshots, limiters or plans. Its diagnostic input comes from `lib/diagnostic/athleteDiagnosticInput`, shared with the AI plan page. Why: the brief must state exactly what the plan engine sees, and coach-known values (e.g. an unrecorded test) must win over computed ones.
+
 - Compass sport diagnostics use `engines/diagnostic/{running,cycling}CompassDiagnostic`, sport-specific observations and existing targets without feeding plan rankings; shared VO₂max and load-derived TTE cannot rank priorities. Why: parallel diagnoses must not transfer measurements across sports or change prescription.
 
 - Staff factual evidence uses `coachingCompass/staffEvidence` with athlete-scoped stored inputs, raw tests and critical efforts; missing sensor/protocol metadata stays unknown and records never imply certified measurements. Why: report models must remain separate from the observations supporting them.
