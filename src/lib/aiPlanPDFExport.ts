@@ -406,7 +406,7 @@ export function exportAIPlanToPDF(
   openPrintableHTML(html, { filenameHint: plan.title ?? "Plan d'entraînement", includeInstructions: false });
 }
 
-function buildPlanHTML(
+export function buildPlanHTML(
   plan: ParsedPlan,
   athleteName?: string,
   startDate?: Date,
