@@ -15,6 +15,7 @@ import {
   ArrowRight,
   CalendarDays,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { WORKOUT_SYNC_SUSPENDED } from "@/lib/syncWorkoutsToCloud";
@@ -28,6 +29,15 @@ const sections = [
     route: "/planning/ai-plan",
     color: "text-purple-500",
     bgColor: "bg-purple-500/10",
+  },
+  {
+    id: "ai-brief",
+    title: "Brief IA",
+    description: "Dossier de prescription pré-rempli par TFCL, à compléter puis à confier à une IA connectée à Nolio",
+    icon: FileText,
+    route: "/planning/ai-brief",
+    color: "text-sky-500",
+    bgColor: "bg-sky-500/10",
   },
   {
     id: "templates",

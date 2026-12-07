@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { ageGroup, buildAiBrief, pickMainRace, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides, type AiBriefInput } from "@/lib/aiBrief/aiBrief";
+import { getEffectiveRefs } from "@/lib/effectiveRefs";
+import type { DbAthlete, DbSnapshot } from "@/hooks/useCloudData";
+
+const TODAY = "2026-12-07";
+
+function triathlete(snapshot: Partial<DbSnapshot> = {}, refs: Record<string, unknown> = {}): AiBriefInput {
+  const athlete = { id: "a1", coach_id: "c1", name: "Quentin", goal: "IM70.3", refs: { ambition: "qualifier", ...refs }, vo2max: null, sex: "M", active_snapshot_id: "s1", birth_date: "1975-03-02", is_hidden: false, created_at: "2025-01-01" } as unknown as DbAthlete;
+  const snap = { id: "s1", athlete_id: "a1", coach_id: "c1", date: "2026-12-01", source: "manual", ftp: 260, css: 84, vma: 16, weight_kg: 73.4, fc_max: 182,
+    field_sources: { ftp: { source: "watch", protocol: "Montre" } }, time_half_sec: 5686, time_half_date: "2026-04-19", ...snapshot } as DbSnapshot;
+  const refsEff = getEffectiveRefs(athlete, [snap]);
+  return {
+    athleteName: "Quentin Grutman",
+    athlete,
+    refs: refsEff,
+    snapshot: snap,
+    raceGoals: [
+      { race_type: "Semi", race_name: "Semi de Louvain", race_date: "2027-04-18" },
+      { race_type: "IM70.3", race_name: "IRONMAN 70.3 Tours", race_date: "2027-06-06" },
+      { race_type: "IM70.3", race_name: "Kraichgau", race_date: "2026-05-31" },
+    ],
+    limiters: [{ metric: "VLamax course", status: "limiting", value: 0.47, target: 0.4 }, { metric: "TTE vélo", status: "acceptable", value: null, target: null, note: "Estimation de terrain" }],
+    raceAthlete: null,
+    today: TODAY,
+  };
+}
+
+describe("Brief IA — construction depuis les données TFCL", () => {
+  it("retient la course A du type de l'objectif principal et la catégorie d'âge au 31/12 de l'année de course", () => {
+    const b = buildAiBrief(triathlete());
+    expect(b.raceKind).toBe("703");
+    expect(b.frame.find(f => f.key === "race_a")?.value).toContain("IRONMAN 70.3 Tours — 06/06/2027");
+    expect(b.frame.find(f => f.key === "races_b")?.value).toBe("Semi de Louvain (18/04/2027)");
+    expect(b.frame.find(f => f.key === "category")?.value).toBe("M50–54");
+  });
+
+  it("une FTP de montre est marquée comme estimation, avec sa provenance", () => {
+    const ftp = buildAiBrief(triathlete()).references.find(f => f.key === "ftp")!;
+    expect(ftp.value).toBe("260 W");
+    expect(ftp.source).toBe("estimate");
+    expect(ftp.detail).toContain("Montre");
+    expect(ftp.detail).toContain("à confirmer par un test");
+  });
+
+  it("la saisie du coach remplace la valeur TFCL, qui reste lisible", () => {
+    const b = buildAiBrief(triathlete(), { fields: { ftp: "240 W (test 20 min du 05/12)" } });
+    const ftp = b.references.find(f => f.key === "ftp")!;
+    expect(ftp.value).toBe("240 W (test 20 min du 05/12)");
+    expect(ftp.source).toBe("coach");
+    expect(ftp.detail).toContain("TFCL : 260 W");
+  });
+
+  it("aucune valeur inventée : les champs absents restent à compléter et comptent dans la complétude", () => {
+    const b = buildAiBrief(triathlete({ css: null }));
+    expect(b.references.find(f => f.key === "css")?.value).toBeNull();
+    expect(b.completeness.missing).toEqual(expect.arrayContaining(["CSS natation", "Heures disponibles par semaine", "Situation actuelle"]));
+    expect(b.completeness.filled).toBeLessThan(b.completeness.total);
+    const md = renderAiBriefMarkdown(b);
+    expect(md).toContain("| CSS natation | [À compléter] |");
+  });
+
+  it("classe les limiteurs fournis et les écrit avec leur statut", () => {
+    const b = buildAiBrief(triathlete());
+    expect(b.limiters.value).toBe("1. VLamax course — limitant (valeur 0,47, cible TFCL 0,4)\n2. TTE vélo — sous-optimal (Estimation de terrain)");
+  });
+
+  it("donne la grille de zones ancrée vélo et course, et les règles adaptées à un triathlète de plus de 50 ans", () => {
+    const b = buildAiBrief(triathlete());
+    expect(b.zones.map(z => z.sport)).toEqual(["bike", "run"]);
+    expect(b.zones[0].rows).toHaveLength(8);
+    expect(b.rules.value).toContain("athlète de 50 ans et plus");
+    expect(b.rules.value).toContain("Enchaînements");
+  });
+
+  it("un coureur n'a pas de zones vélo ni de règle d'enchaînement", () => {
+    const input = triathlete();
+    input.athlete.goal = "Marathon";
+    input.raceGoals = [{ race_type: "Marathon", race_name: "Marathon de Paris", race_date: "2027-04-11" }];
+    const b = buildAiBrief(input);
+    expect(b.zones.map(z => z.sport)).toEqual(["run"]);
+    expect(b.rules.value).not.toContain("Enchaînements");
+  });
+
+  it("le texte final contient les règles de priorité des données et de mise à jour de la FTP dans Nolio", () => {
+    const md = renderAiBriefMarkdown(buildAiBrief(triathlete(), { texts: { situation: "Reprise après 2 mois sans vélo." } }));
+    expect(md).toContain("## 3. Situation actuelle\n\nReprise après 2 mois sans vélo.");
+    expect(md).toContain("les valeurs TFCL de ce brief font foi");
+    expect(md).toContain("inscrire dans Nolio la FTP de travail");
+    expect(md).toContain("- [ ] La somme des séances correspond au volume annoncé");
+  });
+});
+
+describe("Brief IA — stockage des saisies", () => {
+  it("garde toutes les autres clés de la fiche et relit ce qui est rangé", () => {
+    const refs = { ambition: "qualifier", carbTolerance: { gh: 60, date: "2026-10-01" } };
+    const next = withAiBriefOverrides(refs, { fields: { hours: "10 h", empty: "  " }, texts: { situation: "Reprise" } }, "2026-12-07T10:00:00Z") as Record<string, unknown>;
+    expect(next.ambition).toBe("qualifier");
+    expect(next.carbTolerance).toEqual({ gh: 60, date: "2026-10-01" });
+    expect(readAiBriefOverrides(next)).toEqual({ fields: { hours: "10 h" }, texts: { situation: "Reprise" }, notes: undefined, updatedAt: "2026-12-07T10:00:00Z" });
+  });
+  it("ignore une entrée corrompue", () => {
+    expect(readAiBriefOverrides({ aiBrief: "x" })).toEqual({ fields: {}, texts: {}, notes: undefined, updatedAt: undefined });
+  });
+});
+
+describe("Brief IA — utilitaires", () => {
+  it("catégories d'âge", () => {
+    expect(ageGroup("1975-03-02", "M", "2027-06-06")).toBe("M50–54");
+    expect(ageGroup("2004-08-01", "F", "2027-06-06")).toBe("F18–24");
+    expect(ageGroup("1990-01-01", null, "2027-06-06")).toBeNull();
+  });
+  it("course A : sans course du type de l'objectif, la prochaine course datée", () => {
+    expect(pickMainRace("IM", [{ race_type: "Semi", race_name: null, race_date: "2027-03-01" }], TODAY)?.race_type).toBe("Semi");
+    expect(pickMainRace("IM", [], TODAY)).toBeNull();
+  });
+});
