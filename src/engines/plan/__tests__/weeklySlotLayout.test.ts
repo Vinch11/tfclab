@@ -367,3 +367,41 @@ describe("weeklySlotLayout — fillSwim pose isKeySession (audit génération de
     });
   });
 });
+
+describe("weeklySlotLayout — qualités course espacées de 48 h (plan semi 07/12/2026 : mardi + mercredi)", () => {
+  const cases: Array<[string, string, number]> = [
+    ["Semi-marathon", "perf", 6], ["Semi-marathon", "sub", 8], ["10K", "perf", 5], ["Marathon", "perf", 8],
+    ["5K", "perf", 4], ["Marathon", "elite", 12], ["IRONMAN 70.3", "age_group", 10], ["IM", "competitor", 14],
+  ];
+  it.each(cases)("%s %s %sh : jamais deux créneaux qualité course (ou qualité + SL) sur deux jours consécutifs", (obj, amb, h) => {
+    const l = build(obj, amb, h, "load");
+    const keyRun = l.days.map(d => d.slots.some(s => (s.sport === "run" || s.sport === "brick") && (s.isKeySession || s.isLongSession) && !s.isActivation));
+    // Triathlon : brick samedi + SL course dimanche est le week-end type (voie dédiée).
+    const triWeekend = /iron|70\.3|\bim\b/i.test(obj);
+    for (let i = 0; i < 7; i++) {
+      const next = (i + 1) % 7;
+      if (triWeekend && i === 5) continue;
+      expect(keyRun[i] && keyRun[next]).toBe(false);
+    }
+  });
+  it("le nombre de séances course ne change pas (seule la qualité est espacée)", () => {
+    const l = build("Semi-marathon", "perf", 6, "load");
+    const runs = l.days.reduce((n, d) => n + d.slots.filter(s => s.sport === "run").length, 0);
+    expect(runs).toBe(l.targetsBySport.run);
+  });
+});
+
+describe("weeklySlotLayout — sortie longue plafonnée en décharge (plan semi : 2h20 en S12)", () => {
+  it.each([["Semi-marathon", "perf", 6], ["Marathon", "perf", 8], ["IRONMAN 70.3", "age_group", 10]] as const)("%s : plafond en décharge seulement", (obj, amb, h) => {
+    const rec = build(obj, amb, h, "recovery");
+    const load = build(obj, amb, h, "load");
+    const recSl = rec.days.flatMap(d => d.slots).filter(s => s.isLongSession && (s.sport === "run" || s.sport === "bike"));
+    const loadSl = load.days.flatMap(d => d.slots).filter(s => s.isLongSession && (s.sport === "run" || s.sport === "bike"));
+    for (const s of recSl) {
+      expect(s.maxDurationMin).toBeGreaterThanOrEqual(s.minDurationMin ?? 0);
+      expect(s.maxDurationMin).toBeLessThanOrEqual(Math.round(((s.minDurationMin ?? 0) * 1.3) / 5) * 5);
+    }
+    for (const s of loadSl) expect(s.maxDurationMin).toBeUndefined();
+    if (recSl.length) expect(formatWeeklySlotLayoutLine(12, rec)).toMatch(/SL \d+-\d+min \(décharge/);
+  });
+});

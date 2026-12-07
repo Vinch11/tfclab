@@ -44,6 +44,7 @@ import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import { CriticalSessionProposals } from "@/components/CriticalSessionProposals";
 import { buildTargetTable } from "@/lib/plan/targetTable";
 import { raceTargetCoherence, resolveRacePacesForExport } from "@/lib/plan/racePaceText";
+import { CoachReviewChecklist } from "@/components/plan/CoachReviewChecklist";
 import { buildPhaseLabelMap, displayPhase } from "@/lib/plan/phaseDisplayLabel";
 import { derivePhasesFromWeeks, computePhaseLimiterFocus } from "@/engines/plan/planValidator";
 import { limiterKeyLabel } from "@/lib/limiterSessionPatterns";
@@ -1581,6 +1582,15 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
         const snap = getEffectiveSnapshot(athlete, snapshots) as { critical_metrics?: unknown } | null;
         return <CriticalSessionProposals plan={plan} criticalMetrics={snap?.critical_metrics ?? null} ftp={nolioRefs.ftp ?? null} onAccept={setPlan} />;
       })()}
+      {/* Revue coach : liste complète des points de structure, semaine par semaine. */}
+      <CoachReviewChecklist
+        plan={plan}
+        objective={gapContext?.objective ?? null}
+        onOpenWeek={(weekNumber) => {
+          const idx = plan.weeks.findIndex((w) => w.weekNumber === weekNumber);
+          if (idx >= 0) setSelectedWeek(idx);
+        }}
+      />
       {displayedFinalIssues && displayedFinalIssues.length > 0 && (() => {
         const critical = displayedFinalIssues.filter((i) => i.severity === "error");
         const warnings = displayedFinalIssues.filter((i) => i.severity === "warning");
