@@ -4864,7 +4864,7 @@ export const WorkoutLibrary: LibraryWorkout[] = [
     tags: ["Billat", "MLSS", "seuil", "lactate", "endurance", "Z4"],
     structure: [
       { part: "Warm-up", text: "15 min Z1→Z2 + 4×80m strides", zones: ["Z1", "Z2"] },
-      { part: "Main", text: "30-45 min à vitesse MLSS (seuil lactique maximal stable — Z4b-Z5, juste sous la vitesse critique, ~lactate 3-4 mmol/L). Réf : Billat 2004 — le MLSS est l'intensité maximale où la clairance du lactate égale sa production. C'est la zone d'entraînement avec le meilleur ratio stimulus/fatigue pour améliorer l'endurance. Observer : FC stable (± 3 bpm), sensation 'difficile mais soutenable', capable de prononcer des mots isolés. Progression : S1=30 min, S2=35 min, S3=40 min, S4=45 min.", zones: ["Z4b", "Z5"] },
+      { part: "Main", text: "30-45 min à vitesse MLSS (seuil lactique maximal stable — Z4b-Z5, juste sous la vitesse critique, ~lactate 3-4 mmol/L). Réf : Billat 2004 — le MLSS est l'intensité maximale où la clairance du lactate égale sa production. C'est la zone d'entraînement avec le meilleur ratio stimulus/fatigue pour améliorer l'endurance. Observer : FC stable (± 3 bpm), sensation 'difficile mais soutenable', capable de prononcer des mots isolés. Progression : S1=30 min, S2=35 min, S3=40 min, S4=45 min.", zones: ["Z3", "Z4"] },
       { part: "Cool-down", text: "10 min Z1 + marche 5 min", zones: ["Z1"] }
     ],
     variants: {
