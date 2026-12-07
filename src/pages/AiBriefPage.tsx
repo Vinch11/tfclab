@@ -28,13 +28,15 @@ import { buildAthleteDiagnosticInput } from "@/lib/diagnostic/athleteDiagnosticI
 import { rankPrescriptionGaps, resolveCoachLimiterOrder } from "@/lib/limiterPrescription";
 import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
 import { getAthleteAmbition } from "@/types/ambitionLevel";
+import { NolioSituationReader } from "@/components/aiBrief/NolioSituationReader";
 import {
   buildAiBrief, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
-  type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
+  type AiBriefNolioReading, type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
 } from "@/lib/aiBrief/aiBrief";
 
 const SOURCE_BADGE: Record<BriefSource, { label: string; className: string }> = {
   tfcl: { label: "TFCL", className: "bg-primary/10 text-primary border-primary/20" },
+  nolio: { label: "Nolio", className: "bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-400" },
   estimate: { label: "Estimation", className: "bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-400" },
   coach: { label: "Coach", className: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400" },
   default: { label: "Par défaut", className: "bg-muted text-muted-foreground" },
@@ -42,7 +44,7 @@ const SOURCE_BADGE: Record<BriefSource, { label: string; className: string }> = 
 };
 
 const TEXT_TITLES: Record<BriefTextKey, { title: string; hint: string }> = {
-  situation: { title: "3. Situation actuelle", hint: "12 dernières semaines d'après Nolio : volume par sport, dernière séance par sport, coupures, courses récentes, blessures. Bientôt rempli automatiquement depuis Nolio." },
+  situation: { title: "3. Situation actuelle", hint: "Lue dans Nolio (12 derniers mois de séances réalisées). Ajoutez ce que Nolio ne sait pas : blessures, maladie, contexte." },
   limiters: { title: "4. Limiteurs et chantiers", hint: "Classement du diagnostic TFCL (le même que le plan IA, ordre du coach compris). Réécrivez-le si vos priorités diffèrent." },
   rules: { title: "5. Règles de prescription TFCL", hint: "Règles par défaut adaptées à la discipline et à l'âge. Elles priment sur toute autre méthode de l'IA." },
 };
@@ -117,6 +119,8 @@ export default function AiBriefPage() {
     return save({ ...stored, texts });
   };
 
+  const saveNolio = (nolio: AiBriefNolioReading) => save({ ...stored, nolio });
+
   const markdown = useMemo(() => brief ? renderAiBriefMarkdown(brief) : "", [brief]);
   const fileName = `Brief_IA_${(athlete?.name ?? "athlete").replace(/[^\p{L}\p{N}]+/gu, "_")}.md`;
   const copy = async () => {
@@ -176,7 +180,8 @@ export default function AiBriefPage() {
                 )}
               </>} />
             {([brief.situation, brief.limiters, brief.rules] as BriefText[]).map(t => (
-              <TextSection key={t.key} text={t} onSave={v => saveText(t.key, v)} saving={saving} />
+              <TextSection key={t.key} text={t} onSave={v => saveText(t.key, v)} saving={saving}
+                extra={t.key === "situation" ? <NolioSituationReader athleteName={athlete.name} last={stored.nolio} onRead={saveNolio} /> : null} />
             ))}
             <Card>
               <CardHeader className="p-4 pb-2"><CardTitle className="text-base">6–7. Format attendu et auto-vérification</CardTitle></CardHeader>
@@ -267,7 +272,7 @@ function FieldRow({ field, onSave, saving }: { field: BriefField; onSave: (key: 
   );
 }
 
-function TextSection({ text, onSave, saving }: { text: BriefText; onSave: (v: string | null) => Promise<boolean>; saving: boolean }) {
+function TextSection({ text, onSave, saving, extra }: { text: BriefText; onSave: (v: string | null) => Promise<boolean>; saving: boolean; extra?: ReactNode }) {
   const meta = TEXT_TITLES[text.key];
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -284,7 +289,8 @@ function TextSection({ text, onSave, saving }: { text: BriefText; onSave: (v: st
         </div>
         <p className="text-xs text-muted-foreground">{meta.hint}</p>
       </CardHeader>
-      <CardContent className="p-4 pt-0">
+      <CardContent className="p-4 pt-0 space-y-3">
+        {extra}
         {editing ? (
           <div className="space-y-2">
             <Textarea value={draft} onChange={e => setDraft(e.target.value)} rows={text.key === "rules" ? 14 : 6} />
@@ -293,7 +299,7 @@ function TextSection({ text, onSave, saving }: { text: BriefText; onSave: (v: st
               <Button size="sm" variant="ghost" className="h-9 gap-1.5" onClick={() => setEditing(false)}><X className="size-4" /> Annuler</Button>
               {text.source === "coach" && (
                 <Button size="sm" variant="outline" className="h-9 gap-1.5" disabled={saving} onClick={async () => { if (await onSave(null)) setEditing(false); }}>
-                  <RotateCcw className="size-4" /> {text.auto ? "Revenir au texte TFCL" : "Effacer"}
+                  <RotateCcw className="size-4" /> {text.auto ? (text.key === "situation" ? "Revenir au texte lu dans Nolio" : "Revenir au texte TFCL") : "Effacer"}
                 </Button>
               )}
             </div>

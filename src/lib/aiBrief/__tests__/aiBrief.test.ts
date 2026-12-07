@@ -99,6 +99,18 @@ describe("Brief IA — stockage des saisies", () => {
     expect(next.carbTolerance).toEqual({ gh: 60, date: "2026-10-01" });
     expect(readAiBriefOverrides(next)).toEqual({ fields: { hours: "10 h" }, texts: { situation: "Reprise" }, notes: undefined, updatedAt: "2026-12-07T10:00:00Z" });
   });
+  it("la lecture Nolio remplit la situation actuelle, la saisie du coach la remplace", () => {
+    const nolio = { athlete: "usr_HKqIdvx5Of2Xbea", text: "12 dernières semaines : 1 h 08 par semaine.", from: "2025-12-08", to: "2026-12-07", readAt: "2026-12-07T22:00:00Z" };
+    const stored = readAiBriefOverrides(withAiBriefOverrides({}, { nolio }));
+    expect(stored.nolio).toEqual(nolio);
+    const fromNolio = buildAiBrief(triathlete(), stored).situation;
+    expect(fromNolio).toMatchObject({ value: nolio.text, source: "nolio" });
+    expect(buildAiBrief(triathlete(), { ...stored, texts: { situation: "Contexte du coach" } }).situation).toMatchObject({ value: "Contexte du coach", source: "coach", auto: nolio.text });
+    expect(buildAiBrief(triathlete(), stored).completeness.missing).not.toContain("Situation actuelle");
+  });
+  it("refuse une lecture Nolio sans athlète valide", () => {
+    expect(readAiBriefOverrides({ aiBrief: { nolio: { athlete: "Quentin", text: "x", from: "a", to: "b", readAt: "c" } } }).nolio).toBeUndefined();
+  });
   it("ignore une entrée corrompue", () => {
     expect(readAiBriefOverrides({ aiBrief: "x" })).toEqual({ fields: {}, texts: {}, notes: undefined, updatedAt: undefined });
   });

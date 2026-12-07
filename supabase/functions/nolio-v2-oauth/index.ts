@@ -1,11 +1,12 @@
 // Nolio API v2 — OAuth connection (team/partner app) + read-only probe.
-// Actions (POST JSON {action}): start | exchange | status | probe | disconnect.
+// Actions (POST JSON {action}): start | exchange | status | probe | disconnect | training_history (Brief IA).
 // Tokens never leave the server. Read-only: no write call to Nolio.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioProfile } from "./recordContract.ts";
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
+import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
 const TOKEN_URL = "https://www.nolio.io/api/token/";
@@ -141,7 +142,7 @@ Deno.serve(async (req) => {
       return json({ connected: false });
     }
 
-    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session") {
+    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history") {
       if (!conn && !personalKey) return json({ error: "not_connected" }, 400);
       let token = conn ? String(conn.access_token) : personalKey;
       if (!token) return json({ error: "not_connected" }, 403);
@@ -253,6 +254,28 @@ Deno.serve(async (req) => {
           return null;
         };
         return json({laps:list.map(clean),available:list.length>0});
+      }
+      if (action === 'training_history') {
+        // Brief IA : séances et compétitions réalisées d'un athlète accessible, réduites à date / sport / durée / distance / charge.
+        if (!validPeriod(body.from, body.to) || !historyPeriodAllowed(body.from, body.to) || typeof body.athlete !== 'string' || !/^usr_[A-Za-z0-9_-]+$/.test(body.athlete)) return json({error:'invalid_history_request'},400);
+        const athletes = await readableAthletes();
+        if (!athletes.complete || !athletes.items.some(a => a.id === body.athlete && a.has_api_access === true)) return json({error:'athlete_not_accessible'},403);
+        const period = {athlete:body.athlete,date_from:body.from,date_to:body.to};
+        let sessions, competitions, sports;
+        try {
+          [sessions, competitions, sports] = await Promise.all([
+            collection('real/trainings/?' + new URLSearchParams({...period, fields:'id,date_start,sport,duration,distance,load'})),
+            collection('real/competitions/?' + new URLSearchParams({...period, fields:'id,date_start,sport,duration,distance,name'})),
+            collection('sports/'),
+          ]);
+        } catch {
+          return json({error:'history_read_failed'},502);
+        }
+        return json({
+          complete: sessions.complete && competitions.complete && sports.complete,
+          sessions: historySessions(sessions.items, sports.items),
+          competitions: historyCompetitions(competitions.items, sports.items),
+        });
       }
       if (action === 'records') {
         if (!validPeriod(body.from, body.to) || typeof body.athlete !== 'string' || !/^usr_[A-Za-z0-9_-]+$/.test(body.athlete) || typeof body.sport !== 'string' || !/^spt_[A-Za-z0-9_-]+$/.test(body.sport) || !['ppr','phrr','par','ptr','pvar','pcadr'].includes(body.cat) || !['time','distance'].includes(body.record_type)) return json({error:'invalid_record_request'},400);
