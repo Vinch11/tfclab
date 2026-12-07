@@ -2,14 +2,14 @@
 export const CHECKED_IN_PLAN_RELEASE_INFO = {
   "manifestVersion": 2,
   "components": {
-    "frontend": "01f7818600e4deb342349a3292522567e79cf738eaa1dd78434afebaf97a0634",
+    "frontend": "668b3685ff0bd142be2e4151c34a2ce5411ac6f00d707ed1b15fca903b922b1e",
     "ai-training-plan": "9d533ec04e2bd819781e91c21f7bdd0d90cd660a852f1688021385a6676e99b8",
     "ai-training-plan-test": "9ba38338c88551e22fc2e732f85a21c1786cd1315cebbd05682c4133d8b3b187"
   },
   "contractHash": "b265c1000684d57f910c63b1d55fa938678dd7175eb822e5c3561848824bf830",
   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
-  "releaseId": "827dc137ebe757f631b039cb8428cc1a8fee6bbd60971b893164f1333a96428a",
+  "releaseId": "49d78cde80e3ee284975d7dc5f8bb046cfbebf7ee34a929133b57148191fdfcc",
   "attested": false,
   "deploymentAttested": false,
   "provenance": "declared-source",
