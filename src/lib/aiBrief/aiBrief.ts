@@ -65,6 +65,22 @@ export interface BriefZoneTable {
 
 export interface BriefRaceTarget { segment: string; target: string; time: string | null; carbs: string | null }
 
+/** Choix du coach : garder du vélo et/ou de la natation pendant un cycle 100 % course à pied. */
+export interface AiBriefCrossTraining { velo: boolean; natation: boolean }
+
+/**
+ * Maintien croisé pendant un cycle course (mêmes cases et mêmes défauts que la page
+ * de configuration des plans IA) : vélo coché par défaut, natation cochée par défaut
+ * seulement quand le cycle course précède un triathlon (ex. Marathon puis Ironman).
+ */
+export interface BriefCrossTraining extends AiBriefCrossTraining {
+  /** Courses 100 % course à pied concernées, dans l'ordre des dates. */
+  runRaces: string[];
+  /** Cycle course avant un triathlon : maintien réel plutôt que simple récupération. */
+  beforeTriathlon: boolean;
+  source: "coach" | "default";
+}
+
 export interface AiBrief {
   athleteName: string;
   generatedAt: string;
@@ -77,6 +93,8 @@ export interface AiBrief {
   situation: BriefText;
   limiters: BriefText;
   rules: BriefText;
+  /** Null quand le plan ne contient aucun cycle 100 % course à pied. */
+  crossTraining: BriefCrossTraining | null;
   coachNotes: string | null;
   completeness: { filled: number; total: number; missing: string[] };
 }
@@ -96,6 +114,8 @@ export interface AiBriefOverrides {
   notes?: string;
   /** Dernière lecture Nolio : texte de la situation actuelle (remplacé par la saisie du coach s'il y en a une). */
   nolio?: AiBriefNolioReading;
+  /** Maintien vélo / natation pendant le cycle course, coché par le coach. */
+  crossTraining?: AiBriefCrossTraining;
   updatedAt?: string;
 }
 
@@ -146,10 +166,13 @@ export function readAiBriefOverrides(refs: unknown): AiBriefOverrides {
   const nolio = typeof n.athlete === "string" && /^usr_[A-Za-z0-9_-]+$/.test(n.athlete) && typeof n.text === "string" && n.text.trim()
     && typeof n.from === "string" && typeof n.to === "string" && typeof n.readAt === "string"
     ? { athlete: n.athlete, text: n.text, from: n.from, to: n.to, readAt: n.readAt } : undefined;
+  const ct = obj(raw.crossTraining);
+  const crossTraining = typeof ct.velo === "boolean" && typeof ct.natation === "boolean" ? { velo: ct.velo, natation: ct.natation } : undefined;
   return {
     fields, texts,
     notes: typeof raw.notes === "string" && raw.notes.trim() ? raw.notes : undefined,
     ...(nolio ? { nolio } : {}),
+    ...(crossTraining ? { crossTraining } : {}),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : undefined,
   };
 }
@@ -164,6 +187,7 @@ export function withAiBriefOverrides(refs: unknown, overrides: AiBriefOverrides,
       texts: clean(overrides.texts as Record<string, string>),
       ...(overrides.notes?.trim() ? { notes: overrides.notes } : {}),
       ...(overrides.nolio ? { nolio: { ...overrides.nolio } } : {}),
+      ...(overrides.crossTraining ? { crossTraining: { velo: !!overrides.crossTraining.velo, natation: !!overrides.crossTraining.natation } } : {}),
       updatedAt: now,
     },
   } as unknown as Json;
@@ -305,6 +329,59 @@ function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, 
   return { targets, missing: card.missing.map(m => `${m.label} (${m.why})`) };
 }
 
+/** Course 100 % course à pied (route, trail, 5 km), jamais un triathlon. */
+function isRunOnly(raceType: string | null | undefined): boolean {
+  const r = raceKindFromObjective(raceType);
+  if ("reason" in r) return r.reason === "trail" || r.reason === "not_needed";
+  return !!r.kind && !isTriathlon(r.kind);
+}
+
+/** Cycle course du plan et choix de maintien vélo / natation (null sans cycle 100 % course). */
+export function crossTrainingFor(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind: RaceKind | null, overrides: AiBriefOverrides = {}): BriefCrossTraining | null {
+  const triMain = !!kind && isTriathlon(kind);
+  const runRaces = input.raceGoals
+    .filter(g => g.race_date >= input.today && isRunOnly(g.race_type) && (!triMain || !mainRace || g.race_date < mainRace.race_date))
+    .sort((a, b) => a.race_date.localeCompare(b.race_date))
+    .map(g => `${g.race_name?.trim() || g.race_type} (${frDate(g.race_date)})`);
+  const mainRunOnly = !triMain && isRunOnly(mainRace?.race_type ?? input.athlete.goal);
+  if (!runRaces.length && !mainRunOnly) return null;
+  const beforeTriathlon = triMain && runRaces.length > 0;
+  const stored = overrides.crossTraining;
+  return {
+    runRaces, beforeTriathlon,
+    velo: stored ? stored.velo : true,
+    natation: stored ? stored.natation : beforeTriathlon,
+    source: stored ? "coach" : "default",
+  };
+}
+
+/** Consigne donnée à l'IA pour le vélo et la natation pendant le cycle course. */
+export function crossTrainingRule(c: BriefCrossTraining): string {
+  const races = c.runRaces.length ? ` (${c.runRaces.join(", ")})` : "";
+  const lines: string[] = [];
+  if (c.beforeTriathlon) {
+    lines.push(`Cycle 100 % course à pied avant le triathlon${races} : la course reste prioritaire, sortie longue et séances clés de course intactes.`);
+    lines.push(c.velo
+      ? "Vélo en maintien réel : 2 séances par semaine, une sortie d'endurance sous LT1 (60 à 90 min) et une séance courte sous le seuil (ex. 2 à 3 × 8 à 12 min). Jamais au-dessus du seuil, jamais la veille de la sortie longue ou d'une séance clé de course, pas d'enchaînement."
+      : "Pas de vélo pendant ce cycle.");
+    lines.push(c.natation
+      ? "Natation en maintien réel : 2 séances par semaine (30 à 50 min), une technique et endurance, une série à allure CSS. Jamais plus vite que la CSS."
+      : "Pas de natation pendant ce cycle.");
+    lines.push(c.velo && c.natation
+      ? "Répartition indicative du volume pendant ce cycle : course 60 à 70 %, vélo 15 à 25 %, natation 8 à 12 %, force 5 à 10 %."
+      : "La course garde la majorité du volume pendant ce cycle.");
+  } else {
+    lines.push(`Cycle 100 % course à pied${races} : le vélo et la natation ne sont qu'un complément, jamais un pilier du plan.`);
+    lines.push(c.velo
+      ? "Vélo autorisé en récupération active uniquement (Z1–Z2, 45 à 75 min, 1 à 2 fois par semaine), jamais en qualité, pas d'enchaînement."
+      : "Pas de vélo.");
+    lines.push(c.natation
+      ? "Natation en maintien léger (technique et endurance, 20 à 30 min, au plus une fois toutes les 2 semaines), jamais en qualité."
+      : "Pas de natation.");
+  }
+  return lines.map(l => `- ${l}`).join("\n");
+}
+
 function formatLimiter(l: BriefLimiter, rank: number): string {
   const status = l.status === "limiting" ? "limitant" : l.status === "acceptable" ? "sous-optimal" : l.status === "optimal" ? "dans la cible" : "à confirmer";
   const values = l.note ? l.note : positive(l.value) && positive(l.target) ? `valeur ${frShort(l.value)}, cible TFCL ${frShort(l.target)}` : null;
@@ -355,6 +432,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
   const situation = text("situation", overrides.nolio?.text ?? null, true, "nolio");
   const limiters = text("limiters", limitersAuto, true);
   const rules = text("rules", rulesAuto, true, "default");
+  const crossTraining = crossTrainingFor(input, mainRace, kind, overrides);
 
   const requiredItems: { label: string; ok: boolean }[] = [
     ...frame.filter(f => f.required).map(f => ({ label: f.label, ok: !!f.value })),
@@ -367,7 +445,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
     generatedAt: input.today,
     raceKind: kind,
     frame, references, zones, raceTargets, raceTargetsMissing,
-    situation, limiters, rules,
+    situation, limiters, rules, crossTraining,
     coachNotes: overrides.notes?.trim() || null,
     completeness: { filled: requiredItems.filter(i => i.ok).length, total: requiredItems.length, missing: requiredItems.filter(i => !i.ok).map(i => i.label) },
   };
@@ -389,6 +467,8 @@ export const OUTPUT_FORMAT = [
   "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
   "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
   "Dans la description de la première séance de chaque semaine, terminer par « Cette semaine · <thème de la semaine>. <consigne de la semaine> » : TFCL s'en sert pour afficher et imprimer le plan.",
+  "Natation dans Nolio : dans un modèle, Nolio ne convertit pas les étapes en distance en temps ; sans durée saisie, la séance ne compte que ses récupérations (quelques minutes). Pour chaque séance de natation, renseigner la durée totale de la séance (champ durée), estimée à partir de la CSS du brief, des % de CSS de chaque étape et des récupérations. Le titre annonce la distance réelle, égale à la somme des étapes.",
+  "Plusieurs séances le même jour : donner une heure de départ à chacune pour fixer leur ordre. Enchaînement : le vélo à 08:00, la course enchaînée à l'heure de fin du vélo (08:00 + durée du vélo).",
   "Valeurs affichées dans Nolio : Nolio calcule les watts, allures et fréquences cardiaques à partir des métriques enregistrées dans Nolio (FTP, VMA, FC max, CSS) au moment où le coach applique le modèle. Rappeler au coach d'inscrire d'abord dans Nolio les valeurs de travail de ce brief, datées du jour, et de les mettre à jour après chaque test.",
 ];
 
@@ -405,6 +485,8 @@ export const SELF_CHECK = [
   "Le ravitaillement progresse vers la cible de course (si épreuve longue).",
   "L'affûtage respecte la durée prévue.",
   "La somme des séances correspond au volume annoncé pour chaque semaine.",
+  "Après enregistrement, relire le modèle dans Nolio : aucune séance n'a une durée nulle ou de quelques minutes (natation surtout), la distance de chaque titre égale la somme de ses étapes, et le volume de la semaine la plus chargée ne dépasse pas le pic validé dans la vue d'ensemble.",
+  "Les jours à plusieurs séances ont une heure par séance ; chaque course enchaînée est placée après son vélo.",
   "Les données manquantes, douteuses ou contradictoires avec Nolio sont listées en tête du plan.",
 ];
 
@@ -433,8 +515,9 @@ export function renderAiBriefMarkdown(b: AiBrief): string {
   L.push("", "## 3. Situation actuelle", "", b.situation.value ?? `${TODO} 12 dernières semaines d'après Nolio : volume par sport, dernière séance par sport, coupures, courses récentes, blessures.`);
   L.push("", "## 4. Limiteurs et chantiers prioritaires", "", b.limiters.value ?? `${TODO} Chantiers du rapport TFCL, par ordre de priorité.`);
   L.push("", "## 5. Règles de prescription TFCL", "", "Ces règles priment sur toute autre méthode.", "", b.rules.value ?? TODO);
+  if (b.crossTraining) L.push("", `### Vélo et natation pendant le cycle course (${b.crossTraining.source === "coach" ? "choix du coach" : "par défaut"})`, "", crossTrainingRule(b.crossTraining));
   if (b.coachNotes) L.push("", "### Notes du coach", "", b.coachNotes);
   L.push("", "## 6. Format de sortie attendu", "", ...OUTPUT_FORMAT.map((x, i) => `${i + 1}. ${x}`));
-  L.push("", "## 7. Auto-vérification avant de rendre le plan", "", "Vérifier chaque point, puis lister à la fin du plan ceux qui n'ont pas pu être respectés, avec la raison.", "", ...SELF_CHECK.map(x => `- [ ] ${x}`), "");
+  L.push("", "## 7. Auto-vérification avant de rendre le plan", "", "Vérifier chaque point, puis lister à la fin du plan ceux qui n'ont pas pu être respectés, avec la raison.", "", ...SELF_CHECK.map(x => `- [ ] ${x}`), ...(b.crossTraining ? ["- [ ] Le vélo et la natation du cycle course respectent la consigne de la section 5."] : []), "");
   return L.join("\n");
 }
