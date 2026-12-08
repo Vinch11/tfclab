@@ -86,7 +86,11 @@ describe("Brief IA — construction depuis les données TFCL", () => {
     const md = renderAiBriefMarkdown(buildAiBrief(triathlete(), { texts: { situation: "Reprise après 2 mois sans vélo." } }));
     expect(md).toContain("## 3. Situation actuelle\n\nReprise après 2 mois sans vélo.");
     expect(md).toContain("les valeurs TFCL de ce brief font foi");
-    expect(md).toContain("inscrire d'abord dans Nolio la FTP de travail");
+    expect(md).toContain("inscrire d'abord dans Nolio les valeurs de travail");
+    expect(md).toContain("course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio");
+    expect(md).toContain("natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié");
+    expect(md).not.toContain("course en allure /km ;");
+    expect(md).toContain("- [ ] Chaque étape a une cible lisible par la montre");
     expect(md).toContain("MODÈLE DE PLAN dans la bibliothèque");
     expect(md).toContain("- [ ] La somme des séances correspond au volume annoncé");
   });
