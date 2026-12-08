@@ -79,11 +79,11 @@ export default function AiBriefPage() {
       const allGaps = diagnostic?.limiter?.gapAnalysis ?? [];
       const gaps = rankPrescriptionGaps(allGaps, objective);
       // Même règle que les interdictions du plan IA (ambition saisie : le brief ne connaît pas le déclassement du formulaire).
-      const { policy } = resolveSprintPolicy(allGaps, objective, getAthleteAmbition(athlete), diagnostic?.effectifs?.vlamax?.value ?? null);
+      const { policy: sprint } = resolveSprintPolicy(allGaps, objective, getAthleteAmbition(athlete), diagnostic?.effectifs?.vlamax?.value ?? null);
       const policy = readCommittedLimiterPolicy(localStorage, athlete.id, objective);
       const order = resolveCoachLimiterOrder(gaps.map(g => g.metric), { order: policy?.limiterOrder, excluded: policy?.excludedLimiterMetrics });
       return {
-        sprintPolicy: policy,
+        sprintPolicy: sprint,
         limiters: order.map(metric => gaps.find(g => g.metric === metric)).filter(Boolean).map(g => ({
           metric: g!.metric, status: g!.status, value: g!.value, target: g!.target, note: g!.fieldEstimateNote ?? null,
         })),
