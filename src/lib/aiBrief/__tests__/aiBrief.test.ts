@@ -62,7 +62,7 @@ describe("Brief IA — construction depuis les données TFCL", () => {
 
   it("classe les limiteurs fournis et les écrit avec leur statut", () => {
     const b = buildAiBrief(triathlete());
-    expect(b.limiters.value).toBe("1. VLamax course — limitant (valeur 0,47, cible TFCL 0,4)\n2. TTE vélo — sous-optimal (Estimation de terrain)");
+    expect(b.limiters.value).toBe("1. VLamax course — limitant (valeur 0,47, cible TFCL 0,4). Plutôt en période générale.\n2. TTE vélo — sous-optimal (Estimation de terrain). Plutôt en période spécifique.");
   });
 
   it("donne la grille de zones ancrée vélo et course, et les règles adaptées à un triathlète de plus de 50 ans", () => {
@@ -206,5 +206,33 @@ describe("Brief IA — utilitaires", () => {
   it("course A : sans course du type de l'objectif, la prochaine course datée", () => {
     expect(pickMainRace("IM", [{ race_type: "Semi", race_name: null, race_date: "2027-03-01" }], TODAY)?.race_type).toBe("Semi");
     expect(pickMainRace("IM", [], TODAY)).toBeNull();
+  });
+});
+
+describe("leviers des limiteurs", () => {
+  it("donne la conséquence du moteur (interdiction de sprint) au limiteur VLamax", () => {
+    const b = buildAiBrief({ ...triathlete(), sprintPolicy: "ban" });
+    expect(b.limiters.value).toContain("1. VLamax course — limitant");
+    expect(b.limiters.value).toContain("Conséquence : pas de sprints à fond");
+    expect(b.limiters.value).toContain("lignes droites relâchées autorisées");
+  });
+
+  it("autorise les sprints pour un objectif court et ne dit rien quand rien ne s'applique", () => {
+    expect(buildAiBrief({ ...triathlete(), sprintPolicy: "allowed" }).limiters.value).toContain("sprints et pliométrie autorisés");
+    expect(buildAiBrief({ ...triathlete(), sprintPolicy: "none" }).limiters.value).toContain("pas d'interdiction de sprint");
+  });
+
+  it("garde la contrainte VLamax même si le coach a retiré ce limiteur du classement", () => {
+    const base = triathlete();
+    const b = buildAiBrief({ ...base, limiters: base.limiters.slice(1), sprintPolicy: "ban" });
+    expect(b.limiters.value).toContain("Contrainte du profil (VLamax trop haute)");
+  });
+
+  it("organise les chantiers en blocs et les vérifie", () => {
+    const md = renderAiBriefMarkdown(buildAiBrief(triathlete()));
+    expect(md).toContain("Organisation des chantiers : blocs à dominante de 3 à 4 semaines");
+    expect(md).toContain("un tableau des blocs");
+    expect(md).toContain("Un test du limiteur dominant est prévu à la fin de chaque bloc.");
+    expect(md).toContain("le limiteur qu'elle vise");
   });
 });

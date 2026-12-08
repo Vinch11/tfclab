@@ -26,6 +26,7 @@ import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import { raceCardAthlete } from "@/lib/raceSimulation/raceCardData";
 import { computeDiagnostic } from "@/engines/diagnostic";
+import { resolveSprintPolicy, type SprintPolicy } from "@/engines/plan/planConfigBuilder";
 import { buildAthleteDiagnosticInput } from "@/lib/diagnostic/athleteDiagnosticInput";
 import { rankPrescriptionGaps, resolveCoachLimiterOrder } from "@/lib/limiterPrescription";
 import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
@@ -67,22 +68,28 @@ export default function AiBriefPage() {
   const today = new Date().toISOString().slice(0, 10);
 
   // Limiteurs : même diagnostic que le plan IA, ordre validé par le coach s'il existe.
-  const limiters = useMemo<BriefLimiter[]>(() => {
-    if (!athlete) return [];
+  const { limiters, sprintPolicy } = useMemo<{ limiters: BriefLimiter[]; sprintPolicy?: SprintPolicy }>(() => {
+    if (!athlete) return { limiters: [] };
     try {
       const objective = athlete.goal || "IM";
       const diagnostic = computeDiagnostic(buildAthleteDiagnosticInput({
         athlete, snapshots: athleteSnapshots, tests: athleteTests, checkins: athleteCheckins,
         objective, ambition: getAthleteAmbition(athlete),
       }));
-      const gaps = rankPrescriptionGaps(diagnostic?.limiter?.gapAnalysis ?? [], objective);
+      const allGaps = diagnostic?.limiter?.gapAnalysis ?? [];
+      const gaps = rankPrescriptionGaps(allGaps, objective);
+      // Même règle que les interdictions du plan IA (ambition saisie : le brief ne connaît pas le déclassement du formulaire).
+      const { policy: sprint } = resolveSprintPolicy(allGaps, objective, getAthleteAmbition(athlete), diagnostic?.effectifs?.vlamax?.value ?? null);
       const policy = readCommittedLimiterPolicy(localStorage, athlete.id, objective);
       const order = resolveCoachLimiterOrder(gaps.map(g => g.metric), { order: policy?.limiterOrder, excluded: policy?.excludedLimiterMetrics });
-      return order.map(metric => gaps.find(g => g.metric === metric)).filter(Boolean).map(g => ({
-        metric: g!.metric, status: g!.status, value: g!.value, target: g!.target, note: g!.fieldEstimateNote ?? null,
-      }));
+      return {
+        sprintPolicy: sprint,
+        limiters: order.map(metric => gaps.find(g => g.metric === metric)).filter(Boolean).map(g => ({
+          metric: g!.metric, status: g!.status, value: g!.value, target: g!.target, note: g!.fieldEstimateNote ?? null,
+        })),
+      };
     } catch {
-      return [];
+      return { limiters: [] };
     }
   }, [athlete, athleteSnapshots, athleteTests, athleteCheckins]);
 
@@ -96,10 +103,11 @@ export default function AiBriefPage() {
       snapshot: getEffectiveSnapshot(athlete, athleteSnapshots),
       raceGoals: raceGoals ?? [],
       limiters,
+      sprintPolicy,
       raceAthlete: raceCardAthlete(athlete, athleteSnapshots, today, athleteTests),
       today,
     }, stored);
-  }, [athlete, athleteSnapshots, athleteTests, raceGoals, limiters, stored, today]);
+  }, [athlete, athleteSnapshots, athleteTests, raceGoals, limiters, sprintPolicy, stored, today]);
 
   const [saving, setSaving] = useState(false);
   const save = async (next: AiBriefOverrides) => {

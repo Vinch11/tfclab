@@ -603,6 +603,38 @@ export function computeFondationDurationWeeks(
   return Math.max(2, Math.min(base, capFromTotal, 6));
 }
 
+export type SprintPolicy = "ban" | "allowed" | "none";
+
+/**
+ * Politique de sprint de l'athlète, seule source pour le moteur IA (interdictions)
+ * et pour le Brief IA (phrase de conséquence du limiteur VLamax) :
+ * - "ban" : longue distance, ambition autre que Finisher, VLamax limitante ET
+ *   au-dessus de la fourchette acceptable de l'objectif (garde-fou #2 Lorang) ;
+ * - "allowed" : objectif court (semi, 10 km, 5 km), sprints bénéfiques ;
+ * - "none" : aucune consigne particulière.
+ */
+export function resolveSprintPolicy(
+  gaps: ReadonlyArray<{ metric: string; status: string }>,
+  objectif: string,
+  ambition: string,
+  vlamaxEffective: number | null = null,
+): { policy: SprintPolicy; guardrail: boolean } {
+  const isLD = isLongDistanceObjective(objectif);
+  const isFinisher = ambition.toLowerCase() === 'finisher';
+  const vlamaxIsLimiting = gaps.some(g => g.metric === "VLamax" && g.status === "limiting");
+  let withinPhysioRange = false;
+  if (vlamaxEffective !== null && isLD) {
+    try {
+      withinPhysioRange = vlamaxEffective <= getVlamaxTargetCanonical(objectif, 'run').max;
+    } catch {
+      withinPhysioRange = false;
+    }
+  }
+  if (isLD && !isFinisher && vlamaxIsLimiting) return { policy: withinPhysioRange ? "none" : "ban", guardrail: withinPhysioRange };
+  if (isShortDistanceObjective(objectif)) return { policy: "allowed", guardrail: false };
+  return { policy: "none", guardrail: false };
+}
+
 function buildProhibitions(
   limiterResult: UnifiedLimiterResult,
   objectif: string,
@@ -610,31 +642,11 @@ function buildProhibitions(
   vlamaxEffective: number | null = null,
 ): string[] {
   const prohibitions: string[] = [];
-  const amb = ambition.toLowerCase();
-  const isLD = isLongDistanceObjective(objectif);
-  const isFinisher = amb === 'finisher';
+  const sprint = resolveSprintPolicy(limiterResult.gapAnalysis, objectif, ambition, vlamaxEffective);
 
-  const vlamaxGap = limiterResult.gapAnalysis.find(g => g.metric === "VLamax");
-  const vlamaxIsLimiting = vlamaxGap && vlamaxGap.status === "limiting";
-
-  // ─── GARDE-FOU #2 Lorang (audit Cath juillet 2026) ─────────────────────────
-  // Ne JAMAIS déclencher Sprint Ban si VLamax reste dans la fourchette
-  // physiologique acceptable de l'objectif (range.max de vlamaxTargets).
-  // Source unique alignée avec computeLorangStrategy → évite le désaccord
-  // "Lorang dit no ban / planConfig dit ban" observé sur Cath (VLamax 0.44,
-  // 70.3 age_group, dans la range).
-  let withinPhysioRange = false;
-  if (vlamaxEffective !== null && isLD) {
-    try {
-      const range = getVlamaxTargetCanonical(objectif, 'run');
-      withinPhysioRange = vlamaxEffective <= range.max;
-    } catch {
-      withinPhysioRange = false;
-    }
-  }
-
+  // GARDE-FOU #2 Lorang (audit Cath juillet 2026) : voir resolveSprintPolicy.
   // Sprint Ban: long distance + non-finisher + VLamax too high + guardrail OK
-  if (isLD && !isFinisher && vlamaxIsLimiting && !withinPhysioRange) {
+  if (sprint.policy === "ban") {
     prohibitions.push(
       "🚫 SPRINT BAN STRICT — VLamax trop haute pour cet objectif longue distance. " +
       "INTERDITS : sprints all-out, Tabata, micro-intervalles explosifs (<20s), " +
@@ -651,7 +663,7 @@ function buildProhibitions(
       "INTERDIT : 5×5min @115% FTP, Tabata VO2max, 30/30 longs. " +
       "PRIORITÉ : Sweet Spot prolongé (2×20min @88-92% FTP), seuil Norvégien, Z2 volume."
     );
-  } else if (isLD && !isFinisher && vlamaxIsLimiting && withinPhysioRange) {
+  } else if (sprint.guardrail) {
     // eslint-disable-next-line no-console
     console.log(
       `🛡️ [planConfigBuilder] Sprint Ban court-circuité (garde-fou #2 Lorang) — ` +
@@ -661,7 +673,7 @@ function buildProhibitions(
   }
 
   // For semi/10K/5K: sprints are BENEFICIAL
-  if (isShortDistanceObjective(objectif)) {
+  if (sprint.policy === "allowed") {
     prohibitions.push(
       "✅ SPRINTS AUTORISÉS : objectif courte/moyenne distance — les sprints et la pliométrie " +
       "sont bénéfiques pour l'économie de course et la puissance neuromusculaire."

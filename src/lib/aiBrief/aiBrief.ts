@@ -129,6 +129,11 @@ export interface AiBriefInput {
   raceGoals: AiBriefRaceGoal[];
   /** Limiteurs classés (ordre du diagnostic, ou ordre validé par le coach). */
   limiters: BriefLimiter[];
+  /**
+   * Politique de sprint calculée par le moteur de plans (`resolveSprintPolicy`) :
+   * la même règle donne les interdictions du plan IA et la conséquence du limiteur VLamax ici.
+   */
+  sprintPolicy?: "ban" | "allowed" | "none";
   /** Données de la carte de course (même lecture que la simulation). */
   raceAthlete: RaceCardAthlete | null;
   today: string;
@@ -387,10 +392,39 @@ export function crossTrainingRule(c: BriefCrossTraining): string {
   return lines.map(l => `- ${l}`).join("\n");
 }
 
-function formatLimiter(l: BriefLimiter, rank: number): string {
+type LimiterPhase = "general" | "specific" | "continuous";
+
+/** Phase où un limiteur se travaille le mieux : qualités générales tôt, spécifiques à l'approche de la course. */
+export function limiterPhase(metric: string): LimiterPhase {
+  const m = metric.toLowerCase();
+  if (/tte|durabilit|fatmax|constance/.test(m)) return "specific";
+  if (/fatigue|disponibilit/.test(m)) return "continuous";
+  return "general";
+}
+
+const SPRINT_BAN = "pas de sprints à fond, de micro-intervalles explosifs (moins de 20 s) ni de pliométrie explosive ; VO₂max seulement en formats courts et contrôlés (3 à 4 × 3 min, longues récupérations) ; lignes droites relâchées autorisées";
+
+/**
+ * Conséquence d'un limiteur sur la prescription, en une phrase, ou null.
+ * Les interdictions viennent de la même règle que le moteur de plans (`resolveSprintPolicy`).
+ */
+export function limiterConsequence(l: Pick<BriefLimiter, "metric" | "status">, sprintPolicy: AiBriefInput["sprintPolicy"]): string | null {
+  const m = l.metric.toLowerCase();
+  const isVlamax = m.startsWith("vlamax");
+  if (isVlamax && sprintPolicy === "ban") return `Conséquence : ${SPRINT_BAN}.`;
+  if (isVlamax && l.status === "limiting" && sprintPolicy === "allowed") return "Conséquence : sprints et pliométrie autorisés et utiles pour cet objectif court.";
+  if (isVlamax && l.status === "limiting" && sprintPolicy === "none") return "Conséquence : valeur encore acceptable pour l'objectif ou ambition Finisher, donc pas d'interdiction de sprint ; priorité au volume en endurance.";
+  if (/vo2max|vma/.test(m) && sprintPolicy === "ban") return "Conséquence : formats courts et contrôlés uniquement (lié à la VLamax trop haute).";
+  return null;
+}
+
+function formatLimiter(l: BriefLimiter, rank: number, sprintPolicy: AiBriefInput["sprintPolicy"]): string {
   const status = l.status === "limiting" ? "limitant" : l.status === "acceptable" ? "sous-optimal" : l.status === "optimal" ? "dans la cible" : "à confirmer";
   const values = l.note ? l.note : positive(l.value) && positive(l.target) ? `valeur ${frShort(l.value)}, cible TFCL ${frShort(l.target)}` : null;
-  return `${rank}. ${l.metric} — ${status}${values ? ` (${values})` : ""}`;
+  const phase = limiterPhase(l.metric);
+  const when = phase === "general" ? "Plutôt en période générale." : phase === "specific" ? "Plutôt en période spécifique." : "À gérer tout au long du plan (charge et récupération).";
+  const consequence = limiterConsequence(l, sprintPolicy);
+  return `${rank}. ${l.metric} — ${status}${values ? ` (${values})` : ""}. ${when}${consequence ? ` ${consequence}` : ""}`;
 }
 
 /** Règles de prescription TFCL par défaut, adaptées à la discipline et à l'âge. Le coach peut les réécrire. */
@@ -415,7 +449,7 @@ export function referenceSessions(opts: { triathlon: boolean; trail?: boolean })
     parts.push("vélo : force-endurance à basse cadence à la Lorang (50 à 60 tr/min, Z3, par exemple 4 × 8 min puis 6 × 10 min) ; sweet spot de plus en plus long (3 × 12 min, puis 2 × 20 min, puis 1 × 45 min) ; alternances juste au-dessus et juste en dessous du seuil ; sous-seuil norvégien en blocs courts ; longues sorties avec blocs à la puissance de course de plus en plus longs ; VLamax orientée selon le profil de la section 4 : sprints courts (Z6) si elle doit monter, longs blocs tempo et sous-seuil si elle doit baisser (sorties à faible apport glucidique seulement si le coach le valide)");
     parts.push("natation : pull-buoy et plaquettes, allure CSS en formats variés (15 × 100 m récupération 10 s, 5 × 300 m, 400 m fractionnés), vitesse courte (8 × 25 m), séries en eau libre avec départs, virages de bouée et visée");
   }
-  return `Séances de référence, inspirées des méthodes ${opts.triathlon ? "norvégienne, kényane et de Dan Lorang" : "norvégienne et kényane"}, à choisir selon les limiteurs (section 4) et la phase, en nommant dans la description de chaque séance de qualité la méthode dont elle s'inspire et son but. ${parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(". ")}.`;
+  return `Séances de référence, inspirées des méthodes ${opts.triathlon ? "norvégienne, kényane et de Dan Lorang" : "norvégienne et kényane"}, à choisir selon les limiteurs (section 4) et la phase, en nommant dans la description de chaque séance de qualité la méthode dont elle s'inspire, le limiteur visé et son but. ${parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(". ")}.`;
 }
 
 export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean; trail?: boolean }): string {
@@ -430,7 +464,8 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
   r.push("Variété : deux séances de qualité successives du même type ne sont jamais identiques (format, durée des répétitions, récupération, terrain ou cadence changent). Une même séance de qualité revient au plus 2 fois par bloc, jamais deux semaines de suite. Les séances faciles varient aussi : parcours et terrain, lignes droites, éducatifs, cadence, matériel.");
   r.push("Progression des séances clés : pour chaque type de séance clé, la dose augmente d'un bloc à l'autre (temps total dans le domaine visé, répétitions plus longues, récupérations plus courtes ou intensité plus proche de la course, un seul levier à la fois) et redescend en semaine allégée. La vue d'ensemble indique cette progression pour chaque séance clé, par exemple seuil course : 5 × 6 min, puis 4 × 10 min, puis 3 × 15 min, puis 2 × 20 min.");
   r.push("Rappels de vitesse : garder un contact court avec les hautes intensités sans fatigue : lignes droites ou accélérations de 15 à 20 s (Z6) en fin de footing une à deux fois par semaine, et hors phase spécifique un court rappel VO₂max (Z5) toutes les 2 à 3 semaines.");
-  r.push(referenceSessions(opts));
+  r.push(referenceSessions(opts) + " Les conséquences des limiteurs (section 4) priment sur ces séances de référence.");
+  r.push("Organisation des chantiers : blocs à dominante de 3 à 4 semaines. Dans un bloc, environ deux tiers des séances de qualité visent le limiteur dominant ; chacun des autres limiteurs garde une séance d'entretien par semaine. Aucun limiteur déjà travaillé ne reste plus de 4 semaines sans rappel (2 à 3 semaines pour les qualités glycolytiques). L'ordre des blocs suit le classement de la section 4, ajusté par la phase : limiteurs généraux tôt, spécifiques à l'approche de la course ; deux limiteurs qui se renforcent peuvent partager un bloc. Chaque bloc se termine par un test du limiteur dominant, qui décide du bloc suivant ; un limiteur encore limitant revient en dominante.");
   r.push("Phase spécifique (8 à 12 dernières semaines) : l'essentiel du travail intense à l'allure de course de chaque discipline ; travail au-dessus du seuil seulement en rappels courts, jamais en semaine de pic.");
   r.push(opts.masters
     ? `Force : deux séances par semaine en période foncière, ${STRENGTH_PHASES}, une séance d'entretien en phase spécifique, arrêt 10 jours avant la course. Pas de force lourde la veille d'une séance clé ou d'une sortie longue.`
@@ -458,7 +493,11 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
     const v = overrides.texts?.[key];
     return v?.trim() ? { key, value: v.trim(), auto, source: "coach", required } : { key, value: auto, auto, source: auto ? autoSource : "missing", required };
   };
-  const limitersAuto = input.limiters.length ? input.limiters.map((l, i) => formatLimiter(l, i + 1)).join("\n") : null;
+  const limiterLines = input.limiters.map((l, i) => formatLimiter(l, i + 1, input.sprintPolicy));
+  if (input.sprintPolicy === "ban" && !input.limiters.some(l => l.metric.toLowerCase().startsWith("vlamax"))) {
+    limiterLines.push(`Contrainte du profil (VLamax trop haute) : ${SPRINT_BAN}.`);
+  }
+  const limitersAuto = limiterLines.length ? limiterLines.join("\n") : null;
   const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
   const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon",
     trail: isTrailGoal(mainRace?.race_type ?? input.athlete.goal) });
@@ -497,6 +536,7 @@ export const DATA_PRIORITY_RULE = "Priorité des données : les valeurs TFCL de 
 
 export const OUTPUT_FORMAT = [
   "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés avec leur dose, tests), puis la progression prévue de chaque séance clé d'un bloc à l'autre.",
+  "Dans la vue d'ensemble, un tableau des blocs : dates, limiteur dominant, leviers choisis et pourquoi (mécanisme physiologique), entretien des autres limiteurs, test de fin de bloc. Les leviers sont choisis librement parmi les séances de référence ou d'autres méthodes reconnues, dans le respect des conséquences de la section 4.",
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
   "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
   "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
@@ -515,7 +555,10 @@ export const SELF_CHECK = [
   "Chaque étape a une cible lisible par la montre : % FTP (vélo), % VMA, % FC max ou zone (course), % CSS ou RPE justifié (natation) ; aucune allure écrite seulement en texte.",
   "Chaque test est suivi de la nouvelle valeur et des zones mises à jour.",
   "La phase spécifique est surtout à l'allure de course, sans travail au-dessus du seuil en semaine de pic.",
-  "Aucune séance de qualité n'est répétée à l'identique plus de 2 fois par bloc ni deux semaines de suite ; chaque séance clé progresse d'un bloc à l'autre et chaque séance de qualité nomme la méthode dont elle s'inspire.",
+  "Aucune séance de qualité n'est répétée à l'identique plus de 2 fois par bloc ni deux semaines de suite ; chaque séance clé progresse d'un bloc à l'autre et chaque séance de qualité nomme la méthode dont elle s'inspire et le limiteur qu'elle vise.",
+  "Chaque limiteur classé de la section 4 a un bloc à dominante ou une séance d'entretien hebdomadaire, et aucun ne reste plus de 4 semaines sans rappel une fois travaillé.",
+  "Aucune séance ne contredit une conséquence de la section 4 (sprints, pliométrie, VO₂max longue).",
+  "Un test du limiteur dominant est prévu à la fin de chaque bloc.",
   "Des lignes droites ou accélérations sont prévues chaque semaine, et un rappel VO₂max court toutes les 2 à 3 semaines hors phase spécifique.",
   "La force est périodisée par phases, progresse d'une séance à l'autre et n'est jamais lourde la veille d'une séance clé.",
   "Le ravitaillement progresse vers la cible de course (si épreuve longue).",
