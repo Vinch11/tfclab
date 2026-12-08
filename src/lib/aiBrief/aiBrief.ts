@@ -386,10 +386,10 @@ export const DATA_PRIORITY_RULE = "Priorité des données : les valeurs TFCL de 
 export const OUTPUT_FORMAT = [
   "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés, tests).",
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
-  "Cibles : vélo en % de la métrique Nolio « FTP » ; course en allure /km ; natation en allure /100 m ; un RPE pour chaque bloc principal.",
+  "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
   "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
   "Dans la description de la première séance de chaque semaine, terminer par « Cette semaine · <thème de la semaine>. <consigne de la semaine> » : TFCL s'en sert pour afficher et imprimer le plan.",
-  "Watts affichés dans Nolio : Nolio calcule les watts à partir de la FTP enregistrée dans Nolio au moment où le coach applique le modèle. Rappeler au coach d'inscrire d'abord dans Nolio la FTP de travail de ce brief, datée du jour, et de la mettre à jour après chaque test ; de même pour toute autre métrique utilisée en %.",
+  "Valeurs affichées dans Nolio : Nolio calcule les watts, allures et fréquences cardiaques à partir des métriques enregistrées dans Nolio (FTP, VMA, FC max, CSS) au moment où le coach applique le modèle. Rappeler au coach d'inscrire d'abord dans Nolio les valeurs de travail de ce brief, datées du jour, et de les mettre à jour après chaque test.",
 ];
 
 export const SELF_CHECK = [
@@ -398,6 +398,7 @@ export const SELF_CHECK = [
   "Aucune semaine ne dépasse le volume maximal accepté ni les heures disponibles.",
   "Le nombre de séances exigeantes par semaine respecte les règles.",
   "Toutes les cibles viennent de la grille TFCL et des seuils en vigueur, jamais des zones de la montre.",
+  "Chaque étape a une cible lisible par la montre : % FTP (vélo), % VMA, % FC max ou zone (course), % CSS ou RPE justifié (natation) ; aucune allure écrite seulement en texte.",
   "Chaque test est suivi de la nouvelle valeur et des zones mises à jour.",
   "La phase spécifique est surtout à l'allure de course, sans travail au-dessus du seuil en semaine de pic.",
   "La force est prévue selon les règles.",
