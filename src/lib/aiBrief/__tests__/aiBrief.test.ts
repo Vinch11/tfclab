@@ -121,6 +121,54 @@ describe("Brief IA — stockage des saisies", () => {
   });
 });
 
+describe("Brief IA — vélo et natation pendant le cycle course", () => {
+  const sevilleThenSables = (): AiBriefInput => {
+    const input = triathlete();
+    input.athlete.goal = "IM";
+    input.raceGoals = [
+      { race_type: "Marathon", race_name: "Marathon de Séville", race_date: "2027-02-21" },
+      { race_type: "IM", race_name: "IRONMAN Les Sables d'Olonne", race_date: "2027-06-27" },
+    ];
+    return input;
+  };
+
+  it("marathon avant un Ironman : vélo et natation en maintien réel cochés par défaut", () => {
+    const c = buildAiBrief(sevilleThenSables()).crossTraining!;
+    expect(c).toMatchObject({ beforeTriathlon: true, velo: true, natation: true, source: "default", runRaces: ["Marathon de Séville (21/02/2027)"] });
+    const md = renderAiBriefMarkdown(buildAiBrief(sevilleThenSables()));
+    expect(md).toContain("### Vélo et natation pendant le cycle course (par défaut)");
+    expect(md).toContain("Vélo en maintien réel : 2 séances par semaine");
+    expect(md).toContain("Natation en maintien réel : 2 séances par semaine");
+    expect(md).toContain("- [ ] Le vélo et la natation du cycle course respectent la consigne de la section 5.");
+  });
+
+  it("le choix du coach remplace le défaut et est rangé dans la fiche", () => {
+    const stored = readAiBriefOverrides(withAiBriefOverrides({}, { crossTraining: { velo: true, natation: false } }));
+    expect(stored.crossTraining).toEqual({ velo: true, natation: false });
+    const b = buildAiBrief(sevilleThenSables(), stored);
+    expect(b.crossTraining).toMatchObject({ velo: true, natation: false, source: "coach" });
+    const md = renderAiBriefMarkdown(b);
+    expect(md).toContain("(choix du coach)");
+    expect(md).toContain("Pas de natation pendant ce cycle.");
+    expect(md).not.toContain("Natation en maintien réel");
+  });
+
+  it("marathon seul : vélo de récupération coché, natation décochée (mêmes défauts que les plans IA)", () => {
+    const input = triathlete();
+    input.athlete.goal = "Marathon";
+    input.raceGoals = [{ race_type: "Marathon", race_name: "Marathon de Paris", race_date: "2027-04-11" }];
+    expect(buildAiBrief(input).crossTraining).toMatchObject({ beforeTriathlon: false, velo: true, natation: false });
+    expect(renderAiBriefMarkdown(buildAiBrief(input))).toContain("Vélo autorisé en récupération active uniquement");
+  });
+
+  it("un triathlon sans course à pied avant lui n'affiche pas l'option", () => {
+    const input = triathlete();
+    input.raceGoals = [{ race_type: "IM70.3", race_name: "IRONMAN 70.3 Tours", race_date: "2027-06-06" }];
+    expect(buildAiBrief(input).crossTraining).toBeNull();
+    expect(renderAiBriefMarkdown(buildAiBrief(input))).not.toContain("pendant le cycle course");
+  });
+});
+
 describe("Brief IA — utilitaires", () => {
   it("catégories d'âge", () => {
     expect(ageGroup("1975-03-02", "M", "2027-06-06")).toBe("M50–54");

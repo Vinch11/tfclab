@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { useAthletes } from "@/contexts/AthleteContext";
 import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
@@ -30,8 +32,8 @@ import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage
 import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { NolioSituationReader } from "@/components/aiBrief/NolioSituationReader";
 import {
-  buildAiBrief, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
-  type AiBriefNolioReading, type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
+  buildAiBrief, crossTrainingRule, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
+  type AiBriefCrossTraining, type AiBriefNolioReading, type BriefCrossTraining, type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
 } from "@/lib/aiBrief/aiBrief";
 
 const SOURCE_BADGE: Record<BriefSource, { label: string; className: string }> = {
@@ -120,6 +122,7 @@ export default function AiBriefPage() {
   };
 
   const saveNolio = (nolio: AiBriefNolioReading) => save({ ...stored, nolio });
+  const saveCrossTraining = (crossTraining: AiBriefCrossTraining | null) => save({ ...stored, crossTraining: crossTraining ?? undefined });
 
   const markdown = useMemo(() => brief ? renderAiBriefMarkdown(brief) : "", [brief]);
   const fileName = `Brief_IA_${(athlete?.name ?? "athlete").replace(/[^\p{L}\p{N}]+/gu, "_")}.md`;
@@ -184,6 +187,7 @@ export default function AiBriefPage() {
               <TextSection key={t.key} text={t} onSave={v => saveText(t.key, v)} saving={saving}
                 extra={t.key === "situation" ? <NolioSituationReader athleteName={athlete.name} last={stored.nolio} onRead={saveNolio} /> : null} />
             ))}
+            {brief.crossTraining && <CrossTrainingCard value={brief.crossTraining} onSave={saveCrossTraining} saving={saving} />}
             <Card>
               <CardHeader className="p-4 pb-2"><CardTitle className="text-base">6–7. Format attendu et auto-vérification</CardTitle></CardHeader>
               <CardContent className="p-4 pt-0 text-sm text-muted-foreground">Textes fixes, inclus dans le brief copié : plan en deux étapes (vue d'ensemble validée, puis séances), plan enregistré comme modèle dans votre bibliothèque Nolio (pas dans le calendrier), cibles vélo en % de la FTP Nolio, récapitulatif avant toute écriture, et liste de contrôle que l'IA applique avant de rendre le plan.</CardContent>
@@ -309,6 +313,53 @@ function TextSection({ text, onSave, saving, extra }: { text: BriefText; onSave:
           <p className="whitespace-pre-line text-sm leading-relaxed">{text.value}</p>
         ) : (
           <p className="text-sm text-orange-700 dark:text-orange-400">À compléter</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Maintien vélo / natation pendant un cycle 100 % course (mêmes cases que la page
+ * des plans IA). La consigne affichée est exactement celle copiée dans le brief.
+ */
+function CrossTrainingCard({ value, onSave, saving }: { value: BriefCrossTraining; onSave: (v: AiBriefCrossTraining | null) => Promise<boolean>; saving: boolean }) {
+  const toggle = (sport: "velo" | "natation", checked: boolean) => onSave({ velo: value.velo, natation: value.natation, [sport]: checked });
+  const races = value.runRaces.length ? value.runRaces.join(", ") : "le cycle course";
+  return (
+    <Card>
+      <CardHeader className="p-4 pb-2">
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-base">Vélo et natation pendant le cycle course</CardTitle>
+          <SourceBadge source={value.source} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {value.beforeTriathlon
+            ? `Préparation de ${races} avant le triathlon : faut-il garder du vélo et de la natation ?`
+            : `Préparation de ${races} : faut-il garder un peu de vélo ou de natation ?`}
+        </p>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 space-y-3">
+        <div className="flex items-start gap-3">
+          <Checkbox id="brief-xtrain-velo" className="mt-0.5 size-5" checked={value.velo} disabled={saving} onCheckedChange={v => toggle("velo", v === true)} />
+          <Label htmlFor="brief-xtrain-velo" className="text-sm font-normal leading-snug cursor-pointer">
+            {value.beforeTriathlon ? "Maintenir le vélo (2 séances par semaine : endurance + sous-seuil court)" : "Garder du vélo en récupération active (45 à 75 min, 1 à 2 fois par semaine)"}
+          </Label>
+        </div>
+        <div className="flex items-start gap-3">
+          <Checkbox id="brief-xtrain-natation" className="mt-0.5 size-5" checked={value.natation} disabled={saving} onCheckedChange={v => toggle("natation", v === true)} />
+          <Label htmlFor="brief-xtrain-natation" className="text-sm font-normal leading-snug cursor-pointer">
+            {value.beforeTriathlon ? "Maintenir la natation (2 séances par semaine : technique + allure CSS)" : "Garder de la natation légère (20 à 30 min, au plus une fois toutes les 2 semaines)"}
+          </Label>
+        </div>
+        <div className="rounded-md bg-muted/50 p-3">
+          <p className="text-xs font-medium text-muted-foreground mb-1">Consigne copiée dans le brief</p>
+          <p className="whitespace-pre-line text-xs leading-relaxed">{crossTrainingRule(value)}</p>
+        </div>
+        {value.source === "coach" && (
+          <Button size="sm" variant="outline" className="h-9 gap-1.5" disabled={saving} onClick={() => onSave(null)}>
+            <RotateCcw className="size-4" /> Revenir au choix par défaut
+          </Button>
         )}
       </CardContent>
     </Card>
