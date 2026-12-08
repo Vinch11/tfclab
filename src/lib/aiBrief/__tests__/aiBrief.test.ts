@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageGroup, buildAiBrief, pickMainRace, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides, type AiBriefInput } from "@/lib/aiBrief/aiBrief";
+import { ageGroup, buildAiBrief, pickMainRace, readAiBriefOverrides, referenceSessions, renderAiBriefMarkdown, withAiBriefOverrides, type AiBriefInput } from "@/lib/aiBrief/aiBrief";
 import { getEffectiveRefs } from "@/lib/effectiveRefs";
 import type { DbAthlete, DbSnapshot } from "@/hooks/useCloudData";
 
@@ -80,6 +80,34 @@ describe("Brief IA — construction depuis les données TFCL", () => {
     const b = buildAiBrief(input);
     expect(b.zones.map(z => z.sport)).toEqual(["run"]);
     expect(b.rules.value).not.toContain("Enchaînements");
+  });
+
+  it("impose variété, progression des séances clés et force périodisée", () => {
+    const rules = buildAiBrief(triathlete()).rules.value!;
+    expect(rules).toContain("Une même séance de qualité revient au plus 2 fois par bloc, jamais deux semaines de suite.");
+    expect(rules).toContain("Progression des séances clés");
+    expect(rules).toContain("lignes droites ou accélérations de 15 à 20 s (Z6)");
+    expect(rules).toContain("2 à 3 semaines d'adaptation");
+    expect(rules).toContain("Pas de force lourde la veille d'une séance clé");
+    expect(rules).not.toMatch(/% ?VMA/);
+    const md = renderAiBriefMarkdown(buildAiBrief(triathlete()));
+    expect(md).toContain("- [ ] Aucune séance de qualité n'est répétée à l'identique plus de 2 fois par bloc");
+  });
+
+  it("propose des séances de référence norvégiennes, kényanes et Lorang selon les sports du plan", () => {
+    const tri = buildAiBrief(triathlete()).rules.value!;
+    expect(tri).toContain("sous-seuil norvégien (Z4, juste sous LT2/MLSS)");
+    expect(tri).toContain("fartlek à la kényane");
+    expect(tri).toContain("force-endurance à basse cadence à la Lorang");
+    expect(tri).toContain("Natation : pull-buoy et plaquettes");
+    const input = triathlete();
+    input.athlete.goal = "Marathon";
+    input.raceGoals = [{ race_type: "Marathon", race_name: "Marathon de Paris", race_date: "2027-04-11" }];
+    const run = buildAiBrief(input).rules.value!;
+    expect(run).toContain("fartlek à la kényane");
+    expect(run).not.toContain("Lorang (50 à 60 tr/min");
+    expect(run).not.toContain("Natation : pull-buoy");
+    expect(referenceSessions({ triathlon: false, trail: true })).toContain("montées longues en marche active");
   });
 
   it("le texte final contient les règles de priorité des données et de mise à jour de la FTP dans Nolio", () => {

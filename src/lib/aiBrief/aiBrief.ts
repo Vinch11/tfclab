@@ -336,6 +336,11 @@ function isRunOnly(raceType: string | null | undefined): boolean {
   return !!r.kind && !isTriathlon(r.kind);
 }
 
+function isTrailGoal(raceType: string | null | undefined): boolean {
+  const r = raceKindFromObjective(raceType);
+  return "reason" in r && r.reason === "trail";
+}
+
 /** Cycle course du plan et choix de maintien vélo / natation (null sans cycle 100 % course). */
 export function crossTrainingFor(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind: RaceKind | null, overrides: AiBriefOverrides = {}): BriefCrossTraining | null {
   const triMain = !!kind && isTriathlon(kind);
@@ -389,7 +394,31 @@ function formatLimiter(l: BriefLimiter, rank: number): string {
 }
 
 /** Règles de prescription TFCL par défaut, adaptées à la discipline et à l'âge. Le coach peut les réécrire. */
-export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean }): string {
+const STRENGTH_PHASES = "périodisée par phases : 2 à 3 semaines d'adaptation (charges modérées, 8 à 12 répétitions), puis force maximale (3 à 6 répétitions lourdes, exercices de base), puis puissance (pliométrie, mouvements rapides) ; la charge, les séries ou les exercices évoluent d'une séance à l'autre";
+
+/**
+ * Séances de référence inspirées des méthodes des meilleurs athlètes, exprimées en
+ * domaines et zones de la grille TFCL (jamais en % VMA), par sport du plan.
+ */
+export function referenceSessions(opts: { triathlon: boolean; trail?: boolean }): string {
+  const run = [
+    "sous-seuil norvégien (Z4, juste sous LT2/MLSS) en blocs courts à récupérations courtes, par exemple 5 × 6 min récupération 1 min, 10 × 1 000 m récupération 60 s, 8 × 3 min récupération 45 s ; en double séance le même jour seulement pour un athlète confirmé",
+    "fartlek à la kényane (20 × 1 min vite / 1 min souple, 10 × 2 min / 1 min)",
+    "sortie longue progressive (dernier tiers accéléré jusqu'à l'allure de course)",
+    "tempo continu de 30 à 50 min (Z3)",
+    "côtes courtes de 30 à 60 s (Z5-Z6) ou longues de 2 à 3 min (Z5)",
+    "blocs à l'allure de course dans la sortie longue, de plus en plus longs",
+  ];
+  if (opts.trail) run.push("montées longues en marche active et en course, descentes techniques, sorties en dénivelé proches du profil de course");
+  const parts = [`course : ${run.join(" ; ")}`];
+  if (opts.triathlon) {
+    parts.push("vélo : force-endurance à basse cadence à la Lorang (50 à 60 tr/min, Z3, par exemple 4 × 8 min puis 6 × 10 min) ; sweet spot de plus en plus long (3 × 12 min, puis 2 × 20 min, puis 1 × 45 min) ; alternances juste au-dessus et juste en dessous du seuil ; sous-seuil norvégien en blocs courts ; longues sorties avec blocs à la puissance de course de plus en plus longs ; VLamax orientée selon le profil de la section 4 : sprints courts (Z6) si elle doit monter, longs blocs tempo et sous-seuil si elle doit baisser (sorties à faible apport glucidique seulement si le coach le valide)");
+    parts.push("natation : pull-buoy et plaquettes, allure CSS en formats variés (15 × 100 m récupération 10 s, 5 × 300 m, 400 m fractionnés), vitesse courte (8 × 25 m), séries en eau libre avec départs, virages de bouée et visée");
+  }
+  return `Séances de référence, inspirées des méthodes ${opts.triathlon ? "norvégienne, kényane et de Dan Lorang" : "norvégienne et kényane"}, à choisir selon les limiteurs (section 4) et la phase, en nommant dans la description de chaque séance de qualité la méthode dont elle s'inspire et son but. ${parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(". ")}.`;
+}
+
+export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean; trail?: boolean }): string {
   const r: string[] = [];
   r.push("Allures de course : les watts et allures du jour J sont fixés par des tests et des répétitions en conditions de course (deux répétitions dans les 8 dernières semaines), jamais par un chrono visé.");
   r.push("Zones et tests : utiliser uniquement la grille TFCL (section 2). Prévoir un test de seuil en fin de reprise puis toutes les 6 à 8 semaines" + (opts.triathlon ? ", et un test CSS toutes les 8 semaines" : "") + ". Après chaque test, écrire la nouvelle valeur et les zones mises à jour.");
@@ -398,10 +427,14 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
     ? "Charge et récupération : deux semaines de charge puis une semaine allégée de 30 à 40 % (athlète de 50 ans et plus)."
     : "Charge et récupération : deux à trois semaines de charge puis une semaine allégée de 30 à 40 %.");
   r.push("Séances exigeantes : trois par semaine en général ; quatre possibles pour un athlète confirmé si les semaines précédentes ont été bien tolérées. Répartition de l'intensité pyramidale à polarisée selon la phase.");
+  r.push("Variété : deux séances de qualité successives du même type ne sont jamais identiques (format, durée des répétitions, récupération, terrain ou cadence changent). Une même séance de qualité revient au plus 2 fois par bloc, jamais deux semaines de suite. Les séances faciles varient aussi : parcours et terrain, lignes droites, éducatifs, cadence, matériel.");
+  r.push("Progression des séances clés : pour chaque type de séance clé, la dose augmente d'un bloc à l'autre (temps total dans le domaine visé, répétitions plus longues, récupérations plus courtes ou intensité plus proche de la course, un seul levier à la fois) et redescend en semaine allégée. La vue d'ensemble indique cette progression pour chaque séance clé, par exemple seuil course : 5 × 6 min, puis 4 × 10 min, puis 3 × 15 min, puis 2 × 20 min.");
+  r.push("Rappels de vitesse : garder un contact court avec les hautes intensités sans fatigue : lignes droites ou accélérations de 15 à 20 s (Z6) en fin de footing une à deux fois par semaine, et hors phase spécifique un court rappel VO₂max (Z5) toutes les 2 à 3 semaines.");
+  r.push(referenceSessions(opts));
   r.push("Phase spécifique (8 à 12 dernières semaines) : l'essentiel du travail intense à l'allure de course de chaque discipline ; travail au-dessus du seuil seulement en rappels courts, jamais en semaine de pic.");
   r.push(opts.masters
-    ? "Force : deux séances par semaine en période foncière avec des charges lourdes (3 à 6 répétitions, exercices de base), une séance d'entretien en phase spécifique, arrêt 10 jours avant la course."
-    : "Force : une à deux séances par semaine en période foncière avec des charges lourdes (3 à 6 répétitions, exercices de base), une séance d'entretien en phase spécifique, arrêt 10 jours avant la course.");
+    ? `Force : deux séances par semaine en période foncière, ${STRENGTH_PHASES}, une séance d'entretien en phase spécifique, arrêt 10 jours avant la course. Pas de force lourde la veille d'une séance clé ou d'une sortie longue.`
+    : `Force : une à deux séances par semaine en période foncière, ${STRENGTH_PHASES}, une séance d'entretien en phase spécifique, arrêt 10 jours avant la course. Pas de force lourde la veille d'une séance clé ou d'une sortie longue.`);
   if (opts.longCourse) r.push("Ravitaillement : entraîner l'intestin sur les sorties longues, de 40 g/h environ jusqu'à la cible de course ; noter après chaque sortie longue les glucides pris (g/h) et les troubles digestifs.");
   if (opts.triathlon) r.push("Enchaînements : une course enchaînée après le vélo chaque semaine dès la phase de construction ; au moins 4 séances en eau libre avant la course si elle se nage en eau libre.");
   r.push("Chaleur : si la course risque d'être chaude, 2 à 3 séances d'acclimatation dans les 3 dernières semaines.");
@@ -427,7 +460,8 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
   };
   const limitersAuto = input.limiters.length ? input.limiters.map((l, i) => formatLimiter(l, i + 1)).join("\n") : null;
   const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
-  const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon" });
+  const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon",
+    trail: isTrailGoal(mainRace?.race_type ?? input.athlete.goal) });
 
   const situation = text("situation", overrides.nolio?.text ?? null, true, "nolio");
   const limiters = text("limiters", limitersAuto, true);
@@ -462,7 +496,7 @@ export const AI_INSTRUCTION = "Tu es l'assistant de préparation du coach. Tu pr
 export const DATA_PRIORITY_RULE = "Priorité des données : les valeurs TFCL de ce brief font foi (seuils, CSS, VMA, allures, zones). Les données Nolio servent à vérifier : si une valeur Nolio (test plus récent ou estimation tirée des séances) s'écarte de plus de 5 % de la valeur TFCL, construire quand même le plan sur la valeur TFCL et signaler l'écart en tête du plan avec ses causes possibles. Ne jamais remplacer une valeur TFCL de sa propre initiative.";
 
 export const OUTPUT_FORMAT = [
-  "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés, tests).",
+  "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés avec leur dose, tests), puis la progression prévue de chaque séance clé d'un bloc à l'autre.",
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
   "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
   "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
@@ -481,7 +515,9 @@ export const SELF_CHECK = [
   "Chaque étape a une cible lisible par la montre : % FTP (vélo), % VMA, % FC max ou zone (course), % CSS ou RPE justifié (natation) ; aucune allure écrite seulement en texte.",
   "Chaque test est suivi de la nouvelle valeur et des zones mises à jour.",
   "La phase spécifique est surtout à l'allure de course, sans travail au-dessus du seuil en semaine de pic.",
-  "La force est prévue selon les règles.",
+  "Aucune séance de qualité n'est répétée à l'identique plus de 2 fois par bloc ni deux semaines de suite ; chaque séance clé progresse d'un bloc à l'autre et chaque séance de qualité nomme la méthode dont elle s'inspire.",
+  "Des lignes droites ou accélérations sont prévues chaque semaine, et un rappel VO₂max court toutes les 2 à 3 semaines hors phase spécifique.",
+  "La force est périodisée par phases, progresse d'une séance à l'autre et n'est jamais lourde la veille d'une séance clé.",
   "Le ravitaillement progresse vers la cible de course (si épreuve longue).",
   "L'affûtage respecte la durée prévue.",
   "La somme des séances correspond au volume annoncé pour chaque semaine.",
