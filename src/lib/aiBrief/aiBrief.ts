@@ -332,8 +332,8 @@ function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, 
 /** Course 100 % course à pied (route, trail, 5 km), jamais un triathlon. */
 function isRunOnly(raceType: string | null | undefined): boolean {
   const r = raceKindFromObjective(raceType);
-  if (r.kind === null) return r.reason === "trail" || r.reason === "not_needed";
-  return !isTriathlon(r.kind);
+  if ("reason" in r) return r.reason === "trail" || r.reason === "not_needed";
+  return !!r.kind && !isTriathlon(r.kind);
 }
 
 /** Cycle course du plan et choix de maintien vélo / natation (null sans cycle 100 % course). */
