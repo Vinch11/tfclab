@@ -122,7 +122,7 @@ export default function NolioPlanPage() {
 
   const pdf = (orientation: "landscape" | "portrait") => {
     if (!plan) return;
-    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full");
+    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null });
   };
 
   return (

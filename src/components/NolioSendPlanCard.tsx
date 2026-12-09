@@ -34,6 +34,8 @@ interface Props {
   athleteName?: string;
   parsedPlan: ParsedPlan | null;
   planStartDate: Date;
+  /** Objectif du plan : les alternatives terrain ne sont envoyées que pour un plan trail. */
+  objective?: string | null;
 }
 
 function nextMonday(from: Date = new Date()): Date {
@@ -41,7 +43,7 @@ function nextMonday(from: Date = new Date()): Date {
   return mon <= from ? addDays(mon, 7) : mon;
 }
 
-export function NolioSendPlanCard({ athleteId, athleteName, parsedPlan, planStartDate }: Props) {
+export function NolioSendPlanCard({ athleteId, athleteName, parsedPlan, planStartDate, objective }: Props) {
   const { athletes, snapshots } = useCloudDataContext();
   const [nolioId, setNolioId] = useState<number | null>(null);
   const [loadingNolioId, setLoadingNolioId] = useState(true);
@@ -97,6 +99,7 @@ export function NolioSendPlanCard({ athleteId, athleteName, parsedPlan, planStar
           sport: s.sport ?? lib?.sport ?? "",
           title: cleanPlanText(s.title),
           details: cleanPlanText(s.details),
+          objective,
         }).map((a) => ({ icon: a.icon, label: a.label, hint: a.hint }));
         return {
           weekNumber: s.weekNumber,

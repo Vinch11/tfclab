@@ -14,6 +14,8 @@
  * la séance d'origine au lieu d'une formule générique.
  */
 
+import { isTrailObjective } from "@/lib/trailProfile";
+
 export type TrailAltKind = "mountain" | "urban" | "treadmill" | "hedgehog";
 
 export interface TrailAlternative {
@@ -168,14 +170,24 @@ function inclineHint(ctx: SessionContext, fallback: string): string {
 /**
  * Retourne les alternatives pour une séance donnée.
  * Renvoie [] si la séance n'est pas trail / pas pertinente.
+ *
+ * Les alternatives « hors montagne » n'ont de sens que dans un plan trail :
+ * dans un plan route (semi, marathon, triathlon…), une côte ou une sortie
+ * vallonnée n'est pas une séance de montagne à reproduire (export Nolio du
+ * semi de Namur : « Montagne (référence) », « ≥ 2 h outdoor » sur une sortie
+ * de 45 min). Elles exigent donc un objectif trail ou une séance au sport
+ * « trail » ; sans objectif connu, rien n'est proposé.
  */
 export function getTrailSessionAlternatives(input: {
   sport?: string;
   title?: string;
   details?: string;
+  /** Objectif du plan (ObjectifType ou texte libre). */
+  objective?: string | null;
 }): TrailAlternative[] {
   const sport = (input.sport || "").toLowerCase();
   if (!/^(run|course|cap|trail|running)$/.test(sport)) return [];
+  if (sport !== "trail" && !isTrailObjective(input.objective)) return [];
 
   const text = `${input.title ?? ""} ${input.details ?? ""}`.trim();
   if (/récupération|recuperation|régénération|regeneration|shakeout|flush|décharge|decharge|opener/i.test(input.title ?? '')) return [];
