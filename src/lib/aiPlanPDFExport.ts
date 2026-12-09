@@ -604,8 +604,10 @@ export function buildPlanHTML(
          Dans un PDF portrait, la frise est tournée d'un quart de tour pour occuper la page en paysage :
          Safari ignore les pages nommées (@page … { size: landscape }), une rotation CSS marche partout. */
       .plan-overview { break-inside: avoid; page-break-inside: avoid; }
-      .plan-overview.turned { position: relative; width: 184mm; height: 270mm; overflow: hidden; }
-      .plan-overview.turned > .turned-page { position: absolute; top: 0; left: 0; width: 270mm; height: 184mm; transform-origin: top left; transform: translateY(270mm) rotate(-90deg); }
+      /* 240 × 176 mm : Safari réserve de la place à son en-tête et à son pied de page ; à 270 mm,
+         le haut de la frise tournée débordait sur une deuxième page. */
+      .plan-overview.turned { position: relative; width: 176mm; height: 240mm; overflow: hidden; }
+      .plan-overview.turned > .turned-page { position: absolute; top: 0; left: 0; width: 240mm; height: 176mm; transform-origin: top left; transform: translateY(240mm) rotate(-90deg); }
 
       /* Couleurs fidèles (badges, fonds, séparateurs) */
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }

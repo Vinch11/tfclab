@@ -56,6 +56,7 @@ describe("Planification en un coup d'œil", () => {
     // Rotation CSS (Safari ignore les pages nommées en paysage) ; pas de saut avant la frise : pas de page blanche.
     expect(html).toContain('class="plan-overview turned"');
     expect(html).toContain("rotate(-90deg)");
+    expect(html).toContain("height: 240mm");
     expect(html).not.toContain("@page plan-board");
     const land = buildPlanHTML(templateToParsedPlan(template), "Vince", undefined, "landscape", "full", undefined,
       { name: "Vince", title: "Semi", intro: "x", meta: [], overviewHTML: "<p>frise</p>" });
