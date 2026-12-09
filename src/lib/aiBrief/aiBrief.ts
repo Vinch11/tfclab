@@ -18,6 +18,7 @@ import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { buildRaceCard, isTriathlon, raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "@/lib/raceSimulation/raceCard";
 import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLevel";
 import { getVlamaxTarget } from "@/lib/v2/vlamaxTargets";
+import { racePriority, type RacePriority } from "@/lib/races/racePriority";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -133,7 +134,7 @@ export interface AiBriefOverrides {
   updatedAt?: string;
 }
 
-export interface AiBriefRaceGoal { race_type: string; race_name: string | null; race_date: string; race_format?: string | null }
+export interface AiBriefRaceGoal { id?: string | null; race_type: string; race_name: string | null; race_date: string; race_format?: string | null }
 
 export interface AiBriefInput {
   athleteName: string;
@@ -241,9 +242,16 @@ function applyFieldOverride(f: BriefField, overrides: AiBriefOverrides): BriefFi
   return v?.trim() ? { ...f, value: v.trim(), source: "coach", detail: f.auto ? `Saisie du coach (TFCL : ${f.auto})` : "Saisie du coach" } : f;
 }
 
-/** Course A : prochaine course datée du type de l'objectif principal, sinon prochaine course datée. */
-export function pickMainRace(goal: string | null | undefined, goals: AiBriefRaceGoal[], today: string): AiBriefRaceGoal | null {
+/**
+ * Course visée par le plan : la prochaine course A choisie par le coach (`refs.racePriorities`) ;
+ * sans choix, la prochaine course du type de l'objectif principal, sinon la prochaine course datée.
+ */
+export function pickMainRace(goal: string | null | undefined, goals: AiBriefRaceGoal[], today: string, refs?: unknown): AiBriefRaceGoal | null {
   const upcoming = goals.filter(g => g.race_date >= today).sort((a, b) => a.race_date.localeCompare(b.race_date));
+  if (refs !== undefined) {
+    const firstA = upcoming.find(g => racePriority(g, refs, goal).priority === "A");
+    if (firstA) return firstA;
+  }
   const mainKind = raceKindFromObjective(goal).kind;
   return upcoming.find(g => mainKind && raceKindFromObjective(g.race_type).kind === mainKind) ?? upcoming[0] ?? null;
 }
@@ -253,24 +261,39 @@ const DISTANCES: Partial<Record<RaceKind, string>> = {
   Sprint: "0,75 km / 20 km / 5 km", Marathon: "42,2 km", Semi: "21,1 km", "10K": "10 km",
 };
 
+/** Courses à venir rangées par priorité (choix du coach, sinon A par la distance de l'objectif principal, sinon à classer). */
+export function seasonRaces(input: Pick<AiBriefInput, "raceGoals" | "today" | "athlete">): Record<RacePriority, AiBriefRaceGoal[]> & { unclassified: AiBriefRaceGoal[]; defaultA: AiBriefRaceGoal[] } {
+  const out = { A: [] as AiBriefRaceGoal[], B: [] as AiBriefRaceGoal[], C: [] as AiBriefRaceGoal[], unclassified: [] as AiBriefRaceGoal[], defaultA: [] as AiBriefRaceGoal[] };
+  const upcoming = input.raceGoals.filter(g => g.race_date >= input.today).sort((a, b) => a.race_date.localeCompare(b.race_date));
+  for (const g of upcoming) {
+    const p = racePriority(g, input.athlete.refs, input.athlete.goal);
+    if (!p.priority) out.unclassified.push(g);
+    else { out[p.priority].push(g); if (p.priority === "A" && !p.explicit) out.defaultA.push(g); }
+  }
+  return out;
+}
+
 function buildFrame(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind: RaceKind | null): BriefField[] {
   const { athlete } = input;
   const raceLabel = mainRace
     ? `${mainRace.race_name?.trim() || RACE_LABEL[raceKindFromObjective(mainRace.race_type).kind ?? "IM"] || mainRace.race_type} — ${frDate(mainRace.race_date)}${kind && DISTANCES[kind] ? ` (${DISTANCES[kind]})` : ""}${mainRace.race_format === "lcw_3day" ? ", format Long Course Weekend (3 jours)" : ""}`
     : null;
-  const others = input.raceGoals
-    .filter(g => g.race_date >= input.today && g !== mainRace)
-    .sort((a, b) => a.race_date.localeCompare(b.race_date))
-    .map(g => `${g.race_name?.trim() || g.race_type} (${frDate(g.race_date)})`);
+  const byPriority = seasonRaces(input);
+  const named = (list: AiBriefRaceGoal[]) => list.map(g => `${g.race_name?.trim() || g.race_type} (${frDate(g.race_date)})`);
+  const otherA = byPriority.A.filter(g => g !== mainRace);
+  const defaultA = byPriority.defaultA.length > 0;
   const rawAmbition = obj(athlete.refs).ambition;
   const ambition = typeof rawAmbition === "string" && rawAmbition.trim() ? AMBITION_DEFINITIONS[normalizeAmbitionLevel(rawAmbition)]?.label ?? null : null;
   const group = ageGroup(athlete.birth_date, athlete.sex, mainRace?.race_date ?? null);
   return [
-    field("race_a", "Course A", raceLabel, { required: true, detail: mainRace ? "Courses et objectifs de la fiche athlète" : "Aucune course datée : ajoutez-la dans « Courses et objectifs »", placeholder: "Nom, date, distances" }),
+    field("race_a", "Course A visée", raceLabel, { required: true, detail: mainRace ? `Courses et objectifs de la fiche athlète${defaultA ? " · A par défaut (distance de l'objectif principal)" : ""}` : "Aucune course datée : ajoutez-la dans « Courses et objectifs »", placeholder: "Nom, date, distances" }),
+    ...(otherA.length ? [field("races_a_next", "Autres objectifs A de la saison", named(otherA).join(" ; "), { detail: "Après la course A visée : récupération, puis nouveau cycle vers chacune" })] : []),
     field("goal_type", "Type d'objectif", "Performance maximale : allures et watts de course fixés par les tests et répétitions, jamais par un chrono visé", { source: "default", detail: "À changer si l'objectif est un temps cible ou de finir" }),
     field("ambition", "Niveau d'ambition", ambition, { detail: ambition ? "Profil de l'athlète" : null }),
     field("category", "Catégorie", group, { detail: group ? "Âge au 31 décembre de l'année de course" : "Date de naissance ou sexe manquant" }),
-    field("races_b", "Courses B", others.length ? others.join(" ; ") : null, { detail: others.length ? "Courses et objectifs de la fiche athlète" : null, placeholder: "Aucune, ou nom et date" }),
+    field("races_b", "Courses B (préparation)", byPriority.B.length ? named(byPriority.B).join(" ; ") : null, { detail: byPriority.B.length ? "Quelques jours allégés avant ; test ou répétition" : null, placeholder: "Aucune, ou nom et date" }),
+    field("races_c", "Courses C (entraînement)", byPriority.C.length ? named(byPriority.C).join(" ; ") : null, { detail: byPriority.C.length ? "Courues comme des séances : ni affûtage ni activation" : null, placeholder: "Aucune, ou nom et date" }),
+    ...(byPriority.unclassified.length ? [field("races_todo", "Courses à classer (A, B ou C)", null, { required: true, detail: `${named(byPriority.unclassified).join(" ; ")} : choisir la priorité dans « Courses et objectifs »`, placeholder: "Priorité à choisir pour chaque course" })] : []),
     field("hours", "Heures disponibles par semaine", null, { required: true, placeholder: "Ex. 8 à 12 h, jours longs possibles le week-end" }),
     field("max_volume", "Volume maximal accepté", null, { required: true, placeholder: "Ex. 15 h en semaine de pic" }),
     field("sessions", "Séances par semaine", null, { required: true, placeholder: "Ex. course 4, vélo 2 (cool), natation 0, force 2" }),
@@ -366,9 +389,12 @@ function isTrailGoal(raceType: string | null | undefined): boolean {
 
 /** Cycle course du plan et choix de maintien vélo / natation (null sans cycle 100 % course). */
 export function crossTrainingFor(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind: RaceKind | null, overrides: AiBriefOverrides = {}): BriefCrossTraining | null {
-  const triMain = !!kind && isTriathlon(kind);
+  // Triathlon visé : la course A visée si c'en est un, sinon le premier triathlon A plus loin dans la saison.
+  const season = seasonRaces(input);
+  const triRace = kind && isTriathlon(kind) ? mainRace : season.A.find(g => { const k = raceKindFromObjective(g.race_type).kind; return !!k && isTriathlon(k); }) ?? null;
+  const triMain = !!(kind && isTriathlon(kind)) || !!triRace;
   const runRaces = input.raceGoals
-    .filter(g => g.race_date >= input.today && isRunOnly(g.race_type) && (!triMain || !mainRace || g.race_date < mainRace.race_date))
+    .filter(g => g.race_date >= input.today && isRunOnly(g.race_type) && !season.C.includes(g) && (!triMain || !triRace || g.race_date < triRace.race_date))
     .sort((a, b) => a.race_date.localeCompare(b.race_date))
     .map(g => `${g.race_name?.trim() || g.race_type} (${frDate(g.race_date)})`);
   const mainRunOnly = !triMain && isRunOnly(mainRace?.race_type ?? input.athlete.goal);
@@ -518,14 +544,18 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
   else if (opts.mediumCourse) r.push(`Ravitaillement : l'apport de course (section 2) se teste sur les sorties longues à allure de course et sur chaque répétition en conditions de course ; noter les glucides pris (g/h) et les troubles digestifs ; ${CARB_LOADING}.`);
   if (opts.triathlon) r.push("Enchaînements : une course enchaînée après le vélo chaque semaine dès la phase de construction ; au moins 4 séances en eau libre avant la course si elle se nage en eau libre.");
   r.push("Chaleur : si la course risque d'être chaude, 2 à 3 séances d'acclimatation dans les 3 dernières semaines.");
-  r.push("Affûtage : 1 à 2 semaines selon la distance, volume réduit de 40 à 60 %, intensité de course maintenue en rappels courts.");
+  r.push("Priorités des courses (section 1) : le plan est construit à rebours de chaque course A, avec bloc spécifique, répétitions et affûtage complet ; avec plusieurs A dans la saison, prévoir après chacune une récupération puis un nouveau cycle vers la suivante. Une course B garde la structure du bloc : 3 à 5 jours allégés avant, elle sert de test ou de répétition, puis quelques jours de récupération selon la distance. Une course C est une séance d'entraînement : ni affûtage ni activation la veille, écrite comme une séance avec une intensité imposée (tempo, allure de course, sortie longue spécifique), jamais à fond, et la semaine garde son volume.");
+  r.push("Affûtage avant une course A : 1 à 2 semaines selon la distance, volume réduit de 40 à 60 %, intensité de course maintenue en rappels courts.");
   r.push("Voyages et imprévus : pour chaque semaine clé, prévoir une variante réduite ou sans matériel.");
   return r.map((x, i) => `${i + 1}. ${x}`).join("\n");
 }
 
 export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = {}): AiBrief {
-  const mainRace = pickMainRace(input.athlete.goal, input.raceGoals, input.today);
+  const mainRace = pickMainRace(input.athlete.goal, input.raceGoals, input.today, input.athlete.refs ?? {});
   const kind = raceKindFromObjective(mainRace?.race_type ?? input.athlete.goal).kind;
+  // Saison : toutes les courses A comptent pour les règles (un marathon A puis un Ironman A = saison de triathlète).
+  const seasonKinds = [kind, ...seasonRaces(input).A.map(g => raceKindFromObjective(g.race_type).kind)].filter((k): k is RaceKind => !!k);
+  const seasonTri = seasonKinds.some(k => isTriathlon(k));
   const frame = buildFrame(input, mainRace, kind).map(f => applyFieldOverride(f, overrides));
   const references = buildReferences(input).map(f => applyFieldOverride(f, overrides));
   const zones = [
@@ -548,7 +578,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
   }
   const limitersAuto = limiterLines.length ? limiterLines.join("\n") : null;
   const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
-  const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon",
+  const rulesAuto = defaultRules({ triathlon: seasonTri, masters: age != null && age >= 50, longCourse: seasonKinds.some(k => k === "IM" || k === "703" || k === "Marathon"),
     mediumCourse: kind === "Semi" || kind === "Olympic", trail: isTrailGoal(mainRace?.race_type ?? input.athlete.goal) });
 
   const situation = text("situation", overrides.nolio?.text ?? null, true, "nolio");
@@ -589,7 +619,7 @@ export const OUTPUT_FORMAT = [
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
   "Organisation de la semaine : respecter le nombre de séances par sport et les créneaux fixes de la section 1 (jour, lieu, activité imposée). Une séance prévue sur piste s'écrit en mètres (par exemple 8 × 200 m, 5 × 1 000 m, 3 × 2 000 m) avec sa cible de la grille TFCL ; les récupérations en temps ou en mètres.",
   "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
-  "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
+  "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer chaque course A et B en compétition, au bon jour, avec son niveau d'objectif (A ou B) ; une course C n'est jamais une compétition : une note au bon jour avec la consigne de la séance. Puis un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
   "Dans la description de la première séance de chaque semaine, terminer par « Cette semaine · <thème de la semaine>. <consigne de la semaine> » : TFCL s'en sert pour afficher et imprimer le plan.",
   "Natation dans Nolio : dans un modèle, Nolio ne convertit pas les étapes en distance en temps ; sans durée saisie, la séance ne compte que ses récupérations (quelques minutes). Pour chaque séance de natation, renseigner la durée totale de la séance (champ durée), estimée à partir de la CSS du brief, des % de CSS de chaque étape et des récupérations. Le titre annonce la distance réelle, égale à la somme des étapes.",
   "Plusieurs séances le même jour : donner une heure de départ à chacune pour fixer leur ordre. Enchaînement : le vélo à 08:00, la course enchaînée à l'heure de fin du vélo (08:00 + durée du vélo).",
@@ -613,6 +643,7 @@ export const SELF_CHECK = [
   "Des lignes droites ou accélérations sont prévues chaque semaine, et un rappel VO₂max court toutes les 2 à 3 semaines hors phase spécifique.",
   "La force est périodisée par phases, progresse d'une séance à l'autre et n'est jamais lourde la veille d'une séance clé.",
   "Le ravitaillement progresse vers la cible de course (si épreuve longue).",
+  "Chaque course suit sa priorité : affûtage complet avant une A, quelques jours allégés avant une B, ni affûtage ni activation avant une C, courue comme une séance avec une intensité imposée.",
   "L'affûtage respecte la durée prévue.",
   "La somme des séances correspond au volume annoncé pour chaque semaine.",
   "Après enregistrement, relire le modèle dans Nolio : aucune séance n'a une durée nulle ou de quelques minutes (natation surtout), la distance de chaque titre égale la somme de ses étapes, et le volume de la semaine la plus chargée ne dépasse pas le pic validé dans la vue d'ensemble.",

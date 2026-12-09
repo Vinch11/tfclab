@@ -16,9 +16,9 @@ function triathlete(snapshot: Partial<DbSnapshot> = {}, refs: Record<string, unk
     refs: refsEff,
     snapshot: snap,
     raceGoals: [
-      { race_type: "Semi", race_name: "Semi de Louvain", race_date: "2027-04-18" },
-      { race_type: "IM70.3", race_name: "IRONMAN 70.3 Tours", race_date: "2027-06-06" },
-      { race_type: "IM70.3", race_name: "Kraichgau", race_date: "2026-05-31" },
+      { id: "r-louvain", race_type: "Semi", race_name: "Semi de Louvain", race_date: "2027-04-18" },
+      { id: "r-tours", race_type: "IM70.3", race_name: "IRONMAN 70.3 Tours", race_date: "2027-06-06" },
+      { id: "r-kraichgau", race_type: "IM70.3", race_name: "Kraichgau", race_date: "2026-05-31" },
     ],
     limiters: [{ metric: "VLamax course", status: "limiting", value: 0.47, target: 0.4 }, { metric: "TTE vélo", status: "acceptable", value: null, target: null, note: "Estimation de terrain" }],
     raceAthlete: null,
@@ -31,8 +31,25 @@ describe("Brief IA — construction depuis les données TFCL", () => {
     const b = buildAiBrief(triathlete());
     expect(b.raceKind).toBe("703");
     expect(b.frame.find(f => f.key === "race_a")?.value).toContain("IRONMAN 70.3 Tours — 06/06/2027");
-    expect(b.frame.find(f => f.key === "races_b")?.value).toBe("Semi de Louvain (18/04/2027)");
+    // Sans choix du coach, une course d'une autre distance n'est ni B ni C : elle est à classer.
+    expect(b.frame.find(f => f.key === "races_b")?.value).toBeNull();
+    const todo = b.frame.find(f => f.key === "races_todo")!;
+    expect(todo.required).toBe(true);
+    expect(todo.detail).toContain("Semi de Louvain (18/04/2027)");
+    expect(b.completeness.missing).toContain("Courses à classer (A, B ou C)");
     expect(b.frame.find(f => f.key === "category")?.value).toBe("M50–54");
+  });
+
+  it("range les courses selon la priorité choisie par le coach : B préparation, C entraînement", () => {
+    const b = buildAiBrief(triathlete({}, { racePriorities: { "r-louvain": "B" } }));
+    expect(b.frame.find(f => f.key === "races_b")?.value).toBe("Semi de Louvain (18/04/2027)");
+    expect(b.frame.find(f => f.key === "races_todo")).toBeUndefined();
+    const c = buildAiBrief(triathlete({}, { racePriorities: { "r-louvain": "C" } }));
+    expect(c.frame.find(f => f.key === "races_c")?.value).toBe("Semi de Louvain (18/04/2027)");
+    const md = renderAiBriefMarkdown(c);
+    expect(md).toContain("Une course C est une séance d'entraînement : ni affûtage ni activation la veille");
+    expect(md).toContain("une course C n'est jamais une compétition");
+    expect(md).toContain("ni affûtage ni activation avant une C");
   });
 
   it("une FTP de montre est marquée comme estimation, avec sa provenance", () => {
@@ -187,6 +204,26 @@ describe("Brief IA — vélo et natation pendant le cycle course", () => {
     input.raceGoals = [{ race_type: "Marathon", race_name: "Marathon de Paris", race_date: "2027-04-11" }];
     expect(buildAiBrief(input).crossTraining).toMatchObject({ beforeTriathlon: false, velo: true, natation: false });
     expect(renderAiBriefMarkdown(buildAiBrief(input))).toContain("Vélo autorisé en récupération active uniquement");
+  });
+
+  it("plusieurs objectifs A : le plan vise le premier (Séville), la saison reste celle d'un triathlète", () => {
+    const input = sevilleThenSables();
+    input.raceGoals = [
+      { id: "sp", race_type: "10K", race_name: "Corrida Sportcity", race_date: "2026-12-19" },
+      { id: "sev", race_type: "Marathon", race_name: "Marathon de Séville", race_date: "2027-02-21" },
+      { id: "sab", race_type: "IM", race_name: "IRONMAN Les Sables d'Olonne", race_date: "2027-06-27" },
+    ];
+    input.athlete.refs = { ...(input.athlete.refs as object), racePriorities: { sp: "C", sev: "A" } };
+    const b = buildAiBrief(input);
+    expect(b.raceKind).toBe("Marathon");
+    expect(b.frame.find(f => f.key === "race_a")?.value).toContain("Marathon de Séville — 21/02/2027");
+    expect(b.frame.find(f => f.key === "races_a_next")?.value).toBe("IRONMAN Les Sables d'Olonne (27/06/2027)");
+    expect(b.frame.find(f => f.key === "races_c")?.value).toBe("Corrida Sportcity (19/12/2026)");
+    // Ironman A plus tard : règles de triathlon et maintien vélo / natation ; la corrida C n'est pas une course du cycle.
+    expect(b.rules.value).toContain("Enchaînements");
+    expect(b.crossTraining).toMatchObject({ beforeTriathlon: true, runRaces: ["Marathon de Séville (21/02/2027)"] });
+    expect(pickMainRace("IM", input.raceGoals, TODAY, input.athlete.refs)?.race_name).toBe("Marathon de Séville");
+    expect(pickMainRace("IM", input.raceGoals, TODAY)?.race_name).toBe("IRONMAN Les Sables d'Olonne");
   });
 
   it("un triathlon sans course à pied avant lui n'affiche pas l'option", () => {

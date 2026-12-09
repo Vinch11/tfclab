@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const hook = {
   raceGoals: [
@@ -52,5 +52,22 @@ describe("Courses et objectifs (fiche athlète)", () => {
     expect(hook.deleteRaceGoal).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
     await waitFor(() => expect(hook.deleteRaceGoal).toHaveBeenCalledWith("g2"));
+  });
+
+  it("le coach choisit la priorité A, B ou C de chaque course à venir", async () => {
+    const onPriority = vi.fn(async () => true);
+    render(<AthleteRacesCard athleteId="a1" currentGoal="IM" today="2026-12-04" priorities={{}} onPriority={onPriority} />);
+    const valence = screen.getByRole("group", { name: /Priorité de Valence/ });
+    expect(valence.parentElement).toHaveTextContent("À classer");
+    expect(screen.getByRole("group", { name: /Priorité de Sables/ }).parentElement).toHaveTextContent("Objectif A · par défaut");
+    fireEvent.click(within(valence).getByRole("button", { name: "C" }));
+    await waitFor(() => expect(onPriority).toHaveBeenCalledWith("g1", "C"));
+    expect(screen.queryByRole("group", { name: /Priorité de Ancienne/ })).toBeNull();
+  });
+
+  it("affiche la priorité enregistrée dans le résumé", () => {
+    render(<AthleteRacesCard athleteId="a1" currentGoal="IM" today="2026-12-04" priorities={{ g1: "A" }} onPriority={vi.fn(async () => true)} />);
+    expect(screen.getByRole("group", { name: "Courses et objectifs" }).querySelector("summary")).toHaveTextContent("A · Valence · Marathon");
+    expect(within(screen.getByRole("group", { name: /Priorité de Valence/ })).getByRole("button", { name: "A", pressed: true })).toBeTruthy();
   });
 });
