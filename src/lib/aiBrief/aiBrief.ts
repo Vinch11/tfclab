@@ -17,6 +17,7 @@ import { readThresholdOrigin, THRESHOLD_ORIGIN_OPTIONS, isMeasuredOrigin, type T
 import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { buildRaceCard, isTriathlon, raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "@/lib/raceSimulation/raceCard";
 import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLevel";
+import { getVlamaxTarget } from "@/lib/v2/vlamaxTargets";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -63,7 +64,18 @@ export interface BriefZoneTable {
   alerts: string[];
 }
 
-export interface BriefRaceTarget { segment: string; target: string; time: string | null; carbs: string | null }
+export interface BriefRaceTarget { segment: string; target: string; time: string | null; carbs: string | null; carbsWhy: string | null }
+
+/** Bilan des glucides de la carte de course (même calcul que la simulation, `raceFuel`). */
+export interface BriefFuel {
+  /** individual = dépense calculée à la cible ; guideline = repère général (VO₂max ou VLamax manquante). */
+  method: "individual" | "guideline";
+  glycogenG: number | null;
+  needG: number | null;
+  supplyG: number | null;
+  warning: string | null;
+  notes: string[];
+}
 
 /** Choix du coach : garder du vélo et/ou de la natation pendant un cycle 100 % course à pied. */
 export interface AiBriefCrossTraining { velo: boolean; natation: boolean }
@@ -90,6 +102,8 @@ export interface AiBrief {
   zones: BriefZoneTable[];
   raceTargets: BriefRaceTarget[];
   raceTargetsMissing: string[];
+  /** Null sans carte de course (objectif ou données manquants). */
+  fuel: BriefFuel | null;
   situation: BriefText;
   limiters: BriefText;
   rules: BriefText;
@@ -259,6 +273,8 @@ function buildFrame(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind:
     field("races_b", "Courses B", others.length ? others.join(" ; ") : null, { detail: others.length ? "Courses et objectifs de la fiche athlète" : null, placeholder: "Aucune, ou nom et date" }),
     field("hours", "Heures disponibles par semaine", null, { required: true, placeholder: "Ex. 8 à 12 h, jours longs possibles le week-end" }),
     field("max_volume", "Volume maximal accepté", null, { required: true, placeholder: "Ex. 15 h en semaine de pic" }),
+    field("sessions", "Séances par semaine", null, { required: true, placeholder: "Ex. course 4, vélo 2 (cool), natation 0, force 2" }),
+    field("fixed_slots", "Créneaux fixes", null, { multiline: true, placeholder: "Ex. mardi 18:30 piste (séances en mètres), mercredi soir indoor cycling, samedi sortie club" }),
     field("rest_days", "Jours de repos", null, { required: true, placeholder: "Ex. lundi" }),
     field("equipment", "Matériel", null, { required: true, placeholder: "Capteur de puissance, home trainer, piscine 25/50 m, montre…" }),
     field("strength", "Force", null, { placeholder: "Studio, salle, maison ; expérience en musculation" }),
@@ -320,8 +336,8 @@ function zoneTable(grid: AnchoredGrid | null, sport: "bike" | "run"): BriefZoneT
   };
 }
 
-function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, lcw: boolean, today: string): { targets: BriefRaceTarget[]; missing: string[] } {
-  if (!kind || !athlete) return { targets: [], missing: [] };
+function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, lcw: boolean, today: string): { targets: BriefRaceTarget[]; missing: string[]; fuel: BriefFuel | null } {
+  if (!kind || !athlete) return { targets: [], missing: [], fuel: null };
   const card = buildRaceCard({ kind, lcw, athlete, today });
   const targets = card.segments
     .filter(s => s.sport === "swim" || s.sport === "bike" || s.sport === "run")
@@ -330,8 +346,10 @@ function raceTargetsFor(kind: RaceKind | null, athlete: RaceCardAthlete | null, 
       target: s.target?.text ?? "Non calculé",
       time: s.timeMin != null ? fmtMinutes(s.timeMin) : null,
       carbs: s.carbs?.text ?? null,
+      carbsWhy: s.carbs?.why ?? null,
     }));
-  return { targets, missing: card.missing.map(m => `${m.label} (${m.why})`) };
+  const fuel = targets.some(t => t.carbs) ? { ...card.fuel, notes: [...card.fuel.notes] } : null;
+  return { targets, missing: card.missing.map(m => `${m.label} (${m.why})`), fuel };
 }
 
 /** Course 100 % course à pied (route, trail, 5 km), jamais un triathlon. */
@@ -418,6 +436,30 @@ export function limiterConsequence(l: Pick<BriefLimiter, "metric" | "status">, s
   return null;
 }
 
+/**
+ * Profil métabolique : VLamax (estimée ou mesurée) comparée au repère TFCL de l'objectif
+ * (`getVlamaxTarget`, même table que le diagnostic). Sert à orienter le type de travail même
+ * quand la VLamax n'est pas classée limitante : au-dessus de l'idéal, on évite de la faire
+ * monter et on donne les leviers pour la baisser ; sous le minimum, le travail glycolytique
+ * court devient utile. Rien dans la zone idéale.
+ */
+export function vlamaxProfileLines(raceAthlete: RaceCardAthlete | null, objective: string | null | undefined, sports: ("run" | "bike")[]): string[] {
+  if (!raceAthlete) return [];
+  const out: string[] = [];
+  for (const sport of sports) {
+    const v = sport === "run" ? raceAthlete.vlamaxRun : raceAthlete.vlamaxBike;
+    if (!v || !positive(v.value)) continue;
+    const t = getVlamaxTarget(objective, sport);
+    const label = `VLamax ${sport === "run" ? "course" : "vélo"} ${frNum(v.value, 2)} mmol/L/s (${v.measured ? "mesurée" : "estimation sans test lactate"})`;
+    if (v.value > t.ideal + 0.02) {
+      out.push(`Profil métabolique — ${label} : au-dessus du repère TFCL de l'objectif (idéal ${frNum(t.ideal, 2)}, maximum ${frNum(t.max, 2)}). Ne pas la faire monter : VO₂max en formats à faible coût glycolytique (efforts courts et récupérations courtes, ou répétitions longues contrôlées), pas de sprints répétés ni de séances lactiques. Pour la faire baisser : plus de volume sous LT1${sport === "run" ? " (le vélo d'endurance compte s'il est gardé)" : ""}, tempo et sous-seuil longs ; séances à faible apport glucidique seulement si le coach le valide. Conséquence pour la course : plus de glucides brûlés à allure égale (voir les repères de course).`);
+    } else if (v.value < t.min) {
+      out.push(`Profil métabolique — ${label} : sous le minimum TFCL de l'objectif (${frNum(t.min, 2)}). Sprints courts (Z6) et répétitions glycolytiques courtes utiles, en plus de l'endurance.`);
+    }
+  }
+  return out;
+}
+
 function formatLimiter(l: BriefLimiter, rank: number, sprintPolicy: AiBriefInput["sprintPolicy"]): string {
   const status = l.status === "limiting" ? "limitant" : l.status === "acceptable" ? "sous-optimal" : l.status === "optimal" ? "dans la cible" : "à confirmer";
   const values = l.note ? l.note : positive(l.value) && positive(l.target) ? `valeur ${frShort(l.value)}, cible TFCL ${frShort(l.target)}` : null;
@@ -452,7 +494,9 @@ export function referenceSessions(opts: { triathlon: boolean; trail?: boolean })
   return `Séances de référence, inspirées des méthodes ${opts.triathlon ? "norvégienne, kényane et de Dan Lorang" : "norvégienne et kényane"}, à choisir selon les limiteurs (section 4) et la phase, en nommant dans la description de chaque séance de qualité la méthode dont elle s'inspire, le limiteur visé et son but. ${parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(". ")}.`;
 }
 
-export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean; trail?: boolean }): string {
+const CARB_LOADING = "si l'épreuve dépasse 90 min, charge glucidique les 36 à 48 h avant (10 à 12 g/kg par 24 h, ACSM 2016), déjà répétée avant une répétition en conditions de course";
+
+export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean; trail?: boolean; mediumCourse?: boolean }): string {
   const r: string[] = [];
   r.push("Allures de course : les watts et allures du jour J sont fixés par des tests et des répétitions en conditions de course (deux répétitions dans les 8 dernières semaines), jamais par un chrono visé.");
   r.push("Zones et tests : utiliser uniquement la grille TFCL (section 2). Prévoir un test de seuil en fin de reprise puis toutes les 6 à 8 semaines" + (opts.triathlon ? ", et un test CSS toutes les 8 semaines" : "") + ". Après chaque test, écrire la nouvelle valeur et les zones mises à jour.");
@@ -470,7 +514,8 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
   r.push(opts.masters
     ? `Force : deux séances par semaine en période foncière, ${STRENGTH_PHASES}, une séance d'entretien en phase spécifique, arrêt 10 jours avant la course. Pas de force lourde la veille d'une séance clé ou d'une sortie longue.`
     : `Force : une à deux séances par semaine en période foncière, ${STRENGTH_PHASES}, une séance d'entretien en phase spécifique, arrêt 10 jours avant la course. Pas de force lourde la veille d'une séance clé ou d'une sortie longue.`);
-  if (opts.longCourse) r.push("Ravitaillement : entraîner l'intestin sur les sorties longues, de 40 g/h environ jusqu'à la cible de course ; noter après chaque sortie longue les glucides pris (g/h) et les troubles digestifs.");
+  if (opts.longCourse) r.push(`Ravitaillement : entraîner l'intestin sur les sorties longues, de 40 g/h environ jusqu'à la cible de course ; noter après chaque sortie longue les glucides pris (g/h) et les troubles digestifs ; ${CARB_LOADING}.`);
+  else if (opts.mediumCourse) r.push(`Ravitaillement : l'apport de course (section 2) se teste sur les sorties longues à allure de course et sur chaque répétition en conditions de course ; noter les glucides pris (g/h) et les troubles digestifs ; ${CARB_LOADING}.`);
   if (opts.triathlon) r.push("Enchaînements : une course enchaînée après le vélo chaque semaine dès la phase de construction ; au moins 4 séances en eau libre avant la course si elle se nage en eau libre.");
   r.push("Chaleur : si la course risque d'être chaude, 2 à 3 séances d'acclimatation dans les 3 dernières semaines.");
   r.push("Affûtage : 1 à 2 semaines selon la distance, volume réduit de 40 à 60 %, intensité de course maintenue en rappels courts.");
@@ -487,20 +532,24 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
     zoneTable(input.snapshot ? anchoredBikeGrid(input.snapshot, { fcMax: input.refs.fcMax, today: input.today }) : null, "bike"),
     zoneTable(input.snapshot ? anchoredRunGrid(input.snapshot, { fcMax: input.refs.fcMax, today: input.today, ambition: (obj(input.athlete.refs).ambition as string) ?? null }) : null, "run"),
   ].filter((z): z is BriefZoneTable => !!z && (z.sport === "run" || !kind || isTriathlon(kind)));
-  const { targets: raceTargets, missing: raceTargetsMissing } = raceTargetsFor(kind, input.raceAthlete, mainRace?.race_format === "lcw_3day", input.today);
+  const { targets: raceTargets, missing: raceTargetsMissing, fuel } = raceTargetsFor(kind, input.raceAthlete, mainRace?.race_format === "lcw_3day", input.today);
 
   const text = (key: BriefTextKey, auto: string | null, required: boolean, autoSource: BriefSource = "tfcl"): BriefText => {
     const v = overrides.texts?.[key];
     return v?.trim() ? { key, value: v.trim(), auto, source: "coach", required } : { key, value: auto, auto, source: auto ? autoSource : "missing", required };
   };
   const limiterLines = input.limiters.map((l, i) => formatLimiter(l, i + 1, input.sprintPolicy));
-  if (input.sprintPolicy === "ban" && !input.limiters.some(l => l.metric.toLowerCase().startsWith("vlamax"))) {
+  const vlamaxRanked = input.limiters.some(l => l.metric.toLowerCase().startsWith("vlamax"));
+  if (input.sprintPolicy === "ban" && !vlamaxRanked) {
     limiterLines.push(`Contrainte du profil (VLamax trop haute) : ${SPRINT_BAN}.`);
+  } else if (!vlamaxRanked) {
+    const objective = mainRace?.race_type ?? input.athlete.goal;
+    limiterLines.push(...vlamaxProfileLines(input.raceAthlete, objective, kind && isTriathlon(kind) ? ["run", "bike"] : ["run"]));
   }
   const limitersAuto = limiterLines.length ? limiterLines.join("\n") : null;
   const age = input.athlete.birth_date ? Number(input.today.slice(0, 4)) - Number(input.athlete.birth_date.slice(0, 4)) : null;
   const rulesAuto = defaultRules({ triathlon: !!kind && isTriathlon(kind), masters: age != null && age >= 50, longCourse: kind === "IM" || kind === "703" || kind === "Marathon",
-    trail: isTrailGoal(mainRace?.race_type ?? input.athlete.goal) });
+    mediumCourse: kind === "Semi" || kind === "Olympic", trail: isTrailGoal(mainRace?.race_type ?? input.athlete.goal) });
 
   const situation = text("situation", overrides.nolio?.text ?? null, true, "nolio");
   const limiters = text("limiters", limitersAuto, true);
@@ -517,7 +566,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
     athleteName: input.athleteName,
     generatedAt: input.today,
     raceKind: kind,
-    frame, references, zones, raceTargets, raceTargetsMissing,
+    frame, references, zones, raceTargets, raceTargetsMissing, fuel,
     situation, limiters, rules, crossTraining,
     coachNotes: overrides.notes?.trim() || null,
     completeness: { filled: requiredItems.filter(i => i.ok).length, total: requiredItems.length, missing: requiredItems.filter(i => !i.ok).map(i => i.label) },
@@ -538,6 +587,7 @@ export const OUTPUT_FORMAT = [
   "Vue d'ensemble d'abord, à faire valider : un tableau de toutes les semaines (numéro, dates, phase, objectif, volume total, volume par sport, séances clés avec leur dose, tests), puis la progression prévue de chaque séance clé d'un bloc à l'autre.",
   "Dans la vue d'ensemble, un tableau des blocs : dates, limiteur dominant, leviers choisis et pourquoi (mécanisme physiologique), entretien des autres limiteurs, test de fin de bloc. Les leviers sont choisis librement parmi les séances de référence ou d'autres méthodes reconnues, dans le respect des conséquences de la section 4.",
   "Séances ensuite, quelques semaines à la fois : jour, sport, titre, durée totale, échauffement, corps de séance, retour au calme ; chaque étape a une durée ou une distance et une cible.",
+  "Organisation de la semaine : respecter le nombre de séances par sport et les créneaux fixes de la section 1 (jour, lieu, activité imposée). Une séance prévue sur piste s'écrit en mètres (par exemple 8 × 200 m, 5 × 1 000 m, 3 × 2 000 m) avec sa cible de la grille TFCL ; les récupérations en temps ou en mètres.",
   "Cibles lisibles par la montre (obligatoire pour toute séance envoyée vers Nolio, modèle ou calendrier) : vélo en % de la métrique Nolio « FTP » ; course en % de la métrique « VMA », en % de « FCMAX » ou en zone Nolio de l'athlète, jamais en allure /km écrite en texte ; natation en % de la métrique « VITESSECRITIQUENATATION » (CSS), ou en RPE seulement quand c'est justifié (éducatifs, eau libre, test à fond). La force se prescrit en durée + RPE. Une zone Nolio n'est utilisée que si elle correspond à la grille TFCL.",
   "Dans Nolio : enregistrer le plan comme MODÈLE DE PLAN dans la bibliothèque du coach (jamais directement dans le calendrier de l'athlète). Nom du modèle : objectif, athlète et nombre de semaines. Semaine 1 = semaine de reprise, jour 1 = lundi. Y placer la course A (objectif principal) au bon jour de la dernière semaine, un cycle par phase (l'affûtage dans un cycle à part, nommé « Affûtage », et les semaines allégées dont le thème contient « allégée »), des notes aux semaines de test, puis les séances structurées.",
   "Dans la description de la première séance de chaque semaine, terminer par « Cette semaine · <thème de la semaine>. <consigne de la semaine> » : TFCL s'en sert pour afficher et imprimer le plan.",
@@ -551,6 +601,7 @@ export const SELF_CHECK = [
   "Le rythme charge / semaine allégée est tenu sur tout le plan.",
   "Aucune semaine ne dépasse le volume maximal accepté ni les heures disponibles.",
   "Le nombre de séances exigeantes par semaine respecte les règles.",
+  "Chaque semaine respecte le nombre de séances par sport et les créneaux fixes de la section 1 ; les séances sur piste sont écrites en mètres.",
   "Toutes les cibles viennent de la grille TFCL et des seuils en vigueur, jamais des zones de la montre.",
   "Chaque étape a une cible lisible par la montre : % FTP (vélo), % VMA, % FC max ou zone (course), % CSS ou RPE justifié (natation) ; aucune allure écrite seulement en texte.",
   "Chaque test est suivi de la nouvelle valeur et des zones mises à jour.",
@@ -568,6 +619,20 @@ export const SELF_CHECK = [
   "Les jours à plusieurs séances ont une heure par séance ; chaque course enchaînée est placée après son vélo.",
   "Les données manquantes, douteuses ou contradictoires avec Nolio sont listées en tête du plan.",
 ];
+
+/** Glucides de course en phrases : méthode, bilan de glycogène, alerte et notes de la carte de course. */
+export function fuelLines(f: BriefFuel): string[] {
+  const out: string[] = [];
+  out.push(f.method === "individual"
+    ? "Glucides : apport calculé à partir de la dépense de l'athlète à l'allure cible (VO₂max, VLamax, poids), plafonné par la durée de l'épreuve et la tolérance testée."
+    : "Glucides : repère général selon la durée de l'épreuve (la dépense de l'athlète n'est pas calculable sans VO₂max et VLamax) ; avec une VLamax élevée, la dépense réelle est plus haute à allure égale.");
+  if (positive(f.glycogenG) && positive(f.needG) && positive(f.supplyG)) {
+    out.push(`Bilan sur la course : dépense estimée ${Math.round(f.needG)} g, réserve de glycogène mobilisable ${Math.round(f.glycogenG)} g (si les réserves sont pleines au départ), apport conseillé ${Math.round(f.supplyG - f.glycogenG)} g.`);
+  }
+  if (f.warning) out.push(`Alerte : ${f.warning}`);
+  out.push(...f.notes);
+  return out;
+}
 
 export function renderAiBriefMarkdown(b: AiBrief): string {
   const L: string[] = [];
@@ -588,7 +653,8 @@ export function renderAiBriefMarkdown(b: AiBrief): string {
   }
   if (b.raceTargets.length) {
     L.push("", "### Repères de course TFCL (point de départ, à confirmer en répétition)", "", "| Segment | Cible | Temps estimé | Glucides |", "| --- | --- | --- | --- |");
-    for (const t of b.raceTargets) L.push(`| ${cell(t.segment)} | ${cell(t.target)} | ${cell(t.time ?? "—")} | ${cell(t.carbs ?? "—")} |`);
+    for (const t of b.raceTargets) L.push(`| ${cell(t.segment)} | ${cell(t.target)} | ${cell(t.time ?? "—")} | ${cell(t.carbs ? (t.carbsWhy ? `${t.carbs} (${t.carbsWhy})` : t.carbs) : "—")} |`);
+    if (b.fuel) L.push("", ...fuelLines(b.fuel).map(x => `- ${x}`));
     if (b.raceTargetsMissing.length) L.push("", `Données manquantes pour ces repères : ${b.raceTargetsMissing.join(" ; ")}.`);
   }
   L.push("", "## 3. Situation actuelle", "", b.situation.value ?? `${TODO} 12 dernières semaines d'après Nolio : volume par sport, dernière séance par sport, coupures, courses récentes, blessures.`);

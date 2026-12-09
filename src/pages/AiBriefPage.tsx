@@ -33,7 +33,7 @@ import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage
 import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { NolioSituationReader } from "@/components/aiBrief/NolioSituationReader";
 import {
-  buildAiBrief, crossTrainingRule, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
+  buildAiBrief, crossTrainingRule, fuelLines, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
   type AiBriefCrossTraining, type AiBriefNolioReading, type BriefCrossTraining, type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
 } from "@/lib/aiBrief/aiBrief";
 
@@ -185,8 +185,9 @@ export default function AiBriefPage() {
                     <p className="text-sm font-medium">Repères de course TFCL <span className="text-muted-foreground font-normal">(point de départ, à confirmer en répétition)</span></p>
                     <div className="overflow-x-auto"><table className="w-full text-xs">
                       <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-2 font-medium">Segment</th><th className="py-1 pr-2 font-medium">Cible</th><th className="py-1 pr-2 font-medium">Temps</th><th className="py-1 font-medium">Glucides</th></tr></thead>
-                      <tbody>{brief.raceTargets.map(t => <tr key={t.segment} className="border-t"><td className="py-1 pr-2">{t.segment}</td><td className="py-1 pr-2 tabular-nums">{t.target}</td><td className="py-1 pr-2 tabular-nums">{t.time ?? "—"}</td><td className="py-1 tabular-nums">{t.carbs ?? "—"}</td></tr>)}</tbody>
+                      <tbody>{brief.raceTargets.map(t => <tr key={t.segment} className="border-t"><td className="py-1 pr-2">{t.segment}</td><td className="py-1 pr-2 tabular-nums">{t.target}</td><td className="py-1 pr-2 tabular-nums">{t.time ?? "—"}</td><td className="py-1 tabular-nums">{t.carbs ?? "—"}{t.carbsWhy && <span className="block text-muted-foreground">{t.carbsWhy}</span>}</td></tr>)}</tbody>
                     </table></div>
+                    {brief.fuel && fuelLines(brief.fuel).map(x => <p key={x} className="text-xs text-muted-foreground">{x}</p>)}
                     {brief.raceTargetsMissing.length > 0 && <p className="text-xs text-muted-foreground">Manque pour affiner ces repères : {brief.raceTargetsMissing.join(" ; ")}.</p>}
                   </div>
                 )}
