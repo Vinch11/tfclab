@@ -46,6 +46,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CharteLectureAcademy } from "@/components/CharteLectureAcademy";
 import { Badge } from "@/components/ui/badge";
 import { UNIFIED_TARGETS } from "@/lib/physiologicalTargets";
+import { CARB_GUIDELINE_TEXT } from "@/lib/raceSimulation/raceFuel";
 import { AmbitionTargetsTable } from "@/components/AmbitionTargetsTable";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { openPrintableHTML } from "@/lib/openPrintableHTML";
@@ -118,16 +119,12 @@ const generateTargetsPdfHtml = () => {
           <div class="metric"><span class="metric-label">VLamax:</span><span class="metric-value">${levels.performance.vlamax.min.toFixed(2)} – ${levels.performance.vlamax.max.toFixed(2)} (opt: ${levels.performance.vlamax.optimal.toFixed(2)})</span></div>
           <div class="metric"><span class="metric-label">TTE min:</span><span class="metric-value">${levels.performance.tte_min} min</span></div>
           <div class="metric"><span class="metric-label">FTP/kg min:</span><span class="metric-value">${levels.performance.ftp_kg_min.toFixed(1)} W/kg</span></div>
-          ${levels.performance.nutrition_bike_gph.max > 0 ? `<div class="metric"><span class="metric-label">Nutri. vélo:</span><span class="metric-value">${levels.performance.nutrition_bike_gph.min}–${levels.performance.nutrition_bike_gph.max} g/h</span></div>` : ''}
-          ${levels.performance.nutrition_run_gph?.max > 0 ? `<div class="metric"><span class="metric-label">Nutri. CAP:</span><span class="metric-value">${levels.performance.nutrition_run_gph.min}–${levels.performance.nutrition_run_gph.max} g/h</span></div>` : ''}
         </div>
         <div class="level-col level-inter">
           <div class="level-title">Intermédiaire</div>
           <div class="metric"><span class="metric-label">VLamax:</span><span class="metric-value">${levels.intermediaire.vlamax.min.toFixed(2)} – ${levels.intermediaire.vlamax.max.toFixed(2)} (opt: ${levels.intermediaire.vlamax.optimal.toFixed(2)})</span></div>
           <div class="metric"><span class="metric-label">TTE min:</span><span class="metric-value">${levels.intermediaire.tte_min} min</span></div>
           <div class="metric"><span class="metric-label">FTP/kg min:</span><span class="metric-value">${levels.intermediaire.ftp_kg_min.toFixed(1)} W/kg</span></div>
-          ${levels.intermediaire.nutrition_bike_gph.max > 0 ? `<div class="metric"><span class="metric-label">Nutri. vélo:</span><span class="metric-value">${levels.intermediaire.nutrition_bike_gph.min}–${levels.intermediaire.nutrition_bike_gph.max} g/h</span></div>` : ''}
-          ${levels.intermediaire.nutrition_run_gph?.max > 0 ? `<div class="metric"><span class="metric-label">Nutri. CAP:</span><span class="metric-value">${levels.intermediaire.nutrition_run_gph.min}–${levels.intermediaire.nutrition_run_gph.max} g/h</span></div>` : ''}
         </div>
       </div>
     </div>
@@ -149,6 +146,7 @@ const generateTargetsPdfHtml = () => {
   <div class="legend">
     💡 <strong>Note :</strong> Les alertes et recommandations utilisent le niveau <strong>Intermédiaire</strong> par défaut. Le niveau <strong>Performance</strong> sert de cible pour les athlètes avancés.
   </div>
+  <div class="legend">🍌 ${CARB_GUIDELINE_TEXT}</div>
   <div class="footer">Document généré par Two For Coaching Lab Academy</div>
 </body>
 </html>`;
@@ -453,6 +451,8 @@ export default function AcademyPage() {
                 </div>
               </div>
 
+              <p className="flex gap-2 text-sm text-muted-foreground"><Apple className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />{CARB_GUIDELINE_TEXT}</p>
+
               <div className="space-y-4">
                 {filteredTargets.map(([key, levels]) => (
                   <Card key={key} className="border-border/50">
@@ -491,24 +491,6 @@ export default function AcademyPage() {
                               <span className="text-muted-foreground">FTP/kg min:</span>
                               <span className="font-mono font-medium">{levels.performance.ftp_kg_min.toFixed(1)} W/kg</span>
                             </div>
-                            {levels.performance.nutrition_bike_gph.max > 0 && (
-                              <div className="flex items-center gap-2">
-                                <Apple className="h-3.5 w-3.5 text-green-500" />
-                                <span className="text-muted-foreground">Nutrition vélo:</span>
-                                <span className="font-mono font-medium">
-                                  {levels.performance.nutrition_bike_gph.min}–{levels.performance.nutrition_bike_gph.max} g/h
-                                </span>
-                              </div>
-                            )}
-                            {levels.performance.nutrition_run_gph && levels.performance.nutrition_run_gph.max > 0 && (
-                              <div className="flex items-center gap-2">
-                                <Apple className="h-3.5 w-3.5 text-emerald-500" />
-                                <span className="text-muted-foreground">Nutrition CAP:</span>
-                                <span className="font-mono font-medium">
-                                  {levels.performance.nutrition_run_gph.min}–{levels.performance.nutrition_run_gph.max} g/h
-                                </span>
-                              </div>
-                            )}
                           </div>
                         </div>
 
@@ -538,24 +520,6 @@ export default function AcademyPage() {
                               <span className="text-muted-foreground">FTP/kg min:</span>
                               <span className="font-mono font-medium">{levels.intermediaire.ftp_kg_min.toFixed(1)} W/kg</span>
                             </div>
-                            {levels.intermediaire.nutrition_bike_gph.max > 0 && (
-                              <div className="flex items-center gap-2">
-                                <Apple className="h-3.5 w-3.5 text-green-500" />
-                                <span className="text-muted-foreground">Nutrition vélo:</span>
-                                <span className="font-mono font-medium">
-                                  {levels.intermediaire.nutrition_bike_gph.min}–{levels.intermediaire.nutrition_bike_gph.max} g/h
-                                </span>
-                              </div>
-                            )}
-                            {levels.intermediaire.nutrition_run_gph && levels.intermediaire.nutrition_run_gph.max > 0 && (
-                              <div className="flex items-center gap-2">
-                                <Apple className="h-3.5 w-3.5 text-emerald-500" />
-                                <span className="text-muted-foreground">Nutrition CAP:</span>
-                                <span className="font-mono font-medium">
-                                  {levels.intermediaire.nutrition_run_gph.min}–{levels.intermediaire.nutrition_run_gph.max} g/h
-                                </span>
-                              </div>
-                            )}
                           </div>
                         </div>
                       </div>
