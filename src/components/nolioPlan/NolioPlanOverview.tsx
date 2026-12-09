@@ -1,13 +1,14 @@
 /**
- * Vue d'ensemble d'un plan Nolio pour le coach : charge par semaine (domaines d'intensité et
- * charge RPE × min), chantiers par bloc et limiteurs travaillés. Lecture seule ; les calculs
- * viennent de `lib/nolioPlan/planOverview`.
+ * Planification en un coup d'œil d'un plan Nolio : une seule frise (phases et chantiers, charge,
+ * séances clés, repères, limiteurs travaillés), puis, sur demande, le détail des blocs et des
+ * limiteurs. Lecture seule ; calculs dans `lib/nolioPlan/planOverview`, dessin dans `planBoard`.
  */
 import { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Flag } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { DOMAIN_TEXT, weekRanges, type BlockOverview, type LimiterOverview, type PlanOverview, type WeekOverview } from "@/lib/nolioPlan/planOverview";
+import { weekRanges, type BlockOverview, type LimiterOverview, type PlanOverview } from "@/lib/nolioPlan/planOverview";
+import { boardLegend, renderPlanBoardSVG, SCREEN_BOARD_PALETTE } from "@/lib/nolioPlan/planBoard";
 
 const fmtH = (min: number) => { const m = Math.round(min); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; };
 const pct = (x: number) => `${Math.round(x * 100)} %`;
@@ -27,71 +28,6 @@ const STATUS: Record<LimiterOverview["status"], { label: string; className: stri
   optimal: { label: "dans la cible", className: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400" },
   unknown: { label: "à confirmer", className: "bg-muted text-muted-foreground" },
 };
-
-/** Barres empilées (minutes par domaine) et courbe de charge (RPE × min), une colonne par semaine. */
-function LoadChart({ weeks }: { weeks: WeekOverview[] }) {
-  const col = 34, left = 40, right = 44, top = 26, h = 170, bottom = 40;
-  const W = left + weeks.length * col + right;
-  const maxMin = Math.max(60, ...weeks.map(w => w.enduranceMin + w.strengthMin));
-  const maxLoad = Math.max(1, ...weeks.map(w => w.foster));
-  const hourStep = maxMin > 600 ? 120 : 60;
-  const y = (min: number) => top + h - (min / maxMin) * h;
-  const yl = (load: number) => top + h - (load / maxLoad) * h;
-  const x = (i: number) => left + i * col;
-  const line = weeks.map((w, i) => `${i ? "L" : "M"}${x(i) + col / 2},${yl(w.foster)}`).join(" ");
-  return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Charge par semaine">
-      <svg width={W} height={top + h + bottom} role="img" aria-label="Minutes par domaine d'intensité et charge RPE × minutes, par semaine" className="block text-foreground">
-        {Array.from({ length: Math.floor(maxMin / hourStep) + 1 }, (_, k) => k * hourStep).map(m => (
-          <g key={m}>
-            <line x1={left - 4} x2={W - right} y1={y(m)} y2={y(m)} stroke="hsl(var(--border))" strokeDasharray="2 3" />
-            <text x={left - 8} y={y(m) + 4} fontSize={10} textAnchor="end" fill="hsl(var(--muted-foreground))">{m / 60} h</text>
-          </g>
-        ))}
-        <text x={W - right + 8} y={top - 10} fontSize={10} fill={COLORS.load}>UA</text>
-        <text x={W - right + 8} y={yl(maxLoad) + 4} fontSize={10} fill={COLORS.load}>{Math.round(maxLoad)}</text>
-        {weeks.map((w, i) => {
-          let acc = 0;
-          const seg = (min: number, color: string, key: string) => {
-            if (min <= 0) return null;
-            const y1 = y(acc + min), y0 = y(acc);
-            acc += min;
-            return <rect key={key} x={x(i) + 6} width={col - 12} y={y1} height={Math.max(0, y0 - y1)} fill={color} />;
-          };
-          const mark = w.race ? "🏁" : w.lighter ? "allège" : w.rise != null && w.rise > 15 ? `+${w.rise} %` : "";
-          return (
-            <g key={w.week}>
-              <title>{`S${w.week} · ${fmtH(w.enduranceMin)} d'endurance${w.strengthMin ? ` + ${fmtH(w.strengthMin)} de force` : ""}\nModéré ${fmtH(w.domains.moderate)} · Lourd ${fmtH(w.domains.heavy)} · Sévère ${fmtH(w.domains.severe)}${w.unclassified ? ` · Non classé ${fmtH(w.unclassified)}` : ""}\nCharge ${Math.round(w.foster)} UA${w.rise != null ? ` · volume +${w.rise} % vs le pic des 3 semaines précédentes` : ""}`}</title>
-              {seg(w.domains.moderate, COLORS.moderate, "m")}
-              {seg(w.domains.heavy, COLORS.heavy, "h")}
-              {seg(w.domains.severe, COLORS.severe, "s")}
-              {seg(w.unclassified, COLORS.unclassified, "u")}
-              {seg(w.strengthMin, COLORS.strength, "f")}
-              {mark && <text x={x(i) + col / 2} y={top - 8} fontSize={9.5} fontWeight={700} textAnchor="middle" fill={w.rise != null && w.rise > 15 && !w.race && !w.lighter ? "hsl(var(--destructive))" : "hsl(var(--muted-foreground))"}>{mark}</text>}
-              <text x={x(i) + col / 2} y={top + h + 16} fontSize={11} fontWeight={700} textAnchor="middle" fill="currentColor">S{w.week}</text>
-              <text x={x(i) + col / 2} y={top + h + 30} fontSize={9.5} textAnchor="middle" fill="hsl(var(--muted-foreground))">{fmtH(w.enduranceMin)}</text>
-            </g>
-          );
-        })}
-        <path d={line} fill="none" stroke={COLORS.load} strokeWidth={2.5} strokeLinejoin="round" />
-        {weeks.map((w, i) => <circle key={w.week} cx={x(i) + col / 2} cy={yl(w.foster)} r={3} fill="hsl(var(--background))" stroke={COLORS.load} strokeWidth={2} />)}
-      </svg>
-    </div>
-  );
-}
-
-function Legend() {
-  const items: [string, string][] = [
-    [COLORS.moderate, DOMAIN_TEXT.moderate], [COLORS.heavy, DOMAIN_TEXT.heavy], [COLORS.severe, DOMAIN_TEXT.severe],
-    [COLORS.unclassified, DOMAIN_TEXT.unclassified], [COLORS.strength, DOMAIN_TEXT.strength],
-  ];
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {items.map(([c, l]) => <li key={l} className="inline-flex items-center gap-1.5"><span className="inline-block size-3 rounded-sm" style={{ background: c }} />{l}</li>)}
-      <li className="inline-flex items-center gap-1.5"><span className="inline-block h-0.5 w-4 rounded" style={{ background: COLORS.load }} />Charge (RPE × min, UA)</li>
-    </ul>
-  );
-}
 
 function ShareBar({ b }: { b: BlockOverview }) {
   const moderate = Math.max(0, 1 - b.heavyShare - b.severeShare);
@@ -173,46 +109,45 @@ function LimiterRow({ l, weeks }: { l: LimiterOverview; weeks: number }) {
 }
 
 export function NolioPlanOverview({ overview, start, gridNote, limitersMissing }: { overview: PlanOverview; start: string | null; gridNote: string; limitersMissing: boolean }) {
-  const rises = useMemo(() => overview.weeks.filter(w => w.rise != null && w.rise > 15 && !w.race), [overview.weeks]);
+  const [details, setDetails] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const svg = useMemo(() => renderPlanBoardSVG(overview, { palette: SCREEN_BOARD_PALETTE, start, today }), [overview, start, today]);
+  const rises = overview.weeks.filter(w => w.rise != null && w.rise > 15 && !w.race);
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader className="p-4 pb-2 space-y-1">
-          <CardTitle className="text-base">Charge par semaine</CardTitle>
-          <p className="text-xs text-muted-foreground">Temps d'endurance par domaine d'intensité (barres, heures) et charge de séance RPE × minutes (courbe, UA). {gridNote} {pct(overview.structuredShare)} du volume est calculé depuis les cibles du déroulé Nolio, le reste d'après le texte des séances.</p>
-        </CardHeader>
-        <CardContent className="p-4 pt-0 space-y-3">
-          <LoadChart weeks={overview.weeks} />
-          <Legend />
-          {rises.length > 0 && (
-            <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
-              Volume en hausse de plus de 15 % par rapport à la plus grosse des 3 semaines précédentes : {rises.map(w => `S${w.week} (+${w.rise} %)`).join(", ")}.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="p-4 pb-2 space-y-1">
-          <CardTitle className="text-base">Chantiers par bloc</CardTitle>
-          <p className="text-xs text-muted-foreground">Un bloc par phase Nolio : son chantier (texte de la phase), la répartition de l'intensité, les séances de qualité (≥ 10 min en lourd ou ≥ 4 min en sévère) et les tests.</p>
-        </CardHeader>
-        <CardContent className="p-4 pt-0 grid gap-3 lg:grid-cols-2">
-          {overview.blocks.map(b => <BlockCard key={`${b.name}-${b.start}`} b={b} start={start} />)}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="p-4 pb-2 space-y-1">
-          <CardTitle className="text-base">Limiteurs travaillés</CardTitle>
-          <p className="text-xs text-muted-foreground">Limiteurs du diagnostic TFCL de l'athlète, dans l'ordre du Brief IA. Chaque case est une semaine : plus elle est foncée, plus de séances y travaillent ce limiteur.</p>
-        </CardHeader>
-        <CardContent className="p-4 pt-0 space-y-3">
-          {limitersMissing
-            ? <p className="text-sm text-muted-foreground">Aucun limiteur dans le diagnostic TFCL de cet athlète : complétez son bilan pour voir quels limiteurs le plan travaille.</p>
-            : overview.limiters.map(l => <LimiterRow key={l.metric} l={l} weeks={overview.weeks.length} />)}
-        </CardContent>
-      </Card>
-    </div>
+    <Card>
+      <CardHeader className="p-4 pb-2 space-y-1">
+        <CardTitle className="text-base">Planification en un coup d'œil</CardTitle>
+        <p className="text-xs text-muted-foreground">Une colonne par semaine : phases et chantiers, charge, séances clés, repères et limiteurs travaillés. Survolez ou touchez une case pour le détail.</p>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 space-y-3">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Planification en un coup d'œil">
+          <div className="min-w-[760px]" dangerouslySetInnerHTML={{ __html: svg }} />
+        </div>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {boardLegend(SCREEN_BOARD_PALETTE).map(i => (
+            <li key={i.label} className="inline-flex items-center gap-1.5">
+              <span className={i.shape === "line" ? "inline-block h-0.5 w-4 rounded" : i.shape === "dot" ? "inline-block size-2.5 rounded-full" : "inline-block size-3 rounded-sm"} style={{ background: i.color }} />{i.label}
+            </li>
+          ))}
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full" style={{ background: SCREEN_BOARD_PALETTE.heavy }} /><span className="inline-block size-2.5 rounded-full" style={{ background: SCREEN_BOARD_PALETTE.severe }} />séance clé (≥ 10 min lourd / ≥ 4 min sévère)</li>
+        </ul>
+        {rises.length > 0 && (
+          <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
+            Volume en hausse de plus de 15 % par rapport à la plus grosse des 3 semaines précédentes : {rises.map(w => `S${w.week} (+${w.rise} %)`).join(", ")}.
+          </p>
+        )}
+        {limitersMissing && <p className="text-xs text-muted-foreground">Aucun limiteur dans le diagnostic TFCL de cet athlète : complétez son bilan pour voir quels limiteurs le plan travaille.</p>}
+        <p className="text-xs text-muted-foreground">{gridNote} {pct(overview.structuredShare)} du volume est calculé depuis les cibles du déroulé Nolio, le reste d'après le texte des séances. Charge = RPE de séance × minutes (UA).</p>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary" aria-expanded={details} onClick={() => setDetails(d => !d)}>
+          <ChevronDown className={`size-4 transition-transform ${details ? "rotate-180" : ""}`} /> {details ? "Masquer le détail des blocs et des limiteurs" : "Détail des blocs et des limiteurs"}
+        </button>
+        {details && (
+          <div className="space-y-3">
+            <div className="grid gap-3 lg:grid-cols-2">{overview.blocks.map(b => <BlockCard key={`${b.name}-${b.start}`} b={b} start={start} />)}</div>
+            {!limitersMissing && <div className="grid gap-3 lg:grid-cols-2">{overview.limiters.map(l => <LimiterRow key={l.metric} l={l} weeks={overview.weeks.length} />)}</div>}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

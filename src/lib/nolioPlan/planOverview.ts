@@ -112,6 +112,8 @@ export function sessionLoad(s: TemplateSession, r: OverviewRefs): SessionLoad {
 export interface WeekOverview {
   week: number;
   block: string | null;
+  /** Thème de la semaine (« Cette semaine · … » des séances), s'il y en a un. */
+  theme: string | null;
   enduranceMin: number;
   strengthMin: number;
   strengthSessions: number;
@@ -204,6 +206,7 @@ export function buildPlanOverview(t: TemplateContent, refs: OverviewRefs, limite
     const race = t.sessions.find(s => s.kind === "competition" && s.week === n);
     weeks.push({
       week: n, block: cycleFor(t.cycles, n)?.name ?? null,
+      theme: t.sessions.filter(s => s.week === n).map(s => splitWeekNote(s.description).theme).find(Boolean) ?? null,
       enduranceMin: end.reduce((a, l) => a + l.minutes, 0),
       strengthMin: ss.filter(l => l.sport === "strength").reduce((a, l) => a + l.minutes, 0),
       strengthSessions: ss.filter(l => l.sport === "strength").length,

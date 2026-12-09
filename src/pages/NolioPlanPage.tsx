@@ -21,9 +21,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAthletes } from "@/contexts/AthleteContext";
 import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
-import { PlanPhysioTimeline } from "@/components/plan/PlanPhysioTimeline";
 import { NolioPlanOverview } from "@/components/nolioPlan/NolioPlanOverview";
 import { buildPlanOverview, overviewRefsFor } from "@/lib/nolioPlan/planOverview";
+import { renderPlanBoardPrintHTML } from "@/lib/nolioPlan/planBoard";
 import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
 import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { exportAIPlanToPDF } from "@/lib/aiPlanPDFExport";
@@ -143,7 +143,8 @@ export default function NolioPlanPage() {
   const pdf = (orientation: "landscape" | "portrait") => {
     if (!plan || !content) return;
     const cover = templateCover(content, { athleteName: athlete?.name, start, edition: new Date().toLocaleDateString("fr-FR") });
-    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null }, { ...cover, logo: logo || null });
+    const overviewHTML = overview ? renderPlanBoardPrintHTML(overview, { start, gridNote: grid.note }) : undefined;
+    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null }, { ...cover, logo: logo || null, overviewHTML });
   };
 
   return (
@@ -200,13 +201,6 @@ export default function NolioPlanPage() {
                   <Stat label="Plus grosse semaine" value={fmtMin(stats.peak)} detail={`semaine ${stats.peakWeek}`} />
                   <Stat label="Course A" value={race?.name ?? "—"} detail={raceDay ? frDate(raceDay) : race ? `S${race.week}` : ""} />
                 </div>
-
-                <Card>
-                  <CardHeader className="p-4 pb-2"><CardTitle className="text-base">Ligne du temps de la périodisation</CardTitle>
-                    <p className="text-xs text-muted-foreground">Phases Nolio, chantier de chaque semaine, volume d'endurance et repères (semaines allégées, affûtage, course).</p>
-                  </CardHeader>
-                  <CardContent className="p-4 pt-0 overflow-x-auto"><PlanPhysioTimeline plan={plan} startDate={startObj} /></CardContent>
-                </Card>
 
                 {overview && <NolioPlanOverview overview={overview} start={start} gridNote={grid.note} limitersMissing={limiters.length === 0} />}
 

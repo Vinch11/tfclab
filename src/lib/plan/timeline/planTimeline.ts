@@ -134,7 +134,7 @@ export function buildPhaseSegments(weeks: TimelineWeek[], ranges?: TimelinePhase
 }
 
 const fmtVol = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 >= 5 ? String(Math.round(m % 60)).padStart(2, "0") : ""}` : `${Math.round(m)}'`);
-const wrap = (t: string, px: number, fs: number, maxLines: number): string[] => {
+export const wrap = (t: string, px: number, fs: number, maxLines: number): string[] => {
   const max = Math.max(3, Math.floor(px / (fs * 0.55)));
   const words = t.split(/\s+/); const lines: string[] = []; let cur = "";
   for (const w of words) { if (!cur) cur = w; else if ((cur + " " + w).length <= max) cur += " " + w; else { lines.push(cur); cur = w; } }
@@ -143,7 +143,7 @@ const wrap = (t: string, px: number, fs: number, maxLines: number): string[] => 
   if (lines.length > maxLines) out[maxLines - 1] = clip(out[maxLines - 1] + "…", px, fs);
   return out;
 };
-const clip = (t: string, px: number, fs: number) => { const max = Math.floor(px / (fs * 0.56)); return t.length <= max ? t : max <= 2 ? "" : t.slice(0, max - 1) + "…"; };
+export const clip = (t: string, px: number, fs: number) => { const max = Math.floor(px / (fs * 0.56)); return t.length <= max ? t : max <= 2 ? "" : t.slice(0, max - 1) + "…"; };
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
