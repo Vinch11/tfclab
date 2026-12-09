@@ -200,12 +200,12 @@ export function boardLegend(P: BoardPalette): { color: string; label: string; sh
   ];
 }
 
-/** Page imprimable : titre, frise aux couleurs fixes, légende et provenance des chiffres. */
+/** Page imprimable (paysage) : titre, frise aux couleurs fixes, légende et provenance des chiffres. Largeur 920 : texte plus grand sur la page. */
 export function renderPlanBoardPrintHTML(o: PlanOverview, opts: { start?: string | null; gridNote: string }): string {
   const P = PRINT_BOARD_PALETTE;
   const legend = boardLegend(P).map(i => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px"><span style="display:inline-block;${i.shape === "line" ? "width:14px;height:2px" : "width:10px;height:10px;border-radius:2px"};background:${i.color}"></span>${esc(i.label)}</span>`).join("");
   return `<h2 style="margin:0 0 6px">Planification en un coup d'œil</h2>
-${renderPlanBoardSVG(o, { palette: P, start: opts.start ?? null })}
+${renderPlanBoardSVG(o, { palette: P, start: opts.start ?? null, width: 920 })}
 <p style="font-size:9.5px;color:${P.muted};margin:6px 0 0;line-height:1.5">${legend}</p>
 <p style="font-size:9.5px;color:${P.muted};margin:4px 0 0">${esc(opts.gridNote)} ${Math.round(o.structuredShare * 100)} % du volume calculé depuis les cibles du déroulé Nolio, le reste d'après le texte des séances. Charge = RPE de séance × minutes (UA). Séances clés : ≥ 10 min en lourd ou ≥ 4 min en sévère.</p>`;
 }

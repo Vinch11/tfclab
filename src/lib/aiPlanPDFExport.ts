@@ -600,6 +600,9 @@ export function buildPlanHTML(
     @media print {
       .no-print { display: none !important; }
       @page { size: A4 ${isPortrait ? "portrait" : "landscape"}; margin: ${isPortrait ? "10mm 12mm" : "8mm 10mm"}; }
+      /* La planification en un coup d'œil a toujours sa page en paysage, même dans un PDF portrait. */
+      @page plan-board { size: A4 landscape; margin: 8mm 10mm; }
+      .plan-overview { page: plan-board; break-before: page; page-break-before: always; break-inside: avoid; }
 
       /* Couleurs fidèles (badges, fonds, séparateurs) */
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
@@ -660,6 +663,7 @@ export function buildPlanHTML(
     📄 Utilisez <strong>Ctrl+P</strong> (ou <strong>⌘+P</strong> sur Mac) → <strong>Imprimer en PDF</strong> pour exporter ce plan.
   </div>
   ${cover ? planCoverHTML(cover) : ""}
+  ${cover?.overviewHTML ? `<section class="plan-overview" style="break-after:page;page-break-after:always;">${cover.overviewHTML}</section>` : ""}
   ${incompleteWarningHTML}
   ${cover ? "" : `<h1>${plan.title}</h1>
   ${athleteName ? `<p style="color:#666;margin:0 0 8px 0;">Athlète : ${athleteName}</p>` : ""}
@@ -677,7 +681,7 @@ export function buildPlanHTML(
     </table>
     ${plan.strategicRecap.synergies.length > 0 ? `<div style="margin-top:8px;font-size:10px;color:#555;"><strong>Synergies :</strong> ${plan.strategicRecap.synergies.map(s => `→ ${s}`).join(" | ")}</div>` : ""}
   </div>` : ""}
-  ${cover?.overviewHTML ? `<section class="plan-overview" style="break-after:page;page-break-after:always;">${cover.overviewHTML}</section>` : renderPlanTimelineHTML(plan, (p) => displayPhase(p, phaseLabelMap), startDate ? computeWeekStartDate(startDate, 1) : undefined)}
+  ${cover?.overviewHTML ? "" : renderPlanTimelineHTML(plan, (p) => displayPhase(p, phaseLabelMap), startDate ? computeWeekStartDate(startDate, 1) : undefined)}
   <h2>${isCompact ? "Plan Condensé" : "Plan Détaillé"}</h2>
   ${weekRows}
   ${annexFiches.size > 0 ? `<h2 style="page-break-before:always;">Annexe — fiches de référence</h2>

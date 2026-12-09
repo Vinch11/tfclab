@@ -48,4 +48,12 @@ describe("Planification en un coup d'œil", () => {
     expect(html).toContain('class="plan-overview"');
     expect(html).not.toContain("Chantiers et volumes hebdomadaires");
   });
+
+  it("imprime la frise sur une page paysage, même dans un PDF portrait", () => {
+    const html = buildPlanHTML(templateToParsedPlan(template), "Vince", undefined, "portrait", "full", undefined,
+      { name: "Vince", title: "Semi", intro: "x", meta: [], overviewHTML: renderPlanBoardPrintHTML(overview, { start: null, gridNote: "" }) });
+    expect(html).toContain("size: A4 portrait");
+    expect(html).toContain("@page plan-board { size: A4 landscape");
+    expect(html).toMatch(/\.plan-overview \{ page: plan-board;/);
+  });
 });
