@@ -106,7 +106,7 @@ export default function NolioPlanPage() {
   // Plan déjà choisi pour cet athlète : relu dans Nolio à l'ouverture.
   useEffect(() => { if (saved?.template) void load(saved.template); }, [saved?.template, load]);
 
-  const mainRace = pickMainRace(athlete?.goal, raceGoals ?? [], iso(new Date()));
+  const mainRace = pickMainRace(athlete?.goal, raceGoals ?? [], iso(new Date()), athlete?.refs ?? {});
   const suggested = content ? templateStartDate(content, mainRace?.race_date ?? null) : null;
 
   const show = async () => {

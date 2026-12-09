@@ -36,6 +36,7 @@ import { SnapshotManager } from "@/components/SnapshotManager";
 import { CriticalEffortsPanel } from "@/components/CriticalEffortsPanel";
 import { AthleteProfileCompleteness, ProfileCompletenessChip } from "@/components/AthleteProfileCompleteness";
 import { AthleteRacesCard } from "@/components/AthleteRacesCard";
+import { readRacePriorities, withRacePriority } from "@/lib/races/racePriority";
 import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { LowCRRJustificationCard } from "@/components/LowCRRJustificationCard";
 import { DashboardRecommendationsCard } from "@/components/DashboardRecommendationsCard";
@@ -1856,7 +1857,9 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           factors={!isExpress && dashboardInput && dashboardCompass ? <DashboardFactorStates input={dashboardInput} compass={dashboardCompass} /> : null}
           profileChip={!isExpress ? to => <ProfileCompletenessChip athleteId={currentAthlete.id} to={to} showLine /> : undefined}
           compass={fullCompass}
-          bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"} /><SnapshotManager athleteId={currentAthlete.id} athleteName={currentAthlete.name}
+          bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"}
+            priorities={readRacePriorities(currentAthlete.refs)}
+            onPriority={(raceId, priority) => updateAthlete(currentAthlete.id, { refs: withRacePriority(currentAthlete.refs, raceId, priority) as Parameters<typeof updateAthlete>[1]["refs"] })} /><SnapshotManager athleteId={currentAthlete.id} athleteName={currentAthlete.name}
             athleteGoal={currentAthlete.goal || "IM"} activeSnapshotId={currentAthlete.active_snapshot_id} staffMode={staffMode} /></>}
           analyses={<SortableSectionsContainer tabId="dashboard" tabLabel="Analyses complémentaires" sections={dashboardSections} />}
           alert={isAlertVisible && pendingSync?.athleteId === currentAthlete.id && <PlanSyncAlert

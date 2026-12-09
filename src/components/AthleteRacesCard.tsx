@@ -5,6 +5,7 @@ import { OBJECTIF_GROUPS } from "@/components/AthleteObjectiveManager";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RACE_PRIORITIES, RACE_PRIORITY_LABEL, racePriority, type RacePriority } from "@/lib/races/racePriority";
 
 const frDate = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("fr-BE", { day: "numeric", month: "short", year: "numeric" });
 const label = (g: Pick<RaceGoal, "race_name" | "race_type" | "race_date">) =>
@@ -38,7 +39,7 @@ function RaceForm({ initial, onSubmit, onCancel, saving, isNew }: { initial: Dra
       {isNew && (
         <label className="flex items-start gap-2 sm:col-span-2">
           <input type="checkbox" className="mt-1" checked={d.main} onChange={e => setD({ ...d, main: e.target.checked })} />
-          <span>Objectif principal de l’athlète<span className="block text-xs text-muted-foreground">À cocher seulement si cette course remplace l’objectif actuel. Une course intermédiaire (objectif B) reste décochée.</span></span>
+          <span>Objectif principal de l’athlète<span className="block text-xs text-muted-foreground">À cocher seulement si cette course remplace l’objectif actuel. Une course intermédiaire reste décochée : sa priorité (A, B ou C) se choisit ensuite dans la liste.</span></span>
         </label>
       )}
       <div className="flex gap-2 sm:col-span-2">
@@ -53,7 +54,30 @@ function RaceForm({ initial, onSubmit, onCancel, saving, isNew }: { initial: Dra
  * Carte « Courses et objectifs » de l'onglet Fiche athlète : repliée et discrète ; le résumé nomme
  * les prochaines courses. Ajouter, modifier (nom, distance, date, format) ou supprimer une course.
  */
-export function AthleteRacesCard({ athleteId, currentGoal, open: openProp, today = new Date().toISOString().slice(0, 10) }: { athleteId: string; currentGoal?: string | null; open?: boolean; today?: string }) {
+/** Choix A / B / C d'une course à venir : la priorité que le Brief IA transmet au plan. */
+function PriorityPicker({ value, explicit, label: raceLabel, onChange, disabled }: { value: RacePriority | null; explicit: boolean; label: string; onChange: (p: RacePriority) => void; disabled?: boolean }) {
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="inline-flex overflow-hidden rounded-lg border" role="group" aria-label={"Priorité de " + raceLabel}>
+        {RACE_PRIORITIES.map(p => (
+          <button key={p} type="button" disabled={disabled} aria-pressed={value === p} title={RACE_PRIORITY_LABEL[p]}
+            className={"min-h-9 min-w-9 px-2 font-semibold " + (value === p ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted")}
+            onClick={() => onChange(p)}>{p}</button>
+        ))}
+      </span>
+      <span className={value ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"}>
+        {value ? `${RACE_PRIORITY_LABEL[value]}${explicit ? "" : " · par défaut (distance de l’objectif principal)"}` : "À classer : A objectif, B préparation, C entraînement"}
+      </span>
+    </span>
+  );
+}
+
+export function AthleteRacesCard({ athleteId, currentGoal, open: openProp, today = new Date().toISOString().slice(0, 10), priorities = {}, onPriority }: {
+  athleteId: string; currentGoal?: string | null; open?: boolean; today?: string;
+  /** Priorités choisies par le coach (`athletes.refs.racePriorities`). */
+  priorities?: Record<string, RacePriority>;
+  onPriority?: (raceId: string, priority: RacePriority) => Promise<boolean>;
+}) {
   const { raceGoals, addRaceGoal, updateRaceGoal, deleteRaceGoal, updateAthleteGoal, saving } = useAthleteRaceGoals(athleteId);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -62,6 +86,9 @@ export function AthleteRacesCard({ athleteId, currentGoal, open: openProp, today
   const sorted = useMemo(() => [...raceGoals].sort((a, b) => a.race_date.localeCompare(b.race_date)), [raceGoals]);
   const upcoming = sorted.filter(g => g.race_date >= today);
   const past = sorted.filter(g => g.race_date < today).reverse();
+  const [savingPriority, setSavingPriority] = useState<string | null>(null);
+  const priorityOf = (g: RaceGoal) => racePriority(g, { racePriorities: priorities }, currentGoal);
+  const short = (g: RaceGoal) => { const p = priorityOf(g).priority; return (p ? p + " · " : "") + label(g); };
 
   const save = async (d: Draft, goal?: RaceGoal) => {
     const patch = { race_name: d.race_name.trim() || null, race_type: d.race_type, race_date: d.race_date, race_format: longTri(d.race_type) ? d.race_format : "continuous" as const };
@@ -87,6 +114,12 @@ export function AthleteRacesCard({ athleteId, currentGoal, open: openProp, today
               {getObjectifLabel(g.race_type as ObjectifType)}{g.race_format === "lcw_3day" ? " · Long Course Weekend" : ""} · {frDate(g.race_date)}
               {currentGoal === g.race_type && !isPast ? " · objectif principal" : ""}
             </span>
+            {!isPast && onPriority && (
+              <span className="mt-2 block">
+                <PriorityPicker value={priorityOf(g).priority} explicit={priorityOf(g).explicit} label={label(g)} disabled={savingPriority === g.id}
+                  onChange={async p => { setSavingPriority(g.id); await onPriority(g.id, p); setSavingPriority(null); }} />
+              </span>
+            )}
           </span>
           {confirm === g.id ? (
             <span className="flex items-center gap-2 text-xs">Supprimer cette course ?
@@ -110,7 +143,7 @@ export function AthleteRacesCard({ athleteId, currentGoal, open: openProp, today
         <Flag aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="font-semibold">Courses et objectifs</span>
-          <span className="block text-xs leading-relaxed text-muted-foreground">{upcoming.length ? upcoming.map(label).join(" · ") : "Aucune course à venir"}</span>
+          <span className="block text-xs leading-relaxed text-muted-foreground">{upcoming.length ? upcoming.map(short).join(" · ") : "Aucune course à venir"}</span>
         </span>
         <ChevronDown aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
