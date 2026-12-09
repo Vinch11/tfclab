@@ -600,9 +600,12 @@ export function buildPlanHTML(
     @media print {
       .no-print { display: none !important; }
       @page { size: A4 ${isPortrait ? "portrait" : "landscape"}; margin: ${isPortrait ? "10mm 12mm" : "8mm 10mm"}; }
-      /* La planification en un coup d'œil a toujours sa page en paysage, même dans un PDF portrait. */
-      @page plan-board { size: A4 landscape; margin: 8mm 10mm; }
-      .plan-overview { page: plan-board; break-before: page; page-break-before: always; break-inside: avoid; }
+      /* Planification en un coup d'œil : une page à elle (la page de garde porte déjà le saut de page).
+         Dans un PDF portrait, la frise est tournée d'un quart de tour pour occuper la page en paysage :
+         Safari ignore les pages nommées (@page … { size: landscape }), une rotation CSS marche partout. */
+      .plan-overview { break-inside: avoid; page-break-inside: avoid; }
+      .plan-overview.turned { position: relative; width: 184mm; height: 270mm; overflow: hidden; }
+      .plan-overview.turned > .turned-page { position: absolute; top: 0; left: 0; width: 270mm; height: 184mm; transform-origin: top left; transform: translateY(270mm) rotate(-90deg); }
 
       /* Couleurs fidèles (badges, fonds, séparateurs) */
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
@@ -663,7 +666,7 @@ export function buildPlanHTML(
     📄 Utilisez <strong>Ctrl+P</strong> (ou <strong>⌘+P</strong> sur Mac) → <strong>Imprimer en PDF</strong> pour exporter ce plan.
   </div>
   ${cover ? planCoverHTML(cover) : ""}
-  ${cover?.overviewHTML ? `<section class="plan-overview" style="break-after:page;page-break-after:always;">${cover.overviewHTML}</section>` : ""}
+  ${cover?.overviewHTML ? `<section class="plan-overview${isPortrait ? " turned" : ""}" style="break-after:page;page-break-after:always;"><div class="turned-page">${cover.overviewHTML}</div></section>` : ""}
   ${incompleteWarningHTML}
   ${cover ? "" : `<h1>${plan.title}</h1>
   ${athleteName ? `<p style="color:#666;margin:0 0 8px 0;">Athlète : ${athleteName}</p>` : ""}

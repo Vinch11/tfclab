@@ -53,7 +53,13 @@ describe("Planification en un coup d'œil", () => {
     const html = buildPlanHTML(templateToParsedPlan(template), "Vince", undefined, "portrait", "full", undefined,
       { name: "Vince", title: "Semi", intro: "x", meta: [], overviewHTML: renderPlanBoardPrintHTML(overview, { start: null, gridNote: "" }) });
     expect(html).toContain("size: A4 portrait");
-    expect(html).toContain("@page plan-board { size: A4 landscape");
-    expect(html).toMatch(/\.plan-overview \{ page: plan-board;/);
+    // Rotation CSS (Safari ignore les pages nommées en paysage) ; pas de saut avant la frise : pas de page blanche.
+    expect(html).toContain('class="plan-overview turned"');
+    expect(html).toContain("rotate(-90deg)");
+    expect(html).not.toContain("@page plan-board");
+    const land = buildPlanHTML(templateToParsedPlan(template), "Vince", undefined, "landscape", "full", undefined,
+      { name: "Vince", title: "Semi", intro: "x", meta: [], overviewHTML: "<p>frise</p>" });
+    expect(land).toContain('class="plan-overview"');
+    expect(land).not.toContain('class="plan-overview turned"');
   });
 });
