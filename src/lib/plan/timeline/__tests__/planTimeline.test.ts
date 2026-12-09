@@ -9,6 +9,11 @@ describe("planTimeline", () => {
     expect(classifySession(s({ zones: ["Z5"], title: "Footing" }))).toBe("severe");
     expect(classifySession(s({ title: "Seuil 3x10" }))).toBe("heavy");
     expect(classifySession(s({ title: "???" }))).toBe("unclassified");
+    // Notations courantes des plans de course : EF, AS42, AS21.
+    expect(classifySession(s({ title: "EF 60 min" }))).toBe("moderate");
+    expect(classifySession(s({ title: "3x10min AS42 70min" }))).toBe("heavy");
+    expect(classifySession(s({ title: "2x15min AS21" }))).toBe("heavy");
+    expect(classifySession(s({ title: "Reef run" }))).toBe("unclassified");
   });
   it("n'invente pas de durée et détecte une semaine allégée de -25 %", () => {
     const wk = (n: number, d: number) => ({ weekNumber: n, theme: "", phase: "Build", sessions: [s({ title: "Endurance", durationMin: d })] });

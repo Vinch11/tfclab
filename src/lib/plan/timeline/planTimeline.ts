@@ -43,8 +43,10 @@ export function classifySession(s: ParsedSession): TimelineDomain {
   }
   const t = `${s.title} ${prescriptionText(s.details)}`;
   if (/(vo2|vo₂|vma|tabata|sprint|pma|map\b|\bz5\b|anaérob|anaerob)/i.test(t)) return "severe";
-  if (/(seuil|threshold|tempo|mlss|sous-seuil|sweet|\bz3\b|\bz4|allure\s+(semi|marathon|course)|race[- ]pace)/i.test(t)) return "heavy";
-  if (/(endurance|footing|fondamental|easy|facile|récup|recup|lt1|\bz1\b|\bz2\b|technique|long)/i.test(t)) return "moderate";
+  // AS42 / AS21 : allure spécifique marathon / semi, notation courante des plans de course.
+  if (/(seuil|threshold|tempo|mlss|sous-seuil|sweet|\bz3\b|\bz4|allure\s+(semi|marathon|course)|race[- ]pace|\bas\s?(42|21)\b)/i.test(t)) return "heavy";
+  // EF : endurance fondamentale.
+  if (/(endurance|footing|fondamental|easy|facile|récup|recup|lt1|\bz1\b|\bz2\b|technique|long|\bef\b)/i.test(t)) return "moderate";
   return "unclassified";
 }
 
