@@ -22,6 +22,10 @@ import { useAthletes } from "@/contexts/AthleteContext";
 import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { PlanPhysioTimeline } from "@/components/plan/PlanPhysioTimeline";
+import { NolioPlanOverview } from "@/components/nolioPlan/NolioPlanOverview";
+import { buildPlanOverview, overviewRefsFor } from "@/lib/nolioPlan/planOverview";
+import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
+import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { exportAIPlanToPDF } from "@/lib/aiPlanPDFExport";
 import { useAppLogo } from "@/hooks/useAppLogo";
 import { imageToBase64 } from "@/lib/imageToBase64";
@@ -61,7 +65,7 @@ const isMonday = (s: string) => new Date(s + "T00:00:00Z").getUTCDay() === 1;
 
 export default function NolioPlanPage() {
   const { currentAthlete } = useAthletes();
-  const { athletes, updateAthlete } = useCloudData();
+  const { athletes, snapshots, tests, checkins, updateAthlete } = useCloudData();
   const [activeTab, setActiveTab] = useState("planning");
   const [staffMode, setStaffMode] = useState(() => localStorage.getItem("vlab-staff-mode") === "true");
   useEffect(() => { localStorage.setItem("vlab-staff-mode", String(staffMode)); }, [staffMode]);
@@ -125,6 +129,14 @@ export default function NolioPlanPage() {
     const peak = Math.max(0, ...vols);
     return { avg: filled.length ? filled.reduce((a, b) => a + b, 0) / filled.length : 0, peak, peakWeek: vols.indexOf(peak) + 1, sessions: plan.weeks.reduce((a, w) => a + w.sessions.length, 0) };
   }, [plan]);
+  // Vue d'ensemble : grille TFCL de l'athlète et limiteurs du diagnostic (mêmes que le Brief IA).
+  const athleteSnapshots = useMemo(() => snapshots.filter(s => s.athlete_id === athleteId), [snapshots, athleteId]);
+  const { limiters } = useMemo(() => briefLimiters({
+    athlete, snapshots: athleteSnapshots,
+    tests: (tests ?? []).filter(t => t.athlete_id === athleteId), checkins: (checkins ?? []).filter(c => c.athlete_id === athleteId),
+  }, localStorage), [athlete, athleteSnapshots, tests, checkins, athleteId]);
+  const grid = useMemo(() => overviewRefsFor(athlete, athleteSnapshots, athlete ? getAthleteAmbition(athlete) : null), [athlete, athleteSnapshots]);
+  const overview = useMemo(() => content ? buildPlanOverview(content, grid.refs, limiters) : null, [content, grid, limiters]);
   const race = content?.sessions.find(s => s.kind === "competition" && s.goalType === "a") ?? content?.sessions.filter(s => s.kind === "competition").slice(-1)[0];
   const raceDay = race && start ? addDays(start, (race.week - 1) * 7 + race.day - 1) : null;
 
@@ -191,10 +203,12 @@ export default function NolioPlanPage() {
 
                 <Card>
                   <CardHeader className="p-4 pb-2"><CardTitle className="text-base">Ligne du temps de la périodisation</CardTitle>
-                    <p className="text-xs text-muted-foreground">Volume hebdomadaire par domaine d'intensité (vélo placé sur la grille TFCL depuis les % FTP ; course et natation d'après le texte des séances).</p>
+                    <p className="text-xs text-muted-foreground">Phases Nolio, chantier de chaque semaine, volume d'endurance et repères (semaines allégées, affûtage, course).</p>
                   </CardHeader>
                   <CardContent className="p-4 pt-0 overflow-x-auto"><PlanPhysioTimeline plan={plan} startDate={startObj} /></CardContent>
                 </Card>
+
+                {overview && <NolioPlanOverview overview={overview} start={start} gridNote={grid.note} limitersMissing={limiters.length === 0} />}
 
                 {content?.description && <Card><CardContent className="p-4 space-y-1"><p className="text-xs font-medium">Description du modèle (Nolio)</p><p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">{content.description}</p></CardContent></Card>}
 

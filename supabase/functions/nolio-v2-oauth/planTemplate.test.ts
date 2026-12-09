@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { cleanText, structuredTrainingIds, templateContent, templateSummaries, workoutSteps } from './planTemplate.ts';
+import { cleanText, structuredTrainingIds, templateContent, templateSummaries, workoutParts, workoutSteps } from './planTemplate.ts';
 
 const sports = [
   { id: 'spt_swim', name: 'Natation', slug: 'natation', sport_base: 'b_swim' },
@@ -29,8 +29,8 @@ Deno.test('Le contenu d\'un modèle Nolio donne séances, compétitions, phases 
   assertEquals(t.cycles, [{ name: 'Reprise', description: '', week: 1, day: 1, endWeek: 2, endDay: 7 }]);
   assertEquals(t.notes, [{ week: 1, day: 2, text: 'Repos — Jour férié' }]);
   assertEquals(t.sessions, [
-    { week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null, steps: '' },
-    { week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a', steps: '' },
+    { week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null, steps: '', parts: [] },
+    { week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a', steps: '', parts: [] },
   ]);
 });
 
@@ -57,8 +57,10 @@ Deno.test('Les séances structurées sont repérées et leur déroulé est ratta
     { type: 'training', id: '../x', name: 'Invalide', sport: 'spt_run', has_structured_workout: true },
   ] }] }] };
   assertEquals(structuredTrainingIds(content), ['ptrn_a']);
-  const t = templateContent(content, sports, {}, new Map([['ptrn_a', '5 × :\n– 800 m']]));
+  const part = { sec: 0, m: 4000, metric: 'VMA', lo: 76, hi: 79, rest: false };
+  const t = templateContent(content, sports, {}, new Map([['ptrn_a', { steps: '5 × :\n– 800 m', parts: [part] }]]));
   assertEquals(t.sessions.map(s => s.steps), ['5 × :\n– 800 m', '', '', '']);
+  assertEquals(t.sessions.map(s => s.parts.length), [1, 0, 0, 0]);
 });
 
 Deno.test('Le déroulé Nolio est lisible : sans la description recopiée, répétitions et cibles en clair', () => {
@@ -93,4 +95,23 @@ Deno.test('Le déroulé d\'une séance de force nomme les exercices, séries et 
 Deno.test('Sans résumé Nolio, aucun déroulé n\'est inventé', () => {
   assertEquals(workoutSteps({ description: 'Footing', summary: null }), '');
   assertEquals(workoutSteps({ description: 'Footing', summary: 'Footing' }), '');
+});
+
+Deno.test('Les parts du déroulé déplient les répétitions et regroupent les cibles', () => {
+  const u = (v: string) => ({ untrusted_text: v });
+  const workout = [
+    { kind: u('step'), duration: { value: 600, unit: u('s') }, targets: [{ type: 'metric', metric: u('VMA'), percent: 62, percent_max: 72 }], intensity: u('warmup') },
+    { kind: u('repeat'), times: 7, steps: [
+      { kind: u('step'), distance: { value: 1, unit: u('km') }, targets: [{ type: 'metric', metric: u('VMA'), percent: 76, percent_max: 79 }, { type: 'metric', metric: u('FCMAX'), percent: 84, percent_max: 87 }], intensity: u('work') },
+      { kind: u('step'), duration: { value: 45, unit: u('s') }, targets: [{ type: 'metric', metric: u('VMA'), percent: 55, percent_max: 62 }], intensity: u('rest') },
+    ] },
+    { kind: u('step'), duration: { value: 120, unit: u('s') }, targets: [{ type: 'metric', metric: u('VMA'), percent: 55, percent_max: 62 }], intensity: u('cooldown') },
+    { kind: u('superset'), rounds: 2, exercises: [] },
+  ];
+  assertEquals(workoutParts(workout), [
+    { sec: 600, m: 0, metric: 'VMA', lo: 62, hi: 72, rest: false },
+    { sec: 0, m: 7000, metric: 'VMA', lo: 76, hi: 79, rest: false },
+    { sec: 435, m: 0, metric: 'VMA', lo: 55, hi: 62, rest: true },
+  ]);
+  assertEquals(workoutParts(null), []);
 });

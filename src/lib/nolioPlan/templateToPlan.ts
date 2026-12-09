@@ -18,7 +18,11 @@ export interface TemplateSession {
   durationSec: number | null; distanceKm: number | null; rpe: number | null; goalType: "a" | "b" | null;
   /** Déroulé structuré relu dans Nolio (échauffement, répétitions, cibles, exercices) ; absent ou vide sinon. */
   steps?: string;
+  /** Temps et distances du déroulé par cible Nolio (répétitions dépliées) ; absent ou vide sans structure. */
+  parts?: WorkoutPart[];
 }
+/** Morceau du déroulé : durée (s) ou distance (m) sur une même cible (VMA, FCMAX, FTP… en %, ou RPE). */
+export interface WorkoutPart { sec: number; m: number; metric: string | null; lo: number | null; hi: number | null; rest: boolean }
 export interface TemplateCycle { name: string; description: string; week: number; day: number; endWeek: number; endDay: number }
 export interface TemplateNote { week: number; day: number; text: string }
 export interface TemplateContent { id: string; name: string; description: string; nbWeeks: number; sessions: TemplateSession[]; cycles: TemplateCycle[]; notes: TemplateNote[] }
@@ -32,7 +36,7 @@ const SPORT_LABEL: Record<TemplateSport, string> = { swim: "Natation", bike: "V�
 /** Convention des plans écrits depuis le Brief IA : « Cette semaine · <thème>. <consigne> » à la fin d'une séance. */
 const WEEK_NOTE = /\n*\s*Cette semaine\s*·\s*([\s\S]+)$/;
 
-function splitWeekNote(text: string): { details: string; theme: string | null; note: string | null } {
+export function splitWeekNote(text: string): { details: string; theme: string | null; note: string | null } {
   const m = text.match(WEEK_NOTE);
   if (!m) return { details: text.trim(), theme: null, note: null };
   const rest = m[1].trim();
