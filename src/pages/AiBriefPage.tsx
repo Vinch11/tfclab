@@ -25,16 +25,11 @@ import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import { raceCardAthlete } from "@/lib/raceSimulation/raceCardData";
-import { computeDiagnostic } from "@/engines/diagnostic";
-import { resolveSprintPolicy, type SprintPolicy } from "@/engines/plan/planConfigBuilder";
-import { buildAthleteDiagnosticInput } from "@/lib/diagnostic/athleteDiagnosticInput";
-import { rankPrescriptionGaps, resolveCoachLimiterOrder } from "@/lib/limiterPrescription";
-import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
-import { getAthleteAmbition } from "@/types/ambitionLevel";
+import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
 import { NolioSituationReader } from "@/components/aiBrief/NolioSituationReader";
 import {
   buildAiBrief, crossTrainingRule, fuelLines, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
-  type AiBriefCrossTraining, type AiBriefNolioReading, type BriefCrossTraining, type AiBriefOverrides, type BriefField, type BriefLimiter, type BriefSource, type BriefText, type BriefTextKey,
+  type AiBriefCrossTraining, type AiBriefNolioReading, type BriefCrossTraining, type AiBriefOverrides, type BriefField, type BriefSource, type BriefText, type BriefTextKey,
 } from "@/lib/aiBrief/aiBrief";
 
 const SOURCE_BADGE: Record<BriefSource, { label: string; className: string }> = {
@@ -68,30 +63,10 @@ export default function AiBriefPage() {
   const today = new Date().toISOString().slice(0, 10);
 
   // Limiteurs : même diagnostic que le plan IA, ordre validé par le coach s'il existe.
-  const { limiters, sprintPolicy } = useMemo<{ limiters: BriefLimiter[]; sprintPolicy?: SprintPolicy }>(() => {
-    if (!athlete) return { limiters: [] };
-    try {
-      const objective = athlete.goal || "IM";
-      const diagnostic = computeDiagnostic(buildAthleteDiagnosticInput({
-        athlete, snapshots: athleteSnapshots, tests: athleteTests, checkins: athleteCheckins,
-        objective, ambition: getAthleteAmbition(athlete),
-      }));
-      const allGaps = diagnostic?.limiter?.gapAnalysis ?? [];
-      const gaps = rankPrescriptionGaps(allGaps, objective);
-      // Même règle que les interdictions du plan IA (ambition saisie : le brief ne connaît pas le déclassement du formulaire).
-      const { policy: sprint } = resolveSprintPolicy(allGaps, objective, getAthleteAmbition(athlete), diagnostic?.effectifs?.vlamax?.value ?? null);
-      const policy = readCommittedLimiterPolicy(localStorage, athlete.id, objective);
-      const order = resolveCoachLimiterOrder(gaps.map(g => g.metric), { order: policy?.limiterOrder, excluded: policy?.excludedLimiterMetrics });
-      return {
-        sprintPolicy: sprint,
-        limiters: order.map(metric => gaps.find(g => g.metric === metric)).filter(Boolean).map(g => ({
-          metric: g!.metric, status: g!.status, value: g!.value, target: g!.target, note: g!.fieldEstimateNote ?? null,
-        })),
-      };
-    } catch {
-      return { limiters: [] };
-    }
-  }, [athlete, athleteSnapshots, athleteTests, athleteCheckins]);
+  const { limiters, sprintPolicy } = useMemo(
+    () => briefLimiters({ athlete, snapshots: athleteSnapshots, tests: athleteTests, checkins: athleteCheckins }, localStorage),
+    [athlete, athleteSnapshots, athleteTests, athleteCheckins],
+  );
 
   const stored = useMemo(() => readAiBriefOverrides(athlete?.refs), [athlete?.refs]);
   const brief = useMemo(() => {

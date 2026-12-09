@@ -7,7 +7,7 @@ import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioPr
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
-import { structuredTrainingIds, templateContent, templateSummaries, workoutSteps } from "./planTemplate.ts";
+import { structuredTrainingIds, templateContent, templateSummaries, workoutParts, workoutSteps, type TemplateDetail } from "./planTemplate.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
 const TOKEN_URL = "https://www.nolio.io/api/token/";
@@ -276,15 +276,16 @@ Deno.serve(async (req) => {
         // Le contenu ne donne pas le déroulé des séances : on relit chaque séance structurée
         // (6 à la fois). Une séance illisible (quota, erreur) garde sa seule description.
         const ids = structuredTrainingIds(content.data as Record<string, unknown>);
-        const steps = new Map<string, string>();
+        const steps = new Map<string, TemplateDetail>();
         let missing = 0;
         for (let i = 0; i < ids.length; i += 6) {
           await Promise.all(ids.slice(i, i + 6).map(async id => {
             try {
               const r = await get(`library/plan_frames/${body.template}/trainings/${id}/`);
-              const text = r.status < 400 && r.data && typeof r.data === 'object' ? workoutSteps(r.data as Record<string, unknown>) : '';
-              if (r.status >= 400) missing++;
-              if (text) steps.set(id, text);
+              if (r.status >= 400 || !r.data || typeof r.data !== 'object') { missing++; return; }
+              const d = r.data as Record<string, unknown>;
+              const text = workoutSteps(d), parts = workoutParts(d.workout);
+              if (text || parts.length) steps.set(id, { steps: text, parts });
             } catch { missing++; }
           }));
         }

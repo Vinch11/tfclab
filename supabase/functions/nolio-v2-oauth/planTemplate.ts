@@ -8,7 +8,22 @@ export interface TemplateSession {
   durationSec: number | null; distanceKm: number | null; rpe: number | null; goalType: 'a' | 'b' | null;
   /** Déroulé structuré (blocs, répétitions, cibles, exercices) tel que Nolio le résume ; '' sans séance structurée. */
   steps: string;
+  /** Temps et distances du déroulé par cible (répétitions dépliées), pour la charge par domaine ; [] sans structure. */
+  parts: WorkoutPart[];
 }
+
+/** Morceau du déroulé : durée (s) ou distance (m) passée sur une même cible Nolio. */
+export interface WorkoutPart {
+  sec: number; m: number;
+  /** Métrique de la cible (VMA, FCMAX, FTP, VITESSECRITIQUENATATION…), RPE, ou null sans cible. */
+  metric: string | null;
+  lo: number | null; hi: number | null;
+  /** Pas de récupération (repos, retour au calme) : jamais compté comme travail. */
+  rest: boolean;
+}
+
+/** Déroulé relu d'une séance : texte lisible et parts chiffrées. */
+export interface TemplateDetail { steps: string; parts: WorkoutPart[] }
 export interface TemplateCycle { name: string; description: string; week: number; day: number; endWeek: number; endDay: number }
 export interface TemplateNote { week: number; day: number; text: string }
 export interface TemplateContent {
@@ -42,7 +57,7 @@ export function templateSummaries(items: Raw[]): TemplateSummary[] {
 }
 
 /** Contenu semaine par semaine (`library/plan_frames/{id}/content/`) → séances, cycles et notes. */
-export function templateContent(content: Raw, sports: Raw[], header: Raw = {}, steps: Map<string, string> = new Map()): TemplateContent {
+export function templateContent(content: Raw, sports: Raw[], header: Raw = {}, details: Map<string, TemplateDetail> = new Map()): TemplateContent {
   const kinds = sportMap(sports);
   const names = new Map(sports.map(s => [String(s.id), cleanText(s.name, 80) || null]));
   const plan = (content.plan ?? {}) as Raw;
@@ -62,7 +77,8 @@ export function templateContent(content: Raw, sports: Raw[], header: Raw = {}, s
             durationSec: quantity(item.duration, { s: 1, min: 60, h: 3600 }, 's'),
             distanceKm: quantity(item.distance, { km: 1, m: 0.001, mi: 1.609344 }, 'km'),
             rpe: num(item.rpe), goalType: goal,
-            steps: typeof item.id === 'string' ? steps.get(item.id) ?? '' : '',
+            steps: typeof item.id === 'string' ? details.get(item.id)?.steps ?? '' : '',
+            parts: typeof item.id === 'string' ? details.get(item.id)?.parts ?? [] : [],
           });
         } else if (item.type === 'cycle' && typeof item.id === 'string' && !cycles.has(item.id)) {
           cycles.set(item.id, {
@@ -163,4 +179,36 @@ export function workoutSteps(detail: Raw): string {
     out.push(nested ? `– ${shown}` : shown);
   }
   return cleanText(out.join('\n'), 4000);
+}
+
+/**
+ * Parts chiffrées d'un déroulé Nolio (`workout`) : répétitions dépliées, regroupées par cible.
+ * Les blocs de force (superset, exercice) sont laissés de côté : la séance de force est comptée à part.
+ */
+export function workoutParts(workout: unknown): WorkoutPart[] {
+  const acc = new Map<string, WorkoutPart>();
+  const walk = (nodes: unknown, times: number, depth: number) => {
+    if (!Array.isArray(nodes) || depth > 4) return;
+    for (const n of nodes as Raw[]) {
+      const kind = cleanText(n?.kind, 20);
+      if (kind === 'repeat') { const t = num(n.times); if (t && t > 0 && t <= 100) walk(n.steps, times * t, depth + 1); continue; }
+      if (kind !== 'step') continue;
+      const sec = (quantity(n.duration, { s: 1, min: 60, h: 3600 }, 's') ?? 0) * times;
+      const m = (quantity(n.distance, { m: 1, km: 1000, mi: 1609.344 }, 'm') ?? 0) * times;
+      if (!sec && !m) continue;
+      const targets = Array.isArray(n.targets) ? n.targets as Raw[] : [];
+      const t = targets.find(x => x?.type === 'metric') ?? targets.find(x => x?.type === 'rpe') ?? null;
+      const metric = t?.type === 'metric' ? cleanText(t.metric, 40).toUpperCase() || null : t?.type === 'rpe' ? 'RPE' : null;
+      const lo = t?.type === 'metric' ? num(t.percent) : t?.type === 'rpe' ? num(t.rpe) : null;
+      const hi = t?.type === 'metric' ? num(t.percent_max) ?? lo : lo;
+      const intensity = cleanText(n.intensity, 20);
+      const rest = intensity === 'rest' || intensity === 'cooldown';
+      const key = `${metric}|${lo}|${hi}|${rest}`;
+      const cur = acc.get(key) ?? { sec: 0, m: 0, metric, lo, hi, rest };
+      cur.sec += sec; cur.m += m;
+      acc.set(key, cur);
+    }
+  };
+  walk(workout, 1, 0);
+  return [...acc.values()].slice(0, 40).map(p => ({ ...p, sec: Math.round(p.sec), m: Math.round(p.m) }));
 }
