@@ -407,6 +407,8 @@ export interface PlanPDFCover {
   meta: [string, string][];
   sport?: "bike" | "run" | "swim";
   logo?: string | null;
+  /** Planification en un coup d'œil (HTML prêt à imprimer), à la place de la ligne du temps. */
+  overviewHTML?: string;
 }
 
 export function planCoverHTML(cover: PlanPDFCover): string {
@@ -675,7 +677,7 @@ export function buildPlanHTML(
     </table>
     ${plan.strategicRecap.synergies.length > 0 ? `<div style="margin-top:8px;font-size:10px;color:#555;"><strong>Synergies :</strong> ${plan.strategicRecap.synergies.map(s => `→ ${s}`).join(" | ")}</div>` : ""}
   </div>` : ""}
-  ${renderPlanTimelineHTML(plan, (p) => displayPhase(p, phaseLabelMap), startDate ? computeWeekStartDate(startDate, 1) : undefined)}
+  ${cover?.overviewHTML ? `<section class="plan-overview" style="break-after:page;page-break-after:always;">${cover.overviewHTML}</section>` : renderPlanTimelineHTML(plan, (p) => displayPhase(p, phaseLabelMap), startDate ? computeWeekStartDate(startDate, 1) : undefined)}
   <h2>${isCompact ? "Plan Condensé" : "Plan Détaillé"}</h2>
   ${weekRows}
   ${annexFiches.size > 0 ? `<h2 style="page-break-before:always;">Annexe — fiches de référence</h2>
