@@ -7,7 +7,7 @@ import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioPr
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
-import { templateContent, templateSummaries } from "./planTemplate.ts";
+import { structuredTrainingIds, templateContent, templateSummaries, workoutSteps } from "./planTemplate.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
 const TOKEN_URL = "https://www.nolio.io/api/token/";
@@ -273,7 +273,22 @@ Deno.serve(async (req) => {
         if (header.status >= 400 || content.status >= 400 || !content.data || typeof content.data !== 'object') return json({error:'template_read_failed'},502);
         let sports;
         try { sports = await collection('sports/'); } catch { return json({error:'template_read_failed'},502); }
-        return json({ complete: sports.complete, template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>) });
+        // Le contenu ne donne pas le déroulé des séances : on relit chaque séance structurée
+        // (6 à la fois). Une séance illisible (quota, erreur) garde sa seule description.
+        const ids = structuredTrainingIds(content.data as Record<string, unknown>);
+        const steps = new Map<string, string>();
+        let missing = 0;
+        for (let i = 0; i < ids.length; i += 6) {
+          await Promise.all(ids.slice(i, i + 6).map(async id => {
+            try {
+              const r = await get(`library/plan_frames/${body.template}/trainings/${id}/`);
+              const text = r.status < 400 && r.data && typeof r.data === 'object' ? workoutSteps(r.data as Record<string, unknown>) : '';
+              if (r.status >= 400) missing++;
+              if (text) steps.set(id, text);
+            } catch { missing++; }
+          }));
+        }
+        return json({ complete: sports.complete, stepsMissing: missing, template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>, steps) });
       }
       if (action === 'training_history') {
         // Brief IA : séances et compétitions réalisées d'un athlète accessible, réduites à date / sport / durée / distance / charge.

@@ -11,11 +11,13 @@ const tierName = { measured: 'Référence publiée', derived: 'Référence déri
 export const dateLabel = (iso: string) => /^\d{4}-\d\d-\d\d/.test(iso) ? iso.slice(0, 10).split('-').reverse().join('/') : iso;
 
 export function editionCover(o: {
-  label: string; name: string; title: string; intro: string; sport?: 'bike' | 'run';
+  label: string; name: string; title: string; intro: string; sport?: 'bike' | 'run' | 'swim';
   meta: [string, string][]; logo?: string | null;
+  /** Page de garde illustrée des rapports pour un autre document (plan imprimé, …). */
+  folio?: 'coach' | 'athlete';
 }): string {
-  if (o.label === 'Rapport coach' || o.label === 'Rapport athlète') {
-    const coach = o.label === 'Rapport coach';
+  if (o.folio || o.label === 'Rapport coach' || o.label === 'Rapport athlète') {
+    const coach = o.folio ? o.folio === 'coach' : o.label === 'Rapport coach';
     const details = o.meta.filter(([,v]) => v && v !== '—');
     return `<header class="folio-cover ${coach ? 'staff-cover' : 'athlete-cover'}">
       <div class="folio-image"><div class="folio-brand">

@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { cleanText, templateContent, templateSummaries } from './planTemplate.ts';
+import { cleanText, structuredTrainingIds, templateContent, templateSummaries, workoutSteps } from './planTemplate.ts';
 
 const sports = [
   { id: 'spt_swim', name: 'Natation', slug: 'natation', sport_base: 'b_swim' },
@@ -29,8 +29,8 @@ Deno.test('Le contenu d\'un modèle Nolio donne séances, compétitions, phases 
   assertEquals(t.cycles, [{ name: 'Reprise', description: '', week: 1, day: 1, endWeek: 2, endDay: 7 }]);
   assertEquals(t.notes, [{ week: 1, day: 2, text: 'Repos — Jour férié' }]);
   assertEquals(t.sessions, [
-    { week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null },
-    { week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a' },
+    { week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null, steps: '' },
+    { week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a', steps: '' },
   ]);
 });
 
@@ -47,4 +47,50 @@ Deno.test('La liste des modèles est triée du plus récent au plus ancien et ig
 Deno.test('Le texte est nettoyé et borné', () => {
   assertEquals(cleanText('a\r\nb\u0000', 10), 'a\nb');
   assertEquals(cleanText('x'.repeat(20), 5), 'xxxxx');
+});
+
+Deno.test('Les séances structurées sont repérées et leur déroulé est rattaché à la bonne séance', () => {
+  const content = { plan: { id: 'pfr_1', name: 'Plan', nb_weeks: 1 }, weeks: [{ week: 1, days: [{ day: 2, items: [
+    { type: 'training', id: 'ptrn_a', name: 'Piste', sport: 'spt_run', description: 'x', has_structured_workout: true },
+    { type: 'training', id: 'ptrn_b', name: 'Libre', sport: 'spt_run', description: 'y', has_structured_workout: false },
+    { type: 'competition', id: 'pcmp_1', name: 'Course', sport: 'spt_run', has_structured_workout: true },
+    { type: 'training', id: '../x', name: 'Invalide', sport: 'spt_run', has_structured_workout: true },
+  ] }] }] };
+  assertEquals(structuredTrainingIds(content), ['ptrn_a']);
+  const t = templateContent(content, sports, {}, new Map([['ptrn_a', '5 × :\n– 800 m']]));
+  assertEquals(t.sessions.map(s => s.steps), ['5 × :\n– 800 m', '', '', '']);
+});
+
+Deno.test('Le déroulé Nolio est lisible : sans la description recopiée, répétitions et cibles en clair', () => {
+  const detail = {
+    description: { untrusted_text: 'Piste : 5 × 800 m sous le seuil.\nCette semaine · Volume. Reste relâché.' },
+    summary: { untrusted_text: 'Piste : 5 × 800 m sous le seuil.  \nCette semaine · Volume. Reste relâché.\n\n15\' @62% - 72% VMA Échauffement Z2\n\n-- 5x\n\n800 m @76% - 79% VMA | @84% - 87% FC Max Corps de séance Sous-seuil\n\n200 m @55% - 62% VMA Repos Trot\n\n--\n\n10\' @55% - 62% VMA Récupération Z1\n\n' },
+  };
+  assertEquals(workoutSteps(detail), [
+    "Échauffement : 15' à 62–72 % VMA — Z2",
+    '5 × :',
+    '– 800 m à 76–79 % VMA · 84–87 % FC Max Sous-seuil',
+    '– Repos : 200 m à 55–62 % VMA — Trot',
+    "Récupération : 10' à 55–62 % VMA — Z1",
+  ].join('\n'));
+});
+
+Deno.test('Le déroulé d\'une séance de force nomme les exercices, séries et répétitions', () => {
+  const detail = {
+    description: 'Phase d\'adaptation.',
+    summary: 'Phase d\'adaptation.\n\n5\' Facile 3/10 Échauffement Rameur\n\nCircuit A - Superset  \n  Goblet squat 12 rep Difficile 6/10 12 rep Difficile 6/10  \n  Gainage 30" 30"  \n  récup 1\'30\n\n3\' Récupération Étirements\n\n',
+  };
+  assertEquals(workoutSteps(detail), [
+    "Échauffement : 5' RPE 3 — Rameur",
+    'Circuit A :',
+    '– Goblet squat : 2 × 12 rép. · RPE 6',
+    '– Gainage : 2 × 30"',
+    "– récupération 1'30 entre les tours",
+    "Récupération : 3' — Étirements",
+  ].join('\n'));
+});
+
+Deno.test('Sans résumé Nolio, aucun déroulé n\'est inventé', () => {
+  assertEquals(workoutSteps({ description: 'Footing', summary: null }), '');
+  assertEquals(workoutSteps({ description: 'Footing', summary: 'Footing' }), '');
 });

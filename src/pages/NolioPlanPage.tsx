@@ -23,10 +23,12 @@ import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { PlanPhysioTimeline } from "@/components/plan/PlanPhysioTimeline";
 import { exportAIPlanToPDF } from "@/lib/aiPlanPDFExport";
+import { useAppLogo } from "@/hooks/useAppLogo";
+import { imageToBase64 } from "@/lib/imageToBase64";
 import { weeklyTimeBreakdown } from "@/lib/plan/weeklyTimeBreakdown";
 import { pickMainRace } from "@/lib/aiBrief/aiBrief";
 import {
-  readExternalPlanRef, templateStartDate, templateToParsedPlan, withExternalPlanRef,
+  readExternalPlanRef, templateCover, templateStartDate, templateToParsedPlan, withExternalPlanRef,
   type TemplateContent, type TemplateSummary,
 } from "@/lib/nolioPlan/templateToPlan";
 
@@ -67,6 +69,10 @@ export default function NolioPlanPage() {
   const athleteId = currentAthlete?.id ?? null;
   const athlete = useMemo(() => athletes.find(a => a.id === athleteId) ?? null, [athletes, athleteId]);
   const { raceGoals } = useAthleteRaceGoals(athleteId);
+  const { logoUrl } = useAppLogo();
+  // Logo intégré au PDF, préparé à l'avance : l'ouverture de l'aperçu reste dans le geste du clic (Safari).
+  const [logo, setLogo] = useState("");
+  useEffect(() => { let live = true; void imageToBase64(logoUrl).then(d => { if (live) setLogo(d); }); return () => { live = false; }; }, [logoUrl]);
   const saved = useMemo(() => readExternalPlanRef(athlete?.refs), [athlete?.refs]);
 
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
@@ -75,6 +81,7 @@ export default function NolioPlanPage() {
   const [content, setContent] = useState<TemplateContent | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stepsMissing, setStepsMissing] = useState(0);
 
   useEffect(() => { setTemplateId(saved?.template ?? ""); setStartDate(saved?.startDate ?? ""); setContent(null); }, [athleteId, saved?.template, saved?.startDate]);
   useEffect(() => {
@@ -87,6 +94,7 @@ export default function NolioPlanPage() {
       const d = await call({ action: "plan_template", template: id });
       if (!d?.template) throw new Error("Lecture Nolio impossible.");
       setContent(d.template as TemplateContent);
+      setStepsMissing(typeof d.stepsMissing === "number" ? d.stepsMissing : 0);
       return d.template as TemplateContent;
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture Nolio impossible."); return null; }
     finally { setBusy(false); }
@@ -121,8 +129,9 @@ export default function NolioPlanPage() {
   const raceDay = race && start ? addDays(start, (race.week - 1) * 7 + race.day - 1) : null;
 
   const pdf = (orientation: "landscape" | "portrait") => {
-    if (!plan) return;
-    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null });
+    if (!plan || !content) return;
+    const cover = templateCover(content, { athleteName: athlete?.name, start, edition: new Date().toLocaleDateString("fr-FR") });
+    exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null }, { ...cover, logo: logo || null });
   };
 
   return (
@@ -166,6 +175,7 @@ export default function NolioPlanPage() {
                   <Button variant="outline" className="min-h-11 gap-2" onClick={() => pdf("portrait")}><FileDown className="size-4" /> PDF portrait</Button>
                 </>}
               </div>
+              {stepsMissing > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{stepsMissing} séance{stepsMissing > 1 ? "s" : ""} sans déroulé détaillé : Nolio n'a pas répondu pour {stepsMissing > 1 ? "elles" : "elle"}. Rouvrez le plan un peu plus tard.</p>}
               {error && <p className="text-sm text-destructive">{error} {error.includes("Reconnectez") && <Link to="/nolio-v2" className="underline">Ouvrir la page Nolio</Link>}</p>}
               <p className="text-xs text-muted-foreground">Pour l'athlète, appliquez ce modèle à son calendrier dans Nolio après avoir mis sa FTP à jour dans Nolio : les watts sont calculés au moment de l'application.</p>
             </CardContent></Card>
