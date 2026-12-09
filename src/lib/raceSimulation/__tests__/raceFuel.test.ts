@@ -21,9 +21,9 @@ describe("dépense individuelle (modèle de Mader, comme les rapports)", () => {
 });
 
 describe("apport conseillé", () => {
-  it("plafond « jusqu'à » selon la durée (Jeukendrup 2014), 120 g/h seulement si l'intestin est entraîné", () => {
+  it("plafond « jusqu'à » selon la durée (ACSM 2016 puis Jeukendrup 2014), 120 g/h seulement si l'intestin est entraîné", () => {
     expect(durationCeiling(50, null)).toBeNull();
-    expect(durationCeiling(100, null)).toBe(30);
+    expect(durationCeiling(100, null)).toBe(60);
     expect(durationCeiling(140, null)).toBe(60);
     expect(durationCeiling(600, null)).toBe(90);
     expect(durationCeiling(600, 120)).toBe(120);
@@ -45,6 +45,18 @@ describe("apport conseillé", () => {
   it("tolérance trop basse pour la dépense : alerte de panne", () => {
     const plan = planRaceFuel([{ sport: "bike", minutes: 330, target: 200 }, { sport: "run", minutes: 230, target: 330 }], 640, { ...strongMan, toleranceGH: 45 });
     expect(plan.warning).toMatch(/risque de panne/);
+  });
+  it("semi de 1 h 35 sans dépense calculable : fourchette ACSM 30–60 g/h", () => {
+    const plan = planRaceFuel([{ sport: "run", minutes: 95, target: 270 }], 95, { ...emanuela, vo2max: null });
+    expect(plan.method).toBe("guideline");
+    expect(plan.segments.run!.intake).toEqual([30, 60]);
+    expect(plan.segments.run!.text).toBe("30–60 g/h");
+  });
+  it("semi avec forte dépense (VLamax élevée) : jusqu'à 60 g/h, jamais sous 30", () => {
+    const high = planRaceFuel([{ sport: "run", minutes: 95, target: 270 }], 95, { weightKg: 90, vo2max: 52, vlamaxBike: null, vlamaxRun: { value: 0.47, measured: false }, toleranceGH: null });
+    expect(high.method).toBe("individual");
+    expect(high.segments.run!.intake[1]).toBe(60);
+    expect(high.segments.run!.intake[0]).toBeGreaterThanOrEqual(30);
   });
   it("course de moins d'une heure : rien à manger", () => {
     expect(planRaceFuel([{ sport: "run", minutes: 50, target: 300 }], 50, emanuela).segments.run).toBeUndefined();

@@ -574,6 +574,9 @@ const TRIATHLON_OBJECTIVE_KEYS = new Set(["IM", "703", "Sprint", "Olympic"]);
 // ailleurs (Dashboard, etc.) pour un même objectif. Seule la VLamax est
 // remplacée ici : tte_min/ftp_kg_min/nutrition restent ceux d'AMBITION_TARGETS,
 // qui dépendent légitimement de l'ambition (contrairement à la VLamax).
+// nutrition_bike_gph / nutrition_run_gph ne sont plus affichés (09/12/2026) : les glucides
+// de course viennent uniquement de la simulation (`raceSimulation/raceFuel`), selon la durée
+// et le profil métabolique. Ne pas les réutiliser comme conseil d'apport.
 const UNIFIED_TARGETS: Record<string, LeveledTargets> = Object.fromEntries(
   Object.entries(AMBITION_TARGETS).map(([key, val]) => {
     const sport = TRIATHLON_OBJECTIVE_KEYS.has(key) ? "bike" : "run";
