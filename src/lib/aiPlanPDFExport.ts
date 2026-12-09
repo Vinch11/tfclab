@@ -445,7 +445,7 @@ export function buildPlanHTML(
       const dateStr = weekStart && s.dayIndex >= 0 ? formatSessionDate(weekStart, s.dayIndex) : "";
       const trailAlts = s.isRest
         ? []
-        : getTrailSessionAlternatives({ sport: s.sport, title: s.title, details: s.details });
+        : getTrailSessionAlternatives({ sport: s.sport, title: s.title, details: s.details, objective: gapContext?.objective });
       const altsHtml = !isCompact && trailAlts.length > 0
         ? `<div style="font-size:10px;color:#555;">
             <strong style="color:#5555E0;">Alternatives terrain :</strong>

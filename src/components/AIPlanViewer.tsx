@@ -389,8 +389,9 @@ function SessionCard({ session: rawSession, date, nolioCtx, onReplaceClick, sess
       sport: session.sport,
       title: session.title,
       details: session.details,
+      objective: objectifEffectif,
     }),
-    [session.sport, session.title, session.details]
+    [session.sport, session.title, session.details, objectifEffectif]
   );
 
   const fiche = useMemo(
@@ -1234,6 +1235,7 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
       toggleSelected,
       setManySelected,
       fullPlan:{...plan,_raceGoals:deliveryCalendar.raceGoals,_objective:deliveryCalendar.objective},
+      objective: gapContext?.objective ?? null,
       validateDelivery:(date:string)=>assertPlanDeliverySafe(plan,{...deliveryCalendar,planStartDate:date}),
     };
   }, [athleteId, nolioId, startDate, nolioRefs, sentKeys, markSent, selectedKeys, toggleSelected, setManySelected,plan,raceGoals,gapContext?.objective]);
@@ -1386,6 +1388,7 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
         sport: s.sport ?? lib?.sport ?? "",
         title: s.title,
         details: s.details,
+        objective: gapContext?.objective,
       }).map((a) => ({ icon: a.icon, label: a.label, hint: a.hint }));
       return {
         weekNumber: s.weekNumber,

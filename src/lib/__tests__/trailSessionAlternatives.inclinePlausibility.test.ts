@@ -19,6 +19,7 @@ describe("getTrailSessionAlternatives — l'inclinaison tapis suggérée reste p
   it("ignore un pourcentage de zone physiologique (%FCmax) et retombe sur le fallback plausible", () => {
     const input = {
       sport: "run",
+      objective: "Trail",
       title: "Sortie longue Z1 Seiler",
       details:
         "Cette sortie doit rester sous le premier seuil lactique. Le 'black hole' (Z3, 76-85% FCmax) est la zone à ÉVITER absolument. Terrain : côte modérée.",
@@ -37,6 +38,7 @@ describe("getTrailSessionAlternatives — l'inclinaison tapis suggérée reste p
   it("continue d'extraire une inclinaison plausible (1-20%) quand elle est réellement présente dans le texte", () => {
     const input = {
       sport: "run",
+      objective: "Trail",
       title: "Seuil côte",
       details: "3-5 × 6-10 min Z4 sur côte 8-12%, récup descente trot",
     };

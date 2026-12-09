@@ -38,6 +38,8 @@ export interface NolioCtx {
   setManySelected: (keys: string[], value: boolean) => void;
   validateDelivery?: (planStartDate:string)=>void;
   fullPlan?:unknown;
+  /** Objectif du plan : les alternatives terrain ne sont envoyées que pour un plan trail. */
+  objective?: string | null;
 }
 
 interface Props {
@@ -102,6 +104,7 @@ export function NolioSessionButton({ session, ctx, sessionIndex = 0 }: Props) {
         sport: session.sport ?? lib?.sport ?? "",
         title: cleanPlanText(session.title),
         details: cleanPlanText(session.details),
+        objective: ctx.objective,
       }).map((a) => ({ icon: a.icon, label: a.label, hint: a.hint }));
       const enriched = {
         weekNumber: session.weekNumber,
