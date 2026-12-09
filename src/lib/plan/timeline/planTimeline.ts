@@ -24,6 +24,15 @@ export interface TimelineWeek {
 
 const RECOVERY_RE = /(décharge|decharge|récupération|recuperation|deload|recovery|affûtage|affutage|taper)/i;
 
+/**
+ * Texte de prescription d'une séance, sans le déroulé détaillé relu dans Nolio
+ * (« Déroulé : » ajouté par templateToPlan). Ce déroulé donne des % VMA à chaque pas,
+ * échauffement et lignes droites compris : le lire classerait tout footing en « sévère ».
+ */
+export function prescriptionText(details: string | undefined): string {
+  return (details ?? "").split(/\n+Déroulé :\n/)[0];
+}
+
 export function classifySession(s: ParsedSession): TimelineDomain {
   if (/strength|force|renfo/i.test(s.sport)) return "strength";
   const zones = (s.zones ?? []).map((z) => z.toUpperCase());
@@ -32,7 +41,7 @@ export function classifySession(s: ParsedSession): TimelineDomain {
     if (zones.some((z) => /^Z(3|4A|4)/.test(z))) return "heavy";
     if (zones.some((z) => /^Z(1|2)/.test(z))) return "moderate";
   }
-  const t = `${s.title} ${s.details}`;
+  const t = `${s.title} ${prescriptionText(s.details)}`;
   if (/(vo2|vo₂|vma|tabata|sprint|pma|map\b|\bz5\b|anaérob|anaerob)/i.test(t)) return "severe";
   if (/(seuil|threshold|tempo|mlss|sous-seuil|sweet|\bz3\b|\bz4|allure\s+(semi|marathon|course)|race[- ]pace)/i.test(t)) return "heavy";
   if (/(endurance|footing|fondamental|easy|facile|récup|recup|lt1|\bz1\b|\bz2\b|technique|long)/i.test(t)) return "moderate";

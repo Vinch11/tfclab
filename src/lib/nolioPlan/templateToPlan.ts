@@ -16,11 +16,16 @@ export interface TemplateSession {
   week: number; day: number; kind: "training" | "competition";
   name: string; sport: TemplateSport; sportName: string | null; description: string;
   durationSec: number | null; distanceKm: number | null; rpe: number | null; goalType: "a" | "b" | null;
+  /** Déroulé structuré relu dans Nolio (échauffement, répétitions, cibles, exercices) ; absent ou vide sinon. */
+  steps?: string;
 }
 export interface TemplateCycle { name: string; description: string; week: number; day: number; endWeek: number; endDay: number }
 export interface TemplateNote { week: number; day: number; text: string }
 export interface TemplateContent { id: string; name: string; description: string; nbWeeks: number; sessions: TemplateSession[]; cycles: TemplateCycle[]; notes: TemplateNote[] }
 export interface TemplateSummary { id: string; name: string; description: string; nbWeeks: number; hourPerWeek: number | null; updatedAt: string | null }
+
+/** Titre du déroulé Nolio ajouté au texte d'une séance (voir `prescriptionText`). */
+export const STEPS_HEADING = "Déroulé :";
 
 const DAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const SPORT_LABEL: Record<TemplateSport, string> = { swim: "Natation", bike: "Vélo", run: "Course", strength: "Renforcement", other: "Autre" };
@@ -67,12 +72,15 @@ export function templateToParsedPlan(t: TemplateContent): ParsedPlan {
       theme ??= split.theme;
       if (split.note) notes.add(split.note);
       const race = s.kind === "competition";
+      const steps = (s.steps ?? "").trim();
       return {
         weekNumber: n, weekTheme: "", phase,
         dayIndex: s.day - 1, dayName: DAY_NAMES[s.day - 1] ?? "",
         sport: race ? (s.sportName ?? "Compétition") : s.sport === "other" ? (s.sportName ?? SPORT_LABEL.other) : SPORT_LABEL[s.sport],
         title: race ? `🏁 ${s.name}` : s.name,
-        details: [split.details, s.distanceKm && race ? `Distance : ${s.distanceKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km` : null].filter(Boolean).join("\n"),
+        // Le déroulé vient après la prescription ; la ligne du temps ne lit que la prescription
+        // (un footing avec lignes droites à 88–100 % VMA reste un footing).
+        details: [split.details, steps ? `${STEPS_HEADING}\n${steps}` : null, s.distanceKm && race ? `Distance : ${s.distanceKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km` : null].filter(Boolean).join("\n\n"),
         isRest: false,
         ...(!race && s.sport === "bike" && bikeZoneFromText(split.details) ? { zones: [bikeZoneFromText(split.details)!] } : {}),
         ...(s.durationSec && s.durationSec > 0 ? { durationMin: Math.round(s.durationSec / 60) } : {}),
@@ -129,4 +137,39 @@ export function withExternalPlanRef(refs: unknown, ref: ExternalPlanRef | null):
   const next = { ...obj(refs) };
   if (ref) next.externalPlan = { ...ref }; else delete next.externalPlan;
   return next;
+}
+
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+
+/**
+ * Page de garde du PDF d'un modèle Nolio : titre du plan, athlète, course A et dates,
+ * durée et phases. Uniquement des données du modèle et du choix du coach ; l'illustration
+ * suit le sport qui pèse le plus (minutes prévues, hors force et compétition).
+ */
+export function templateCover(t: TemplateContent, o: { athleteName?: string | null; start: string | null; edition: string }): {
+  name: string; title: string; intro: string; meta: [string, string][]; sport?: "bike" | "run" | "swim";
+} {
+  const races = t.sessions.filter(s => s.kind === "competition");
+  const race = races.find(s => s.goalType === "a") ?? races[races.length - 1];
+  const raceDay = race && o.start ? addDays(o.start, (race.week - 1) * 7 + race.day - 1) : null;
+  const weeks = Math.max(t.nbWeeks, ...t.sessions.map(s => s.week), 0);
+  const minutes = { run: 0, bike: 0, swim: 0 };
+  for (const s of t.sessions) if (s.kind === "training" && (s.sport === "run" || s.sport === "bike" || s.sport === "swim")) minutes[s.sport] += (s.durationSec ?? 0) / 60;
+  const top = (Object.entries(minutes) as ["run" | "bike" | "swim", number][]).sort((a, b) => b[1] - a[1])[0];
+  const phases = t.cycles.map(c => c.name);
+  const intro = `${weeks} semaines de préparation${race ? ` vers ${race.name}` : ""}${phases.length ? `, en ${phases.length} phase${phases.length > 1 ? "s" : ""} : ${phases.join(", ")}` : ""}. Chaque séance garde sa prescription et son déroulé, tels qu'ils sont écrits dans Nolio.`;
+  return {
+    name: (o.athleteName ?? "").trim(),
+    title: t.name,
+    intro,
+    meta: [
+      ["Course A", race?.name ?? ""],
+      ["Jour de course", raceDay ? frDay(raceDay) : ""],
+      ["Début du plan", o.start ? frDay(o.start) : ""],
+      ["Durée", `${weeks} semaines`],
+      ["Séances", String(t.sessions.filter(s => s.kind === "training").length)],
+      ["Édition du", o.edition],
+    ],
+    ...(top && top[1] > 0 ? { sport: top[0] } : {}),
+  };
 }

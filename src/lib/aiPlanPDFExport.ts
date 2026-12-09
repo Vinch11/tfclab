@@ -21,6 +21,8 @@ import { applyBevelPrintTheme } from "@/lib/print/bevelPrintTheme";
 import { normalizeGoal } from "@/lib/workoutCatalogBuilder";
 import { renderPlanTimelineHTML } from "@/lib/plan/timeline/planTimeline";
 import {cleanPlanText} from '@/lib/plan/planText';
+import { editionCover } from "@/lib/reportKit/editions";
+import editionCSS from "@/lib/reportKit/editions.css?raw";
 
 
 const SPORT_TAG_TOKENS = new Set([
@@ -392,6 +394,25 @@ export interface PDFGapContext {
   targetTable?: TargetTable | null;
 }
 
+/**
+ * Page de garde du plan imprimé, dans le style des rapports (photo, titre, repères).
+ * Optionnelle : sans elle, le PDF garde son en-tête simple.
+ */
+export interface PlanPDFCover {
+  /** Nom de l'athlète, au-dessus du titre. */
+  name: string;
+  title: string;
+  intro: string;
+  /** Repères affichés en bas de page (libellé, valeur) ; les valeurs vides sont omises. */
+  meta: [string, string][];
+  sport?: "bike" | "run" | "swim";
+  logo?: string | null;
+}
+
+export function planCoverHTML(cover: PlanPDFCover): string {
+  return `<div class="edition plan-cover">${editionCover({ label: "Plan d'entraînement", folio: "athlete", name: cover.name, title: cover.title, intro: cover.intro, meta: cover.meta, sport: cover.sport, logo: cover.logo ?? null })}</div>`;
+}
+
 export function exportAIPlanToPDF(
   plan: ParsedPlan,
   athleteName?: string,
@@ -401,8 +422,9 @@ export function exportAIPlanToPDF(
   orientation: PlanPDFOrientation = "landscape",
   detailLevel: PlanPDFDetailLevel = "full",
   gapContext?: PDFGapContext,
+  cover?: PlanPDFCover,
 ) {
-  const html = buildPlanHTML(plan, athleteName, startDate, orientation, detailLevel, gapContext);
+  const html = buildPlanHTML(plan, athleteName, startDate, orientation, detailLevel, gapContext, cover);
   openPrintableHTML(html, { filenameHint: plan.title ?? "Plan d'entraînement", includeInstructions: false });
 }
 
@@ -413,6 +435,7 @@ export function buildPlanHTML(
   orientation: PlanPDFOrientation = "landscape",
   detailLevel: PlanPDFDetailLevel = "full",
   gapContext?: PDFGapContext,
+  cover?: PlanPDFCover,
 ): string {
   // Clean a display copy: exports never rewrite the stored plan.
   // Watts / allures de l'athlète comme à l'écran (copie d'affichage uniquement).
@@ -556,6 +579,13 @@ export function buildPlanHTML(
 <head>
   <meta charset="UTF-8">
   <title>${plan.title}</title>
+  ${cover ? `<style>${editionCSS}</style>
+  <style>
+    /* La page de garde reprend le style des rapports ; le reste du plan garde sa mise en page
+       (fond blanc, largeur du plan, orientation du papier : le @page du plan vient après). */
+    @media screen { body:has(.plan-cover) { background:#fff !important; max-width:${isPortrait ? "820px" : "1200px"} !important; padding:20px !important; } }
+    .plan-cover { max-width:none; margin:0 0 18px; }
+  </style>` : ""}
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: ${isPortrait ? "820px" : "1200px"}; margin: 0 auto; padding: 20px; color: #222; background: #fff; }
     h1 { font-size: 20px; margin-bottom: 4px; }
@@ -627,10 +657,11 @@ export function buildPlanHTML(
   <div class="no-print" style="background:#e3f2fd;padding:12px 16px;border-radius:8px;margin-bottom:20px;font-size:13px;">
     📄 Utilisez <strong>Ctrl+P</strong> (ou <strong>⌘+P</strong> sur Mac) → <strong>Imprimer en PDF</strong> pour exporter ce plan.
   </div>
+  ${cover ? planCoverHTML(cover) : ""}
   ${incompleteWarningHTML}
-  <h1>${plan.title}</h1>
+  ${cover ? "" : `<h1>${plan.title}</h1>
   ${athleteName ? `<p style="color:#666;margin:0 0 8px 0;">Athlète : ${athleteName}</p>` : ""}
-  <p style="color:#888;font-size:12px;margin:0 0 12px 0;">${completeness.actualWeeks}/${completeness.expectedWeeks} semaines • ${plan.phases.length} phases</p>
+  <p style="color:#888;font-size:12px;margin:0 0 12px 0;">${completeness.actualWeeks}/${completeness.expectedWeeks} semaines • ${plan.phases.length} phases</p>`}
   <div style="margin-bottom:16px;">${phasesSummary}</div>
   ${plan.diagnostic ? `<div style="background:#f9f9f9;padding:10px 14px;border-radius:6px;font-size:12px;color:#555;margin-bottom:20px;border-left:3px solid #5555E0;"><strong>Diagnostic TFCL™</strong><br/>${plan.diagnostic.replace(/\n/g, "<br/>")}</div>` : ""}
   ${buildGapAmbitionHTML(gapContext)}
