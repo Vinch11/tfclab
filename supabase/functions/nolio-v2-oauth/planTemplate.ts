@@ -3,6 +3,8 @@
 import { sportMap, type HistorySport } from './trainingHistory.ts';
 
 export interface TemplateSession {
+  /** Id Nolio de la séance du modèle (ptrn_…, pcmp_…) : sert au cache des déroulés côté TFCL. */
+  id: string | null;
   week: number; day: number; kind: 'training' | 'competition';
   name: string; sport: HistorySport; sportName: string | null; description: string;
   durationSec: number | null; distanceKm: number | null; rpe: number | null; goalType: 'a' | 'b' | null;
@@ -72,6 +74,7 @@ export function templateContent(content: Raw, sports: Raw[], header: Raw = {}, d
           const sport = String(item.sport ?? '');
           const goal = item.goal_type === 'a' || item.goal_type === 'b' ? item.goal_type : null;
           sessions.push({
+            id: typeof item.id === 'string' && /^p(?:trn|cmp)_[A-Za-z0-9_-]+$/.test(item.id) ? item.id : null,
             week, day, kind: item.type, name: cleanText(item.name, 160) || (item.type === 'competition' ? 'Compétition' : 'Séance'),
             sport: kinds.get(sport) ?? 'other', sportName: names.get(sport) ?? null, description: cleanText(item.description),
             durationSec: quantity(item.duration, { s: 1, min: 60, h: 3600 }, 's'),
@@ -112,6 +115,43 @@ export function structuredTrainingIds(content: Raw, max = 400): string[] {
     }
   }
   return ids.slice(0, max);
+}
+
+/** Ids de séances déjà connus du navigateur (cache des déroulés), bornés et validés ; [] sinon. */
+export function knownTrainingIds(v: unknown, max = 400): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((x): x is string => typeof x === 'string' && /^ptrn_[A-Za-z0-9_-]+$/.test(x)))].slice(0, max);
+}
+
+export interface DetailRead { status: number; data: unknown; retryAfterSec?: number | null }
+export interface DetailsResult { details: Map<string, TemplateDetail>; missing: number; rateLimited: boolean }
+
+/**
+ * Relit le déroulé de chaque séance structurée, `concurrency` à la fois.
+ * Le quota Nolio de l'application TFCL est partagé (par heure) : au premier refus pour quota
+ * (429), plus aucune lecture n'est lancée, les séances restantes sont comptées manquantes et
+ * `rateLimited` le signale. Une erreur passagère (5xx, réseau) est retentée une fois.
+ */
+export async function readTemplateDetails(ids: string[], read: (id: string) => Promise<DetailRead>, concurrency = 6): Promise<DetailsResult> {
+  const details = new Map<string, TemplateDetail>();
+  let missing = 0, rateLimited = false;
+  const once = async (id: string): Promise<DetailRead | null> => {
+    try { return await read(id); } catch { return null; }
+  };
+  for (let i = 0; i < ids.length; i += concurrency) {
+    const batch = ids.slice(i, i + concurrency);
+    if (rateLimited) { missing += batch.length; continue; }
+    await Promise.all(batch.map(async id => {
+      let r = await once(id);
+      if (!rateLimited && (r == null || r.status >= 500)) r = await once(id);
+      if (r?.status === 429) { rateLimited = true; missing++; return; }
+      if (r == null || r.status >= 400 || !r.data || typeof r.data !== 'object') { missing++; return; }
+      const d = r.data as Raw;
+      const text = workoutSteps(d), parts = workoutParts(d.workout);
+      if (text || parts.length) details.set(id, { steps: text, parts });
+    }));
+  }
+  return { details, missing, rateLimited };
 }
 
 const collapse = (t: string) => t.replace(/\s+/g, ' ').trim();

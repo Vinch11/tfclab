@@ -6,6 +6,8 @@
  * la semaine 1 (calé par défaut sur la course A). TFCL relit le modèle à chaque ouverture,
  * l'affiche avec la ligne du temps des plans du moteur IA et l'imprime avec le même PDF.
  * Lecture seule : rien n'est écrit dans Nolio ni dans les plans TFCL.
+ * Les déroulés déjà lus restent dans le navigateur (quota Nolio partagé) et la page vérifie
+ * que l'athlète a dans Nolio les valeurs sur lesquelles se calculent les cibles en % (10/12/2026).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -30,7 +32,9 @@ import { exportAIPlanToPDF } from "@/lib/aiPlanPDFExport";
 import { useAppLogo } from "@/hooks/useAppLogo";
 import { imageToBase64 } from "@/lib/imageToBase64";
 import { weeklyTimeBreakdown } from "@/lib/plan/weeklyTimeBreakdown";
-import { pickMainRace } from "@/lib/aiBrief/aiBrief";
+import { pickMainRace, readAiBriefOverrides } from "@/lib/aiBrief/aiBrief";
+import { mergeSteps, knownIds, readStepsCache, writeStepsCache } from "@/lib/nolioPlan/stepsCache";
+import { planTargetKeys, targetCheck, type TargetStatus } from "@/lib/nolioPlan/athleteTargets";
 import {
   readExternalPlanRef, templateCover, templateStartDate, templateToParsedPlan, withExternalPlanRef,
   type TemplateContent, type TemplateSummary,
@@ -48,7 +52,7 @@ const ERRORS: Record<string, string> = {
   template_not_found: "Ce modèle n'existe plus dans votre bibliothèque Nolio.",
 };
 
-async function call(body: Record<string, string>) {
+async function call(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("nolio-v2-oauth", { body });
   if (error) {
     let code = "";
@@ -86,6 +90,8 @@ export default function NolioPlanPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stepsMissing, setStepsMissing] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
+  const [targets, setTargets] = useState<{ name: string; list: TargetStatus[] } | null>(null);
 
   useEffect(() => { setTemplateId(saved?.template ?? ""); setStartDate(saved?.startDate ?? ""); setContent(null); }, [athleteId, saved?.template, saved?.startDate]);
   useEffect(() => {
@@ -95,16 +101,47 @@ export default function NolioPlanPage() {
   const load = useCallback(async (id: string) => {
     setBusy(true); setError(null);
     try {
-      const d = await call({ action: "plan_template", template: id });
+      // Déroulés déjà lus pour ce modèle : Nolio ne relit que ceux qui manquent si le modèle n'a pas changé.
+      const cached = readStepsCache(localStorage, id);
+      const d = await call({ action: "plan_template", template: id, ...(cached ? { cached_updated_at: cached.updatedAt, known: knownIds(cached) } : {}) });
       if (!d?.template) throw new Error("Lecture Nolio impossible.");
-      setContent(d.template as TemplateContent);
+      const merged = mergeSteps(d.template as TemplateContent, typeof d.updatedAt === "string" ? d.updatedAt : null, cached, (d.reused ?? 0) > 0);
+      if (merged.cache) writeStepsCache(localStorage, id, merged.cache);
+      setContent(merged.content);
       setStepsMissing(typeof d.stepsMissing === "number" ? d.stepsMissing : 0);
-      return d.template as TemplateContent;
+      setRateLimited(d.rateLimited === true);
+      return merged.content;
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture Nolio impossible."); return null; }
     finally { setBusy(false); }
   }, []);
   // Plan déjà choisi pour cet athlète : relu dans Nolio à l'ouverture.
   useEffect(() => { if (saved?.template) void load(saved.template); }, [saved?.template, load]);
+
+  // Valeurs Nolio de l'athlète (FTP, VMA, vitesse critique…) dont dépendent les cibles en % du plan.
+  const targetKeys = useMemo(() => planTargetKeys(content), [content]);
+  const briefNolioAthlete = readAiBriefOverrides(athlete?.refs).nolio?.athlete ?? null;
+  useEffect(() => {
+    setTargets(null);
+    const athleteName = athlete?.name ?? "";
+    if (!athleteName || !targetKeys.length) return;
+    let live = true;
+    (async () => {
+      // Athlète Nolio : celui de la lecture du Brief IA, sinon le même nom dans les athlètes Nolio.
+      let nolioId = briefNolioAthlete && /^usr_[A-Za-z0-9_-]+$/.test(briefNolioAthlete) ? briefNolioAthlete : null;
+      let name = athleteName;
+      if (!nolioId) {
+        const cat = await call({ action: "catalogues" });
+        const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        const match = ((cat?.athletes ?? []) as { id: string; name: string; has_api_access: boolean }[]).find(a => a.has_api_access && norm(a.name) === norm(athleteName));
+        if (!match) return;
+        nolioId = match.id; name = match.name;
+      }
+      const d = await call({ action: "athlete_targets", athlete: nolioId, keys: targetKeys });
+      if (live && Array.isArray(d?.targets)) setTargets({ name, list: d.targets as TargetStatus[] });
+    })().catch(() => { /* vérification facultative : la page reste utilisable */ });
+    return () => { live = false; };
+  }, [athlete?.name, targetKeys, briefNolioAthlete]);
+  const check = targets ? targetCheck(targets.name, targets.list) : null;
 
   const mainRace = pickMainRace(athlete?.goal, raceGoals ?? [], iso(new Date()), athlete?.refs ?? {});
   const suggested = content ? templateStartDate(content, mainRace?.race_date ?? null) : null;
@@ -142,7 +179,7 @@ export default function NolioPlanPage() {
 
   const pdf = (orientation: "landscape" | "portrait") => {
     if (!plan || !content) return;
-    const cover = templateCover(content, { athleteName: athlete?.name, start, edition: new Date().toLocaleDateString("fr-FR") });
+    const cover = templateCover(content, { athleteName: athlete?.name, start, edition: new Date().toLocaleDateString("fr-FR"), stepsMissing });
     const overviewHTML = overview ? renderPlanBoardPrintHTML(overview, { start, gridNote: grid.note }) : undefined;
     exportAIPlanToPDF(plan, athlete?.name, startObj, undefined, orientation, "full", { objective: athlete?.goal ?? null }, { ...cover, logo: logo || null, overviewHTML });
   };
@@ -188,7 +225,12 @@ export default function NolioPlanPage() {
                   <Button variant="outline" className="min-h-11 gap-2" onClick={() => pdf("portrait")}><FileDown className="size-4" /> PDF portrait</Button>
                 </>}
               </div>
-              {stepsMissing > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{stepsMissing} séance{stepsMissing > 1 ? "s" : ""} sans déroulé détaillé : Nolio n'a pas répondu pour {stepsMissing > 1 ? "elles" : "elle"}. Rouvrez le plan un peu plus tard.</p>}
+              {stepsMissing > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{stepsMissing} séance{stepsMissing > 1 ? "s" : ""} sans déroulé détaillé : {rateLimited ? "le quota horaire de TFCL chez Nolio est atteint. Rouvrez le plan dans une heure : seules les séances manquantes seront relues." : `Nolio n'a pas répondu pour ${stepsMissing > 1 ? "elles" : "elle"}. Rouvrez le plan un peu plus tard.`} Un PDF imprimé maintenant le signale en page de garde.</p>}
+              {check && check.lines.length > 0 && (
+                <div className={`rounded-md border p-2.5 text-xs space-y-1 ${check.ok ? "border-emerald-500/30 text-emerald-800 dark:text-emerald-300" : "border-amber-500/40 text-amber-800 dark:text-amber-300"}`}>
+                  {check.lines.map(l => <p key={l} className="flex gap-1.5">{!check.ok && <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />}{l}</p>)}
+                </div>
+              )}
               {error && <p className="text-sm text-destructive">{error} {error.includes("Reconnectez") && <Link to="/nolio-v2" className="underline">Ouvrir la page Nolio</Link>}</p>}
               <p className="text-xs text-muted-foreground">Pour l'athlète, appliquez ce modèle à son calendrier dans Nolio après avoir mis sa FTP à jour dans Nolio : les watts sont calculés au moment de l'application.</p>
             </CardContent></Card>
