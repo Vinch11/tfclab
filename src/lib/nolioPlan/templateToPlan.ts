@@ -13,6 +13,8 @@ import { GRID_FRACTIONS, THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneG
 
 export type TemplateSport = "swim" | "bike" | "run" | "strength" | "other";
 export interface TemplateSession {
+  /** Id Nolio de la séance du modèle (ptrn_…) : clé du cache des déroulés. */
+  id?: string | null;
   week: number; day: number; kind: "training" | "competition";
   name: string; sport: TemplateSport; sportName: string | null; description: string;
   durationSec: number | null; distanceKm: number | null; rpe: number | null; goalType: "a" | "b" | null;
@@ -150,7 +152,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
  * durée et phases. Uniquement des données du modèle et du choix du coach ; l'illustration
  * suit le sport qui pèse le plus (minutes prévues, hors force et compétition).
  */
-export function templateCover(t: TemplateContent, o: { athleteName?: string | null; start: string | null; edition: string }): {
+export function templateCover(t: TemplateContent, o: { athleteName?: string | null; start: string | null; edition: string; stepsMissing?: number }): {
   name: string; title: string; intro: string; meta: [string, string][]; sport?: "bike" | "run" | "swim";
 } {
   const races = t.sessions.filter(s => s.kind === "competition");
@@ -161,7 +163,12 @@ export function templateCover(t: TemplateContent, o: { athleteName?: string | nu
   for (const s of t.sessions) if (s.kind === "training" && (s.sport === "run" || s.sport === "bike" || s.sport === "swim")) minutes[s.sport] += (s.durationSec ?? 0) / 60;
   const top = (Object.entries(minutes) as ["run" | "bike" | "swim", number][]).sort((a, b) => b[1] - a[1])[0];
   const phases = t.cycles.map(c => c.name);
-  const intro = `${weeks} semaines de préparation${race ? ` vers ${race.name}` : ""}${phases.length ? `, en ${phases.length} phase${phases.length > 1 ? "s" : ""} : ${phases.join(", ")}` : ""}. Chaque séance garde sa prescription et son déroulé, tels qu'ils sont écrits dans Nolio.`;
+  const missing = Math.max(0, Math.round(o.stepsMissing ?? 0));
+  // Sans déroulé relu, une séance n'est imprimée qu'avec sa description : la page de garde le dit.
+  const kept = missing > 0
+    ? `Chaque séance garde sa prescription telle qu'elle est écrite dans Nolio ; ${missing} séance${missing > 1 ? "s sont imprimées" : " est imprimée"} sans ${missing > 1 ? "leur" : "son"} déroulé (étapes et cibles), que Nolio n'a pas transmis au moment de l'édition.`
+    : "Chaque séance garde sa prescription et son déroulé, tels qu'ils sont écrits dans Nolio.";
+  const intro = `${weeks} semaines de préparation${race ? ` vers ${race.name}` : ""}${phases.length ? `, en ${phases.length} phase${phases.length > 1 ? "s" : ""} : ${phases.join(", ")}` : ""}. ${kept}`;
   return {
     name: (o.athleteName ?? "").trim(),
     title: t.name,

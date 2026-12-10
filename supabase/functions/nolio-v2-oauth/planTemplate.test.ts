@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { cleanText, structuredTrainingIds, templateContent, templateSummaries, workoutParts, workoutSteps } from './planTemplate.ts';
+import { cleanText, knownTrainingIds, readTemplateDetails, structuredTrainingIds, templateContent, templateSummaries, workoutParts, workoutSteps } from './planTemplate.ts';
 
 const sports = [
   { id: 'spt_swim', name: 'Natation', slug: 'natation', sport_base: 'b_swim' },
@@ -29,8 +29,8 @@ Deno.test('Le contenu d\'un modèle Nolio donne séances, compétitions, phases 
   assertEquals(t.cycles, [{ name: 'Reprise', description: '', week: 1, day: 1, endWeek: 2, endDay: 7 }]);
   assertEquals(t.notes, [{ week: 1, day: 2, text: 'Repos — Jour férié' }]);
   assertEquals(t.sessions, [
-    { week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null, steps: '', parts: [] },
-    { week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a', steps: '', parts: [] },
+    { id: 'ptrn_1', week: 1, day: 2, kind: 'training', name: 'Nage', sport: 'swim', sportName: 'Natation', description: 'A B', durationSec: 2100, distanceKm: 1.65, rpe: 3, goalType: null, steps: '', parts: [] },
+    { id: 'pcmp_1', week: 2, day: 7, kind: 'competition', name: 'IRONMAN 70.3', sport: 'other', sportName: 'Triathlon', description: 'Course A', durationSec: null, distanceKm: 113, rpe: null, goalType: 'a', steps: '', parts: [] },
   ]);
 });
 
@@ -114,4 +114,38 @@ Deno.test('Les parts du déroulé déplient les répétitions et regroupent les 
     { sec: 435, m: 0, metric: 'VMA', lo: 55, hi: 62, rest: true },
   ]);
   assertEquals(workoutParts(null), []);
+});
+
+Deno.test('Les ids déjà connus du navigateur sont validés, dédoublonnés et bornés', () => {
+  assertEquals(knownTrainingIds(['ptrn_a', 'ptrn_a', 'pcmp_b', 'x', 3]), ['ptrn_a']);
+  assertEquals(knownTrainingIds('ptrn_a'), []);
+});
+
+Deno.test('Au premier refus pour quota, plus aucune séance n\'est relue et le quota est signalé', async () => {
+  const ids = Array.from({ length: 20 }, (_, i) => `ptrn_${i}`);
+  const asked: string[] = [];
+  const r = await readTemplateDetails(ids, async id => {
+    asked.push(id);
+    if (id === 'ptrn_3') return { status: 429, data: null };
+    return { status: 200, data: { summary: "10' Facile 2/10", workout: [{ kind: 'step', duration: { value: 600, unit: 's' }, targets: [{ type: 'rpe', rpe: 2 }] }] } };
+  }, 6);
+  assertEquals(r.rateLimited, true);
+  assertEquals(asked.length, 6);
+  assertEquals(r.details.size, 5);
+  assertEquals(r.missing, 15);
+});
+
+Deno.test('Une erreur passagère est retentée une fois ; une séance absente reste manquante', async () => {
+  const calls = new Map<string, number>();
+  const r = await readTemplateDetails(['ptrn_ok', 'ptrn_flaky', 'ptrn_gone'], async id => {
+    const n = (calls.get(id) ?? 0) + 1; calls.set(id, n);
+    if (id === 'ptrn_flaky' && n === 1) return { status: 502, data: null };
+    if (id === 'ptrn_gone') return { status: 404, data: null };
+    return { status: 200, data: { summary: "20' Facile 3/10", workout: [] } };
+  });
+  assertEquals(calls.get('ptrn_flaky'), 2);
+  assertEquals(calls.get('ptrn_gone'), 1);
+  assertEquals([...r.details.keys()].sort(), ['ptrn_flaky', 'ptrn_ok']);
+  assertEquals(r.missing, 1);
+  assertEquals(r.rateLimited, false);
 });

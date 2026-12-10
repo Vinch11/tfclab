@@ -1,5 +1,5 @@
 // Nolio API v2 — OAuth connection (team/partner app) + read-only probe.
-// Actions (POST JSON {action}): start | exchange | status | probe | disconnect | training_history (Brief IA) | plan_templates | plan_template (plans IA rangés en modèles).
+// Actions (POST JSON {action}): start | exchange | status | probe | disconnect | training_history (Brief IA) | plan_templates | plan_template (plans IA rangés en modèles, déroulés relus avec cache navigateur) | athlete_targets (valeurs Nolio des cibles en %).
 // Tokens never leave the server. Read-only: no write call to Nolio.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -7,7 +7,8 @@ import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioPr
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
-import { structuredTrainingIds, templateContent, templateSummaries, workoutParts, workoutSteps, type TemplateDetail } from "./planTemplate.ts";
+import { knownTrainingIds, readTemplateDetails, structuredTrainingIds, templateContent, templateSummaries } from "./planTemplate.ts";
+import { athleteTargetKeys, latestMetricValue, metricItemFor } from "./athleteTargets.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
 const TOKEN_URL = "https://www.nolio.io/api/token/";
@@ -143,7 +144,7 @@ Deno.serve(async (req) => {
       return json({ connected: false });
     }
 
-    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history" || action === "plan_templates" || action === "plan_template") {
+    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history" || action === "plan_templates" || action === "plan_template" || action === "athlete_targets") {
       if (!conn && !personalKey) return json({ error: "not_connected" }, 400);
       let token = conn ? String(conn.access_token) : personalKey;
       if (!token) return json({ error: "not_connected" }, 403);
@@ -273,23 +274,42 @@ Deno.serve(async (req) => {
         if (header.status >= 400 || content.status >= 400 || !content.data || typeof content.data !== 'object') return json({error:'template_read_failed'},502);
         let sports;
         try { sports = await collection('sports/'); } catch { return json({error:'template_read_failed'},502); }
-        // Le contenu ne donne pas le déroulé des séances : on relit chaque séance structurée
-        // (6 à la fois). Une séance illisible (quota, erreur) garde sa seule description.
-        const ids = structuredTrainingIds(content.data as Record<string, unknown>);
-        const steps = new Map<string, TemplateDetail>();
-        let missing = 0;
-        for (let i = 0; i < ids.length; i += 6) {
-          await Promise.all(ids.slice(i, i + 6).map(async id => {
-            try {
-              const r = await get(`library/plan_frames/${body.template}/trainings/${id}/`);
-              if (r.status >= 400 || !r.data || typeof r.data !== 'object') { missing++; return; }
-              const d = r.data as Record<string, unknown>;
-              const text = workoutSteps(d), parts = workoutParts(d.workout);
-              if (text || parts.length) steps.set(id, { steps: text, parts });
-            } catch { missing++; }
-          }));
-        }
-        return json({ complete: sports.complete, stepsMissing: missing, template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>, steps) });
+        // Le contenu ne donne pas le déroulé des séances : on relit chaque séance structurée.
+        // Le navigateur garde les déroulés déjà lus (cache par date de modification du modèle) :
+        // si le modèle n'a pas changé, seules les séances qu'il n'a pas encore sont relues.
+        const updatedAt = typeof (header.data as Record<string, unknown>)?.updated_at === 'string' ? String((header.data as Record<string, unknown>).updated_at) : null;
+        const reuse = updatedAt != null && body.cached_updated_at === updatedAt;
+        const known = reuse ? new Set(knownTrainingIds(body.known)) : new Set<string>();
+        const ids = structuredTrainingIds(content.data as Record<string, unknown>).filter(id => !known.has(id));
+        const read = await readTemplateDetails(ids, async id => {
+          const r = await fetch(API + `library/plan_frames/${body.template}/trainings/${id}/`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+          let data: unknown = null;
+          try { data = await r.json(); } catch { data = null; }
+          return { status: r.status, data };
+        });
+        return json({ complete: sports.complete, updatedAt, reused: reuse ? known.size : 0, stepsMissing: read.missing, rateLimited: read.rateLimited,
+          template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>, read.details) });
+      }
+      if (action === 'athlete_targets') {
+        // Valeurs Nolio de l'athlète sur lesquelles les cibles en % d'un plan se calculent (FTP, VMA…).
+        if (typeof body.athlete !== 'string' || !/^usr_[A-Za-z0-9_-]+$/.test(body.athlete)) return json({error:'invalid_targets_request'},400);
+        const keys = athleteTargetKeys(body.keys);
+        if (!keys.length) return json({error:'invalid_targets_request'},400);
+        const athletes = await readableAthletes();
+        if (!athletes.complete || !athletes.items.some(a => a.id === body.athlete && a.has_api_access === true)) return json({error:'athlete_not_accessible'},403);
+        const targets = await Promise.all(keys.map(async key => {
+          const items = await get('metrics/items/?' + new URLSearchParams({athlete:body.athlete, q:key, limit:'20'}));
+          if (items.status === 429) return { key, status: 'rate_limited' as const };
+          if (items.status >= 400) return { key, status: 'unreadable' as const };
+          const item = metricItemFor(items.data, key);
+          if (!item) return { key, status: 'missing' as const };
+          const values = await get('metrics/values/?' + new URLSearchParams({athlete:body.athlete, item:item.id, limit:'1'}));
+          if (values.status === 429) return { key, status: 'rate_limited' as const };
+          if (values.status >= 400) return { key, status: 'unreadable' as const };
+          const v = latestMetricValue(values.data);
+          return v ? { key, status: 'set' as const, value: v.value, date: v.date, unit: item.unit } : { key, status: 'missing' as const };
+        }));
+        return json({ targets });
       }
       if (action === 'training_history') {
         // Brief IA : séances et compétitions réalisées d'un athlète accessible, réduites à date / sport / durée / distance / charge.
