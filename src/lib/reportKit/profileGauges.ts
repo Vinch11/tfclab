@@ -29,6 +29,7 @@ export function gaugeSentence(key: string, sport: Sport | 'swim', athlete: boole
       ? t('Ce que tu gardes de ta puissance après des heures de vélo. Plus c’est proche de 100 %, mieux tu résistes à la fatigue.', 'Puissance (ou efficacité cardiaque) conservée en fin de sortie longue.')
       : t('Ce que tu gardes de ta vitesse en fin de sortie longue. Plus c’est proche de 100 %, mieux tu résistes à la fatigue.', 'Vitesse (ou efficacité cardiaque) conservée en fin de sortie longue.'),
     thresholdSpeed: t('La vitesse que tu peux tenir longtemps sans exploser. C’est elle qui règle tes allures de course.', 'Vitesse critique (ou seuil) : base des zones et des allures de course.'),
+    csvma: t('La part de ta VMA que tu tiens à ta vitesse critique. Plus elle est haute, plus tu exploites ta vitesse maximale sur les efforts longs.', 'Vitesse critique en % de la VMA : fraction de la VMA exploitée à la frontière du domaine sévère (repère : coureurs de fond de haut niveau).'),
     thresholdPctVma: t('La part de ta VMA que tu tiens longtemps. Plus elle est haute, plus ton endurance tire parti de ton moteur.', 'Seuil en % de la VMA : fraction utilisable du moteur aérobie.'),
     css: t('Ton allure de nage tenable longtemps, mesurée au Pool Day : elle règle tes séries et ton allure de course.', 'Vitesse critique de nage (CSS) : base des allures natation.'),
   };
@@ -103,7 +104,10 @@ export function extraGauges(d: any, sport: Sport, rows: FactorRow[], athlete: bo
         display: v => `${pace(3600 / v)}/km`, sentence: gaugeSentence('thresholdSpeed', 'run', athlete),
         basis: 'Repère VMA de l’objectif × 0,86 (seuil ≈ 82–90 % de la VMA).' });
     } else if (!thrKmh) pending.push({ label: 'Vitesse critique (CS)', need: 'Track Day : 1 500 m, 3 000 m et 1 000 m maximaux', sentence: gaugeSentence('thresholdSpeed', 'run', athlete) });
-    if (thrKmh && vma) {
+    // Avec une VC, le cadran « Vitesse critique en % de la VMA » du Compass dit déjà ce rapport :
+    // pas de second cadran au même chiffre avec une autre fourchette.
+    const csFraction = rows.some(r => r.key === 'csvma' && r.value != null && r.zone != null);
+    if (thrKmh && vma && !csFraction) {
       const value = thrKmh / vma * 100;
       gauges.push({ row: row('thresholdPctVma', 'Seuil en % de la VMA', '%', value, THRESHOLD_PCT_VMA[0], THRESHOLD_PCT_VMA[1], 'coaching'), display: pct, sentence: gaugeSentence('thresholdPctVma', 'run', athlete),
         basis: `Seuil ≈ 80–90 % de la VMA (Støa et al. 2020).${value > THRESHOLD_PCT_VMA[1] ? ' Au-dessus : vérifier d’abord la VMA (test de 6 min réellement maximal ?).' : ''}` });

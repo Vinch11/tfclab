@@ -20,12 +20,20 @@ describe('Ton profil en un regard : cadrans complémentaires', () => {
     expect(thr.display!(thr.row.value!)).toBe('5:05/km');
     expect(Math.round(r.gauges.find(g => g.row.key === 'thresholdPctVma')!.row.value!)).toBe(91);
   });
+  it('course avec une VC : le cadran « VC en % de la VMA » remplace le « seuil en % de la VMA »', () => {
+    const csRow = { key: 'csvma', label: 'Vitesse critique en % de la VMA', unit: '%', value: 86.9, zone: { low: 85.4, high: 86.9, point: 86.1 }, tier: 'cohort', state: 'inside', basis: null, evidence: [], engineNote: null } as FactorRow;
+    const keys = extraGauges(d, 'run', [vmaRow, csRow], true).gauges.map(g => g.row.key);
+    expect(keys).toContain('thresholdSpeed');
+    expect(keys).not.toContain('thresholdPctVma');
+    // VC non lisible (pas de zone) : l'ancien cadran reste.
+    expect(extraGauges(d, 'run', [vmaRow, { ...csRow, zone: null, state: 'none' }], true).gauges.map(g => g.row.key)).toContain('thresholdPctVma');
+  });
   it('natation : CSS affichée en allure /100 m', () => {
     const g = swimGauge(d, true)!;
     expect(g.display!(g.row.value!)).toBe('1:50/100 m');
   });
   it('chaque repère a sa phrase pédagogique', () => {
-    for (const key of ['vo2max', 'vlamax', 'tte', 'ftpkg', 'vma', 'racePct', 'durability', 'thresholdSpeed', 'thresholdPctVma', 'css'])
+    for (const key of ['vo2max', 'vlamax', 'tte', 'ftpkg', 'vma', 'racePct', 'durability', 'thresholdSpeed', 'thresholdPctVma', 'csvma', 'css'])
       expect(gaugeSentence(key, 'run', true).length).toBeGreaterThan(30);
   });
 });
