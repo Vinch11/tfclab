@@ -28,7 +28,7 @@ import { raceCardAthlete } from "@/lib/raceSimulation/raceCardData";
 import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
 import { NolioSituationReader } from "@/components/aiBrief/NolioSituationReader";
 import {
-  buildAiBrief, crossTrainingRule, fuelLines, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
+  buildAiBrief, criticalSpeedRuleLines, crossTrainingRule, fuelLines, readAiBriefOverrides, renderAiBriefMarkdown, withAiBriefOverrides,
   type AiBriefCrossTraining, type AiBriefNolioReading, type BriefCrossTraining, type AiBriefOverrides, type BriefField, type BriefSource, type BriefText, type BriefTextKey,
 } from "@/lib/aiBrief/aiBrief";
 
@@ -155,6 +155,18 @@ export default function AiBriefPage() {
                     {z.alerts.map(a => <p key={a} className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5 shrink-0 mt-0.5" />{a}</p>)}
                   </div>
                 ))}
+                {brief.criticalSpeed && (
+                  <div className="space-y-1.5 pt-3" data-testid="brief-critical-speed">
+                    <p className="text-sm font-medium">Vitesse critique course — cibles des séances</p>
+                    {criticalSpeedRuleLines(brief.criticalSpeed).map(x => <p key={x} className="text-xs text-muted-foreground">{x}</p>)}
+                    {brief.criticalSpeed.usable && <div className="overflow-x-auto"><table className="w-full text-xs tabular-nums">
+                      <tbody>
+                        <tr className="text-muted-foreground"><th scope="row" className="py-1 pr-2 text-left font-medium">% VMA</th>{brief.criticalSpeed.equivalences.map(e => <td key={e.vma} className="py-1 text-center">{e.vma}</td>)}</tr>
+                        <tr className="border-t"><th scope="row" className="py-1 pr-2 text-left font-medium">% VC</th>{brief.criticalSpeed.equivalences.map(e => <td key={e.vma} className="py-1 text-center font-semibold">{Math.round(e.cs)}</td>)}</tr>
+                      </tbody>
+                    </table></div>}
+                  </div>
+                )}
                 {brief.raceTargets.length > 0 && (
                   <div className="space-y-1.5 pt-3">
                     <p className="text-sm font-medium">Repères de course TFCL <span className="text-muted-foreground font-normal">(point de départ, à confirmer en répétition)</span></p>

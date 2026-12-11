@@ -53,6 +53,9 @@ export interface DiagnosticInput {
   p60sW: number | null;
   map5minW: number | null;
   vma: number | null;
+  /** Vitesse critique course en % de la VMA, seulement si utilisable (`readRunningCriticalSpeed`). */
+  criticalSpeedVmaPct?: number | null;
+  criticalSpeedStatus?: "confirmed" | "estimate" | null;
   css: number | null;
   
   // VLamax

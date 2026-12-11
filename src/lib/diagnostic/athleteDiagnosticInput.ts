@@ -16,6 +16,8 @@ import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
 import { predictRaceDurationMin, AMBITION_LEVEL_TO_PREDICTOR } from "@/lib/raceTimePredictor";
 import { estimateProfileFatMaxPctFTP } from "@/lib/v2/fatmaxTFCL";
 import type { DbCheckin, DbSnapshot, DbTest } from "@/hooks/useCloudData";
+import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
+import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 
 export function calculateAthleteAge(birthDate: string): number {
   const birth = new Date(birthDate);
@@ -114,6 +116,10 @@ export function buildAthleteDiagnosticInput({ athlete, snapshots: athleteSnapsho
     .slice()
     .sort((a, b) => new Date(b.date_iso).getTime() - new Date(a.date_iso).getTime())[0] ?? null;
 
+  // VC course (test ou records Nolio, non écartée par le coach) face à la VMA retenue.
+  const vmaTestDate = fieldTestDates(activeSnap).vma ?? activeSnap.date ?? null;
+  const criticalSpeed = readRunningCriticalSpeed(activeSnap.critical_metrics, refs.vma, vmaTestDate);
+
   const input: DiagnosticInput = {
     fieldHold: fieldHoldBounds(athleteTests, athlete.id, (sportFocus === "run") ? "run" : "bike", (sportFocus === "run") ? activeSnap.pace_threshold_sec_per_km : activeSnap.ftp, new Date().toISOString().slice(0,10)),
     athleteId: athlete.id,
@@ -132,6 +138,8 @@ export function buildAthleteDiagnosticInput({ athlete, snapshots: athleteSnapsho
     p60sW: activeSnap.p60s_w,
     map5minW: activeSnap.map5min_w,
     vma: refs.vma,
+    criticalSpeedVmaPct: criticalSpeed?.usable ? criticalSpeed.ratioPct : null,
+    criticalSpeedStatus: criticalSpeed?.usable ? criticalSpeed.status : null,
     css: refs.css,
     vlamax: activeSnap.vlamax,
     vlamaxRun: activeSnap.vlamax_run,

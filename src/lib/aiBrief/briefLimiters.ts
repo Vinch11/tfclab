@@ -10,6 +10,12 @@ import { rankPrescriptionGaps, resolveCoachLimiterOrder } from "@/lib/limiterPre
 import { readCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
 import { getAthleteAmbition } from "@/types/ambitionLevel";
 import type { BriefLimiter } from "@/lib/aiBrief/aiBrief";
+import { CS_LIMITER_METRIC } from "@/lib/criticalSpeedVma";
+
+const pct = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+/** Le limiteur VC se lit en % de la VMA : la phrase dit ce que valeur et cible représentent. */
+const csNote = (value: number, target: number, note?: string) =>
+  `VC à ${pct(value)} % de la VMA, repère ≥ ${pct(target)} % (coureurs de fond de haut niveau) : la VC n'exploite pas assez la VMA${note ? ` · ${note}` : ""}`;
 
 export function briefLimiters(
   src: Pick<AthleteDiagnosticSources, "athlete" | "snapshots" | "tests" | "checkins">,
@@ -29,7 +35,8 @@ export function briefLimiters(
     return {
       sprintPolicy: sprint,
       limiters: order.map(metric => gaps.find(g => g.metric === metric)).filter(Boolean).map(g => ({
-        metric: g!.metric, status: g!.status, value: g!.value, target: g!.target, note: g!.fieldEstimateNote ?? null,
+        metric: g!.metric, status: g!.status, value: g!.value, target: g!.target,
+        note: g!.fieldEstimateNote ?? (g!.metric === CS_LIMITER_METRIC && g!.value != null ? csNote(g!.value, g!.target, g!.prescriptionNote) : null),
       })),
     };
   } catch {
