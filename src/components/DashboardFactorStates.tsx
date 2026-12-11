@@ -53,6 +53,18 @@ function FactorTile({ r }: { r: FactorRow }) {
       {r.caption && <p className="text-xs text-muted-foreground">{r.caption}</p>}
       <MeasureStatus r={r} />
       {r.engineNote && <p className="text-xs leading-relaxed text-muted-foreground">{r.engineNote}</p>}
+      {r.conversions && (
+        <div className="space-y-1" data-testid={"factor-conversions-" + r.key}>
+          <p className="text-xs font-medium">{r.conversions.title}</p>
+          <table className="w-full table-fixed text-xs tabular-nums">
+            <tbody>
+              <tr className="text-muted-foreground"><th scope="row" className="w-16 text-left font-medium">{r.conversions.from}</th>{r.conversions.rows.map(c => <td key={c.from} className="text-center">{fmt(c.from)}</td>)}</tr>
+              <tr><th scope="row" className="w-16 text-left font-medium">{r.conversions.to}</th>{r.conversions.rows.map(c => <td key={c.from} className={"text-center font-semibold" + (c.to > 100 ? " text-primary" : "")}>{fmt(Math.round(c.to))}</td>)}</tr>
+            </tbody>
+          </table>
+          {r.conversions.note && <p className="text-[11px] leading-relaxed text-muted-foreground">{r.conversions.note}</p>}
+        </div>
+      )}
       {(r.basis || r.adjustment || links.length > 0) && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer py-1 font-medium text-foreground">D’où vient cette valeur</summary>

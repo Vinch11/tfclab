@@ -83,6 +83,12 @@ export function priorityTeaching(key: string, state: string, family: ObjectiveFa
         feel: 'Tu répondras plus facilement aux changements de rythme.',
       };
       return null;
+    case 'csvma':
+      return below ? {
+        why: 'Ta vitesse critique, la plus haute allure que tu peux tenir sans t’emballer, reste loin de ta VMA : tu n’exploites qu’une partie de ta vitesse maximale.',
+        action: 'Des blocs juste sous et autour de ta vitesse critique, et un volume régulier en endurance, plutôt que davantage de fractions VMA.',
+        feel: 'Les allures soutenues te paraîtront plus stables, et tu pourras les tenir plus longtemps.',
+      } : null;
     case 'fatmax':
       return below ? {
         why: 'Plus ton corps utilise les graisses à une puissance élevée, plus tu économises tes sucres sur une longue épreuve.',
