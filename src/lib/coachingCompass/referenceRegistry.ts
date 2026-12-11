@@ -1,5 +1,5 @@
 /** Display-only evidence inventory. Never import this registry into prescription. */
-export const COMPASS_REFERENCE_VERSION = '2026-12-01.1';
+export const COMPASS_REFERENCE_VERSION = '2026-12-11.1';
 export const compassEvidence = [
   {
     id: 'joyner-coyle-2008', title: 'Joyner & Coyle · 2008',
@@ -132,6 +132,13 @@ export const compassEvidence = [
     population: '10 coureurs bien entraînés.',
     protocol: 'CS 16,4 ± 1,3 km/h contre MLSS 15,2 ± 0,9 km/h ; D′ 216 ± 79 m ; variabilité de CS 0,8 %, de D′ 7 %.',
     limitation: 'Petit échantillon. La définition du MLSS est contestée : la CS n’est pas une allure tenable une heure.',
+  },
+  {
+    id: 'cs-vvo2max-1998', title: 'Billat et al. · 1998',
+    url: 'https://doi.org/10.1076/apab.106.1.38.4396',
+    population: '14 coureurs de fond de haut niveau.',
+    protocol: 'VC calculée à partir de courses à épuisement à 90, 100 et 105 % de vVO₂max sur tapis : 86,1 ± 1,5 % de vVO₂max.',
+    limitation: 'Petit échantillon de haut niveau, vVO₂max de laboratoire : une VMA de terrain ou un autre modèle de VC déplacent le rapport de quelques points. Lecture du profil, pas une cible par ambition.',
   },
   {
     id: 'cs-marathon-2020', title: 'Smyth & Muniz-Pumares · 2020',

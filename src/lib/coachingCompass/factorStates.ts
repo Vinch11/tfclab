@@ -5,6 +5,7 @@ import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 import { normalizeObjective } from "@/lib/physiologicalTargets";
+import { criticalSpeedFractionRow } from "./criticalSpeedFraction";
 
 /**
  * État de chaque facteur face à l'idéal, et classement des écarts. Affichage seul :
@@ -38,6 +39,8 @@ export type FactorRow = {
   reliability?: { level: "ok" | "review"; notes: string[] };
   /** Prochaine étape pour mesurer ou refaire la mesure (page de tests de l'app). */
   action?: { label: string; href: string };
+  /** Table d'équivalence individuelle (ex. % VMA → % VC), affichage seul. */
+  conversions?: { title: string; from: string; to: string; rows: { from: number; to: number }[]; note?: string };
 };
 
 /** Ce que l'objectif chronométré exige de la VMA, face à ce que soutiennent les élites sur cette distance. */
@@ -231,7 +234,8 @@ export function buildFactorStates(input: CoachingCompassInput, compass: TFCLCoac
     if (isLongObjective(input.objectif)) for (const r of rows) {
       if (r.key === "vlamax") r.stateText = { ...r.stateText, below: "Sous le repère : économique sur épreuve longue" };
     }
-    return { sport, rows: [...rows, ...(demand ? [demand] : []), ...(csDemand ? [csDemand] : []), ...observedRows(input, sport, today)] };
+    const csFraction = sport === "run" ? criticalSpeedFractionRow(input, rows.find(r => r.key === "vma"), today) : null;
+    return { sport, rows: [...rows, ...(demand ? [demand] : []), ...(csDemand ? [csDemand] : []), ...observedRows(input, sport, today), ...(csFraction ? [csFraction] : [])] };
   }).filter(s => s.rows.length > 0);
   const all = sections.flatMap(s => s.rows.map(r => ({ r, sport: s.sport })));
   return {
