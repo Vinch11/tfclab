@@ -7,7 +7,7 @@ import {
 } from '../coachingCompass/profileCurves';
 import { storedTestCurves, TEST_CHANNELS } from '../coachingCompass/testCurves';
 import { metricSourceLabel } from '../coachingCompass/presentation';
-import { fmt } from '../coachingCompass/factorStates';
+import { fmt, type FactorRow } from '../coachingCompass/factorStates';
 import { criticalFigure, pairedFigure } from './fieldFigures';
 import { latestPairs } from '../diagnostic/durabilityDay';
 import { reportFieldEvidence } from './fieldEvidence';
@@ -310,6 +310,12 @@ function metabolicFigures(p: PerformanceReportInput, coach: boolean): string {
   );
 }
 
+/** Note coach sous un cadran : lecture du moteur, puis table d'équivalence (VC en % de la VMA). */
+function gaugeNote(r: FactorRow): string | undefined {
+  const conv = r.conversions ? `${r.conversions.title} : ${r.conversions.rows.map(c => `${c.from} % → ${Math.round(c.to)} %`).join(' ; ')}.` : '';
+  return [r.engineNote, conv].filter(Boolean).join(' ') || undefined;
+}
+
 export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach: boolean): VisualProfile {
   const sports = p.sports ?? [];
   const gauges = (d.reportBrief?.sections ?? [])
@@ -328,7 +334,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
             axis?.value === r.value && axis.source ? metricSourceLabel(axis.source, r.key) : undefined,
             !coach,
             // Édition coach : l'idéal des études est rappelé à côté du repère TFCL, comme sur le tableau de bord.
-            { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? r.engineNote ?? undefined : undefined },
+            { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? gaugeNote(r) : undefined },
           );
         })
         .filter(Boolean);
