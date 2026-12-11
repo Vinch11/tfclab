@@ -110,6 +110,8 @@ export function computeDiagnostic(input: DiagnosticInput): AthleteDiagnostic {
     age: input.age,
     sex: input.sex,
     vma: input.vma,
+    criticalSpeedVmaPct: input.criticalSpeedVmaPct ?? null,
+    criticalSpeedStatus: input.criticalSpeedStatus ?? null,
     sportFocus: input.sportFocus,
     targetRaceDurationMin: input.targetRaceDurationMin ?? null,
   });

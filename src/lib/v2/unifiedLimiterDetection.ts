@@ -1,3 +1,4 @@
+import { CS_LIMITER_METRIC, CS_VMA_ZONE } from "@/lib/criticalSpeedVma";
 import { fieldIntensity } from "../diagnostic/fieldHold";
 import { getTargetCalibration, type TargetCalibrationContext } from '@/lib/targetCalibration';
 import { canGuidePrescription, isRunningOnlyPrescription } from "@/lib/limiterPrescription";
@@ -78,6 +79,13 @@ export interface UnifiedLimiterInput {
 
   // Running-specific
   vma: number | null;              // VMA en km/h — utilisé à la place de FTP/kg en mode running
+  /**
+   * Vitesse critique course en % de la VMA (`readRunningCriticalSpeed`), seulement quand elle est
+   * utilisable (VC non écartée, rapport plausible, tests à ≤ 42 jours d'écart). Absente = pas de ligne.
+   */
+  criticalSpeedVmaPct?: number | null;
+  /** Statut de la VC : une estimation reste classée (choix du coach) mais porte une note. */
+  criticalSpeedStatus?: "confirmed" | "estimate" | null;
   sportFocus?: "bike" | "run" | "tri"; // Discipline principale
 
   // Disponibilité
@@ -157,6 +165,8 @@ export const METRIC_TO_CATEGORY: Record<string, LimiterCategory> = {
   "VMA": "aerobic_power",
   "VLamax": "glycolytic",
   "TTE": "metabolic_endurance",
+  // Même famille que le TTE : seuil, VC et sous-seuil. Les deux limiteurs se renforcent sans se doubler.
+  [CS_LIMITER_METRIC]: "metabolic_endurance",
   "FatMax": "metabolic_endurance",
   "Robustesse": "durability",
   "Durabilité": "durability",
@@ -761,6 +771,26 @@ export function detectUnifiedLimiter(rawInput: UnifiedLimiterInput): UnifiedLimi
     weight: weights.tte,
     weightedImpact: tteGap < 0 ? Math.abs(tteGap) * weights.tte * 100 : 0,
   });
+
+  // 3b. Vitesse critique en % de la VMA (course) — fraction de la VMA exploitée à la frontière
+  // du domaine sévère. Classée seulement sous la zone de lecture (Billat 1998) : une fraction
+  // élevée n'est pas un déficit (la VMA, si elle est basse, est classée par sa propre ligne).
+  const csPct = input.criticalSpeedVmaPct;
+  if (csPct != null && Number.isFinite(csPct) && csPct > 0) {
+    const csTarget = CS_VMA_ZONE.low;
+    const csGap = (csPct - csTarget) / csTarget;
+    gapAnalysis.push({
+      metric: CS_LIMITER_METRIC,
+      value: csPct,
+      target: csTarget,
+      gap: csPct - csTarget,
+      gapPercent: csGap * 100,
+      status: csPct >= csTarget ? "optimal" : csPct >= csTarget * 0.95 ? "acceptable" : "limiting",
+      weight: weights.tte,
+      weightedImpact: csGap < 0 ? Math.abs(csGap) * weights.tte * 100 : 0,
+      ...(input.criticalSpeedStatus === "estimate" ? { prescriptionNote: "VC estimée (records ou efforts non validés par le coach) : à confirmer par le Track Day." } : {}),
+    });
+  }
 
   // TTE at threshold is not durability during prolonged sub-threshold exercise.
   // A race duration (predicted or requested) must never manufacture that measurement.

@@ -19,6 +19,7 @@ import { buildRaceCard, isTriathlon, raceKindFromObjective, RACE_LABEL, type Rac
 import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLevel";
 import { getVlamaxTarget } from "@/lib/v2/vlamaxTargets";
 import { racePriority, type RacePriority } from "@/lib/races/racePriority";
+import { csEquivalences, NOLIO_RUN_CS_METRIC, readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -63,6 +64,21 @@ export interface BriefZoneTable {
   measured: boolean;
   rows: { zone: string; range: string; hr: string | null }[];
   alerts: string[];
+}
+
+/**
+ * Vitesse critique course de l'athlète (test ou records Nolio, non écartée par le coach). Utilisable :
+ * les séances course du tempo à la VMA s'écrivent en % de « VITESSECRITIQUERUNNING ».
+ */
+export interface BriefCriticalSpeed {
+  kmh: number;
+  pace: string;
+  ratioPct: number;
+  status: "confirmed" | "estimate";
+  date: string | null;
+  usable: boolean;
+  blocking: string[];
+  equivalences: { vma: number; cs: number }[];
 }
 
 export interface BriefRaceTarget { segment: string; target: string; time: string | null; carbs: string | null; carbsWhy: string | null }
@@ -110,6 +126,8 @@ export interface AiBrief {
   rules: BriefText;
   /** Null quand le plan ne contient aucun cycle 100 % course à pied. */
   crossTraining: BriefCrossTraining | null;
+  /** Null sans vitesse critique course (ou sans VMA). */
+  criticalSpeed: BriefCriticalSpeed | null;
   coachNotes: string | null;
   completeness: { filled: number; total: number; missing: string[] };
 }
@@ -305,6 +323,25 @@ function buildFrame(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind:
   ];
 }
 
+export function briefCriticalSpeed(input: Pick<AiBriefInput, "snapshot" | "refs">): BriefCriticalSpeed | null {
+  const snap = input.snapshot;
+  if (!snap) return null;
+  const r = readRunningCriticalSpeed(snap.critical_metrics, input.refs.vma, fieldTestDates(snap).vma ?? snap.date ?? null);
+  if (!r) return null;
+  return { kmh: r.csKmh, pace: formatMinSec(3600 / r.csKmh), ratioPct: r.ratioPct, status: r.status, date: frDate(r.latestEffortDate),
+    usable: r.usable, blocking: r.blocking, equivalences: csEquivalences(r.ratioPct) };
+}
+
+/** Consigne de séance course quand l'athlète a une VC (section 2 du brief). */
+export function criticalSpeedRuleLines(cs: BriefCriticalSpeed): string[] {
+  if (!cs.usable) return [`Vitesse critique connue mais non utilisée pour les séances : ${cs.blocking.join(" ")} Garder les cibles course en % VMA, % FC max ou zone Nolio.`];
+  return [
+    `Cet athlète a une vitesse critique (VC) de ${frNum(cs.kmh, 1)} km/h (${cs.pace}/km), soit ${frNum(cs.ratioPct, 1)} % de sa VMA${cs.status === "estimate" ? " (estimation, à confirmer au Track Day)" : ""}. Les séances course du tempo à la VMA s'écrivent en % de la métrique Nolio « ${NOLIO_RUN_CS_METRIC} » (100 % = allure VC) ; footings et sorties longues en % FC max ou en zone Nolio.`,
+    `Avant d'appliquer le modèle, inscrire la VC dans Nolio (« ${NOLIO_RUN_CS_METRIC} » = ${cs.pace}/km, datée du jour). À la première séance enregistrée, vérifier dans le résumé Nolio que 95 % VC donne une allure plus lente que ${cs.pace}/km.`,
+    `Une séance pensée en % VMA se convertit avec la table : ${cs.equivalences.map(e => `${e.vma} % VMA = ${frNum(e.cs, 0)} % VC`).join(" ; ")}. Au-dessus de 100 % VC, l'effort est dans le domaine sévère.`,
+  ];
+}
+
 function buildReferences(input: AiBriefInput): BriefField[] {
   const { refs, snapshot, raceAthlete } = input;
   const snapDate = frDate(snapshot?.date);
@@ -323,6 +360,12 @@ function buildReferences(input: AiBriefInput): BriefField[] {
   out.push(field("vma", "VMA", positive(refs.vma) ? `${frNum(refs.vma, 1)} km/h` : null, { required: true, source: sourceOf(vma.origin), detail: positive(refs.vma) ? originDetail(vma, dated("vma")) : null }));
   const paceSec = snapshot?.pace_threshold_sec_per_km;
   out.push(field("threshold_pace", "Allure seuil course", positive(paceSec) ? `${formatMinSec(paceSec)}/km` : null, { source: sourceOf(pace.origin), detail: positive(paceSec) ? originDetail(pace, dated("pace_threshold_sec_per_km")) : null }));
+  const cs = briefCriticalSpeed(input);
+  if (cs) out.push(field("cs_run", "Vitesse critique course", `${frNum(cs.kmh, 1)} km/h (${cs.pace}/km) · ${frNum(cs.ratioPct, 1)} % de la VMA`, {
+    source: cs.status === "confirmed" ? "tfcl" : "estimate",
+    detail: [cs.status === "confirmed" ? "Efforts validés par le coach" : "Estimation (records ou efforts non validés)", cs.date ? `efforts jusqu'au ${cs.date}` : null,
+      cs.usable ? `séances en % ${NOLIO_RUN_CS_METRIC}` : `non utilisée : ${cs.blocking.join(" ")}`].filter(Boolean).join(" · "),
+  }));
   out.push(field("fc_max", "FC max", positive(refs.fcMax) ? `${Math.round(refs.fcMax)} bpm` : null, { detail: positive(refs.fcMax) ? (refs.carriedFrom?.fcMax ? `Bilan du ${frDate(refs.carriedFrom.fcMax)}` : snapDate ? `Bilan du ${snapDate}` : null) : null }));
   out.push(field("weight", "Poids", positive(refs.weightKg) ? `${frNum(refs.weightKg, 1)} kg` : null, { required: true, detail: positive(refs.weightKg) ? (refs.carriedFrom?.weightKg ? `Bilan du ${frDate(refs.carriedFrom.weightKg)}` : snapDate ? `Bilan du ${snapDate}` : null) : null }));
   const vlaRun = raceAthlete?.vlamaxRun, vlaBike = raceAthlete?.vlamaxBike;
@@ -585,6 +628,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
   const limiters = text("limiters", limitersAuto, true);
   const rules = text("rules", rulesAuto, true, "default");
   const crossTraining = crossTrainingFor(input, mainRace, kind, overrides);
+  const criticalSpeed = briefCriticalSpeed(input);
 
   const requiredItems: { label: string; ok: boolean }[] = [
     ...frame.filter(f => f.required).map(f => ({ label: f.label, ok: !!f.value })),
@@ -597,7 +641,7 @@ export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = 
     generatedAt: input.today,
     raceKind: kind,
     frame, references, zones, raceTargets, raceTargetsMissing, fuel,
-    situation, limiters, rules, crossTraining,
+    situation, limiters, rules, crossTraining, criticalSpeed,
     coachNotes: overrides.notes?.trim() || null,
     completeness: { filled: requiredItems.filter(i => i.ok).length, total: requiredItems.length, missing: requiredItems.filter(i => !i.ok).map(i => i.label) },
   };
@@ -682,6 +726,13 @@ export function renderAiBriefMarkdown(b: AiBrief): string {
     for (const r of z.rows) L.push(`| ${r.zone} | ${cell(r.range)} | ${cell(r.hr ?? "—")} |`);
     if (z.alerts.length) L.push("", ...z.alerts.map(a => `- Alerte : ${a}`));
   }
+  if (b.criticalSpeed) {
+    L.push("", "### Vitesse critique course — cibles des séances", "", ...criticalSpeedRuleLines(b.criticalSpeed).map(x => `- ${x}`));
+    if (b.criticalSpeed.usable) {
+      L.push("", "| % VMA | " + b.criticalSpeed.equivalences.map(e => `${e.vma} %`).join(" | ") + " |", "| --- | " + b.criticalSpeed.equivalences.map(() => "---").join(" | ") + " |",
+        "| % VC | " + b.criticalSpeed.equivalences.map(e => `${frNum(e.cs, 0)} %`).join(" | ") + " |");
+    }
+  }
   if (b.raceTargets.length) {
     L.push("", "### Repères de course TFCL (point de départ, à confirmer en répétition)", "", "| Segment | Cible | Temps estimé | Glucides |", "| --- | --- | --- | --- |");
     for (const t of b.raceTargets) L.push(`| ${cell(t.segment)} | ${cell(t.target)} | ${cell(t.time ?? "—")} | ${cell(t.carbs ? (t.carbsWhy ? `${t.carbs} (${t.carbsWhy})` : t.carbs) : "—")} |`);
@@ -693,7 +744,9 @@ export function renderAiBriefMarkdown(b: AiBrief): string {
   L.push("", "## 5. Règles de prescription TFCL", "", "Ces règles priment sur toute autre méthode.", "", b.rules.value ?? TODO);
   if (b.crossTraining) L.push("", `### Vélo et natation pendant le cycle course (${b.crossTraining.source === "coach" ? "choix du coach" : "par défaut"})`, "", crossTrainingRule(b.crossTraining));
   if (b.coachNotes) L.push("", "### Notes du coach", "", b.coachNotes);
-  L.push("", "## 6. Format de sortie attendu", "", ...OUTPUT_FORMAT.map((x, i) => `${i + 1}. ${x}`));
-  L.push("", "## 7. Auto-vérification avant de rendre le plan", "", "Vérifier chaque point, puis lister à la fin du plan ceux qui n'ont pas pu être respectés, avec la raison.", "", ...SELF_CHECK.map(x => `- [ ] ${x}`), ...(b.crossTraining ? ["- [ ] Le vélo et la natation du cycle course respectent la consigne de la section 5."] : []), "");
+  const csFormat = b.criticalSpeed?.usable ? [`Course de cet athlète (VC en section 2) : toute cible du tempo à la VMA en % de « ${NOLIO_RUN_CS_METRIC} » plutôt qu'en % VMA ; footings et sorties longues en % FC max ou zone.`] : [];
+  L.push("", "## 6. Format de sortie attendu", "", ...[...OUTPUT_FORMAT, ...csFormat].map((x, i) => `${i + 1}. ${x}`));
+  L.push("", "## 7. Auto-vérification avant de rendre le plan", "", "Vérifier chaque point, puis lister à la fin du plan ceux qui n'ont pas pu être respectés, avec la raison.", "", ...SELF_CHECK.map(x => `- [ ] ${x}`), ...(b.crossTraining ? ["- [ ] Le vélo et la natation du cycle course respectent la consigne de la section 5."] : []),
+    ...(b.criticalSpeed?.usable ? [`- [ ] Les cibles course du tempo à la VMA sont en % de « ${NOLIO_RUN_CS_METRIC} », et la VC est inscrite dans Nolio.`] : []), "");
   return L.join("\n");
 }

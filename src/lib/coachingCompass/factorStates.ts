@@ -6,6 +6,7 @@ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 import { normalizeObjective } from "@/lib/physiologicalTargets";
 import { criticalSpeedFractionRow } from "./criticalSpeedFraction";
+import { CS_LIMITER_METRIC } from "@/lib/criticalSpeedVma";
 
 /**
  * État de chaque facteur face à l'idéal, et classement des écarts. Affichage seul :
@@ -293,5 +294,7 @@ export function rankWithHypothesis(states: FactorStates, hypothesis: GlycolyticH
 /** Join a displayed gap to the plan engine's factor using the dashboard's metric and discipline keys. */
 export function planFactorIndex(factors: readonly { metric: string; sport?: FactorSport }[], gap: RankedGap): number {
   const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return factors.findIndex(f => norm(f.metric) === norm(gap.r.key) && (!f.sport || f.sport === gap.sport));
+  // Le moteur nomme « Vitesse critique » ce que le tableau de bord appelle « csvma ».
+  const alias = (v: string) => (norm(v) === norm(CS_LIMITER_METRIC) ? "csvma" : norm(v));
+  return factors.findIndex(f => alias(f.metric) === norm(gap.r.key) && (!f.sport || f.sport === gap.sport));
 }

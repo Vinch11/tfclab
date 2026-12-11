@@ -1,3 +1,4 @@
+import { CS_LIMITER_METRIC } from "@/lib/criticalSpeedVma";
 import { canGuidePrescription } from "@/lib/limiterPrescription";
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
@@ -82,6 +83,8 @@ const METRIC_TO_LIMITER_MAP: Record<string, string> = {
   "FTP/kg": "FTP/kg bas (puissance au seuil)",
   "VLamax": "VLamax trop haute (LD)",
   "TTE": "TTE faible (<40min)",
+  // Pas de ligne propre dans la matrice des séances clés : même famille que le TTE (seuil, VC, sous-seuil).
+  [CS_LIMITER_METRIC]: "Vitesse critique en retrait de la VMA → séances de la ligne « TTE faible » : blocs juste sous la VC, seuil continu, Norvégienne",
   "FatMax": "FatMax bas",
   "Économie": "Économie de course basse",
 };

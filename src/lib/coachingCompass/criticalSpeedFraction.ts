@@ -2,37 +2,20 @@ import type { CoachingCompassInput } from "./types";
 import type { FactorRow } from "./factorStates";
 import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
+import { CS_VMA_COHORT, CS_VMA_PLAUSIBLE, CS_VMA_ZONE, VMA_PERCENT_STEPS, readRunningCriticalSpeed, vmaPercentToCs } from "@/lib/criticalSpeedVma";
 
 /**
- * Vitesse critique (VC/CS) en % de la VMA : fraction de la vitesse maximale aérobie que
- * l'athlète peut exploiter à la frontière du domaine sévère. Affichage seul (Compass) :
- * classée dans la hiérarchie du tableau de bord, jamais lue par le moteur de plans, le
- * Brief IA ni la prescription.
- *
- * Repère : 86,1 ± 1,5 % de vVO₂max chez 14 coureurs de fond de haut niveau (Billat et al.,
- * 1998, VC tirée de courses à épuisement à 90, 100 et 105 % de vVO₂max sur tapis). Zone de
- * lecture = moyenne ± ½ écart-type, comme les autres cohortes du Compass.
+ * Vitesse critique (VC/CS) en % de la VMA, ligne du Compass. Constantes et lecture partagées
+ * avec le moteur de limiteurs (`@/lib/criticalSpeedVma`) : le tableau de bord, les plans IA et
+ * le Brief IA lisent le même rapport.
  */
-export const CS_VMA_COHORT = { mean: 86.1, sd: 1.5 } as const;
-export const CS_VMA_ZONE = {
-  low: Math.round((CS_VMA_COHORT.mean - CS_VMA_COHORT.sd / 2) * 10) / 10,
-  high: Math.round((CS_VMA_COHORT.mean + CS_VMA_COHORT.sd / 2) * 10) / 10,
-  point: CS_VMA_COHORT.mean,
-} as const;
-/** Hors de cette plage, VMA ou VC est très probablement mal mesurée : rien n'est classé. */
-const PLAUSIBLE = { low: 70, high: 98 } as const;
-/** % VMA usuels des séances écrites avant le TFCL Day. */
-export const VMA_PERCENT_STEPS = [70, 75, 80, 85, 90, 95, 100] as const;
+export { CS_VMA_COHORT, CS_VMA_ZONE, VMA_PERCENT_STEPS, vmaPercentToCs } from "@/lib/criticalSpeedVma";
+const PLAUSIBLE = CS_VMA_PLAUSIBLE;
 
 const DAY_MS = 86400000;
 const days = (a: string, b: string) => Math.abs(Date.parse(a.slice(0, 10) + "T00:00:00Z") - Date.parse(b.slice(0, 10) + "T00:00:00Z")) / DAY_MS;
 const dayLabel = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const kmh = (v: number) => (Math.round(v * 10) / 10).toLocaleString("fr-BE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-/** Une séance écrite à `pctVma` % de VMA, exprimée en % de la vitesse critique de l'athlète. */
-export function vmaPercentToCs(pctVma: number, csVmaPercent: number): number {
-  return Math.round(pctVma / csVmaPercent * 1000) / 10;
-}
 
 export function criticalSpeedFractionRow(input: CoachingCompassInput, vmaRow: FactorRow | undefined, today: string): FactorRow | null {
   const critical = parseStoredCriticalMetrics(input.criticalMetrics).running;
@@ -41,18 +24,19 @@ export function criticalSpeedFractionRow(input: CoachingCompassInput, vmaRow: Fa
   if (!critical || critical.coachReview?.verdict === "reject" || vma == null || !Number.isFinite(vma) || vma <= 0) return null;
   const cs = critical.critical * 3.6;
   const value = Math.round(cs / vma * 1000) / 10;
-  const plausible = value >= PLAUSIBLE.low && value <= PLAUSIBLE.high;
+  const vmaDate = input.fieldTestDates?.vma ?? input.snapshotDate;
+  // Même lecture que le moteur de limiteurs : rapport implausible ou tests éloignés → ni zone, ni classement.
+  const plausible = readRunningCriticalSpeed(input.criticalMetrics, vma, vmaDate)?.usable ?? (value >= PLAUSIBLE.low && value <= PLAUSIBLE.high);
 
   const notes: string[] = [];
   if (critical.status !== "confirmed") notes.push("VC estimée, non validée par le coach.");
   if (critical.coachReview?.verdict === "reserve") notes.push("Le coach a émis une réserve sur la VC.");
   if (critical.latestEffortDate && days(critical.latestEffortDate, today) > CRITICAL_POLICY.maxAgeDays)
     notes.push(`Efforts VC de plus de ${CRITICAL_POLICY.maxAgeDays} jours : à refaire.`);
-  const vmaDate = input.fieldTestDates?.vma ?? input.snapshotDate;
   if (vmaDate && critical.latestEffortDate && days(vmaDate, critical.latestEffortDate) > CRITICAL_POLICY.maxAgeDays)
     notes.push(`VMA (${dayLabel(vmaDate)}) et VC (${dayLabel(critical.latestEffortDate)}) mesurées à plus de ${CRITICAL_POLICY.maxAgeDays} jours d’écart : le rapport mélange deux états de forme.`);
   if (input.vmaSource && /estim|garmin|montre|calcul/i.test(input.vmaSource)) notes.push(`VMA d’origine « ${input.vmaSource} » : un test VMA rendrait le rapport fiable.`);
-  if (!plausible) notes.push(`Rapport de ${value.toLocaleString("fr-BE")} % hors de la plage plausible (${PLAUSIBLE.low}–${PLAUSIBLE.high} %) : vérifier la VMA et les efforts de la VC avant toute lecture.`);
+  if (value < PLAUSIBLE.low || value > PLAUSIBLE.high) notes.push(`Rapport de ${value.toLocaleString("fr-BE")} % hors de la plage plausible (${PLAUSIBLE.low}–${PLAUSIBLE.high} %) : vérifier la VMA et les efforts de la VC avant toute lecture.`);
 
   const vmaBelow = vmaRow?.state === "below";
   const reading = !plausible ? null

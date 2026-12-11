@@ -656,6 +656,8 @@ export function extractLimiterKeywords(limiterName: string): string[] {
   // VLamax (reduction) = glycolytic suppression, NOT sprint/force (which INCREASE VLamax)
   if (/vlamax/i.test(l)) kw.push("vlamax", "train low", "glycoly", "z2 long", "endurance fond", "aérobie pur", "jeun", "seuil long", "threshold long", "sfr", "force basse cadence", "low cadence");
   if (/tte|time.to.exhaust/i.test(l)) kw.push("tte", "seuil continu", "norvégi", "mlss", "tempo long", "threshold long");
+  // Vitesse critique en retrait de la VMA : même famille de séances que le TTE (seuil, VC, sous-seuil).
+  if (/vitesse critique|critical speed/i.test(l)) kw.push("vitesse critique", "seuil continu", "norvégi", "sous-seuil", "tempo long", "threshold long");
   if (/durabilit/i.test(l)) kw.push("durabilit", "sortie longue", "long run", "brick", "finish rapide", "simulation");
   if (/fatmax|lipid|fat.ox/i.test(l)) kw.push("fatmax", "fat max", "lipid", "oxydation", "glycogène", "gut training");
   if (/econom|running.econ/i.test(l)) kw.push("économie", "cadence", "technique", "gammes", "foulée", "strides", "côte", "sfr");

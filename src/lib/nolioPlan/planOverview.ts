@@ -17,6 +17,8 @@ import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import type { DbAthlete, DbSnapshot } from "@/hooks/useCloudData";
 import { classifySession } from "@/lib/plan/timeline/planTimeline";
 import { extractLimiterKeywords } from "@/lib/plan/limiterKeywords";
+import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
+import { NOLIO_RUN_CS_METRIC } from "@/lib/criticalSpeedVma";
 import { bikeZoneFromText, splitWeekNote, type TemplateContent, type TemplateCycle, type TemplateSession, type WorkoutPart } from "@/lib/nolioPlan/templateToPlan";
 
 export type Domain = "moderate" | "heavy" | "severe";
@@ -36,6 +38,8 @@ export interface OverviewRefs {
   vma: number | null;
   ftp: number | null;
   fcMax: number | null;
+  /** Vitesse critique course (km/h) pour les cibles en % de « VITESSECRITIQUERUNNING ». */
+  cs?: number | null;
 }
 
 export interface SessionLoad {
@@ -64,6 +68,10 @@ export function partDomain(p: WorkoutPart, sport: TemplateSession["sport"], r: O
   let speed: number | null = null; // km/h, pour convertir une distance en minutes (course)
   if (pct != null && p.metric === "VMA" && sport === "run" && grid && r.vma) {
     speed = (pct / 100) * r.vma;
+    domain = bySpeed(grid, speed);
+  } else if (pct != null && p.metric === NOLIO_RUN_CS_METRIC && sport === "run" && grid && r.cs) {
+    // % de vitesse : 100 % = allure VC (même convention que la CSS en natation).
+    speed = (pct / 100) * r.cs;
     domain = bySpeed(grid, speed);
   } else if (pct != null && p.metric === "FTP" && sport === "bike" && grid && r.ftp) {
     domain = bySpeed(grid, (pct / 100) * r.ftp);
@@ -174,6 +182,8 @@ export const LIMITER_RULES: LimiterRule[] = [
     works: s => s.sport === "bike" && (heavyMin(s, 10) || severe(s)) },
   { test: /^w'|w′|capacité anaérobie/i, name: /\bw['′]|anaérobie|sprint/i, rule: "≥ 4 min au-dessus du seuil critique, ou sprints",
     works: s => s.sport !== "strength" && (severe(s) || /sprint|pmax/i.test(s.text)) },
+  { test: /vitesse critique/i, name: /vitesse critique|\bvc\b|seuil|sous-seuil/i, rule: "séance course avec ≥ 20 min en lourd (entre le 1er seuil et la vitesse critique)",
+    works: s => s.sport === "run" && heavyMin(s, 20) },
   { test: /tte/i, name: /\btte\b|seuil|sous-seuil/i, rule: "≥ 20 min en lourd dans la séance (seuil, sous-seuil, tempo)",
     works: s => s.sport !== "strength" && heavyMin(s, 20) },
   { test: /durabilit/i, name: /durabilit|sortie longue|longue/i, rule: "séance d'endurance de ≥ 90 min (vélo ≥ 150 min)",
@@ -281,15 +291,17 @@ export function overviewRefsFor(athlete: DbAthlete | null, snapshots: DbSnapshot
   const snap = getEffectiveSnapshot(athlete, snapshots);
   const eff = getEffectiveRefs(athlete, snapshots);
   const fcMax = eff.fcMax ?? null, vma = eff.vma ?? snap?.vma ?? null, ftp = eff.ftp ?? snap?.ftp ?? null;
-  if (!snap) return { refs: { run: null, bike: null, vma, ftp, fcMax }, note: "Pas de bilan de référence : domaines d'après le texte des séances." };
+  const runCs = parseStoredCriticalMetrics(snap?.critical_metrics).running;
+  const cs = runCs && runCs.coachReview?.verdict !== "reject" ? runCs.critical * 3.6 : null;
+  if (!snap) return { refs: { run: null, bike: null, vma, ftp, fcMax, cs }, note: "Pas de bilan de référence : domaines d'après le texte des séances." };
   const input = { ...snap, ftp, vma, fc_max: fcMax, weight_kg: eff.weightKg ?? snap.weight_kg };
   const opts = { ambition, fcMax };
   const run = anchoredRunGrid(input, opts), bike = anchoredBikeGrid(input, opts);
   const parts: string[] = [];
-  if (run) parts.push(`course : 1er seuil ${run.firstThreshold.toFixed(1)} km/h, seuil critique ${run.critical.toFixed(1)} km/h (${ANCHOR_SOURCE_LABELS[run.source].toLowerCase()})${vma ? `, VMA ${vma} km/h` : ""}`);
+  if (run) parts.push(`course : 1er seuil ${run.firstThreshold.toFixed(1)} km/h, seuil critique ${run.critical.toFixed(1)} km/h (${ANCHOR_SOURCE_LABELS[run.source].toLowerCase()})${vma ? `, VMA ${vma} km/h` : ""}${cs ? `, VC ${cs.toFixed(1)} km/h` : ""}`);
   if (bike) parts.push(`vélo : 1er seuil ${Math.round(bike.firstThreshold)} W, seuil critique ${Math.round(bike.critical)} W`);
   return {
-    refs: { run, bike, vma, ftp, fcMax },
+    refs: { run, bike, vma, ftp, fcMax, cs },
     note: parts.length ? `Grille TFCL de l'athlète — ${parts.join(" ; ")}.` : "Grille TFCL incomplète : domaines d'après le texte des séances.",
   };
 }
