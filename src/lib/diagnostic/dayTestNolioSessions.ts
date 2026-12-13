@@ -1,3 +1,4 @@
+import { TRACK_VERSION, TRACK_REST, TRACK_SAFETY, TRACK_VMA, trackDistances, trackLaps, type TrackProfile } from './trackProtocol';
 import { criticalGuide, separateDay } from "./durabilityDay";
 import type { NolioStepLike, NolioRepStepLike, TestingWeekNolioSession } from './testingWeekNolioSessions';
 
@@ -11,21 +12,54 @@ const rep = (value: number, steps: NolioStepLike[]): NolioRepStepLike => ({ type
 const session = (sport: string, title: string, objectif: string, structuredWorkout: (NolioStepLike | NolioRepStepLike)[]): TestingWeekNolioSession =>
   ({ weekNumber: 1, dayIndex: 0, sessionIndex: 0, sport, title, objectif, details: objectif, isRest: false, structuredWorkout });
 
+const warmup = () => [
+  st('warmup', 1200, 'Footing progressif et éducatifs pendant 20 min.'),
+  rep(3, [dist('active', 80, '80 m progressifs sans sprinter.'), st('rest', 60, 'Retour en marchant pendant 1 min.')]),
+];
 export function buildTrackDayNolioSession(): TestingWeekNolioSession {
-  return session('run', 'TFCL Track Day™ · VMA, VLamax, vitesse critique', 'Piste 400 m. Noter chaque temps et distance demandés. Efforts maximaux sans cible.' + ' ' + criticalGuide.run + ' ' + separateDay, [
-    st('warmup', 900, 'Échauffement progressif : footing + gammes'),
-    rep(3, [dist('active', 80, 'Ligne droite accélérée'), st('rest', 60, 'Retour en marchant')]),
-    rep(2, [dist('active', 30, 'Sprint maximal 30 m départ arrêté — noter le temps'), st('rest', 180, 'Récupération complète')]),
-    st('rest', 300, 'Récupération marche'),
-    st('active', 15, 'Effort maximal 15 s lancé — noter la distance exacte'),
-    st('rest', 480, 'Récupération complète'),
-    dist('active', 1500, 'Test 1500 m à allure maximale stable — noter le temps et chaque tour'),
-    st('rest', 1800, 'Récupération 30 min : marche, puis footing très lent les 10 dernières minutes'),
-    dist('active', 3000, 'Test 3000 m à allure maximale régulière — noter le temps et chaque tour'),
-    st('rest', 1800, 'Récupération 30 min : marche, puis footing très lent les 10 dernières minutes'),
-    dist('active', 1000, 'Test 1000 m à allure maximale régulière — noter le temps'),
-    st('cooldown', 900, 'Retour au calme Z1 obligatoire'),
+  return session('run', 'TFCL Track Day™ · J1 · Sprints', [
+    'Sur piste, note les deux chronos et la distance du 15 s. Garde 48 à 72 h avant le test de vitesse critique.',
+    TRACK_SAFETY, TRACK_VERSION,
+  ].join(' '), [
+    ...warmup(),
+    rep(2, [dist('active', 30, '30 m maximal, départ arrêté. Note le temps.'), st('rest', 180, 'Récupération complète de 3 min.')]),
+    st('rest', 300, 'Marche 5 min puis prends 20 m d’élan pour franchir la ligne au bip.'),
+    st('active', 15, '15 s au maximum, départ lancé. Mesure la distance en mètres.'),
+    st('rest', 600, 'Récupère 10 min en marchant.'),
+    st('cooldown', 600, 'Retour au calme de 10 min en Z1.'),
   ]);
+}
+
+export function buildVmaDay(): TestingWeekNolioSession {
+  return session('run', 'TFCL Track Day™ · VMA · 6 min', TRACK_VMA + ' ' + TRACK_SAFETY, [
+    ...warmup(),
+    st('active', 360, 'Couvre la plus grande distance possible en 6 min, à allure régulière. Note les mètres exacts.'),
+    st('cooldown', 600, 'Retour au calme de 10 min en Z1.'),
+  ]);
+}
+
+export function buildTrackSeries(profile: TrackProfile = 'standard', express = false): TestingWeekNolioSession {
+  const distances = trackDistances(profile, express);
+  const title = 'TFCL Track Day™ · ' + (express ? 'CS Express' : 'J2 · Vitesse critique') + ' · ' + distances.join('/') + ' m';
+  const notes = [
+    'Piste de 400 m, couloir 1. Note chaque chrono, les passages, le ressenti sur 10, le vent et les incidents.',
+    TRACK_REST,
+    express ? 'Deux chronos donnent une estimation de suivi. Conserve tes zones jusqu’au bilan complet.'
+      : 'Prévois 48 à 72 h après les sprints. Trois efforts maximaux dans les mêmes conditions. Validation par le coach dans le bloc 3.',
+    TRACK_SAFETY, TRACK_VERSION,
+  ];
+  const steps: (NolioStepLike | NolioRepStepLike)[] = [...warmup()];
+  for (const [i, metres] of distances.entries()) {
+    if (i) steps.push(st('rest', 1200, 'Marche ou repose-toi pendant 20 min. Note ton chrono et ton ressenti.'),
+      st('rest', 600, 'Trottine très lentement pendant 10 min. Rejoins la ligne avant le bip.'));
+    steps.push(dist('active', metres, metres + ' m · ' + trackLaps(metres) + '. Vise ton meilleur chrono, départ maîtrisé et allure régulière.'));
+  }
+  steps.push(st('cooldown', express ? 600 : 900, 'Retour au calme en Z1 pendant ' + (express ? 10 : 15) + ' min.'));
+  return session('run', title, notes.join(' '), steps);
+}
+
+export function buildTrackCampaign(profile: TrackProfile = 'standard') {
+  return [buildTrackDayNolioSession(), { ...buildTrackSeries(profile), dayIndex: 2 }];
 }
 
 export function buildBikeDayNolioSession(): TestingWeekNolioSession {
@@ -43,31 +77,18 @@ export function buildBikeDayNolioSession(): TestingWeekNolioSession {
 
 /**
  * Days dédiés à la vitesse et à la puissance critiques.
- * Course : 1000 m + 3000 m ; le 1500 m du Track Day donne le troisième point.
+ * Course : J2 ou suivi Express à deux points, du plus long au plus court.
  * Vélo : 12, 5 et 3 min dans la même séance, 30 min de récupération entre chaque — trois durées de
  * 2 à 15 min, rapport 4 (politique TFCL, voir criticalEfforts) ; 30 min de récupération donnent une
  * CP valide (Karsten 2017). Le 5 min sert aussi de PMA mesurée.
  */
 export const CRITICAL_DAYS = {
-  run: { version: 'tfcl-cs-day-v1', distancesM: [1000, 3000], restMin: 30, thirdPoint: 'le 1500 m du Track Day', maxSec: 900 },
+  run: { version: TRACK_VERSION, distancesM: trackDistances('standard', true), restMin: 30, maxSec: 900 },
   bike: { version: 'tfcl-cp-day-v2', durationsSec: [720, 300, 180], restMin: 30, maxSec: 900 },
 } as const;
 
-export function buildCriticalTrackDayNolioSession(): TestingWeekNolioSession {
-  const [d1, d2] = CRITICAL_DAYS.run.distancesM;
-  return session('run', 'TFCL Track Day™ · Vitesse critique (1000 m + 3000 m)', [
-    'Piste 400 m. Deux efforts maximaux continus, 30 min de récupération entre les deux. Noter le temps de chaque effort au dixième de seconde.',
-    'Ces deux points servent à la vitesse critique (CS) et à D′. Le troisième point est ' + CRITICAL_DAYS.run.thirdPoint + ' (même période de 28 jours) ; avec deux points seulement, la CS reste une estimation.',
-    'Validité : parcours plat mesuré, aucun arrêt dans l’effort, même piste et mêmes conditions pour les trois efforts, reposé. Si le 3000 m dépasse 15 min, le remplacer par un 2000 m.',
-    'Les deux efforts sont dans la même séance : le second peut être un peu pénalisé par le premier. Si possible, répéter un autre jour pour confirmer.',
-    'Version du protocole : ' + CRITICAL_DAYS.run.version + '.',
-  ].join('\n\n'), [
-    st('warmup', 900, 'Échauffement à ton aise : footing calme + éducatifs + 1 à 2 accélérations de 15 s, récupération 1 min'),
-    dist('active', d1, '2,5 tours de piste à effort maximal. Essaie de garder un effort constant et lissé au maximum. Noter le temps.'),
-    st('rest', CRITICAL_DAYS.run.restMin * 60, 'Tu as maintenant 30 min de repos : tu peux courir, marcher ou alterner. Objectif : récupérer au mieux.'),
-    dist('active', d2, '7,5 tours de piste à effort maximal. Essaie de garder un effort constant et de lisser ton effort au mieux. Noter le temps.'),
-    st('cooldown', 600, 'Tu peux trottiner à ton aise pour récupérer.'),
-  ]);
+export function buildCriticalTrackDayNolioSession(profile: TrackProfile = 'standard') {
+  return buildTrackSeries(profile, true);
 }
 
 export function buildCriticalBikeDayNolioSession(): TestingWeekNolioSession {

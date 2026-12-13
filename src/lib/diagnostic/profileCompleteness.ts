@@ -92,6 +92,7 @@ export function summarise(fiche: string[], input: CoachingCompassInput | null, c
     const short = SHORT[item.key];
     if (!group.tests.includes(short)) group.tests.push(short);
     const block = group.blocks.find(b => b.n === item.block.n) ?? (group.blocks.push({ ...item.block, tests: [] }), group.blocks[group.blocks.length - 1]);
+    if (!block.what.includes(item.block.what)) block.what += " · " + item.block.what;
     if (!block.tests.includes(short)) block.tests.push(short);
   }
   const toRedo = checklist.items.filter(i => i.status === "stale").map(i => ({

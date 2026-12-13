@@ -8,24 +8,17 @@ const steps = (s: { structuredWorkout: unknown[] }) => s.structuredWorkout as No
 
 describe("Track Day · Vitesse critique", () => {
   const day = buildCriticalTrackDayNolioSession();
-  it("reprend le test habituel : échauffement, 1000 m, 30 min de repos, 3000 m, retour au calme", () => {
-    expect(day.sport).toBe("run");
+  it("Express sépare les deux chronos par 20 min puis 10 min de réactivation", () => {
     const w = steps(day);
-    expect(w.map(x => x.intensity_type)).toEqual(["warmup", "active", "rest", "active", "cooldown"]);
-    expect(w[0]).toMatchObject({ step_duration_type: "duration", step_duration_value: 15 * 60 });
-    expect(w[1]).toMatchObject({ step_duration_type: "distance", step_duration_value: 1000, target_type: "no_target" });
-    expect(w[2]).toMatchObject({ step_duration_type: "duration", step_duration_value: 30 * 60 });
-    expect(w[3]).toMatchObject({ step_duration_type: "distance", step_duration_value: 3000, target_type: "no_target" });
-    expect(w[4]).toMatchObject({ step_duration_value: 10 * 60 });
-  });
-  it("dit où trouver le troisième point et limite de la mesure à deux efforts", () => {
-    expect(day.objectif).toContain("1500 m du Track Day");
-    expect(day.objectif).toContain("avec deux points seulement, la CS reste une estimation");
-    expect(day.objectif).toContain("tfcl-cs-day-v1");
-  });
-  it("les distances sont des tours de 400 m", () => {
-    expect(steps(day)[1].notes).toContain("2,5 tours");
-    expect(steps(day)[3].notes).toContain("7,5 tours");
+    expect(day.sport).toBe("run");
+    expect(w.filter(s => s.step_duration_type === "distance").map(s => s.step_duration_value)).toEqual([3000, 1000]);
+    expect(w.filter(s => s.intensity_type === "rest").map(s => s.step_duration_value)).toEqual([1200, 600]);
+    expect(w[0].step_duration_value).toBe(1200);
+    expect(w.at(-1)?.step_duration_value).toBe(600);
+    expect(w[2].notes).toContain("7 tours + 200 m");
+    expect(w[5].notes).toContain("2 tours + 200 m");
+    expect(day.objectif).toContain("estimation");
+    expect(day.objectif).toContain("tfcl-track-v2");
   });
 });
 
@@ -78,9 +71,9 @@ describe("les Days alimentent bien la politique critique de l'app", () => {
 });
 
 describe("guide des Days", () => {
-  it("renvoie vers les nouveaux Days, le Track Day 1500 m + 3000 m et le Bike Day 12/5/3 min", () => {
-    expect(criticalGuide.run).toContain("intégrée au Track Day (1500 m, 3000 m puis 1000 m maximaux");
-    expect(criticalGuide.run).toContain("se confirment dans le Day");
+  it("renvoie vers les nouveaux Days, le Track Day en deux journées et le Bike Day 12/5/3 min", () => {
+    expect(criticalGuide.run).toContain("48 à 72 h");
+    expect(criticalGuide.run).toContain("Trois distances décroissantes");
     expect(criticalGuide.bike).toContain("intégrée au Bike Day");
     expect(criticalGuide.bike).toContain("12 min, 5 min puis 3 min maximaux");
   });

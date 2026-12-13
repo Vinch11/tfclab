@@ -36,7 +36,7 @@ export const TEST_DAYS: TestDay[] = [
     { key: "tte_observed_min", label: "Durée tenue au seuil", unit: "min", placeholder: "45" },
     { key: "tte_ref_w", label: "Puissance tenue pendant cette durée", unit: "W", placeholder: "= FTP" },
   ] },
-  { id: "run", title: "Course", hint: "Track Day : sprint, VMA et seuil. Les 4 dernières cases (footing à allure stable) sont facultatives. La vitesse critique se valide dans « Repères critiques ».", fields: [
+  { id: "run", title: "Course", hint: "Le bloc 3 du Track Day permet de valider la vitesse critique. Mesure la VMA séparément. Les 4 dernières cases de footing à allure stable sont facultatives.", fields: [
     { key: "sprint_15s", label: "Distance en 15 s", unit: "m", placeholder: "95" },
     { key: "vma", label: "VMA", unit: "km/h", placeholder: "17" },
     { key: "pace_threshold", label: "Allure seuil", unit: "min/km", placeholder: "4:10", type: "text" },
@@ -177,7 +177,7 @@ export function snapshotReadiness(f: Form): ProfileReadiness[] {
   ];
 }
 
-const MEASURED_ORIGINS = new Set(["test_20min", "cp_test", "track_day_cs"]);
+const MEASURED_ORIGINS = new Set(["test_20min", "cp_test", "lab"]);
 
 /** Nombre de repères documentés par un test (Day, labo) : sert aux champs calculés ci-dessous. */
 function documentedAnchors(f: Form): number {

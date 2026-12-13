@@ -1,5 +1,5 @@
 import { CRITICAL_POLICY, type CriticalSport } from './criticalEfforts';
-import type { StoredCriticalSport } from './criticalMetrics';
+import { reserveUsable, type StoredCriticalSport } from './criticalMetrics';
 import { detectAllIntervals } from '@/engines/plan/wbalPostProcessor';
 
 /**
@@ -59,6 +59,7 @@ export function detectBikeIntervals(text: string, ftp: number | null, cp: number
 }
 
 export function proposeForInterval(i: IntervalSpec, m: StoredCriticalSport, sport: CriticalSport): CriticalProposal | null {
+  if (sport === "running" && !reserveUsable(m)) return null;
   if (i.target <= m.critical || i.durationSec < CRITICAL_POLICY.minSec || i.durationSec > CRITICAL_POLICY.maxSec) return null;
   const indicative = sport === 'running';
   const repFraction = (i.target - m.critical) * i.durationSec / m.reserve;

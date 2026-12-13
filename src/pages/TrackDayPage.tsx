@@ -1,16 +1,15 @@
 import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot";
 import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
-import { fitCriticalEfforts } from "@/lib/criticalEfforts";
-import { toStoredCritical } from "@/lib/criticalMetrics";
-import { criticalSpeedFromTrack, trackDayEfforts } from "@/lib/diagnostic/trackDayCriticalSpeed";
-import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
+import { assessTrack } from "@/lib/diagnostic/trackAssessment";
+import { PROFILE_IDS, TRACK_PROFILES, suggestTrackProfile, trackDistances, trackProfile, trackLaps } from "@/lib/diagnostic/trackProtocol";
+import { RunQualitySummary } from "@/components/RunQualitySummary";
 import { withThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { DayBlockNav } from "@/components/DayBlockNav";
 import { DurabilityDayLink } from "@/components/DurabilityDayLink";
 /**
  * TrackDayPage — TFCL Track Day™
- * Protocole piste complet en 2h30 : sprints, VMA (1 500 m) et vitesse critique (1 500 m + 3 000 m)
+ * Sprints, CS individualisée à distance et VMA indépendante.
  * en une seule séance.
  *
  * Références :
@@ -20,7 +19,7 @@ import { DurabilityDayLink } from "@/components/DurabilityDayLink";
  *  - Skiba 2012 (W'bal)
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SidebarLayout } from "@/components/SidebarLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -67,6 +66,11 @@ const paceMinKm = (vKmh: number): string => {
 };
 
 export default function TrackDayPage() {
+  const { currentAthlete } = useAthletes();
+  return <TrackDayForm key={currentAthlete?.id ?? 'none'} />;
+}
+
+function TrackDayForm() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
@@ -113,12 +117,26 @@ export default function TrackDayPage() {
   const [t1000m, setT1000m] = useState("");
   const [t600m, setT600m] = useState("");
 
-  // Bloc 3 — Seuil
-  const [trackVariant, setTrackVariant] = useState("timed");
-  const [sec1500, setSec1500] = useState("");
-  const [sec3000, setSec3000] = useState("");
-  const [sec1000, setSec1000] = useState("");
-  const [csConfirmed, setCsConfirmed] = useState(false);
+  // Un changement de série efface les temps associés aux anciennes distances.
+  const [trackVariant, setTrackVariant] = useState("distance");
+  const [series, setSeries] = useState("");
+  const [times, setTimes] = useState<string[]>([]);
+  const [approvedRun, setApprovedRun] = useState("");
+  const [second30, setSecond30] = useState("");
+  const [referenceTime, setReferenceTime] = useState("");
+  const speedHint = num(referenceTime) > 0 ? 10800 / num(referenceTime) : effectiveRefs.vma;
+  const suggested = suggestTrackProfile(speedHint);
+  const profile = series ? trackProfile(series) : suggested;
+  const express = trackVariant === 'express';
+  const timed = trackVariant === 'timed';
+  const distances = trackDistances(profile, express);
+  const changeSeries = (next: string) => {
+    setSeries(next);
+    setTimes([]);
+    setApprovedRun("");
+  };
+  const confirmationKey = JSON.stringify([profile, trackVariant, times, testDate, surface, tempC, wind]);
+  const csConfirmed = approvedRun === confirmationKey;
   const [d6min, setD6min] = useState("");
   const [d20min, setD20min] = useState("");
 
@@ -131,6 +149,7 @@ export default function TrackDayPage() {
   const [nolioLoading, setNolioLoading] = useState(false);
   const [nolioDates, setNolioDates] = useState<Record<string, string | null>>({});
   const [nolioPeriodOpen, setNolioPeriodOpen] = useState(false);
+  useEffect(() => { setNolioDates({}); setApprovedRun(""); }, [currentAthlete?.id]);
 
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -153,10 +172,11 @@ export default function TrackDayPage() {
     t400m: { value: t400m, set: setT400m, default: "" },
     t1000m: { value: t1000m, set: setT1000m, default: "" },
     t600m: { value: t600m, set: setT600m, default: "" },
-    trackVariant: { value: trackVariant, set: setTrackVariant, default: "timed" },
-    sec1500: { value: sec1500, set: setSec1500, default: "" },
-    sec3000: { value: sec3000, set: setSec3000, default: "" },
-    sec1000: { value: sec1000, set: setSec1000, default: "" },
+    trackVariant: { value: trackVariant, set: setTrackVariant, default: "distance" },
+    series: { value: series, set: setSeries, default: "" },
+    times: { value: times, set: setTimes, default: [] },
+    second30: { value: second30, set: setSecond30, default: "" },
+    referenceTime: { value: referenceTime, set: setReferenceTime, default: "" },
     d6min: { value: d6min, set: setD6min, default: "" },
     d20min: { value: d20min, set: setD20min, default: "" },
     fcDebutZ2: { value: fcDebutZ2, set: setFcDebutZ2, default: "" },
@@ -166,6 +186,8 @@ export default function TrackDayPage() {
 
   const handleClearForm = () => {
     if (typeof window !== "undefined" && window.confirm("Effacer toutes les données du test ?")) {
+      setApprovedRun("");
+      setNolioDates({});
       clearForm();
     }
   };
@@ -208,8 +230,8 @@ export default function TrackDayPage() {
       const r360 = pick(360);
       if (r360 && r360.v > 0) {
         const dist = r360.v * 360; // m parcourus en 6 min
-        setD6min(String(Math.round(dist)));
-        dates.d6min = labelDate(r360);
+        // Un record de 6 min peut provenir d'un autre effort. Il reste indicatif.
+        dates.d6min = `Record de ${Math.round(dist)} m · ${labelDate(r360)}. Saisis uniquement un test indépendant à la date choisie.`;
       }
       const r75 = pick(75);
       if (r75 && r75.v > 0) {
@@ -236,10 +258,15 @@ export default function TrackDayPage() {
 
 
   // ──────────────── Calculs dérivés ────────────────
+  const track = useMemo(() => timed ? null : assessTrack({
+    profile, express, seconds: trackDistances(profile, express).map((_, i) => num(times[i])), date: testDate,
+    today: todayISO(), surface, approved: csConfirmed,
+  }), [timed, profile, express, times, testDate, surface, csConfirmed]);
   const calc = useMemo(() => {
     // ── Bloc 1 — Neuromusculaire (5 options indépendantes) ──
     // Option 1 : 30m → V max (km/h), facteur 1.12 (correction départ arrêté → lancé) — Ferro 2001
-    const vMaxFrom30 = num(t30m) > 0 ? (30 / num(t30m)) * 3.6 * 1.12 : 0;
+    const best30 = Math.min(...[num(t30m), num(second30)].filter(t => t > 0));
+    const vMaxFrom30 = Number.isFinite(best30) ? (30 / best30) * 3.6 * 1.12 : 0;
     // Option 2 : 100m → P5s (W/kg) — Lockie 2011
     const P5sFrom100 = num(t100m) > 0 && massKg > 0
       ? massKg * Math.pow(100 / num(t100m), 2) * 0.0023
@@ -288,26 +315,11 @@ export default function TrackDayPage() {
     const vma400Raw = num(t400m) > 0 ? (400 / num(t400m)) * 3.6 * 1.05 : 0;
     const vma400 = vma400Raw > 30 ? 0 : vma400Raw;
     const vma400Warning = vma400Raw > 30;
-    // VMA depuis 6 min : vitesse moyenne, sans majoration (le 6 min surestime déjà la VMA de 3 à 5 %)
-    const vma6min = num(d6min) > 0 ? (num(d6min) / 6) * 60 / 1000 : 0;
-    const vmaConfirmee = trackVariant === "distance" ? (num(sec1500) > 0 ? 5400 / num(sec1500) : 0)
-      : vma6min;
-
-
-    // Variante « distance » : 1 500 m puis 3 000 m maximaux (30 min de récupération) → vitesse critique
-    // (modèle distance–temps, d = D′ + CS·t ; Galbraith 2014, Kordi 2019). L'allure seuil enregistrée
-    // vaut CS / 1,01 : la grille ancrée (THRESHOLD_TO_CRITICAL.run) retrouve ainsi exactement la CS.
-    const cs2 = criticalSpeedFromTrack(num(sec1500), num(sec3000));
-    // Troisième effort (1 000 m, 30 min après le 3 000 m) : vitesse critique sur 3 points, confirmable
-    // dans le Day (politique TFCL : efforts de 2 à 15 min, le plus long ≥ 3 × le plus court).
-    const csEfforts = trackVariant === "distance" && num(sec1000) > 0
-      ? trackDayEfforts([{ metres: 1000, sec: num(sec1000) }, { metres: 1500, sec: num(sec1500) }, { metres: 3000, sec: num(sec3000) }], testDate, surface || "piste", csConfirmed)
-      : [];
-    const csFit = csEfforts.length === 3 ? fitCriticalEfforts(csEfforts, "running", testDate) : null;
-    const csFitValid = !!csFit && csFit.status !== "insufficient";
-    const cs = csFitValid ? { valid: true, csMs: csFit!.critical, dPrimeM: csFit!.reserve, error: null } : cs2;
-    // Variante « temps » : allure seuil = distance des 20 min (historique)
-    const vSeuilKmh = trackVariant === "distance" ? (cs.valid ? (cs.csMs * 3.6) / THRESHOLD_TO_CRITICAL.run : 0) : num(d20min) > 0 ? (num(d20min) / 20) * 60 / 1000 : 0;
+    const vma6min = timed ? num(d6min) / 100 : 0;
+    const fallback1500 = !timed && track?.reference && profile === 'standard' && !effectiveRefs.vma
+      ? 5400 / track.trackDay.runs[1].sec : 0;
+    const vmaConfirmee = vma6min || fallback1500 || effectiveRefs.vma || 0;
+    const vSeuilKmh = timed ? num(d20min) * 0.003 : track?.estimatedThreshold ?? 0;
     const ratioSeuilVMA = vmaConfirmee > 0 && vSeuilKmh > 0 ? vSeuilKmh / vmaConfirmee : 0;
 
     // « TTE estimé » retiré (formule sans base) : le TTE se mesure (test TTE ou journée de durabilité).
@@ -320,7 +332,7 @@ export default function TrackDayPage() {
     // La VLamax course est estimée par le moteur unifié à partir du sprint 15 s (vlamaxCapEstimator).
 
     // VO2max estimé depuis VMA — Léger & Mercier 1984 : VO2max ≈ VMA × 3.5
-    const vo2maxEst = vmaConfirmee > 0 ? vmaConfirmee * 3.5 : 0;
+    const vo2maxEst = vma6min > 0 ? vma6min * 3.5 : 0;
 
     return {
       vMaxFrom30, P5sFrom100, P30sFrom200, P1sFromCmj, scoreNeuroBonds,
@@ -328,14 +340,16 @@ export default function TrackDayPage() {
       v100, v200, v400, v600, v1km,
       P1s, P5s, P30s, P60s,
       vma400, vma400Warning, vma6min, vmaConfirmee,
-      vSeuilKmh, ratioSeuilVMA, cs, csFit, csFitValid, csEfforts,
+      vSeuilKmh, ratioSeuilVMA, fallback1500,
       driftPct,
       vo2maxEst,
     };
-  }, [t30m, t100m, t200m, cmjCm, bonds5m, t400m, t1000m, t600m, trackVariant, sec1500, sec3000, sec1000, csConfirmed, testDate, surface, d6min, d20min, fcDebutZ2, fcFinZ2, massKg, heightM]);
+  }, [t30m, second30, t100m, t200m, cmjCm, bonds5m, t400m, t1000m, t600m, timed, track, profile, effectiveRefs.vma, d6min, d20min, fcDebutZ2, fcFinZ2, massKg, heightM]);
 
   const canCreateSnapshot =
-    !!currentAthlete && calc.vmaConfirmee > 0;
+    !!currentAthlete && !!testDate && testDate <= todayISO() &&
+    (timed ? (calc.vma6min > 0 || calc.vSeuilKmh > 0) : times.some(Boolean)
+      ? !!track?.stored : [t30m, second30, sprint15sM].some(t => num(t) > 0));
 
 
   const handleCreateSnapshot = async () => {
@@ -348,15 +362,18 @@ export default function TrackDayPage() {
       athlete_id: currentAthlete.id,
       date: testDate,
       source: "track_day",
-      critical_metrics: { trackDay: trackVariant === "distance"
-        ? { protocol: "1500m_3000m_1000m_cs", sec1500: num(sec1500) || null, sec3000: num(sec3000) || null, sec1000: num(sec1000) || null, sprint1kmSec: num(t1000m) || null,
-            csMs: calc.cs.valid ? Math.round(calc.cs.csMs * 1000) / 1000 : null, dPrimeM: calc.cs.valid ? Math.round(calc.cs.dPrimeM) : null }
-        : { protocol: "6min_20min", metres6: num(d6min) || null, metres20: num(d20min) || null },
-        ...(calc.csFit && calc.csFitValid ? { running: toStoredCritical(calc.csFit, calc.csEfforts, csConfirmed, testDate) } : {}) },
+      critical_metrics: {
+        ...([t30m, second30, sprint15sM].some(t => num(t) > 0) ? { trackSprints: {
+          date: testDate, first30Sec: num(t30m) || null, second30Sec: num(second30) || null,
+          flying15Metres: num(sprint15sM) || null, surface,
+        } } : {}),
+        ...(timed ? { trackVma: { protocol: "6min_20min", date: testDate, metres6: num(d6min) || null, metres20: num(d20min) || null } } : {}),
+        ...(track?.stored ? { trackDay: track.trackDay, running: track.stored } : {}),
+      },
       weight_kg: massKg > 0 ? massKg : null,
       fc_repos: fcRepos > 0 ? fcRepos : null,
       fc_max: fcMax > 0 ? fcMax : null,
-      vma: calc.vmaConfirmee || null,
+      vma: calc.vma6min || calc.fallback1500 || null,
       vo2max: calc.vo2maxEst > 0 ? Math.round(calc.vo2maxEst * 10) / 10 : null,
       // ⚠ Ne pas écrire vlamax_run depuis Track Day : la fusion multi-sources (vlamaxCapEstimator)
       // consomme sprint_15s_distance + vma + ratio seuil/VMA. Écrire vlamax_run ici court-circuite
@@ -364,9 +381,10 @@ export default function TrackDayPage() {
 
 
       pace_threshold_sec_per_km: calc.vSeuilKmh > 0 ? Math.round(3600 / calc.vSeuilKmh) : null,
-      // Provenance : CS du Track Day (seuil) et VO₂max estimée (3,5 × VMA), jamais confondue avec une mesure labo.
       field_sources: {
-        ...(trackVariant === "distance" && calc.cs.valid ? withThresholdOrigin({}, "pace_threshold_sec_per_km", "track_day_cs") : {}),
+        ...(calc.vSeuilKmh > 0 ? withThresholdOrigin({}, "pace_threshold_sec_per_km", timed ? "test_20min" : "track_day_cs") : {}),
+        ...(calc.vma6min > 0 ? { vma: { source: "vma_test", protocol: "Test indépendant 6 min" } }
+          : calc.fallback1500 > 0 ? { vma: { source: "estimated_1500", protocol: "VMA estimée sur le 1 500 m du test CS" } } : {}),
         ...(calc.vo2maxEst > 0 ? { vo2max: { source: "estimated", protocol: "Estimation TFCL (3,5 × VMA, Track Day)" } } : {}),
       },
       sprint_15s_distance: num(sprint15sM) > 0 ? num(sprint15sM) : null,
@@ -402,23 +420,48 @@ export default function TrackDayPage() {
           <div>
             <h1 className="text-lg sm:text-2xl font-bold">TFCL Track Day™</h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Protocole piste 400m — sprints, VMA et vitesse critique sur 3 points (3h)
+              Piste de 400 m · Sprints, vitesse critique et VMA indépendante
             </p>
           </div>
           <Button
             variant="outline"
             size="sm"
             className="ml-auto"
-            onClick={() => openDiagnosticProtocolPrint("track-day", currentAthlete?.name, logoUrl)}
+            onClick={() => openDiagnosticProtocolPrint("track-day", currentAthlete?.name, logoUrl, { profile, express })}
           >
             📄 Version papier
           </Button>
         </div>
 
-        <p className="text-sm text-muted-foreground">Le protocole Nolio et la fiche imprimée utilisent un 1 500 m puis un 3 000 m maximaux, avec 30 min de récupération entre les deux. Choisir cette variante dans le bloc 3 pour y reporter les temps réalisés.</p>
-        <DayBlockNav sport="run" />
+        <section className="rounded-2xl border bg-card p-4 space-y-3" aria-label="Choisir les distances du Track Day">
+          <h2 className="font-semibold">Quelles distances pour cet athlète ?</h2>
+          <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <label>3 000 m prévu ou récent (s, facultatif)
+              <Input type="number" min="1" value={referenceTime} placeholder="Ex. 690" onChange={e => setReferenceTime(e.target.value)} />
+            </label>
+            <label>Série de distances
+              <select aria-label="Série de distances" className="w-full min-h-11 rounded-md border bg-background px-2" value={series}
+                onChange={e => changeSeries(e.target.value)}>
+                <option value="">Auto · {TRACK_PROFILES[suggested].label}</option>
+                {PROFILE_IDS.map(id => <option value={id} key={id}>{TRACK_PROFILES[id].label} · {trackDistances(id, express).join(' / ')} m</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">Suggestion {TRACK_PROFILES[suggested].label.toLowerCase()} {num(referenceTime) > 0 ? "selon le 3 000 m" : effectiveRefs.vma ? "selon la VMA du bilan" : "par défaut"}. {express ? "Vise environ 10 à 15 min et 3 à 4 min." : "Vise environ 10 à 15 min, 6 à 8 min et 3 à 4 min."} Le choix reste modifiable avant la saisie.</p>
+          {speedHint && (distances[0] * 3.6 / speedHint > 900 || distances[distances.length - 1] * 3.6 / speedHint < 120) ?
+            <p className="text-sm text-amber-700 dark:text-amber-300">Durée prévue hors plage. Change de série ou choisis les efforts de 3, 7 et 12 min dans les tests chronométrés.</p> : null}
+          <ol className="grid gap-2 sm:grid-cols-3 text-sm">
+            <li className="rounded-xl bg-muted p-3"><strong>J1 · Sprints</strong><br/>2 × 30 m puis 15 s lancé</li>
+            <li className="rounded-xl bg-primary/10 p-3"><strong>48 à 72 h après J1</strong><br/>{distances.join(' → ')} m</li>
+            <li className="rounded-xl bg-muted p-3"><strong>VMA · À part</strong><br/>6 min sur jambes fraîches</li>
+          </ol>
+          <p className="text-xs text-muted-foreground">Enregistre chaque journée à sa date. Pour le suivi Express, choisis les deux distances du bloc 3. Un changement de série efface les chronos en cours.</p>
+        </section>
+        <DayBlockNav sport="run" runMode={timed ? "vma" : express ? "express" : "distance"} />
         <DurabilityDayLink sport="run" />
-        <TestSessionsNolioExport routes={['track-day']} />
+        <TestSessionsNolioExport key={trackVariant} profile={profile} routes={express
+          ? ['cs-day', 'track-day', 'track-vma'] : timed ? ['track-vma', 'track-day', 'cs-day']
+          : ['track-day', 'track-sprint', 'track-series', 'cs-day', 'track-vma']} />
 
         {/* Setup */}
         <Card>
@@ -547,19 +590,17 @@ export default function TrackDayPage() {
                 <Zap className="h-4 w-4 text-yellow-500" />
                 Bloc 1 — Neuromusculaire
               </CardTitle>
-              <Badge variant="secondary">20 min</Badge>
+              <Badge variant="secondary">55 min</Badge>
             </div>
             <CardDescription className="text-xs leading-relaxed">
-              <b>Toutes les options sont optionnelles</b> — remplis ce que tu peux mesurer,
-              le calcul s'adapte aux données disponibles. Après 15&apos; d&apos;échauffement
-              progressif, 8-10 min de récupération complète entre chaque effort maximal.
+              J1 · Échauffement de 20 min puis 3 × 80 m progressifs. Note les deux 30 m départ arrêté à 3 min d’intervalle, puis la distance du 15 s lancé après récupération. Les autres mesures sont facultatives.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {/* Option 1 — 30m */}
             <OptionRow
               num="1"
-              title="30m départ arrêté"
+              title="Premier 30 m départ arrêté"
               refLabel="Ferro et al. 2001"
               input={
                 <Input type="number" step="0.01" value={t30m} onChange={(e) => setT30m(e.target.value)} placeholder="4.20" />
@@ -567,6 +608,9 @@ export default function TrackDayPage() {
               unit="sec"
               result={calc.vMaxFrom30 > 0 ? `V max = ${fmt(calc.vMaxFrom30, 1)} km/h` : null}
             />
+            <label className="block text-sm">Second 30 m départ arrêté (s)
+              <Input type="number" step="0.01" value={second30} onChange={e => setSecond30(e.target.value)} placeholder="4.25" />
+            </label>
             {/* Option 2 — 100m */}
             <OptionRow
               num="2"
@@ -744,44 +788,58 @@ export default function TrackDayPage() {
             <div className="flex items-center justify-between">
               <CardTitle id="day-block-3" className="scroll-mt-20 text-base flex items-center gap-2">
                 <Target className="h-4 w-4 text-blue-500" />
-                Bloc 3 — Vitesse critique
+                {timed ? "Test indépendant de VMA" : express ? "CS Express" : "Bloc 3 — Vitesse critique"}
               </CardTitle>
-              <Badge variant="secondary">50 min</Badge>
+              <Badge variant="secondary">{timed ? 'Test séparé' : express ? 'Express' : 'J2'}</Badge>
             </div>
             <CardDescription className="text-xs leading-relaxed">
-              Choisir le protocole effectivement réalisé. Les deux efforts maximaux donnent la vitesse critique (CS) ; l’allure seuil enregistrée en découle.
+              {timed ? "Sur jambes fraîches, cours 6 min à effort maximal régulier. Mesure la distance exacte. Saisis un ancien 20 min séparément, à sa propre date."
+                : "Sur piste, vise le meilleur temps régulier. Entre les efforts, marche ou repose-toi 20 min puis trottine 10 min. Note les passages, le ressenti et les conditions."}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="sm:col-span-2">Protocole réalisé
-              <select className="block rounded border bg-background p-2" value={trackVariant} onChange={e => setTrackVariant(e.target.value)}>
-                <option value="timed">6 min et 20 min · distances parcourues</option>
-                <option value="distance">1 500 m et 3 000 m maximaux · fiche et Nolio</option>
+              <select className="block min-h-11 w-full rounded border bg-background p-2" value={trackVariant}
+                onChange={e => { setTrackVariant(e.target.value); setApprovedRun(""); setTimes([]); }}>
+                <option value="distance">J2 · Trois distances</option>
+                <option value="express">CS Express · Deux distances</option>
+                <option value="timed">VMA 6 min ou ancien test de 20 min</option>
               </select>
             </label>
-            {trackVariant === "distance" ? <>
-              <label>Temps du 1 500 m maximal (s)<Input type="number" min="1" value={sec1500} onChange={e => setSec1500(e.target.value)} /></label>
-              <label>Temps du 3 000 m maximal, après 30 min de récupération (s)<Input type="number" min="1" value={sec3000} onChange={e => setSec3000(e.target.value)} /></label>
-              <label>Temps du 1 000 m maximal, après 30 min de récupération (s)<Input type="number" min="1" value={sec1000} onChange={e => setSec1000(e.target.value)} /></label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={csConfirmed} onChange={e => setCsConfirmed(e.target.checked)} />Je confirme : trois efforts maximaux, mêmes conditions</label>
-              {calc.cs.error && <p className="sm:col-span-2 text-xs text-destructive">{calc.cs.error}</p>}
-              {num(sec3000) > 900 && <p className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-400">3 000 m au-delà de 15 min : la vitesse critique reste une estimation. Pour la confirmer, utiliser le test vitesse critique en temps (3, 7 et 12 min).</p>}
-              {calc.csFit && [...calc.csFit.errors, ...calc.csFit.warnings].length > 0 && <p className="sm:col-span-2 text-xs text-amber-700 dark:text-amber-400">{[...calc.csFit.errors, ...calc.csFit.warnings].join(" ")}</p>}
-              {calc.csFit && calc.csFit.status === "eligible" && csConfirmed && <p className="sm:col-span-2 text-xs text-emerald-700 dark:text-emerald-400">Vitesse critique confirmée sur 3 points : elle sera utilisée directement par la grille de zones.</p>}
+            {timed ? <>
+              <label>Distance en 6 min (m)<Input type="number" min="1" value={d6min} onChange={e => setD6min(e.target.value)} />
+                {fmtNolioDate(nolioDates.d6min) && <small>{fmtNolioDate(nolioDates.d6min)}</small>}
+              </label>
+              <label>Distance en 20 min (m, facultatif)<Input type="number" min="1" value={d20min} onChange={e => setD20min(e.target.value)} /></label>
+              <Metric label="VMA terrain" value={fmt(calc.vma6min, 1)} unit="km/h" />
+              <Metric label="Vitesse sur 20 min" value={fmt(calc.vSeuilKmh, 1)} unit="km/h" />
             </> : <>
-              <label>Distance 6 min (m)<Input type="number" value={d6min} onChange={e => setD6min(e.target.value)} placeholder="1850" />
-                {fmtNolioDate(nolioDates.d6min) && <small>{fmtNolioDate(nolioDates.d6min)}</small>}</label>
-              <label>Distance 20 min (m)<Input type="number" value={d20min} onChange={e => setD20min(e.target.value)} placeholder="5600" /></label>
+              {distances.map((metres, i) => <label key={metres}>{metres} m · {trackLaps(metres)} (s)
+                <Input type="number" min="1" step="0.1" value={times[i] ?? ""} onChange={e => {
+                  const value = e.target.value;
+                  setApprovedRun("");
+                  setSeries(profile);
+                  setTimes(distances.map((_, j) => i === j ? value : times[j] ?? ""));
+                }} />
+              </label>)}
+              {express && <p className="sm:col-span-2 text-sm">Deux chronos donnent une estimation de suivi. Les zones existantes sont conservées.</p>}
+              {track && <>
+                <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+                  <Metric label="CS" value={fmt(track.csKmh, 2)} unit="km/h" big />
+                  <Metric label="D′" value={fmt(track.fit.reserve, 0)} unit="m" big />
+                </div>
+                <RunQualitySummary quality={track.fit.runQuality} />
+                {[...track.fit.errors, ...track.fit.warnings].map(msg => <p key={msg} className="sm:col-span-2 text-sm text-amber-700 dark:text-amber-300">{msg}</p>)}
+                {!express && <label className="flex items-start gap-2 text-sm sm:col-span-2"><input className="mt-1" type="checkbox" checked={csConfirmed}
+                  disabled={!!(track.fit.errors.length || track.fit.warnings.length)}
+                  onChange={e => setApprovedRun(e.target.checked ? confirmationKey : "")} />
+                  Je confirme trois efforts maximaux dans les mêmes conditions et valide la CS pour les zones.</label>}
+                <p className="sm:col-span-2 text-sm" role="status">{track.reference
+                  ? "CS validée à enregistrer. L’allure seuil déduite (CS / 1,01) reste une estimation. Un seuil indépendant est conservé."
+                  : track.stored ? "Estimation uniquement. Aucun changement de zones." : "Chronos à revoir. Choisis une autre série si nécessaire."}</p>
+                {calc.fallback1500 > 0 && <p className="sm:col-span-2 text-sm">La VMA estimée sur 1 500 m reste indicative. Teste la VMA séparément avant de classer le ratio CS/VMA.</p>}
+              </>}
             </>}
-            <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1 text-xs">
-              <Metric label={trackVariant === "distance" ? "Vitesse sur 1 500 m · repère VMA" : "VMA 6 min estimée"} value={fmt(trackVariant === "distance" ? calc.vmaConfirmee : calc.vma6min, 1)} unit="km/h" />
-              {trackVariant === "distance" ? <>
-                <Metric label="Vitesse critique (CS)" value={fmt(calc.cs.valid ? calc.cs.csMs * 3.6 : 0, 1)} unit="km/h" />
-                <Metric label="D′" value={fmt(calc.cs.valid ? calc.cs.dPrimeM : 0, 0)} unit="m" />
-              </> : null}
-              <Metric label="V seuil" value={fmt(calc.vSeuilKmh, 1)} unit="km/h" />
-              <Metric label="Ratio seuil/VMA" value={fmt(calc.ratioSeuilVMA * 100, 1)} unit="%" />
-            </div>
           </CardContent>
         </Card>
 
@@ -829,9 +887,9 @@ export default function TrackDayPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <Metric label="VMA" value={fmt(calc.vmaConfirmee, 1)} unit="km/h" big />
-              <Metric label="Allure seuil" value={paceMinKm(calc.vSeuilKmh)} unit="min/km" big />
-              <Metric label="Ratio seuil/VMA" value={fmt(calc.ratioSeuilVMA * 100, 1)} unit="%" big />
+              <Metric label={calc.fallback1500 ? "VMA estimée" : "VMA"} value={fmt(calc.vmaConfirmee, 1)} unit="km/h" big />
+              <Metric label={timed ? "Allure sur 20 min" : "Seuil estimé"} value={paceMinKm(calc.vSeuilKmh)} unit="min/km" big />
+              <Metric label={timed ? "20 min / VMA" : "CS / VMA"} value={fmt(timed ? calc.ratioSeuilVMA * 100 : track && calc.vmaConfirmee ? track.csKmh / calc.vmaConfirmee * 100 : 0, 1)} unit="%" big />
               <Metric label="VO2max est." value={fmt(calc.vo2maxEst, 1)} unit="ml/kg/min" big />
             </div>
             {(() => {
@@ -877,7 +935,7 @@ export default function TrackDayPage() {
 
             <p className="text-[10px] text-muted-foreground leading-relaxed pt-2 border-t border-border/40">
               <b>Références :</b> Billat 2001, Jones &amp; Vanhatalo 2017, Léger &amp; Bouchard 1980,
-              Skiba 2012. Confiance VLamax estimée : <b>0.70-0.80</b> (sans mesure lactate).
+              Skiba 2012. La VLamax issue du sprint est une estimation de terrain.
             </p>
           </CardContent>
         </Card>

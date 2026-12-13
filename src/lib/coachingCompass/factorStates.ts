@@ -1,7 +1,7 @@
 import type { CoachingCompassInput, TFCLCoachingCompassResult } from "./types";
 import { buildProfileComparisons, type ProfileComparison } from "./profileComparison";
 import { idealReference, idealState, type IdealFactor, type IdealReference } from "./idealReferences";
-import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
+import { reserveUsable, parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 import { normalizeObjective } from "@/lib/physiologicalTargets";
@@ -158,14 +158,21 @@ export function observedRows(input: CoachingCompassInput, sport: FactorSport, to
       rows.push(make("wprime", "Réserve anaérobie (W′)", "kJ", Math.round(critical.reserve / 100) / 10, RESERVE_BASIS, ["poole-2016"], critical));
     } else {
       rows.push(make("cs", "Vitesse critique (CS)", "km/h", Math.round(critical.critical * 36) / 10, CS_BASIS, ["cs-mlss-2021", "cs-marathon-2020"], critical));
-      rows.push(make("dprime", "Réserve anaérobie (D′)", "m", Math.round(critical.reserve), RESERVE_BASIS, ["cs-mlss-2021"], critical));
+      const reserve = make("dprime", "Réserve anaérobie (D′)", "m", Math.round(critical.reserve), RESERVE_BASIS, ["cs-mlss-2021"], critical);
+      if (!reserveUsable(critical)) {
+        reserve.caption = "D′ à vérifier indépendamment de la CS";
+        reserve.reliability = { level: "review", notes: [...(reserve.reliability?.notes ?? []), "Réserve trop sensible au choix des chronos pour doser les intervalles."] };
+      }
+      rows.push(reserve);
     }
   } else {
     const key = sport === "bike" ? "cp" : "cs";
     rows.push({ key, label: sport === "bike" ? "Puissance critique (CP)" : "Vitesse critique (CS)", unit: sport === "bike" ? "W" : "km/h", value: null, zone: null, tier: "observed", state: "missing",
-      basis: "Se mesure avec 3 efforts maximaux de 2 à 15 min, dans les mêmes conditions et sur 28 jours au plus. Le Day dédié fournit deux efforts ; le troisième vient du Day existant (1500 m du Track Day, 5 min du Bike Day). Les efforts peuvent aussi être importés de Nolio dans le bilan (Repères critiques).",
+      basis: sport === "bike"
+        ? "Le Bike Day de puissance critique comporte trois efforts maximaux de 12, 5 et 3 min séparés par 30 min de récupération."
+        : "Le bloc 3 du Track Day propose trois distances décroissantes, séparées par 30 min de récupération. Valide la CS après contrôle des chronos. Le suivi Express et les records Nolio restent indicatifs.",
       evidence: sport === "bike" ? ["poole-2016"] : ["cs-mlss-2021"], engineNote: null,
-      action: { label: sport === "bike" ? "Programmer le Bike Day · Puissance critique" : "Programmer le Track Day · Vitesse critique", href: TEST_PAGE + (sport === "bike" ? "cp-day" : "cs-day") } });
+      action: { label: sport === "bike" ? "Programmer le Bike Day · Puissance critique" : "Programmer le Track Day · Vitesse critique", href: sport === "bike" ? TEST_PAGE + "cp-day" : "/diagnostic/track-day#day-block-3" } });
   }
   const durability = parseStoredDurability(input.criticalMetrics)[sport];
   const longObjective = isLongObjective(input.objectif);

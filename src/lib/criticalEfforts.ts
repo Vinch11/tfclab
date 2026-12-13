@@ -7,7 +7,21 @@ export interface CriticalEffort {
   confirmed: boolean;
   measurement?: 'distance' | 'power';
 }
+// Seuils de vigilance du coach à confronter aux retests, pas des intervalles de confiance.
+export const RUN_STABILITY = { speed: [2, 5], reserve: [10, 20] } as const;
+export type Stability = 'stable' | 'review' | 'low' | 'unknown';
+export function stability(pct: number | null | undefined, metric: keyof typeof RUN_STABILITY): Stability {
+  if (pct == null || !Number.isFinite(pct)) return 'unknown';
+  const [good, review] = RUN_STABILITY[metric];
+  return pct <= good ? 'stable' : pct <= review ? 'review' : 'low';
+}
+export const STABILITY_LABEL = { stable: 'Stable', review: 'À vérifier', low: 'Faible confiance', unknown: 'Non vérifiable' };
+export interface RunQuality {
+  speedPct: number | null;
+  reservePct: number | null;
+}
 export interface CriticalFit {
+  runQuality?: RunQuality;
   critical: number; reserve: number; r2: number | null; residualPct: number;
   sensitivityPct: number | null; errors: string[]; warnings: string[];
   status: 'insufficient' | 'estimate' | 'review' | 'eligible';
@@ -45,9 +59,21 @@ export function fitCriticalEfforts(efforts: CriticalEffort[], sport: CriticalSpo
   const sorted = [...efforts].sort((a,b)=>a.durationSec-b.durationSec);
   if (sorted.some((e,i)=>i>0&&(power?e.value:e.value/e.durationSec)>=(power?sorted[i-1].value:sorted[i-1].value/sorted[i-1].durationSec))) errors.push('La puissance ou vitesse moyenne doit diminuer avec la durée.');
   const omitted = points.length>=3 ? points.map((_,i)=>regress(points.filter((_,j)=>j!==i))).filter(p=>p!==null) : [];
-  const sensitivityPct = omitted.length ? Math.max(...omitted.map(p=>Math.max(Math.abs(p.critical-fit.critical)/fit.critical,Math.abs(p.reserve-fit.reserve)/fit.reserve)*100)) : null;
+  // Comparer chaque ajustement privé d'un effort à la régression complète.
+  const sensitivity = (key: 'critical' | 'reserve') => omitted.length
+    ? Math.max(...omitted.map(p => Math.abs(p[key] / fit[key] - 1) * 100)) : null;
+  const speedPct = sensitivity('critical'), reservePct = sensitivity('reserve');
+  const runQuality = !power ? { speedPct, reservePct } : undefined;
+  const sensitivityPct = speedPct == null || reservePct == null ? null : power ? Math.max(speedPct, reservePct) : speedPct;
   if (fit.residualPct>CRITICAL_POLICY.maxResidualPct) errors.push('Écarts du modèle trop importants pour la prescription.');
-  if (sensitivityPct!==null&&sensitivityPct>CRITICAL_POLICY.maxSensitivityPct) errors.push('Résultat trop sensible aux efforts retenus pour la prescription.');
+  if (power && sensitivityPct !== null && sensitivityPct > CRITICAL_POLICY.maxSensitivityPct)
+    errors.push('Résultat trop sensible aux efforts retenus pour la prescription.');
+  if (runQuality && speedPct !== null) {
+    const level = stability(speedPct, 'speed');
+    if (level === 'low') errors.push('CS instable au retrait d’un effort. Refaire le test avant de modifier les zones.');
+    if (level === 'review') warnings.push('CS à vérifier. Contrôler les chronos et refaire l’effort douteux avant validation.');
+    if (efforts.some(e => e.source === 'nolio')) warnings.push('Les records Nolio restent indicatifs. Saisir un protocole chronométré pour confirmer la CS.');
+  }
   const now = Date.parse(today+'T00:00:00Z');
   const dates = efforts.map(e=>Date.parse(e.date+'T00:00:00Z'));
   if (!Number.isFinite(now)||dates.some(d=>!Number.isFinite(d)||d>now||now-d>CRITICAL_POLICY.maxAgeDays*86400000)) warnings.push('Date absente, future ou effort datant de plus de 42 jours.');
@@ -57,7 +83,7 @@ export function fitCriticalEfforts(efforts: CriticalEffort[], sport: CriticalSpo
   if (sport === 'running' && power) warnings.push('Puissance course : estimation spécifique au capteur, sans prescription automatique.');
   if (efforts.length===2) warnings.push('Deux points : qualité d’ajustement non vérifiable ; troisième effort requis avant prescription dans TFCL.');
   const confirmed = efforts.every(e=>e.confirmed);
-  return {...fit,sensitivityPct,errors,warnings,status:!confirmed?'estimate':errors.length||warnings.length?'review':'eligible'};
+  return {...fit,runQuality,sensitivityPct,errors,warnings,status:!confirmed?'estimate':errors.length||warnings.length?'review':'eligible'};
 }
 
 export function criticalEffortsFromRecords(records: ReviewedRecord[], runningPower = false): CriticalEffort[] {
@@ -81,7 +107,7 @@ export function criticalEffortsFromRecords(records: ReviewedRecord[], runningPow
 
 /** Single continuous effort only; deliberately no recovery/repetition prediction. */
 export function previewCriticalInterval(fit: CriticalFit, sport: CriticalSport, durationSec: number, target: number) {
-  if (fit.status!=='eligible'||!Number.isFinite(durationSec)||durationSec<CRITICAL_POLICY.minSec||durationSec>CRITICAL_POLICY.maxSec||!Number.isFinite(target)||target<=fit.critical) return null;
+  if ((fit.runQuality && stability(fit.runQuality.reservePct, 'reserve') !== 'stable') || fit.status!=='eligible'||!Number.isFinite(durationSec)||durationSec<CRITICAL_POLICY.minSec||durationSec>CRITICAL_POLICY.maxSec||!Number.isFinite(target)||target<=fit.critical) return null;
   const used=(target-fit.critical)*durationSec;
   return {used, fraction:used/fit.reserve, sport, warning:used>fit.reserve?'Sollicitation supérieure à la réserve estimée pour un effort continu.':null};
 }

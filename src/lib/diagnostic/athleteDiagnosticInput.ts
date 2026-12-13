@@ -16,6 +16,7 @@ import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
 import { predictRaceDurationMin, AMBITION_LEVEL_TO_PREDICTOR } from "@/lib/raceTimePredictor";
 import { estimateProfileFatMaxPctFTP } from "@/lib/v2/fatmaxTFCL";
 import type { DbCheckin, DbSnapshot, DbTest } from "@/hooks/useCloudData";
+import { referencePace } from "@/lib/criticalMetrics";
 import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 
@@ -44,7 +45,7 @@ export function buildAthleteDiagnosticInput({ athlete, snapshots: athleteSnapsho
   // has no lab data yet. The coach form injects limiters manually downstream,
   // so the diagnostic just needs a shape to hydrate from refs (fcMax/ftp/vma/css).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const activeSnap: any = refs.snapshotUsed ?? {};
+  const activeSnap: any = { ...refs.snapshotUsed, pace_threshold_sec_per_km: referencePace(refs.snapshotUsed) };
 
   const ftpKg = computeFtpKg(refs);
 
@@ -118,7 +119,8 @@ export function buildAthleteDiagnosticInput({ athlete, snapshots: athleteSnapsho
 
   // VC course (test ou records Nolio, non écartée par le coach) face à la VMA retenue.
   const vmaTestDate = fieldTestDates(activeSnap).vma ?? activeSnap.date ?? null;
-  const criticalSpeed = readRunningCriticalSpeed(activeSnap.critical_metrics, refs.vma, vmaTestDate);
+  const criticalSpeed = readRunningCriticalSpeed(activeSnap.critical_metrics, refs.vma, vmaTestDate, undefined,
+    (activeSnap.field_sources as { vma?: { source?: string } } | null)?.vma?.source);
 
   const input: DiagnosticInput = {
     fieldHold: fieldHoldBounds(athleteTests, athlete.id, (sportFocus === "run") ? "run" : "bike", (sportFocus === "run") ? activeSnap.pace_threshold_sec_per_km : activeSnap.ftp, new Date().toISOString().slice(0,10)),

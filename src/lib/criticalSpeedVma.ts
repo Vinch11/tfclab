@@ -1,4 +1,4 @@
-import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
+import { parseStoredCriticalMetrics, recentRunningSpeed } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 
 /**
@@ -47,13 +47,17 @@ const dayLabel = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/"
  * quand le coach a écarté la VC. Une VC estimée reste lisible (choix du coach, 11/12/2026) ;
  * un rapport implausible ou des tests à plus de 42 jours d'écart ne sont pas utilisés.
  */
-export function readRunningCriticalSpeed(criticalMetrics: unknown, vmaKmh: number | null | undefined, vmaDate?: string | null): RunningCriticalSpeed | null {
+export function readRunningCriticalSpeed(criticalMetrics: unknown, vmaKmh: number | null | undefined, vmaDate?: string | null, today = new Date().toISOString().slice(0, 10), vmaSource?: string | null): RunningCriticalSpeed | null {
   const c = parseStoredCriticalMetrics(criticalMetrics).running;
   if (!c || c.coachReview?.verdict === "reject") return null;
   if (vmaKmh == null || !Number.isFinite(vmaKmh) || vmaKmh <= 0) return null;
   const csKmh = c.critical * 3.6;
   const ratioPct = Math.round(csKmh / vmaKmh * 1000) / 10;
   const blocking: string[] = [];
+  if (c.status !== 'confirmed') blocking.push('VC estimée. Validation du coach requise avant utilisation.');
+  else if (!recentRunningSpeed(c, today)) blocking.push('VC expirée, datée dans le futur ou à vérifier.');
+  if (vmaSource && /estimated_1500|track_day_1500|estimation sur 1 500 m/i.test(vmaSource))
+    blocking.push('VMA déduite du 1 500 m. Vérifier le rapport avec un test VMA indépendant.');
   if (ratioPct < CS_VMA_PLAUSIBLE.low || ratioPct > CS_VMA_PLAUSIBLE.high)
     blocking.push(`Rapport VC/VMA de ${ratioPct.toLocaleString("fr-BE")} % hors de la plage plausible (${CS_VMA_PLAUSIBLE.low}–${CS_VMA_PLAUSIBLE.high} %) : vérifier la VMA et les efforts de la VC.`);
   const latest = c.latestEffortDate || null;

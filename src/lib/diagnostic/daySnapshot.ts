@@ -12,7 +12,7 @@
  */
 import type { DbSnapshot } from '@/hooks/useCloudData';
 import { pickReferenceSnapshot } from '@/lib/referenceSnapshot';
-import { criticalEnvelope } from '@/lib/criticalMetrics';
+import { criticalEnvelope, mergeRunningTest, parseStoredCriticalMetrics } from '@/lib/criticalMetrics';
 
 /** Fenêtre d'une campagne de tests : au-delà, les valeurs du bilan précédent ne sont pas reprises. */
 export const CAMPAIGN_DAYS = 42;
@@ -39,7 +39,7 @@ type Snap = Pick<DbSnapshot, 'id' | 'athlete_id' | 'date' | 'source'> & Partial<
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? { ...v as Record<string, unknown> } : {};
 const present = (v: unknown) => v !== null && v !== undefined;
 const asMeta = (v: unknown): Record<string, unknown> => typeof v === 'string' ? { source: v } : object(v);
-const isEstimate = (meta: unknown) => /estim/i.test(String(asMeta(meta).source ?? ''));
+const isEstimate = (meta: unknown) => /estim|track_day_cs/i.test(String(asMeta(meta).source ?? ''));
 /** Date du test qui a produit une valeur du bilan : sa date propre si elle est connue, sinon celle du bilan. */
 export const testDateOf = (snapshot: Pick<Snap, 'date'> & { field_sources?: unknown }, field: string): string | null => {
   const d = asMeta(object(snapshot.field_sources)[field]).testDate;
@@ -74,6 +74,17 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   for (const field of DAY_CARRIED_FIELDS) {
     const owner = VALUE_METADATA[field];
     if (owner && present((day as Record<string, unknown>)[owner])) continue;
+    if (field === 'vma' && present(base.vma) && present(payload.vma)) {
+      const current = String(asMeta(baseSourcesIn.vma).source ?? '');
+      const incoming = String(asMeta(daySources.vma).source ?? '');
+      if ((/lab/i.test(current) && !/lab/i.test(incoming)) ||
+          (incoming === 'estimated_1500' && current !== 'estimated_1500')) {
+        payload.vma = base.vma;
+        delete daySources.vma;
+        carried.push(field);
+        continue;
+      }
+    }
     // Une estimation du Day (ex. VO₂max = 3,5 × VMA) ne remplace jamais une valeur mesurée du bilan.
     if (present(payload[field]) && present(base[field]) && isEstimate(daySources[field]) && !isEstimate(baseSourcesIn[field])) {
       payload[field] = base[field]; delete daySources[field]; carried.push(field); continue;
@@ -81,7 +92,20 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
     if (!present(payload[field]) && present(base[field])) { payload[field] = base[field]; carried.push(field); }
   }
   // Métriques critiques : enveloppe JSON partagée (cycling, running, durability, trackDay, poolDay…).
-  const critical = { ...criticalEnvelope(base.critical_metrics), ...criticalEnvelope(day.critical_metrics) };
+  const selected = criticalEnvelope(day.critical_metrics);
+  const incoming = parseStoredCriticalMetrics(selected).running;
+  const critical = { ...criticalEnvelope(base.critical_metrics), ...selected };
+  if (incoming) {
+    const merged = mergeRunningTest(base.critical_metrics, incoming, new Date().toISOString().slice(0, 10));
+    critical.running = merged.running;
+    if (merged.runningCandidate) critical.runningCandidate = merged.runningCandidate;
+    else delete critical.runningCandidate;
+    if (merged.runningCandidate && asMeta(daySources.pace_threshold_sec_per_km).source === 'track_day_cs') {
+      payload.pace_threshold_sec_per_km = base.pace_threshold_sec_per_km ?? null;
+      delete daySources.pace_threshold_sec_per_km;
+      if (!carried.includes('pace_threshold_sec_per_km')) carried.push('pace_threshold_sec_per_km');
+    }
+  }
   if (Object.keys(critical).length) payload.critical_metrics = critical;
   // Provenance de champ : celle du bilan précédent ne reste attachée qu'aux valeurs reprises
   // (une FTP saisie dans le Day sans provenance ne doit pas hériter de « Bike Day : puissance critique »).
@@ -126,7 +150,7 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
  * source, chaque valeur du Day porte sa propre date de test.
  */
 export function completeInPlace(day: DayPayload, base: Snap): Record<string, unknown> {
-  const { payload } = completeDaySnapshot(day, base);
+  const { payload, carried } = completeDaySnapshot(day, base);
   const patch: Record<string, unknown> = {};
   const skip = new Set(['athlete_id', 'date', 'source', 'coach_id', 'coach_notes', 'sport_main']);
   for (const [key, value] of Object.entries(payload)) if (!skip.has(key) && present(value)) patch[key] = value;
@@ -134,7 +158,7 @@ export function completeInPlace(day: DayPayload, base: Snap): Record<string, unk
   for (const column of ['tte_observed_min', 'tte_observed_min_run'] as const) if (present(base[column]) && !present(payload[column])) patch[column] = null;
   const sources = object(payload.field_sources);
   for (const field of TEST_DATED_FIELDS) {
-    if (present((day as Record<string, unknown>)[field]) && patch[field] === (day as Record<string, unknown>)[field]) sources[field] = { ...asMeta(sources[field]), testDate: day.date };
+    if (!carried.includes(field) && present((day as Record<string, unknown>)[field]) && patch[field] === (day as Record<string, unknown>)[field]) sources[field] = { ...asMeta(sources[field]), testDate: day.date };
   }
   patch.field_sources = sources;
   const label = day.date + ' (' + day.source + ')';

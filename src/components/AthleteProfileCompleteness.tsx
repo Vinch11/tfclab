@@ -113,7 +113,7 @@ export function AthleteProfileCompleteness({ athleteId, today }: { athleteId: st
         {p.input && p.checklist.items.length > 0 && (
           <DashboardTestChecklist embedded input={p.input} today={today}
             renderExporter={canExport ? (route, plans) => <TestSessionsNolioExport routes={route === "plan-todo" ? ["plan-todo", "plan-all"] : route === "plan-all" ? ["plan-all", "plan-todo"] : [route]}
-              plans={plans} ftp={p.input!.ftp} pace={p.input!.paceThresholdSecPerKm} /> : undefined} />
+              plans={plans} profile={p.checklist.trackProfile} ftp={p.input!.ftp} pace={p.input!.paceThresholdSecPerKm} /> : undefined} />
         )}
       </div>
     </details>

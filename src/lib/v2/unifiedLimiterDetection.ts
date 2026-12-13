@@ -81,10 +81,10 @@ export interface UnifiedLimiterInput {
   vma: number | null;              // VMA en km/h — utilisé à la place de FTP/kg en mode running
   /**
    * Vitesse critique course en % de la VMA (`readRunningCriticalSpeed`), seulement quand elle est
-   * utilisable (VC non écartée, rapport plausible, tests à ≤ 42 jours d'écart). Absente = pas de ligne.
+   * utilisable (VC confirmée, rapport plausible, tests à ≤ 42 jours d'écart). Absente = pas de ligne.
    */
   criticalSpeedVmaPct?: number | null;
-  /** Statut de la VC : une estimation reste classée (choix du coach) mais porte une note. */
+  /** Une VC estimée ne participe pas au classement des limiteurs. */
   criticalSpeedStatus?: "confirmed" | "estimate" | null;
   sportFocus?: "bike" | "run" | "tri"; // Discipline principale
 
@@ -776,7 +776,7 @@ export function detectUnifiedLimiter(rawInput: UnifiedLimiterInput): UnifiedLimi
   // du domaine sévère. Classée seulement sous la zone de lecture (Billat 1998) : une fraction
   // élevée n'est pas un déficit (la VMA, si elle est basse, est classée par sa propre ligne).
   const csPct = input.criticalSpeedVmaPct;
-  if (csPct != null && Number.isFinite(csPct) && csPct > 0) {
+  if (input.criticalSpeedStatus !== "estimate" && csPct != null && Number.isFinite(csPct) && csPct > 0) {
     const csTarget = CS_VMA_ZONE.low;
     const csGap = (csPct - csTarget) / csTarget;
     gapAnalysis.push({
@@ -788,7 +788,6 @@ export function detectUnifiedLimiter(rawInput: UnifiedLimiterInput): UnifiedLimi
       status: csPct >= csTarget ? "optimal" : csPct >= csTarget * 0.95 ? "acceptable" : "limiting",
       weight: weights.tte,
       weightedImpact: csGap < 0 ? Math.abs(csGap) * weights.tte * 100 : 0,
-      ...(input.criticalSpeedStatus === "estimate" ? { prescriptionNote: "VC estimée (records ou efforts non validés par le coach) : à confirmer par le Track Day." } : {}),
     });
   }
 

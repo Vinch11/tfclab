@@ -103,7 +103,7 @@ export function extraGauges(d: any, sport: Sport, rows: FactorRow[], athlete: bo
       gauges.push({ row: row('thresholdSpeed', csKmh ? 'Vitesse critique (CS)' : 'Allure au seuil', 'km/h', thrKmh, vmaRef.low * 0.86, vmaRef.high * 0.86, vmaRow?.tier === 'coaching' ? 'coaching' : 'derived'),
         display: v => `${pace(3600 / v)}/km`, sentence: gaugeSentence('thresholdSpeed', 'run', athlete),
         basis: 'Repère VMA de l’objectif × 0,86 (seuil ≈ 82–90 % de la VMA).' });
-    } else if (!thrKmh) pending.push({ label: 'Vitesse critique (CS)', need: 'Track Day : 1 500 m, 3 000 m et 1 000 m maximaux', sentence: gaugeSentence('thresholdSpeed', 'run', athlete) });
+    } else if (!thrKmh) pending.push({ label: 'Vitesse critique (CS)', need: 'Track Day · trois distances décroissantes adaptées au niveau', sentence: gaugeSentence('thresholdSpeed', 'run', athlete) });
     // Avec une VC, le cadran « Vitesse critique en % de la VMA » du Compass dit déjà ce rapport :
     // pas de second cadran au même chiffre avec une autre fourchette.
     const csFraction = rows.some(r => r.key === 'csvma' && r.value != null && r.zone != null);

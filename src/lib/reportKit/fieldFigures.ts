@@ -1,5 +1,5 @@
 import { pairedDecoupling, type latestPairs } from '../diagnostic/durabilityDay';
-import type { StoredCriticalSport } from '../criticalMetrics';
+import { reserveUsable, type StoredCriticalSport } from '../criticalMetrics';
 import { criticalReliability, fmt, type FactorRow } from '../coachingCompass/factorStates';
 import { compassEvidence } from '../coachingCompass/referenceRegistry';
 import { dateLabel, sportName } from './editions';
@@ -44,7 +44,7 @@ export function criticalFigure(metric: StoredCriticalSport | undefined, sport: S
   const format = bike ? fmt : pace;
   const value = bike ? Math.round(metric.critical) : 1000 / metric.critical;
   const unit = bike ? 'W' : 'min/km';
-  const reserve = bike ? fmt(Math.round(metric.reserve / 100) / 10) + ' kJ' : fmt(Math.round(metric.reserve)) + ' m';
+  const reserve = bike ? fmt(Math.round(metric.reserve / 100) / 10) + ' kJ' : fmt(Math.round(metric.reserve)) + ' m' + (reserveUsable(metric) ? '' : ' · D′ à vérifier');
   const reserveLabel = bike ? 'W′' : 'D′';
   const reading = bike
     ? 'Au-dessus de cette puissance, chaque accélération puise dans une réserve de travail. Un effort plus intense la dépense plus vite.'

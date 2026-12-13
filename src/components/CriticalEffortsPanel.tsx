@@ -1,3 +1,4 @@
+import { RunQualitySummary } from '@/components/RunQualitySummary';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,7 +31,7 @@ export function CriticalEffortsPanel({records=[],athleteLabel='Bilan en cours',s
     setApproved(false);setEfforts(prev=>[...prev.filter(p=>p.id!==e.id),{...e,[key]:value}]);
   };
   const preview=approved?previewCriticalInterval(fit,sport,Number(duration),Number(target)/(distance?3.6:1)):null;
-  const status=fit.status==='insufficient'?'Données insuffisantes':recordsOnly||fit.status==='estimate'?'Estimation sur records / efforts non confirmés':fit.status==='review'?'Tests confirmés — qualité à vérifier':approved?'Validé pour l’aperçu uniquement':'Tests admissibles — accord coach requis';
+  const status=fit.status==='insufficient'?'Données insuffisantes':recordsOnly||fit.status==='estimate'?'Estimation sur records / efforts non confirmés':fit.status==='review'?'Tests confirmés — qualité à vérifier':approved?(distance?'CS validée, à enregistrer':'Validé pour l’aperçu uniquement'):'Tests admissibles — accord coach requis';
   const exportReview=()=>{
     const blob=new Blob([JSON.stringify({athleteLabel,sport,measurement:distance?'distance':'power',efforts:chosen,fit,approvedForPreview:approved,generatedAt:today,prescriptionEnabled:false},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`reperes-critiques-${sport}-${today}.json`;a.click();URL.revokeObjectURL(url);
@@ -60,6 +61,7 @@ export function CriticalEffortsPanel({records=[],athleteLabel='Bilan en cours',s
       <div className="h-56 w-full" aria-label="Courbe des efforts retenus"><ResponsiveContainer width="100%" height="100%"><ScatterChart margin={{top:10,right:15,bottom:20,left:5}}><CartesianGrid stroke="var(--border)"/><XAxis dataKey="t" type="number" name="Durée" unit=" s"/><YAxis dataKey="y" type="number" name={distance?'Distance':'Travail'} unit={distance?' m':' kJ'}/><Tooltip/><Scatter name="Efforts" data={chosen.map(e=>({t:e.durationSec,y:distance?e.value:e.value*e.durationSec/1000}))} fill="hsl(var(--primary))"/></ScatterChart></ResponsiveContainer></div>
       <p className="text-xs text-muted-foreground">R² : {fit.r2===null?'non vérifiable':fit.r2.toFixed(4)} · Écart maximal : {fit.residualPct.toFixed(1)} % · Sensibilité au retrait d’un effort : {fit.sensitivityPct===null?'non vérifiable':`${fit.sensitivityPct.toFixed(1)} %`}</p>
     </>}
+    <RunQualitySummary quality={fit.runQuality} />
     {[...fit.errors,...fit.warnings].map(m=><p key={m} className="text-sm text-destructive">{m}</p>)}
     {runningPower&&<p className="text-sm text-muted-foreground">CP/W′ course uniquement, selon le capteur utilisé. Ne comparez pas des watts Stryd, Garmin et vélo. Records non maximaux : réserve potentiellement sous-estimée. TTE et robustesse non évalués.</p>}
     {onSave&&(()=>{const cur=stored?.[storageKey];const toSave=toStoredCritical(fit,chosen,recordsOnly?false:approved,today);return <div className="space-y-2 border-y border-border py-3">
@@ -67,7 +69,7 @@ export function CriticalEffortsPanel({records=[],athleteLabel='Bilan en cours',s
       <div className="flex flex-wrap gap-2"><Button disabled={!toSave||(recordsOnly&&!!cur)} onClick={()=>toSave&&onSave(storageKey,toSave)}>{toSave?.status==='confirmed'?'Enregistrer comme validé coach':'Enregistrer comme estimation'}</Button>{cur&&!recordsOnly&&<Button variant="outline" onClick={()=>onSave(storageKey,null)}>Retirer du bilan</Button>}</div>
       <p className="text-xs text-muted-foreground">Une estimation reste visible mais n’ajuste aucune séance. Seule une valeur validée coach, issue de 3 tests confirmés de moins de 42 jours, permet de proposer des ajustements dans le plan. Enregistrement effectif à la sauvegarde du bilan.</p>
     </div>;})()}
-    {!recordsOnly&&<label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox aria-label="Autoriser l’aperçu des intervalles" checked={approved&&fit.status==='eligible'} disabled={fit.status!=='eligible'} onCheckedChange={v=>setApproved(v===true)}/>Je valide ces repères (coach) — requis pour l’aperçu et l’enregistrement validé</label>}
+    {!recordsOnly&&<label className="flex min-h-11 items-center gap-3 text-sm"><Checkbox aria-label={distance?"Valider la CS pour les zones":"Autoriser l’aperçu des intervalles"} checked={approved&&fit.status==='eligible'} disabled={fit.status!=='eligible'} onCheckedChange={v=>setApproved(v===true)}/>{distance ? "Je valide la CS pour les zones. Les intervalles fondés sur D′ nécessitent aussi une réserve stable." : "Je valide ces repères pour l’aperçu et l’enregistrement."}</label>}
     {approved&&fit.status==='eligible'&&<div className="space-y-3 border-t border-border pt-3"><h3 className="font-medium">Effort continu · comparaison</h3><div className="grid grid-cols-2 gap-3"><label className="text-sm">Durée (s)<Input aria-label="Durée intervalle" type="number" value={duration} onChange={e=>setDuration(e.target.value)}/></label><label className="text-sm">Cible ({distance?'km/h':'W'})<Input aria-label="Cible intervalle" type="number" value={target} onChange={e=>setTarget(e.target.value)}/></label></div>{preview?<p className="text-sm">Sollicitation estimée : {(preview.fraction*100).toFixed(0)} % de {distance?'D′':'W′'} · {preview.used.toFixed(0)} {distance?'m':'J'}.{preview.warning&&<span className="text-destructive"> {preview.warning}</span>}</p>:<p className="text-sm text-muted-foreground">Effort de 2 à 15 minutes au-dessus du repère critique requis.</p>}<p className="text-xs text-muted-foreground">Effort isolé uniquement : aucune prédiction des récupérations ni du nombre de répétitions. LT1/MLSS et durabilité restent distincts.</p></div>}
   </section>;
 }

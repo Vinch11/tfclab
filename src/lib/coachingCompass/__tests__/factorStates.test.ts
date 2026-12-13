@@ -139,9 +139,9 @@ describe("facteurs observés : seuil critique, réserve anaérobie, durabilité"
 
   it("sans métriques critiques, aucune valeur n'est inventée : « à mesurer » avec le moyen de la mesurer", () => {
     const s = states("IM", "competitor", triathlon);
-    for (const [key, sport, module] of [["cp", "bike", "cp-day"], ["cs", "run", "cs-day"]] as const) {
+    for (const [key, sport, href] of [["cp", "bike", "/diagnostic/tests?module=cp-day"], ["cs", "run", "/diagnostic/track-day#day-block-3"]] as const) {
       const r = rows(s, sport).find(x => x.key === key)!;
-      expect(r).toMatchObject({ value: null, state: "missing", tier: "observed", action: { href: "/diagnostic/tests?module=" + module } });
+      expect(r).toMatchObject({ value: null, state: "missing", tier: "observed", action: { href } });
     }
     for (const key of ["wprime", "dprime"]) expect(s.sections.flatMap(x => x.rows).some(r => r.key === key)).toBe(false);
     expect(s.observed).toEqual([]);

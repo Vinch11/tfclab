@@ -24,7 +24,7 @@ import { DEFAULT_REST_HR_FRACTION, DEFAULT_THRESHOLD_HR_FRACTION, HR_SUBTHRESHOL
 import { isMeasuredOrigin, readThresholdOrigin, type ThresholdOrigin } from "./thresholdOrigin";
 import { vo2maxFromVma, vo2maxVmaMismatch } from "./vo2maxCoherence";
 import { LEVEL_VMA_PERCENT, levelForAmbition } from "./thresholdPaceLevels";
-import { parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
+import { RUN_THRESHOLD_TO_CRITICAL, reserveUsable, recentRunningSpeed, parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { findMLSSPower } from "@/lib/v2/maderMetabolicModel";
 
@@ -47,14 +47,14 @@ export const MLSS_FRACTION: Record<GridSport, number> = { bike: 0.95, run: 0.94 
  * de la vitesse critique il donne ≈ 99 % de la CS. Avec / 0,94, la Z5 débordait dans le domaine sévère
  * chez 82 % des athlètes simulés ; avec 1,01, l'erreur éventuelle est du côté lent (sûr).
  */
-export const THRESHOLD_TO_CRITICAL: Record<GridSport, number> = { bike: 1 / 0.965, run: 1.01 };
+export const THRESHOLD_TO_CRITICAL: Record<GridSport, number> = { bike: 1 / 0.965, run: RUN_THRESHOLD_TO_CRITICAL };
 /** Plafond d'un seuil critique DÉDUIT, en fraction de la VMA (au-delà : VMA ou seuil à revérifier). */
 const MAX_DERIVED_CS_OVER_VMA = 0.97;
 const DAY_MS = 86400000;
 
 export type AnchorSource =
   | "critical_confirmed"   // CP/CS confirmée par le coach, récente
-  | "threshold_test"       // FTP / allure seuil d'un test réalisé (20 min, ou CS du Track Day)
+  | "threshold_test"       // FTP / allure seuil d'un test réalisé (20 min)
   | "threshold_unknown"    // valeur du bilan sans provenance (bilans antérieurs)
   | "threshold_estimate"   // calculateur TFCL ou montre
   | "vma_estimate";        // estimation depuis la VMA (calculateur TFCL)
@@ -188,12 +188,17 @@ export function anchoredBikeGrid(s: AnchoredGridSnapshot, o: AnchoredGridOptions
 export function anchoredRunGrid(s: AnchoredGridSnapshot, o: AnchoredGridOptions = {}): AnchoredGrid | null {
   const today = o.today ?? new Date().toISOString().slice(0, 10);
   const parsed = parseStoredCriticalMetrics(s.critical_metrics);
-  const cs = usableCritical(parsed.running, today);
+  const cs = recentRunningSpeed(parsed.running, today) ? parsed.running : null;
   const vma = positive(s.vma) ? s.vma : null;
-  const pace = positive(s.pace_threshold_sec_per_km) ? s.pace_threshold_sec_per_km : null;
+
   const origin = readThresholdOrigin(s.field_sources, "pace_threshold_sec_per_km");
+  // Jamais de boucle CS → seuil estimé → CS, même sur les anciens bilans.
+  const pace = origin !== "track_day_cs" && positive(s.pace_threshold_sec_per_km) ? s.pace_threshold_sec_per_km : null;
   const alerts: string[] = [];
   let critical: number, source: AnchorSource;
+  if (!cs && (origin === "track_day_cs" || parsed.running))
+    alerts.push("CS non validée, écartée ou expirée. Le seuil déduit de cette CS est exclu des zones.");
+  if (cs && cs.runQuality && !reserveUsable(cs)) alerts.push("CS validée. D′ à vérifier avant toute prescription utilisant la réserve.");
   if (cs) { critical = cs.critical * 3.6; source = "critical_confirmed"; }
   else if (pace && origin !== "watch" && origin !== "calculator") {
     critical = (3600 / pace) * THRESHOLD_TO_CRITICAL.run;

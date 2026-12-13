@@ -19,7 +19,7 @@ const SPORT = { bike: "Vélo", run: "Course à pied", both: "Tous sports" } as c
 
 function Row({ item, onOpen }: { item: TestItem; onOpen?: (route: TestRoute) => void }) {
   const st = STATUS[item.status];
-  const route = ROUTE[item.day];
+  const route = item.key === "vma-run" ? "track-vma" : item.key === "cs-run" || item.key === "threshold-run" ? "track-series" : item.key === "sprint-run" ? "track-sprint" : ROUTE[item.day];
   return (
     <li className="compass-step space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -76,7 +76,7 @@ export function DashboardTestChecklist({ input, today, renderExporter, embedded 
       </summary>
       <div className="mt-4 space-y-5">
         <p className="text-sm text-muted-foreground">
-          Liste des tests utiles pour cet objectif et ce sport. Une valeur dont la validité est dépassée n’est jamais retirée : elle reste affichée et utilisée, et la ligne signale qu’il faudrait retester.
+          Liste des tests utiles pour cet objectif et ce sport. Les valeurs anciennes restent visibles. Renouvelle le test avant d’utiliser une CS périmée.
         </p>
         <ul className="grid gap-3 md:grid-cols-2">{items.map(i => <Row key={i.key} item={i} onOpen={renderExporter ? setRoute : undefined} />)}</ul>
         <section aria-label="Tout tester en quelques jours" className="space-y-2 rounded-2xl border p-4">
