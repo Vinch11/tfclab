@@ -13,8 +13,7 @@ export function completeProfileHTML(input: CoachingCompassInput, css: number | n
 const positive = (v: number | null | undefined) => v != null && Number.isFinite(v) && v > 0 ? v : null;
 
 /** Read-only complete inventory. Missing measurements never borrow another sport. */
-export function completeProfile(input: CoachingCompassInput, css: number | null = null): CompleteDiscipline[] {
-  const compass = computeCoachingCompass(input);
+export function completeProfile(input: CoachingCompassInput, css: number | null = null, compass = computeCoachingCompass(input)): CompleteDiscipline[] {
   const view = compass.presentation;
   if (!view) return [];
   const sports = view.sport === 'triathlon' ? ['bike', 'run'] as const : [view.sport] as const;
