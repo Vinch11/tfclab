@@ -2,18 +2,6 @@ import { describe, it, expect } from "vitest";
 import { validatePlan } from "../planValidator";
 import type { ParsedPlan, ParsedWeek, ParsedSession } from "@/lib/aiPlanParser";
 
-/**
- * Fix E3 (audit "génération de plan IA") : validateCatalogRatio (règle 6)
- * redéclarait une copie locale incomplète du détecteur d'identifiant
- * catalogue (CATALOG_ID_PATTERN) au lieu d'utiliser extractCatalogId — déjà
- * importé et utilisé partout ailleurs dans ce fichier, avec une regex à jour
- * couvrant des préfixes ajoutés depuis (BILLAT_, NORWEGIAN_, HEAT_, FATMAX_,
- * etc. — identifiants qui ne commencent PAS par [A-D]_SPORT_, contrairement
- * à la copie locale qui ne reconnaissait que BRICK_/ENR_/V[0-9]_/TPL_/RS_/
- * BR_/URBAN_/EXPE_ en préfixe autonome). 182 identifiants réels sur 896
- * échappaient à ce contrôle sur le chemin Markdown de secours (catalogId
- * structuré absent, fallback regex title+details).
- */
 function makeSession(overrides: Partial<ParsedSession> = {}): ParsedSession {
   return {
     weekNumber: 1,
@@ -47,35 +35,27 @@ function makePlan(weeks: ParsedWeek[]): ParsedPlan {
   return { title: "Plan TFCL™ — Marathon — 5 semaines", phases: [], weeks, totalWeeks: weeks.length };
 }
 
-describe("validateCatalogRatio — préfixes d'identifiant catalogue étendus (fix E3)", () => {
-  it("reconnaît des identifiants catalogue à préfixe autonome (BILLAT_, NORWEGIAN_, HEAT_, FATMAX_) sans catalogId structuré, sans faux avertissement catalog_ratio", () => {
-    // Chemin Markdown de secours : pas de catalogId structuré, seulement le
-    // titre — exactement le cas que validateCatalogRatio doit détecter via
-    // extractCatalogId (fallback regex title+details). ≥4 semaines requis
-    // (early return sinon, non représentatif du fix).
+describe("Origine des séances clés en Markdown", () => {
+  it("reconnaît les préfixes autonomes sans catalogId structuré", () => {
     const sessions = [
       { title: "BILLAT_30_30", details: "6x(30/30 VMA)" },
       { title: "NORWEGIAN_4x13", details: "Double seuil norvégien" },
       { title: "HEAT_ACCLIMATION_60", details: "Séance chaleur" },
       { title: "FATMAX_Z1_90", details: "Endurance fondamentale lipidique" },
-    ];
-    const weeks = [1, 2, 3, 4].map((n) => makeWeek(n, sessions));
-    const result = validatePlan(makePlan(weeks));
-    const issue = result.issues.find((i) => i.rule === "catalog_ratio" && i.severity === "warning");
-    expect(issue).toBeUndefined();
+    ].map(s => ({ ...s, isKeySession: true }));
+    const result = validatePlan(makePlan([makeWeek(1, sessions)]));
+    expect(result.catalogStats).toMatchObject({ uniqueCatalogIds: 4, catalogSessions: 4, untaggedSessions: 0 });
   });
 
-  it("N'accepte PAS n'importe quel texte : une séance clé réellement custom (sans ID reconnaissable) reste comptée hors catalogue", () => {
-    // validateCatalogRatio exige ≥4 semaines pour être significatif (early
-    // return sinon) — on répète le même mix 50/50 sur 4 semaines.
+  it("distingue sur mesure, fiche et origine inconnue, même pour deux balises consécutives", () => {
     const sessions = [
       { title: "BILLAT_30_30", details: "6x(30/30 VMA)" },
-      { title: "Fractionné maison", details: "8x400m allure 10K, texte libre sans identifiant" },
+      { title: "Fractionné maison", details: "8x400m allure 10K, récup 1min" },
+      { title: "[Custom] Seuil", details: "3×10min Z4 r=2min" },
+      { title: "[Custom] VMA", details: "8x400m Z5 r=90s" },
     ];
-    const weeks = [1, 2, 3, 4].map((n) => makeWeek(n, sessions));
-    const result = validatePlan(makePlan(weeks));
-    const issue = result.issues.find((i) => i.rule === "catalog_ratio" && i.severity === "warning");
-    expect(issue).toBeDefined();
-    expect(issue?.message).toMatch(/50%/);
+    const result = validatePlan(makePlan([makeWeek(1, sessions)]));
+    expect(result.catalogStats).toEqual({ uniqueCatalogIds: 1, catalogSessions: 1, untaggedSessions: 1, customSessions: 2, totalKeySessions: 4 });
+    expect(result.issues.some(i => i.rule.includes("catalog_ratio"))).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { intervalDoses, missingPrescriptionDetails } from "@/lib/plan/sessionPrescriptionQuality";
 import { isRaceProximityCard } from '../../../supabase/functions/_shared/sessionCatalogueContract';
 import { canGuidePrescription } from "@/lib/limiterPrescription";
 import { isOneTimeTestProtocol, parseWeeklyFrequencyCap } from '../../../supabase/functions/_shared/catalogueWeeklyFrequency';
@@ -173,7 +174,8 @@ export interface PlanValidationResult {
     keySessionsScore: number;
     progressionScore: number;
     sportRatioScore: number;
-    catalogRatioScore: number;
+    sessionQualityScore: number;
+    sessionsChecked: number;
     prohibitionComplianceScore: number;
     phaseCoherenceScore: number;
     raceDayScore: number;
@@ -2877,12 +2879,6 @@ function validateRaceCalendarCoherence(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// CATALOGUE/CUSTOM RATIO VALIDATION (Rule 6)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const CUSTOM_PATTERN = /\[Custom\]/gi;
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // SPORT-OBJECTIVE COHERENCE — bloque trail dans plans triathlon/CAP route
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -2932,136 +2928,48 @@ function validateSportObjectiveCoherence(
 }
 
 
-function validateCatalogRatio(plan: ParsedPlan): { issues: ValidationIssue[]; score: number; catalogPct: number; catalogStats: CatalogUsageStats } {
+/** Session provenance is descriptive. Only the delivered prescription is graded. */
+function validateSessionPrescriptions(plan: ParsedPlan) {
   const issues: ValidationIssue[] = [];
-  let catalogSessions = 0;
-  let customSessions = 0;
-  let totalKeySessions = 0;
-  const uniqueCatalogIds = new Set<string>();
-
-  for (const week of plan.weeks) {
-    for (const session of week.sessions) {
-      if (session.isRest) continue;
-      const text = `${session.title} ${session.details}`;
-      const isKey = KEY_SESSION_PATTERNS.test(text);
-      if (!isKey) continue;
-
-      totalKeySessions++;
-      // Fix E3 (audit "génération de plan IA") : remplace la copie locale
-      // incomplète du détecteur d'identifiant (CATALOG_ID_PATTERN, supprimée)
-      // par extractAllCatalogIds (catalogIdExtractor.ts) — regex à jour,
-      // déjà utilisée ailleurs dans ce fichier via extractCatalogId.
-      // L'ancienne regex locale ratait ~20% des identifiants réels (préfixes
-      // HEAT_, BILLAT_, NORWEGIAN_, FATMAX_, etc., ajoutés depuis côté
-      // extracteur partagé mais jamais reportés ici), comptés à tort comme
-      // "hors catalogue" sur le chemin Markdown de secours. La variante
-      // multi-ID (pas extractCatalogId) est nécessaire pour préserver F-05 :
-      // une séance brick/pyramide peut mentionner plusieurs fiches dans son
-      // texte, chacune comptant pour la diversité catalogue réelle.
-      const ids = extractAllCatalogIds(session.title, session.details, session.catalogId);
-      const isCustom = CUSTOM_PATTERN.test(text);
-      CUSTOM_PATTERN.lastIndex = 0;
-
-      if (ids.length > 0) {
-        catalogSessions++;
-        for (const id of ids) uniqueCatalogIds.add(id);
-      } else if (isCustom) {
-        customSessions++;
-      }
-    }
-  }
-
-  const stats: CatalogUsageStats = {
-    uniqueCatalogIds: uniqueCatalogIds.size,
-    catalogSessions,
-    customSessions,
-    totalKeySessions,
-    untaggedSessions: totalKeySessions - catalogSessions - customSessions,
+  const ids = new Set<string>();
+  const catalogStats: CatalogUsageStats = {
+    uniqueCatalogIds: 0, catalogSessions: 0, customSessions: 0, totalKeySessions: 0, untaggedSessions: 0,
   };
-
-  if (totalKeySessions === 0 || plan.weeks.length < 4) {
-    return { issues: [], score: 70, catalogPct: 0, catalogStats: stats };
-  }
-
-  const catalogPct = Math.round((catalogSessions / totalKeySessions) * 100);
-  const customPct = Math.round((customSessions / totalKeySessions) * 100);
-  const untaggedPct = 100 - catalogPct - customPct;
-
-  if (catalogPct < 50) {
-    issues.push({
-      rule: "catalog_ratio",
-      severity: "warning",
-      message: `Seulement ${catalogPct}% de séances clés utilisent le catalogue TFCL™ (cible ≥80%)`,
-      detail: `Catalogue: ${catalogSessions}/${totalKeySessions}, Custom: ${customSessions}, Non-tagué: ${totalKeySessions - catalogSessions - customSessions}`,
-    });
-  } else if (catalogPct < 80) {
-    issues.push({
-      rule: "catalog_ratio",
-      severity: "warning",
-      message: `${catalogPct}% de séances clés utilisent le catalogue (cible ≥80%)`,
-      detail: `Catalogue: ${catalogSessions}/${totalKeySessions}, Custom: ${customSessions}`,
-    });
-  }
-
-  if (untaggedPct > 30) {
-    issues.push({
-      rule: "catalog_ratio",
-      severity: "info",
-      message: `${untaggedPct}% de séances clés sans ID catalogue ni tag [Custom] — traçabilité réduite`,
-    });
-  }
-
-  const score = catalogPct >= 80 ? 100 : catalogPct >= 60 ? 75 : catalogPct >= 40 ? 50 : 30;
-  return { issues, score, catalogPct, catalogStats: stats };
-}
-
-/** Rule 6bis : Ratio catalogue GLOBAL, TOUTES séances actives — bug réel
- *  (audit PDF, coach : "à partir de S5, aucune intensité, aucun travail
- *  spécifique"). La Règle #6 ci-dessus (validateCatalogRatio) ne mesure le
- *  ratio catalogue QUE sur les séances "clés" (KEY_SESSION_PATTERNS) — les
- *  séances de remplissage/faciles ("Endurance Z2" générique, "Activation
- *  aéro"…) échappent totalement à ce contrôle. Sur S5 du plan audité : 5 des
- *  12 séances (42%) sont custom (catalogId=null), bien au-delà du "≤20%
- *  custom, dernier recours" que le prompt de génération impose explicitement
- *  (invariant #8, systemPromptJSON.ts). Vérifié empiriquement (buildWorkoutCatalog
- *  pour cette semaine précise) que le catalogue injecté contenait pourtant
- *  des fiches génériques adaptées (A_RUN_Z2_EASY, D_10K_RECOVERY_30…) — ce
- *  n'est pas un manque de couverture catalogue, l'IA a choisi le custom sans
- *  nécessité. Sévérité warning (pas error) : une séance custom reste
- *  autorisée par le schéma jusqu'à 20%, ce n'est pas en soi une violation de
- *  méthodologie comme le sont les règles LCW. */
-function validateOverallCatalogRatio(plan: ParsedPlan): { issues: ValidationIssue[]; score: number } {
-  const issues: ValidationIssue[] = [];
-  let compliant = 0;
   let checked = 0;
-  const CUSTOM_CEILING_PCT = 30; // marge au-dessus du 20% cible du prompt avant de flaguer
-
+  let complete = 0;
   for (const week of plan.weeks) {
-    const themeText = `${week.theme} ${week.phase}`.toLowerCase();
-    if (DELOAD_PATTERNS.test(themeText) || weekHasRaceDay(week)) continue;
-    const active = week.sessions.filter((s) => !s.isRest);
-    if (active.length < 4) continue;
-
-    let customCount = 0;
-    for (const s of active) {
-      if (!extractCatalogId(s.title, s.details, s.catalogId)) customCount++;
+    const findings: string[] = [];
+    for (const session of week.sessions) {
+      if (session.isRest || isRaceDaySession(session)) continue;
+      const sport = normalizeSport(session.sport);
+      if (sport === "Repos") continue;
+      if (session.isKeySession ?? isKeySession(session)) {
+        catalogStats.totalKeySessions++;
+        const custom = session.custom ?? (!session.catalogId && /\[custom\]/i.test(session.title + " " + session.details));
+        if (custom) catalogStats.customSessions++;
+        else {
+          const refs = extractAllCatalogIds(session.title, session.details, session.catalogId);
+          if (refs.length) {
+            catalogStats.catalogSessions++;
+            for (const id of refs) ids.add(id);
+          } else catalogStats.untaggedSessions++;
+        }
+      }
+      checked++;
+      const missing = missingPrescriptionDetails(session, sport);
+      if (missing.length === 0) complete++;
+      else findings.push(session.dayName + " · " + sport + " — " + missing.join(", "));
     }
-    checked++;
-    const customPct = Math.round((customCount / active.length) * 100);
-    if (customPct > CUSTOM_CEILING_PCT) {
-      issues.push({
-        rule: "overall_catalog_ratio",
-        severity: "warning",
-        week: week.weekNumber,
-        message: `S${week.weekNumber}: ${customCount}/${active.length} séances (${customPct}%) sans fiche catalogue identifiable — le prompt de génération cible ≤20% de séances custom (invariant #8), ce plan en a nettement plus`,
-      });
-    } else {
-      compliant++;
-    }
+    if (findings.length) issues.push({
+      rule: "session_prescription",
+      severity: "warning",
+      week: week.weekNumber,
+      message: "S" + week.weekNumber + " · À préciser pour chaque séance",
+      detail: findings.join("\n"),
+    });
   }
-
-  const score = checked === 0 ? 100 : Math.max(0, Math.min(100, Math.round((compliant / checked) * 100)));
-  return { issues, score };
+  catalogStats.uniqueCatalogIds = ids.size;
+  return { issues, catalogStats, checked, score: checked ? Math.round(100 * complete / checked) : 100 };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -3599,7 +3507,7 @@ function validateProhibitionCompliance(
       // FIX #4 (audit Cath juillet 2026, Étage B) — Sous Sprint Ban, une séance
       // custom (sans catalogId TFCL) qui mentionne sprint/pmax/neuro/all-out est
       // rejetée MÊME si le pattern strict SPRINT_BAN_VIOLATION_PATTERNS ne match pas.
-      // Force l'IA à utiliser des IDs catalogue plutôt qu'inventer des séances sprint.
+      // Le sur mesure conserve les mêmes exclusions de sprint.
       if (hasSprintBan && !strictHit) {
         const catalogId = extractCatalogId(session.title, session.details);
         const isCustom = /\[custom\]/i.test(text) || !catalogId;
@@ -3611,7 +3519,7 @@ function validateProhibitionCompliance(
             severity: "error",
             week: week.weekNumber,
             message: `S${week.weekNumber}: 🚫 SPRINT BAN — séance CUSTOM "${session.title}" mentionne sprint/pmax/neuromusculaire sans ID catalogue TFCL`,
-            detail: `Sous Sprint Ban, toute séance de la famille sprint/pmax/neuro DOIT provenir du catalogue (avec ID validé). Interdit d'inventer des formats [Custom] sprint. Remplacer par un ID VO2max/seuil/Z2 du catalogue.`,
+            detail: `Le profil exclut les sprints, la puissance maximale et le travail neuromusculaire pur. Choisir un effort aérobie adapté au limiteur et à la phase.`,
           });
         }
       }
@@ -4794,15 +4702,6 @@ function validateLorangCategories(
   const pct = (n: number) => (totalActive > 0 ? Math.round((n / totalActive) * 100) : 0);
   const taggedPct = totalActive > 0 ? Math.round((tagged / totalActive) * 100) : 0;
 
-  // Règle 3 : taux d'étiquetage explicite (tag [A-D] ou ID catalogue A_/B_/...)
-  if (totalActive >= 10 && taggedPct < 50) {
-    issues.push({
-      rule: "lorang_categories",
-      severity: "warning",
-      message: `Seulement ${taggedPct}% des séances portent un tag Lorang [A/B/C/D] ou ID catalogue — traçabilité méthodologique réduite (cible ≥70%)`,
-    });
-  }
-
   // Règle 3bis (audit "fiabilité du validateur", consigne coach) : signale
   // explicitement toute séance dont la catégorie A/B/C/D vient UNIQUEMENT du
   // dernier recours (préfixe-lettre du catalogId, zones et mots-clés
@@ -4841,10 +4740,8 @@ function validateLorangCategories(
   // Score : pondère erreurs (semaine sans A|B) et distributions hors cible
   const errs = issues.filter((i) => i.severity === "error").length;
   const warns = issues.filter((i) => i.severity === "warning").length;
-  let score = 100 - errs * 20 - warns * 6;
-  // bonus si tagged ≥ 70%
-  if (taggedPct >= 70) score = Math.min(100, score + 5);
-  score = Math.max(0, Math.min(100, score));
+  // Tags and references are descriptive. Grade only the sporting checks.
+  const score = Math.max(0, 100 - errs * 20 - warns * 6);
 
   const distribution: LorangCategoryDistribution = {
     totalActive, tagged, taggedPct,
@@ -5346,7 +5243,7 @@ function validateRestDayCoherence(plan: ParsedPlan): { issues: ValidationIssue[]
  *  séances simplement du même TYPE. Semaines décharge/course exemptées : un
  *  rappel identique y est attendu, pas une répétition non désirée. */
 function normalizeSessionTitleForRepetitionCheck(title: string): string {
-  return title.toLowerCase().replace(/[🔑🏁]/g, "").trim();
+  return title.toLowerCase().replace(/🔑|🏁|\[(?:custom|id\s*:[^\]]*)\]/g, "").replace(/\s+/g, " ").trim();
 }
 
 /** Catalogue plein (id → fiche), indexé une seule fois — utilisé par le
@@ -5516,11 +5413,14 @@ function validateAntiRepetition(plan: ParsedPlan): { issues: ValidationIssue[]; 
 
     for (const s of week.sessions) {
       if (s.isRest) continue;
-      const prevSame = prev.sessions.find((p) => !p.isRest && p.dayIndex === s.dayIndex);
+      const prevSame = prev.sessions.find((p) => !p.isRest && p.dayIndex === s.dayIndex
+        && normalizeSport(p.sport) === normalizeSport(s.sport));
       if (!prevSame) continue;
       const norm = normalizeSessionTitleForRepetitionCheck(s.title);
       checked++;
-      if (norm.length > 0 && norm === normalizeSessionTitleForRepetitionCheck(prevSame.title)) {
+      if (norm.length > 0 && norm === normalizeSessionTitleForRepetitionCheck(prevSame.title)
+        && (!s.durationMin || !prevSame.durationMin || s.durationMin === prevSame.durationMin)
+        && intervalDoses(s.details) === intervalDoses(prevSame.details)) {
         repeated++;
         issues.push({
           rule: "anti_repetition",
@@ -5551,7 +5451,7 @@ export const PLAN_VALIDATION_WEIGHTS = {
   keySessions: 0.07,
   progression: 0.04,
   sportRatio: 0.04,
-  catalogRatio: 0.03,
+  sessionQuality: 0.03,
   prohibitionCompliance: 0.14,
   phaseCoherence: 0.08,
   raceDayPresence: 0.06,
@@ -5713,13 +5613,7 @@ export function validatePlan(
     ),
   };
   const sportRatio = validateSportRatio(weekMetrics, objective, constraintsText);
-  const catalogRatioBase = validateCatalogRatio(plan);
-  const overallCatalogRatio = validateOverallCatalogRatio(plan);
-  const catalogRatio = {
-    ...catalogRatioBase,
-    issues: [...catalogRatioBase.issues, ...overallCatalogRatio.issues],
-    score: Math.round((catalogRatioBase.score + overallCatalogRatio.score) / 2),
-  };
+  const sessionQuality = validateSessionPrescriptions(plan);
   const prohibitionCompliance = validateProhibitionCompliance(plan, prohibitions);
   const phaseCoherence = validatePhaseCoherence(plan, objective);
   const raceDayPresence = validateRaceDayPresence(plan, raceWeekNumbers);
@@ -5759,7 +5653,7 @@ export function validatePlan(
     ...keySessions.issues,
     ...progression.issues,
     ...sportRatio.issues,
-    ...catalogRatio.issues,
+    ...sessionQuality.issues,
     ...prohibitionCompliance.issues,
     ...phaseCoherence.issues,
     ...ambitionCoherence.issues,
@@ -5806,7 +5700,7 @@ export function validatePlan(
     clamp100(keySessions.score) * weights.keySessions +
     clamp100(progression.score) * weights.progression +
     clamp100(sportRatio.score) * weights.sportRatio +
-    clamp100(catalogRatio.score) * weights.catalogRatio +
+    clamp100(sessionQuality.score) * weights.sessionQuality +
     clamp100(prohibitionCompliance.score) * weights.prohibitionCompliance +
     clamp100(phaseCoherence.score) * weights.phaseCoherence +
     clamp100(raceDayPresence.score) * weights.raceDayPresence +
@@ -5907,7 +5801,7 @@ export function validatePlan(
     issues: allIssues,
     weekMetrics,
     limiterCoverage: limiterCoherence.coverage,
-    catalogStats: catalogRatio.catalogStats,
+    catalogStats: sessionQuality.catalogStats,
     lorangCategories: lorang_.distribution,
     summary: {
       polarizationScore: clamp100(polarization.score),
@@ -5915,7 +5809,8 @@ export function validatePlan(
       keySessionsScore: clamp100(keySessions.score),
       progressionScore: clamp100(progression.score),
       sportRatioScore: clamp100(sportRatio.score),
-      catalogRatioScore: catalogRatio.score,
+      sessionQualityScore: sessionQuality.score,
+      sessionsChecked: sessionQuality.checked,
       prohibitionComplianceScore: prohibitionCompliance.score,
       phaseCoherenceScore: clamp100(phaseCoherence.score),
       raceDayScore: raceDayPresence.score,
@@ -5955,7 +5850,7 @@ export function formatValidationReport(result: PlanValidationResult): string {
   lines.push(`| Séances clés | ${result.summary.keySessionsScore}/100 | ${result.summary.keySessionsScore >= 75 ? "✅" : result.summary.keySessionsScore >= 50 ? "⚠️" : "❌"} |`);
   lines.push(`| Progression volume | ${result.summary.progressionScore}/100 | ${result.summary.progressionScore >= 75 ? "✅" : result.summary.progressionScore >= 50 ? "⚠️" : "❌"} |`);
   lines.push(`| Ratio sportif | ${result.summary.sportRatioScore}/100 | ${result.summary.sportRatioScore >= 75 ? "✅" : result.summary.sportRatioScore >= 50 ? "⚠️" : "❌"} |`);
-  lines.push(`| Catalogue TFCL™ | ${result.summary.catalogRatioScore}/100 | ${result.summary.catalogRatioScore >= 75 ? "✅" : result.summary.catalogRatioScore >= 50 ? "⚠️" : "❌"} |`);
+  lines.push(`| Précision des séances | ${result.summary.sessionQualityScore}/100 | ${result.summary.sessionQualityScore >= 75 ? "✅" : result.summary.sessionQualityScore >= 50 ? "⚠️" : "❌"} |`);
   lines.push(`| 🚫 Conformité prohibitions | ${result.summary.prohibitionComplianceScore}/100 | ${result.summary.prohibitionComplianceScore >= 75 ? "✅" : result.summary.prohibitionComplianceScore >= 50 ? "⚠️" : "❌"} |`);
   lines.push(`| 📦 Cohérence des phases | ${result.summary.phaseCoherenceScore}/100 | ${result.summary.phaseCoherenceScore >= 75 ? "✅" : result.summary.phaseCoherenceScore >= 50 ? "⚠️" : "❌"} |`);
   lines.push(`| 🏁 Jour de course | ${result.summary.raceDayScore}/100 | ${result.summary.raceDayScore >= 100 ? "✅" : "❌"} |`);
@@ -5988,7 +5883,7 @@ export function formatValidationReport(result: PlanValidationResult): string {
   lines.push("");
   {
     const d = result.lorangCategories;
-    lines.push(`**Distribution Lorang** — A ${d.APct}% · B ${d.BPct}% · C ${d.CPct}% · D ${d.DPct}% (tags explicites : ${d.taggedPct}%)`);
+    lines.push(`**Distribution Lorang** — A ${d.APct}% · B ${d.BPct}% · C ${d.CPct}% · D ${d.DPct}% (séances avec tag ou référence catalogue ${d.taggedPct}%)`);
   }
   lines.push("");
   lines.push(`**${result.summary.overallComment}**`);

@@ -5,7 +5,7 @@
  * Objectif : mesurer, et non plus estimer, à quel point un plan généré
  * exploite réellement la bibliothèque de séances.
  *
- *   distinctRatio = nb de catalogId distincts / nb de séances non-repos
+ *   distinctRatio = nb de catalogId distincts / nb de séances avec fiche
  *
  * Repères empiriques :
  *   ≥ 0.55 → bonne variété
@@ -22,7 +22,7 @@ export interface PlanDiversityMetrics {
   customSessions: number;
   /** Nombre de fiches distinctes utilisées. */
   distinctCatalogIds: number;
-  /** distinctCatalogIds / totalSessions (0..1). */
+  /** distinctCatalogIds / catalogSessions (0..1). */
   distinctRatio: number;
   /** Nombre d'occurrences de la fiche la plus répétée. */
   maxRepeat: number;
@@ -78,11 +78,11 @@ export function computePlanDiversity(
     .slice(0, 5);
 
   const distinctCatalogIds = counts.size;
-  const distinctRatio = totalSessions > 0 ? distinctCatalogIds / totalSessions : 0;
+  const distinctRatio = catalogSessions > 0 ? distinctCatalogIds / catalogSessions : 0;
   const maxRepeat = topRepeated[0]?.count ?? 0;
 
   const grade: PlanDiversityMetrics["grade"] =
-    totalSessions === 0 ? "unknown"
+    catalogSessions === 0 ? "unknown"
       : distinctRatio >= 0.55 ? "good"
       : distinctRatio >= 0.35 ? "acceptable"
       : "poor";
@@ -100,7 +100,8 @@ export function computePlanDiversity(
 }
 
 export function formatDiversitySummary(m: PlanDiversityMetrics): string {
+  if (!m.catalogSessions) return "catalogue=0 grade=unknown";
   const pct = Math.round(m.distinctRatio * 100);
   const top = m.topRepeated.map(t => `${t.id}×${t.count}`).join(", ") || "—";
-  return `distinct=${m.distinctCatalogIds}/${m.totalSessions} (${pct}%) grade=${m.grade} maxRepeat=${m.maxRepeat} top=[${top}]`;
+  return `distinct=${m.distinctCatalogIds}/${m.catalogSessions} (${pct}%) grade=${m.grade} maxRepeat=${m.maxRepeat} top=[${top}]`;
 }

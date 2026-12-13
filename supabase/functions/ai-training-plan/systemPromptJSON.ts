@@ -20,6 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+import { JSON_SESSION_POLICY } from "../_shared/planSessionPolicy.ts";
 import { getSystemPrompt, type SystemPromptProfile } from "./systemPrompt.ts";
 
 const JSON_MODE_APPENDIX = `
@@ -93,30 +94,16 @@ Champs principaux :
    se déclare via une session \`sport: "rest"\`, jamais par l'absence de session.
 7. Les \`weekNumber\` demandés dans la requête doivent tous être présents, sans
    trou ni doublon.
-8. Ratio catalogue ≥ 80 % : au moins 80 % des sessions non-rest doivent avoir
-   \`custom = false\` avec un \`catalogId\` valide. **\`custom = true\` est un
-   DERNIER RECOURS (cible < 20 % des sessions non-rest).** Avant de créer
-   une séance custom, RE-SCANNE le catalogue injecté ci-dessous et cherche
-   activement un ID qui approche le besoin (même sport, même intention, même
-   durée à ±15 %). Si un ID plausible existe, prends-le. Tu DOIS conserver la
-   Zone-cible indiquée dans le catalogue pour cette séance — c'est le stimulus
-   physiologique prescrit par le coach. Tu ne peux adapter QUE la durée, JAMAIS
-   la zone du bloc principal. Le tableau \`zones\` de la séance DOIT contenir la
-   Zone-cible du catalogue. Diluer une séance de qualité (rendre un bloc Z4/Z5
-   en Z1/Z2) est une ERREUR. Chaque custom ajouté au-delà du seuil augmente
-   le risque de dérive de vocabulaire (trail dans route, brique dans semi, etc.)
-   et sera flaggé par la QA.
+8. ${JSON_SESSION_POLICY}
 
 8bis. Une compétition réelle déclarée (principale OU intermédiaire) est un
     ÉVÉNEMENT : titre COURSE : nom de l'épreuve, date et distance déclarées,
     \`custom = true\`, \`catalogId = null\`. Ne lui attribue AUCUNE fiche
-    d'entraînement, notamment RACE_SIM. Le ratio catalogue de la règle 8
-    concerne les entraînements ; il ne justifie jamais de convertir une
-    compétition en simulation. Une simulation, un travail à allure course et
+    d'entraînement, notamment RACE_SIM. Une simulation, un travail à allure course et
     une activation précompétition restent des entraînements distincts.
 
-9. Verrou sport : la contrainte "un slot d'un sport donné = un ID du même
-   sport" reste absolue (voir bloc "règle non-cross-sport" plus haut).
+9. Verrou sport : respecte le sport du créneau, y compris sans fiche. Tout
+   ID fourni doit appartenir à ce sport (voir règle non-cross-sport).
 10. Types JSON stricts : \`custom\` et \`isKeySession\` sont des booléens JSON
     (\`true\`/\`false\` sans guillemets), \`durationMin\` et \`weekNumber\` sont
     des nombres entiers JSON (sans guillemets). Interdit : \`"true"\`, \`"false"\`, \`"0"\`, \`"60"\`.

@@ -1759,9 +1759,8 @@ export function serializeCatalogForPrompt(catalog: PromptCatalogEntry[]): string
   if (catalog.length === 0) return "";
 
   const lines: string[] = [];
-  lines.push("\n### 📚 CATALOGUE DE SÉANCES VALIDÉES TFCL™ (OBLIGATOIRE)");
-  lines.push("⚠️ Tu DOIS utiliser les séances ci-dessous comme base pour construire le plan.");
-  lines.push("Chaque séance clé 🔑 doit correspondre à une entrée de ce catalogue (utilise l'ID).");
+  lines.push("\n### 📚 CATALOGUE DE SÉANCES VALIDÉES TFCL™");
+  lines.push("Définis le stimulus et la dose pour l'athlète. Utilise une fiche si elle convient ou crée une séance sur mesure, y compris pour une séance clé.");
   lines.push("Les séances sont **groupées par sport**. Un slot d'un sport donné ne peut JAMAIS recevoir un ID d'un autre sport.\n");
 
   const hasTrailDPlus = catalog.some(e => e.dPlusTargetM);
@@ -1821,13 +1820,13 @@ export function serializeCatalogForPrompt(catalog: PromptCatalogEntry[]): string
   }
 
   lines.push("\n⚠️ RÈGLES D'UTILISATION DU CATALOGUE :");
-  lines.push("1. Pour chaque séance, la colonne **Détails** DOIT contenir la DESCRIPTION COMPLÈTE du protocole (échauffement, structure intervalles/séries, récup, zones/allures/puissance, durée totale) — recopie/adapte la `Structure` du catalogue, ne te contente JAMAIS de l'ID seul.");
-  lines.push("2. Format Détails OBLIGATOIRE : `<protocole complet en 1-3 phrases avec chiffres précis>. [ID: <CATALOG_ID>]` — l'ID en fin entre crochets, JAMAIS seul.");
+  lines.push("1. Décris chaque séance en entier (échauffement, structure, récupérations, intensité, durée totale). Un identifiant seul ne suffit jamais.");
+  lines.push("2. Pour une fiche en format Markdown uniquement, termine le protocole chiffré par `[ID: <CATALOG_ID>]`. En JSON, utilise le champ catalogId.");
   lines.push("   ❌ INTERDIT : `| Mardi | CAP | TTE Intro Seuil | ID: B_RUN_TEMPO_PROGRESSIVE |`");
   lines.push("   ✅ CORRECT : `| Mardi | CAP | 🔑 Tempo progressif 50 min | Main: 15min Z2 + 10min Z2 haut + 10min Z3 + 5min Z4a + 10min Z1 cool. [ID: B_RUN_TEMPO_PROGRESSIVE] |`");
   lines.push("Une occurrence = un protocole chiffré. Écris chaque étape séparément (Warm-up: … ; Main: … ; Cool-down: …), choisis les répétitions/récupérations exactes et vérifie la somme. Les alternatives et progressions entre semaines ne sont pas des blocs à exécuter ensemble. Pour un enchaînement, préfixe chaque segment Natation:, Vélo: ou Course:.");
-  lines.push("3. ⏱️ **Durée cible = valeur unique déjà résolue pour la phase en cours.** Prescris cette durée. Toute adaptation doit rester DANS les bornes min-max affichées et la variante numérique autorisée ; une tolérance de progression ne permet jamais de sortir de ces bornes. N'écris JAMAIS une plage large du type `2h-3h50` dans une séance : une séance = une durée précise.");
-  lines.push("4. Si aucune séance du catalogue ne correspond, tu PEUX créer une séance custom (décris le protocole complet, mentionne 'CUSTOM' au lieu de l'ID).");
+  lines.push("3. ⏱️ Pour une fiche, **Durée cible = valeur unique déjà résolue pour la phase en cours.** Prescris cette durée. Toute adaptation doit rester DANS les bornes min-max affichées et la variante numérique autorisée ; une tolérance de progression ne permet jamais de sortir de ces bornes. N'écris JAMAIS une plage large du type `2h-3h50` dans une séance : une séance = une durée précise.");
+  lines.push("4. Une séance sur mesure suit les mêmes contraintes sportives, sans ID de catalogue. En Markdown, indique [Custom] dans le titre.");
   lines.push("5. Les séances de récupération et repos ne nécessitent pas d'ID catalogue (mais gardent une description : durée, zone, type).");
   lines.push("6. 🚫 **NON-CROSS-SPORT** : chaque ID vit dans UN SEUL groupe sport ci-dessus. Un slot vélo ne peut recevoir qu'un ID du groupe 🚴 VÉLO ; un slot course qu'un ID 🏃 COURSE (⛰️ TRAIL uniquement si l'objectif du plan est un trail) ; un slot natation qu'un ID 🏊 NATATION ; un slot renfo qu'un ID 💪 RENFO. Les IDs 🔁 BRICK sont réservés aux enchaînements planifiés comme tels. Toute violation = séance rejetée.");
   lines.push("7. 🚫 **Pas de watts dans une séance course**, pas d'allure /km dans une séance vélo, pas de puissance dans une séance natation. Chaque sport a sa métrique dédiée (Watts vélo, allure/VMA course, CSS/temps 100m natation).");

@@ -1411,7 +1411,7 @@ export function useAITrainingPlan() {
 
         const jsonDurMs = Date.now() - jsonStartTs;
         if (jsonSuccess) {
-          // Compute custom ratio for observability (Invariant 8 target < 20%)
+          // Descriptive telemetry only. Session origin has no target.
           let nonRest = 0, customCount = 0;
           for (const w of (mergedLocal?.weeks ?? [])) {
             for (const s of w.sessions) {
@@ -1450,7 +1450,7 @@ export function useAITrainingPlan() {
             sportObjectiveCriticalIssues: sportIssuesCount,
             customRatio, customSessionCount: customCount, nonRestSessionCount: nonRest,
             catalogSubstitutions,
-            diversityRatio: diversity.distinctRatio,
+            diversityRatio: diversity.catalogSessions ? diversity.distinctRatio : undefined,
             distinctCatalogIds: diversity.distinctCatalogIds,
             maxFicheRepeat: diversity.maxRepeat,
             semanticRepairs, generationContext, warningEvidence,
