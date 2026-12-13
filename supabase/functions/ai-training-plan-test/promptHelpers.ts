@@ -2187,7 +2187,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
 
     // ====== ENHANCED: Detailed limiter-to-session matrix per phase ======
     lines.push("\n### 📋 MATRICE SÉANCE CLÉ × LIMITEUR × PHASE (Dan Lorang / TFCL™)");
-    lines.push("Utilise cette matrice pour sélectionner les séances clés EXACTES selon le limiteur identifié et la phase de préparation.\n");
+    lines.push("Utilise cette matrice pour définir le travail des séances clés selon le limiteur identifié et la phase de préparation.\n");
 
     lines.push("| Limiteur | Phase Base (4-6 sem) | Phase Build (4-6 sem) | Phase Spécifique (3-4 sem) | Phase Taper (1-2 sem) |");
     lines.push("|----------|---------------------|----------------------|---------------------------|----------------------|");
@@ -2265,7 +2265,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
       lines.push("- Sprints all-out ≤ 20s : `6×10s all-out`, `8×15s max`, `10×20s explosif`");
       lines.push("- Tabata (20/10 all-out), micro-intervalles supra-max (15/15, 10/20, 10/10)");
       lines.push("- Pmax / force-vitesse maximale / pliométrie explosive (drop jumps, hurdle rebounds, bounds)");
-      lines.push("- Séances estampillées `[Custom]`, `_SPRINT_`, `_PMAX_`, `_NM_` (neuromusculaire pur)");
+      lines.push("- Sprints, Pmax et travail neuromusculaire pur, même sur mesure. IDs exclus : `_SPRINT_`, `_PMAX_`, `_NM_` (neuromusculaire pur)");
       lines.push("- Efforts erratiques non-structurés, surges aléatoires");
       lines.push("");
       lines.push("**✅ AUTORISÉ malgré le Sprint Ban** (filière aérobie, ↑ VO2max sans ↑ VLamax) :");
@@ -2275,7 +2275,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
       lines.push("- Force max en salle (renfo, gainage, ppg, mobilité) — pas de plyo explosive");
       lines.push("");
       lines.push("**RÈGLE ABSOLUE** : ne JAMAIS inventer de séance `[Custom]` sprint/pmax/neuro sous Sprint Ban. ");
-      lines.push("Utilise UNIQUEMENT les IDs du catalogue TFCL fourni. Si une séance VMA courte type 30/30 est prescrite, ");
+      lines.push("Avec ou sans fiche, si une séance VMA courte type 30/30 est prescrite, ");
       lines.push("elle DOIT viser 100-110% VMA (pas all-out) et être explicitement taggée `VO2max` (pas `sprint`).");
     }
   }

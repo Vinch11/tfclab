@@ -63,7 +63,7 @@ export interface PlanGenerationStat {
   errorMessage?: string;
   schemaFailDetails?: PlanSchemaFailDetails;
   sportObjectiveCriticalIssues?: number;
-  /** Ratio de séances custom sur les sessions non-rest (0..1). Cible < 0.20. */
+  /** Ratio de séances custom sur les sessions non-rest (0..1). Descriptif uniquement. */
   customRatio?: number;
   /** Nombre de sessions non-rest (dénominateur du ratio). */
   nonRestSessionCount?: number;
@@ -73,7 +73,7 @@ export interface PlanGenerationStat {
   semanticRepairs?: string[];
   /** Nombre de catalogId substitués vers un voisin réel du catalogue injecté (Reco 3). */
   catalogSubstitutions?: number;
-  /** Diversité catalogue : fiches distinctes / séances non-repos (0..1). */
+  /** Diversité catalogue : fiches distinctes / séances avec fiche (0..1). */
   diversityRatio?: number;
   /** Nombre de fiches distinctes utilisées dans le plan. */
   distinctCatalogIds?: number;
