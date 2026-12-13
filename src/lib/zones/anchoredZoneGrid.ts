@@ -24,7 +24,7 @@ import { DEFAULT_REST_HR_FRACTION, DEFAULT_THRESHOLD_HR_FRACTION, HR_SUBTHRESHOL
 import { isMeasuredOrigin, readThresholdOrigin, type ThresholdOrigin } from "./thresholdOrigin";
 import { vo2maxFromVma, vo2maxVmaMismatch } from "./vo2maxCoherence";
 import { LEVEL_VMA_PERCENT, levelForAmbition } from "./thresholdPaceLevels";
-import { reserveUsable, recentRunningSpeed, parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
+import { RUN_THRESHOLD_TO_CRITICAL, reserveUsable, recentRunningSpeed, parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { findMLSSPower } from "@/lib/v2/maderMetabolicModel";
 
@@ -47,7 +47,7 @@ export const MLSS_FRACTION: Record<GridSport, number> = { bike: 0.95, run: 0.94 
  * de la vitesse critique il donne ≈ 99 % de la CS. Avec / 0,94, la Z5 débordait dans le domaine sévère
  * chez 82 % des athlètes simulés ; avec 1,01, l'erreur éventuelle est du côté lent (sûr).
  */
-export const THRESHOLD_TO_CRITICAL: Record<GridSport, number> = { bike: 1 / 0.965, run: 1.01 };
+export const THRESHOLD_TO_CRITICAL: Record<GridSport, number> = { bike: 1 / 0.965, run: RUN_THRESHOLD_TO_CRITICAL };
 /** Plafond d'un seuil critique DÉDUIT, en fraction de la VMA (au-delà : VMA ou seuil à revérifier). */
 const MAX_DERIVED_CS_OVER_VMA = 0.97;
 const DAY_MS = 86400000;

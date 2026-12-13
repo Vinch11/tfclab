@@ -48,10 +48,10 @@ describe("moteur de limiteurs (plans IA, Brief IA)", () => {
     expect(gap.status).toBe("optimal");
     expect(gap.weightedImpact).toBe(0);
   });
-  it("VC estimée : classée avec une note", () => {
-    const gap = detectUnifiedLimiter(runner({ criticalSpeedVmaPct: 80, criticalSpeedStatus: "estimate" })).gapAnalysis.find(g => g.metric === CS_LIMITER_METRIC)!;
-    expect(gap.weightedImpact).toBeGreaterThan(0);
-    expect(gap.prescriptionNote).toMatch(/Track Day/);
+  it("ignore une estimation transmise directement au moteur de classement", () => {
+    const estimate = detectUnifiedLimiter(runner({ criticalSpeedVmaPct: 80, criticalSpeedStatus: "estimate" }));
+    expect(estimate.gapAnalysis.some(g => g.metric === CS_LIMITER_METRIC)).toBe(false);
+    expect(estimate.primaryLimiter).toBe(detectUnifiedLimiter(runner()).primaryLimiter);
   });
   it("sans VC : aucune ligne, classement inchangé", () => {
     const without = detectUnifiedLimiter(runner());

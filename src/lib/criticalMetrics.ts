@@ -78,6 +78,9 @@ export function mergeRunningTest(raw: unknown, next: StoredCriticalSport, today:
   return out;
 }
 
+/** Convention TFCL. Un seuil mesuré indépendamment garde la priorité. */
+export const RUN_THRESHOLD_TO_CRITICAL = 1.01;
+
 export function referencePace(snapshot: {
   critical_metrics?: unknown; field_sources?: unknown; pace_threshold_sec_per_km?: number | null;
 } | null | undefined, today = new Date().toISOString().slice(0, 10)): number | null {
@@ -86,7 +89,8 @@ export function referencePace(snapshot: {
   const meta = (snapshot?.field_sources as Record<string, { source?: string } | string> | undefined)?.pace_threshold_sec_per_km;
   if ((typeof meta === 'string' ? meta : meta?.source) !== 'track_day_cs') return pace;
   const running = parseStoredCriticalMetrics(snapshot?.critical_metrics).running;
-  return recentRunningSpeed(running, today) ? pace : null;
+  // La CS peut avoir été actualisée séparément, depuis les repères critiques.
+  return recentRunningSpeed(running, today) ? Math.round(1000 * RUN_THRESHOLD_TO_CRITICAL / running.critical) : null;
 }
 
 export const reserveUsable = (m: StoredCriticalSport) => !m.runQuality || stability(m.runQuality.reservePct, 'reserve') === 'stable';

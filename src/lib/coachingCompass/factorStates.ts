@@ -168,9 +168,11 @@ export function observedRows(input: CoachingCompassInput, sport: FactorSport, to
   } else {
     const key = sport === "bike" ? "cp" : "cs";
     rows.push({ key, label: sport === "bike" ? "Puissance critique (CP)" : "Vitesse critique (CS)", unit: sport === "bike" ? "W" : "km/h", value: null, zone: null, tier: "observed", state: "missing",
-      basis: "Se mesure avec 3 efforts maximaux de 2 à 15 min, dans les mêmes conditions et sur 28 jours au plus. Le Day dédié fournit deux efforts ; le troisième vient du Day existant (1500 m du Track Day, 5 min du Bike Day). Les efforts peuvent aussi être importés de Nolio dans le bilan (Repères critiques).",
+      basis: sport === "bike"
+        ? "Le Bike Day de puissance critique comporte trois efforts maximaux de 12, 5 et 3 min séparés par 30 min de récupération."
+        : "Le bloc 3 du Track Day propose trois distances décroissantes, séparées par 30 min de récupération. Valide la CS après contrôle des chronos. Le suivi Express et les records Nolio restent indicatifs.",
       evidence: sport === "bike" ? ["poole-2016"] : ["cs-mlss-2021"], engineNote: null,
-      action: { label: sport === "bike" ? "Programmer le Bike Day · Puissance critique" : "Programmer le Track Day · Vitesse critique", href: TEST_PAGE + (sport === "bike" ? "cp-day" : "cs-day") } });
+      action: { label: sport === "bike" ? "Programmer le Bike Day · Puissance critique" : "Programmer le Track Day · Vitesse critique", href: sport === "bike" ? TEST_PAGE + "cp-day" : "/diagnostic/track-day#day-block-3" } });
   }
   const durability = parseStoredDurability(input.criticalMetrics)[sport];
   const longObjective = isLongObjective(input.objectif);

@@ -3,10 +3,8 @@ import type { CriticalEffort } from '@/lib/criticalEfforts';
  * Lecture historique du protocole à 2 points. Pour le Track Day actuel, utiliser assessTrack.
  *
  * Modèle distance–temps à deux points : d = D′ + CS·t, donc CS = (3000 − 1500) / (t3000 − t1500)
- * et D′ = 3000 − CS·t3000. Trois courses maximales le même jour avec 30 min de repos donnent la
- * même CS que le protocole classique sur tapis (Galbraith et al., IJSPP 2014) ; deux distances
- * suffisent à estimer la CS (Kordi et al., IJSPP 2019 : 4,94 m/s avec 2 ou 3 essais).
- * Avec deux points seulement, la CS reste une estimation : un troisième effort (1 000 m) la confirme.
+ * et D′ = 3000 − CS·t3000. La troisième distance permet de contrôler la
+ * sensibilité des deux paramètres avant validation explicite du coach.
  */
 export interface TrackCriticalSpeed {
   valid: boolean;

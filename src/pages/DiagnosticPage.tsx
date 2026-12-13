@@ -114,7 +114,7 @@ const sections = [
     tier: "court" as SectionTier,
     title: "TFCL Track Day™",
     description: "Sprints puis vitesse critique 48 à 72 h plus tard. Distances adaptées, suivi Express et VMA indépendante.",
-    objectif: "Profil course complet en une séance : VMA, VLamax estimée, vitesse critique et D′ confirmées dans le Day, allure seuil déduite. La durabilité se mesure au Durability Day.",
+    objectif: "J1 pour les sprints, J2 pour la vitesse critique. Valide la CS et vérifie D′ séparément. L’allure seuil déduite reste indicative. Mesure la VMA un autre jour.",
     icon: Timer,
     route: "/diagnostic/track-day",
     color: "text-purple-500",

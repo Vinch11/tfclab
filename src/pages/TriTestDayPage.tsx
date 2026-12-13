@@ -252,7 +252,7 @@ export default function TriTestDayPage() {
           <TabsContent value="run" className="space-y-3">
             <DiscCard
               title="🏃 Bloc Course"
-              proto="TFCL Track Day™ (2h) — Neuromusculaire, glycolytique, seuil, aérobie"
+              proto="TFCL Track Day™ · Sprints puis vitesse critique 48 à 72 h plus tard. Test VMA indépendant."
               link="/diagnostic/track-day"
               status={runDone}
               setStatus={setRunDone}

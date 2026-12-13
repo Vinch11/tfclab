@@ -145,7 +145,7 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
       note: !num(sprint?.flying15Metres) && !tested && ref && num(ref.value) ? "Valeur estimée, sans sprint testé." : undefined });
     add({ key: "vma-run", label: "VMA course (6 min ou laboratoire)", sport: "run", feeds: "VMA, plafond aérobie course", validityDays: other, day: "track-day", protocol: P.vma,
       valueText: num(input.vma) ? fmt(input.vma) + " km/h" : null, date: dated("vma") });
-    if (input.vmaSource?.includes("1 500 m")) {
+    if (/1 500 m|estimated_1500|track_day_1500/i.test(input.vmaSource ?? "")) {
       const row = items[items.length - 1];
       row.status = "stale";
       row.message = "VMA estimée sur le 1 500 m. Faire un test indépendant.";

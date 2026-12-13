@@ -44,6 +44,11 @@ describe('Contrôles du Track Day', () => {
       expect(readRunningCriticalSpeed({ running },17,today,today)?.usable).not.toBe(true);
     }
   });
+  it('recalcule le seuil dérivé après une nouvelle validation et respecte un seuil mesuré', () => {
+    const snap = { critical_metrics: { running: check([680,320,200]).stored }, pace_threshold_sec_per_km: 255 };
+    expect(referencePace({ ...snap, field_sources: fields }, today)).toBe(242);
+    expect(referencePace({ ...snap, field_sources: { pace_threshold_sec_per_km: { source: "test_20min" } } }, today)).toBe(255);
+  });
   it('ne remplace ni la référence récente ni un seuil indépendant ni la VMA labo', () => {
     const active = check([680,320,200]).stored!;
     const record = { running: active, cycling: { sport: 'cycling' } };
