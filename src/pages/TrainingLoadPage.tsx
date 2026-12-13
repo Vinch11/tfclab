@@ -108,7 +108,7 @@ export default function TrainingLoadPage() {
           <div>
             <h1 className="text-2xl font-bold">Charge d'entraînement — {currentAthlete.name}</h1>
             <p className="text-sm text-muted-foreground">
-              CTL (42j) / ATL (7j) / TSB, par sport et global. Source : séances réalisées Nolio (load_coggan / load_foster).
+              Forme (CTL), fatigue (ATL) et fraîcheur (TSB), par sport et global, calculées à partir des séances réalisées dans Nolio.
             </p>
           </div>
           <div className="flex gap-2">
@@ -129,7 +129,7 @@ export default function TrainingLoadPage() {
         <Alert>
           <Info className="w-4 h-4" />
           <AlertDescription className="text-xs">
-            Les jours sans séance Nolio comptent comme <b>TSS = 0</b> (repos réel), pas comme donnée manquante.
+            Le <b>TSS</b> mesure la charge d’une séance. Les jours sans séance Nolio comptent comme <b>TSS = 0</b> (repos réel), pas comme donnée manquante.
             Un athlète qui oublie de sync verra apparaître un faux "repos". Le TSS natation/renfo est souvent approximatif
             (pas de puissance) — juge la fiabilité sport par sport.
           </AlertDescription>
@@ -188,6 +188,29 @@ function SportChart({ bucket, series }: { bucket: SportBucket; series: PmcSeries
   const last = series[series.length - 1];
   const totalTss = series.reduce((s, p) => s + p.tss, 0);
   const activeDays = series.filter((p) => p.tss > 0).length;
+  const explanations = [
+    {
+      abbreviation: "CTL",
+      title: "Forme",
+      subtitle: "Charge chronique · 42 jours",
+      description: "La charge accumulée sur le long terme. Elle progresse avec un entraînement régulier, mais ne mesure pas à elle seule la performance.",
+      color: colors.ctl,
+    },
+    {
+      abbreviation: "ATL",
+      title: "Fatigue",
+      subtitle: "Charge aiguë · 7 jours",
+      description: "La charge récente. Elle augmente rapidement après des séances exigeantes ou une semaine dense, puis redescend avec la récupération.",
+      color: colors.atl,
+    },
+    {
+      abbreviation: "TSB",
+      title: "Fraîcheur",
+      subtitle: "Équilibre · CTL − ATL",
+      description: "La différence entre forme et fatigue. Positif : plutôt frais. Négatif : fatigue accumulée. À confronter aux sensations de l’athlète.",
+      color: colors.tsb,
+    },
+  ];
 
   return (
     <Card>
@@ -196,9 +219,9 @@ function SportChart({ bucket, series }: { bucket: SportBucket; series: PmcSeries
           <span>{labelFor(bucket)}</span>
           {last && (
             <>
-              <Badge variant="outline">CTL {last.ctl.toFixed(1)}</Badge>
-              <Badge variant="outline">ATL {last.atl.toFixed(1)}</Badge>
-              <Badge variant={last.tsb >= 0 ? "default" : "destructive"}>TSB {last.tsb.toFixed(1)}</Badge>
+              <Badge variant="outline">Forme · CTL {last.ctl.toFixed(1)}</Badge>
+              <Badge variant="outline">Fatigue · ATL {last.atl.toFixed(1)}</Badge>
+              <Badge variant={last.tsb >= 0 ? "default" : "destructive"}>Fraîcheur · TSB {last.tsb.toFixed(1)}</Badge>
               <span className="text-xs text-muted-foreground ml-auto">
                 {activeDays} j actifs / {series.length} • Σ TSS {Math.round(totalTss)}
               </span>
@@ -206,8 +229,16 @@ function SportChart({ bucket, series }: { bucket: SportBucket; series: PmcSeries
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="h-[360px] w-full">
+      <CardContent className="space-y-5">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <span><b className="font-medium text-foreground">Axe gauche :</b> forme et fatigue, en points de charge</span>
+          <span><b className="font-medium text-foreground">Axe droit :</b> fraîcheur (TSB)</span>
+        </div>
+        <div
+          className="h-[360px] w-full"
+          role="img"
+          aria-label={`Évolution de la forme CTL, de la fatigue ATL et de la fraîcheur TSB — ${labelFor(bucket)}`}
+        >
           <ResponsiveContainer>
             <LineChart data={series} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
@@ -220,11 +251,23 @@ function SportChart({ bucket, series }: { bucket: SportBucket; series: PmcSeries
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <ReferenceLine yAxisId="tsb" y={0} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" />
-              <Line yAxisId="load" type="monotone" dataKey="ctl" name="CTL (42j)" stroke={colors.ctl} strokeWidth={2} dot={false} />
-              <Line yAxisId="load" type="monotone" dataKey="atl" name="ATL (7j)" stroke={colors.atl} strokeWidth={2} dot={false} />
-              <Line yAxisId="tsb" type="monotone" dataKey="tsb" name="TSB" stroke={colors.tsb} strokeWidth={1.5} dot={false} strokeDasharray="4 2" />
+              <Line yAxisId="load" type="monotone" dataKey="ctl" name="Forme · CTL (42 j)" stroke={colors.ctl} strokeWidth={2} dot={false} />
+              <Line yAxisId="load" type="monotone" dataKey="atl" name="Fatigue · ATL (7 j)" stroke={colors.atl} strokeWidth={2} dot={false} />
+              <Line yAxisId="tsb" type="monotone" dataKey="tsb" name="Fraîcheur · TSB" stroke={colors.tsb} strokeWidth={2} dot={false} strokeDasharray="4 2" />
             </LineChart>
           </ResponsiveContainer>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3" aria-label="Comprendre les trois courbes">
+          {explanations.map((metric) => (
+            <section key={metric.abbreviation} className="rounded-xl border bg-muted/30 p-4">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: metric.color }} aria-hidden="true" />
+                <h3 className="font-semibold">{metric.title} <span className="text-muted-foreground">({metric.abbreviation})</span></h3>
+              </div>
+              <p className="mt-1 text-xs font-medium text-muted-foreground">{metric.subtitle}</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{metric.description}</p>
+            </section>
+          ))}
         </div>
       </CardContent>
     </Card>
