@@ -69,6 +69,21 @@ describe("Brief du coach dans la génération IA", () => {
     expect(readPlanBrief({ aiBrief: { fields: { rest_days: "sauf lundi", fixed_slots: "pas de piste mardi" } } })).toMatchObject({ restDays: [], preferredRunDay: undefined });
   });
 
+  it("préserve le Brief et la fréquence du formulaire sur un trail sans matrice de quotas", () => {
+    const config = withPlanBrief({
+      objective: "TRAIL MONTAGNE 60KM", weeksAvailable: 4, weeklyHours: 10,
+      ambition: "elite", sessionsPerWeek: 6, strengthSessionsPerWeek: 1,
+    }, readPlanBrief(refs), null);
+    const prepared = prepareGenerationContracts({ vma: 16 }, config);
+    expect(Object.keys(prepared.weeklyQuotas)).toHaveLength(0);
+    expect(prepared.quotasByChunkText[0]).toContain(nolio.text);
+    for (const build of [buildUserPrompt, buildTestPrompt]) {
+      const prompt = build({}, { ...config, _weeklyQuotas: prepared.weeklyQuotas }, null, true);
+      expect(prompt).toContain("EXACTEMENT 6 séances/semaine");
+      expect(prompt).toContain("1 séance(s)/sem");
+    }
+  }, 30000);
+
   it("transmet le Brief dans chaque bloc du contrat réellement envoyé au serveur", () => {
     const config = withPlanBrief({ ...base, weeksAvailable: 8, maxSessionsPerDay: 2 }, readPlanBrief(refs), null);
     const contracts = prepareGenerationContracts({ vma: 16 }, config);

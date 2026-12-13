@@ -1704,7 +1704,8 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
     lines.push(`- **Heures/semaine :** Non spécifié — utilise le volume OPTIMAL recommandé dans la littérature scientifique pour cet objectif × niveau d'ambition (cf. tableaux de référence TFCL ci-dessus).`);
   }
 
-  if (jsonMode && config._weeklyQuotas) {
+  const hasJsonQuotas = jsonMode && Object.keys(config._weeklyQuotas ?? {}).length > 0;
+  if (hasJsonQuotas) {
     lines.push("Respecter les nombres de séances cardio et de renforcements fixés séparément pour chaque semaine, y compris les adaptations de récupération.");
   } else if (config.sessionsPerWeek) {
     lines.push(`- **⛔ SÉANCES/SEMAINE — CONTRAINTE DURE (SAISIE UTILISATEUR) :** EXACTEMENT ${config.sessionsPerWeek} séances/semaine.`);
@@ -1715,7 +1716,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   } else {
     lines.push(`- **Séances/semaine :** Non spécifié — utilise le nombre de séances OPTIMAL recommandé dans la littérature scientifique pour cet objectif × niveau d'ambition (cf. tableaux de référence TFCL ci-dessus).`);
   }
-  if ((!jsonMode || !config._weeklyQuotas) && config.strengthSessionsPerWeek !== undefined && config.strengthSessionsPerWeek !== null) {
+  if (!hasJsonQuotas && config.strengthSessionsPerWeek !== undefined && config.strengthSessionsPerWeek !== null) {
     if (config.strengthSessionsPerWeek === 0) {
       lines.push(`- **⚠️ Renforcement musculaire : 0 séance/sem — NE PAS inclure de séance de renforcement/musculation/PPG dans le plan.**`);
     } else {

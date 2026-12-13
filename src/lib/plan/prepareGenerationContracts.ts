@@ -618,17 +618,20 @@ export function prepareGenerationContracts(athleteData:PlanAthleteData,planConfi
       } else {
         chunksForQuota.push({ start: 1, end: totalWeeks });
       }
+      const briefBlock = planBriefPrompt(planConfig);
       for (const c of chunksForQuota) {
         const scope: number[] = [];
         for (let w = c.start; w <= c.end; w++) if (weeklyQuotas[w]) scope.push(w);
-        if (scope.length === 0) { quotasByChunkText.push(""); continue; }
+        // Unsupported sizing matrices (notably mountain trail) still receive
+        // the coach context. Never manufacture a quota for these objectives.
+        if (scope.length === 0) { quotasByChunkText.push(briefBlock); continue; }
         const quotaBlock = buildQuotaPromptBlock(scope, weeklyQuotas);
         const layoutMap: Record<number, WeeklySlotLayout> = {};
         for (const w of scope) { const layout = weeklyQuotas[w].layout; if (layout) layoutMap[w] = layout; }
         const layoutBlock = Object.keys(layoutMap).length > 0
           ? buildLayoutPromptBlock(scope, layoutMap)
           : "";
-        quotasByChunkText.push(`${layoutBlock ? `${quotaBlock}\n\n${layoutBlock}` : quotaBlock}\n\n${planBriefPrompt(planConfig)}\n\n${planNutritionPrompt(athleteData)}\n\nCONTINUITÉ ET DOSE : respecter les priorités ordonnées du coach sans additionner une séance pour chaque chantier. VO₂max et VMA restent deux priorités mais partagent leur stimulus ; compter le travail une seule fois. Arbitrer les blocs effectivement prescrits, pas la zone maximale d’un titre. CSS natation n’est pas automatiquement du seuil course. Une autorisation de famille ne fixe pas sa fréquence. Après marathon : plafonds relatifs à la même charge d’endurance réellement prescrite avant course, reprise selon récupération ; aucune cible minimale obligatoire. Renforcement : conserver un fil de progression sur le calendrier global, sans redémarrer à chaque bloc ; l’expérience d’endurance ne prouve pas celle en musculation. Si cette dernière est inconnue, ne pas prescrire force lourde ou progression plyométrique avancée sur la seule ambition. Respecter les phases et exclusions du catalogue, utiliser des fiches d’entretien compatibles lorsque le développement n’est plus éligible. Une fiche annonçant huit semaines ne doit pas rester un exemple isolé sans suite ni justification.`);
+        quotasByChunkText.push(`${layoutBlock ? `${quotaBlock}\n\n${layoutBlock}` : quotaBlock}\n\n${briefBlock}\n\n${planNutritionPrompt(athleteData)}\n\nCONTINUITÉ ET DOSE : respecter les priorités ordonnées du coach sans additionner une séance pour chaque chantier. VO₂max et VMA restent deux priorités mais partagent leur stimulus ; compter le travail une seule fois. Arbitrer les blocs effectivement prescrits, pas la zone maximale d’un titre. CSS natation n’est pas automatiquement du seuil course. Une autorisation de famille ne fixe pas sa fréquence. Après marathon : plafonds relatifs à la même charge d’endurance réellement prescrite avant course, reprise selon récupération ; aucune cible minimale obligatoire. Renforcement : conserver un fil de progression sur le calendrier global, sans redémarrer à chaque bloc ; l’expérience d’endurance ne prouve pas celle en musculation. Si cette dernière est inconnue, ne pas prescrire force lourde ou progression plyométrique avancée sur la seule ambition. Respecter les phases et exclusions du catalogue, utiliser des fiches d’entretien compatibles lorsque le développement n’est plus éligible. Une fiche annonçant huit semaines ne doit pas rester un exemple isolé sans suite ni justification.`);
       }
 
 
