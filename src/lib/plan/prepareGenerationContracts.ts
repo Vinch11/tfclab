@@ -1,3 +1,4 @@
+import { planBriefPrompt } from "@/lib/aiBrief/planBrief";
 import { approvedIdsForFamilies } from "@/lib/plan/demandingSessionFamilies";
 import { protectedRaceWeekType, raceProtectionPrompt, raceProtectionForDay, datedRaceGoals, RACE_DAYS } from '../../../supabase/functions/_shared/raceCalendarProtection';
 import { applyLongRidePhasePolicy, applyTaperLongSessionFloors, phasePosition, protectDedicatedRideQuota } from "@/engines/plan/longRidePolicy";
@@ -38,8 +39,9 @@ export function prepareGenerationContracts(athleteData:PlanAthleteData,planConfi
       // Semaine allégée juste avant le mini-affûtage d'une course intermédiaire : elle ferait doublon
       // (plan du 27/11/2026 : 5 semaines sous 10 h autour d'un marathon B). L'affûtage et la
       // récupération de cette course tiennent lieu d'allègement ; la semaine reste une semaine de charge.
+      const taperCalendar = { ...datedCalendar, raceGoals: datedCalendar.raceGoals.filter(g => g.priority !== "C"), raceDate: undefined };
       const deloadBeforeIntermediateRace = (localWeek: number) => [1, 2].some(k =>
-        localWeek + k + weekOffset < effTotalWeeks && declaredRaceSlotsForWeek(datedCalendar, localWeek + k).length > 0);
+        localWeek + k + weekOffset < effTotalWeeks && declaredRaceSlotsForWeek(taperCalendar, localWeek + k).length > 0);
       const alignedWeekType = (localWeek: number, ...args: Parameters<typeof inferCadenceWeekType>) => {
         const cadence = inferCadenceWeekType(...args);
         return cadence === "recovery" && deloadBeforeIntermediateRace(localWeek) ? "load" : cadence;
@@ -479,7 +481,10 @@ export function prepareGenerationContracts(athleteData:PlanAthleteData,planConfi
           bannedSports: bannedSportsForQuota,
         });
         if (entry) {
-          const hasProtection = RACE_DAYS.some(day=>raceProtectionForDay(planConfig,w,day));
+          const hasProtection = RACE_DAYS.some(day => {
+            const protection = raceProtectionForDay(planConfig, w, day);
+            return protection && !(protection.priority === "C" && protection.stage === "race");
+          });
           if (hasProtection) {
             const raceBricks=declaredRaceSlotsForWeek(datedCalendar,w).filter(e=>e.sport==='brick').length;
             entry.quota.brick={min:raceBricks,max:raceBricks};
@@ -552,6 +557,7 @@ export function prepareGenerationContracts(athleteData:PlanAthleteData,planConfi
             maintenance: isIntermediateRunCycle,
             raceEvents: declaredRaceSlotsForWeek(datedCalendar,w),
             dayBans: rulesForQuota.dayBans,
+            preferredRunDay: planConfig.preferredRunDay,
             finalStageSport: isLCWFormat ? "run" : undefined,
           });
           if (hasProtection) {
@@ -622,7 +628,7 @@ export function prepareGenerationContracts(athleteData:PlanAthleteData,planConfi
         const layoutBlock = Object.keys(layoutMap).length > 0
           ? buildLayoutPromptBlock(scope, layoutMap)
           : "";
-        quotasByChunkText.push(`${layoutBlock ? `${quotaBlock}\n\n${layoutBlock}` : quotaBlock}\n\n${planNutritionPrompt(athleteData)}\n\nCONTINUITÉ ET DOSE : respecter les priorités ordonnées du coach sans additionner une séance pour chaque chantier. VO₂max et VMA restent deux priorités mais partagent leur stimulus ; compter le travail une seule fois. Arbitrer les blocs effectivement prescrits, pas la zone maximale d’un titre. CSS natation n’est pas automatiquement du seuil course. Une autorisation de famille ne fixe pas sa fréquence. Après marathon : plafonds relatifs à la même charge d’endurance réellement prescrite avant course, reprise selon récupération ; aucune cible minimale obligatoire. Renforcement : conserver un fil de progression sur le calendrier global, sans redémarrer à chaque bloc ; l’expérience d’endurance ne prouve pas celle en musculation. Si cette dernière est inconnue, ne pas prescrire force lourde ou progression plyométrique avancée sur la seule ambition. Respecter les phases et exclusions du catalogue, utiliser des fiches d’entretien compatibles lorsque le développement n’est plus éligible. Une fiche annonçant huit semaines ne doit pas rester un exemple isolé sans suite ni justification.`);
+        quotasByChunkText.push(`${layoutBlock ? `${quotaBlock}\n\n${layoutBlock}` : quotaBlock}\n\n${planBriefPrompt(planConfig)}\n\n${planNutritionPrompt(athleteData)}\n\nCONTINUITÉ ET DOSE : respecter les priorités ordonnées du coach sans additionner une séance pour chaque chantier. VO₂max et VMA restent deux priorités mais partagent leur stimulus ; compter le travail une seule fois. Arbitrer les blocs effectivement prescrits, pas la zone maximale d’un titre. CSS natation n’est pas automatiquement du seuil course. Une autorisation de famille ne fixe pas sa fréquence. Après marathon : plafonds relatifs à la même charge d’endurance réellement prescrite avant course, reprise selon récupération ; aucune cible minimale obligatoire. Renforcement : conserver un fil de progression sur le calendrier global, sans redémarrer à chaque bloc ; l’expérience d’endurance ne prouve pas celle en musculation. Si cette dernière est inconnue, ne pas prescrire force lourde ou progression plyométrique avancée sur la seule ambition. Respecter les phases et exclusions du catalogue, utiliser des fiches d’entretien compatibles lorsque le développement n’est plus éligible. Une fiche annonçant huit semaines ne doit pas rester un exemple isolé sans suite ni justification.`);
       }
 
 

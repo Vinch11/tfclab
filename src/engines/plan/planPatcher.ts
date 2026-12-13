@@ -1,3 +1,4 @@
+import { plannedWeekHistory } from "../../../supabase/functions/_shared/planWindowContext";
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * PLAN PATCHER — Option 1 : Transformations déterministes (zéro IA)
@@ -391,18 +392,5 @@ export function truncateAfterWeek(plan: ParsedPlan, week: number): PatchResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function summarizePastWeeks(weeks: ParsedWeek[]): string {
-  if (weeks.length === 0) return "Aucune semaine passée.";
-  const lines: string[] = [];
-  for (const w of weeks.slice(-4)) {
-    // 4 dernières semaines suffisent comme contexte
-    const realSessions = w.sessions.filter((s) => !isOff(s));
-    const sports = Array.from(new Set(realSessions.map((s) => s.sport))).join("/");
-    const intense = realSessions.filter((s) =>
-      /seuil|VO2|sprint|tempo|intervals?|fartlek|HIT/i.test(s.title)
-    ).length;
-    lines.push(
-      `S${w.weekNumber} (${w.phase || w.theme}): ${realSessions.length} séances · ${sports} · ${intense} qualité`
-    );
-  }
-  return lines.join(" | ");
+  return plannedWeekHistory(weeks) || "Aucune semaine passée.";
 }

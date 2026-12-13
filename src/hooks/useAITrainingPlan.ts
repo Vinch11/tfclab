@@ -41,7 +41,7 @@ import {parseAIPlan,type ParsedPlan} from "@/lib/aiPlanParser";
 import {assertPlanDeliverySafe} from '@/lib/plan/planDeliverySafety';
 import { inferWeekType } from "@/engines/plan/sessionSizingMatrix";
 import { validateWeeklyQuotas, type QuotaIssue, type WeekQuotaEntry } from "@/lib/plan/validateWeeklyQuotas";
-import { computeFinalValidationIssues, type FinalValidationIssue } from "@/lib/plan/qa/finalValidation";
+import { computeFinalValidationIssues, windowRepairIssues, type FinalValidationIssue } from "@/lib/plan/qa/finalValidation";
 import { checkB5, checkB5ToValidationIssues } from "@/lib/plan/qa/checks";
 import { buildTargetTable, formatTargetTableBlock, type TargetTable } from "@/lib/plan/targetTable";
 import { runReconciler, type IntermediateRaceDay } from "@/lib/plan/planReconciler";
@@ -82,7 +82,7 @@ export function intermediateRaceDays(cfg: Pick<PlanConfig, "raceGoals" | "planSt
     const t = Date.parse(`${String(g.raceDate).slice(0, 10)}T00:00:00Z`);
     const days = Math.round((t - start) / 86_400_000);
     if (!Number.isFinite(t) || days < 0) return [];
-    return [{ globalWeek: Math.floor(days / 7) + 1, day: FR_DAYS[new Date(t).getUTCDay()],
+    return [{ priority: g.priority, globalWeek: Math.floor(days / 7) + 1, day: FR_DAYS[new Date(t).getUTCDay()],
       objectiveKey: g.objective ? normalizeObjectiveKey(g.objective) : null, label: g.raceName || g.objective || "Course B" }];
   });
 }
@@ -405,6 +405,10 @@ export interface PlanConfig {
     diagnosticNote: string | null;
   };
   constraints?: string;
+  /** Single-athlete opt-in. Free text is rendered once in the quota prompt. */
+  coachBrief?: import("@/lib/aiBrief/planBrief").PlanBriefSelection["entries"];
+  preferredRunDay?: import("@/engines/plan/weeklySlotLayout").DayName;
+  runningCsRatio?: { ratioPct: number; status: "confirmed" | "estimate" };
   identifiedLimiters?: string[];
   /**
    * Liste légère des limiteurs (noms de métriques uniquement, ex: ["VLamax","VO2max","TTE"]).
@@ -878,6 +882,7 @@ export function useAITrainingPlan() {
       // Enrichit planConfig avec les quotas + target table (transmission edge)
       const planConfigWithQuota = {
         ...planConfig,
+        coachBrief: undefined,
         ...(controlled?{_controlledPrescription:true,_prescribedChunks:controlled.chunks}:{}),
         _weeklyQuotas: weeklyQuotas,
         _weeklyQuotasPromptByChunk: quotasByChunkText,
@@ -1716,6 +1721,7 @@ export function useAITrainingPlan() {
         return;
       }
       let assembled: ParsedPlan | null = null;
+      const unresolvedRepairs: FinalValidationIssue[] = [];
 
       for (let wi = 0; wi < windows.length; wi++) {
         const { from, to } = windows[wi];
@@ -1787,6 +1793,7 @@ export function useAITrainingPlan() {
           return;
         }
 
+        unresolvedRepairs.push(...windowRepairIssues(windowPlan.finalValidationIssues, from, to));
         assembled = assembled
           ? mergeWindowIntoPlan(assembled, windowPlan, from, to)
           // `windowPlan.totalWeeks` vaut la taille de CETTE fenêtre (ex: 15),
@@ -1819,11 +1826,20 @@ export function useAITrainingPlan() {
         };
         const assembledRepairs = repairCoachLoadCeilings(assembled, assembled.weeklyQuotas ?? {});
         if (assembledRepairs.length) console.warn("[generatePlanWindowed] coach load repairs:", assembledRepairs);
+        // A window carries local week numbers. Validate the delivered weeks,
+        // including boundaries and repairs, against the original calendar.
         assembled.finalValidationIssues = [
-          ...(assembled.finalValidationIssues ?? []).filter(i => i.rule !== "coach_load_violation" && i.rule !== "coach_initial_load_unverified" && i.rule !== "coach_volume_under_min"),
-          ...validateCoachLoadIssues(assembled, assembled.weeklyQuotas),
+          ...unresolvedRepairs,
+          ...computeFinalValidationIssues(assembled, [], {
+            vmaKmh: athleteData.vma ?? null,
+            thresholdPaceSecPerKm: athleteData.paceThresholdSecPerKm ?? null,
+            objective: planConfig.objective,
+            ambition: planConfig.ambitionMeta?.effective ?? planConfig.ambition ?? "",
+            trainingLevel: planConfig.ambitionMeta?.trainingLevel ?? null,
+            athleteId: planConfig.athleteId ?? null,
+            raceCalendar: { ...planConfig, globalWeekOffset: 0 },
+          }).issues,
           ...completePlanCoverageIssues(assembled,totalWeeks),
-          ...validateRaceCalendar(assembled,{...planConfig,globalWeekOffset:0}),
         ];
         const assemblyBlockers=assembled.finalValidationIssues.filter(i=>isBlockingCoachLoadIssue(i) || (i.severity==='error' && (i.rule==='complete_plan_week_coverage' || i.rule.startsWith('race_calendar_'))));
         // Volume/race/week checks are visible warnings, never a refusal.

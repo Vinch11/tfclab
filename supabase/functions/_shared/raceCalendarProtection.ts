@@ -7,6 +7,7 @@ export interface RaceCalendarConfig {
 }
 export interface RaceProtection {
   stage: 'race' | 'taper' | 'recovery'; daysToRace: number; objective: string;
+  priority?: string;
   raceDate: string; label: string; easyOnly: boolean; restOnly: boolean;
   maxMinutes: Partial<Record<string, number>>;
 }
@@ -42,7 +43,7 @@ export function raceProtectionForDay(config: RaceCalendarConfig, localWeek: numb
     if (race === undefined || !key || !goal.raceDate) continue;
     const d = Math.round((race-date)/DAY_MS), baseWindow = WINDOWS[key];
     const window = baseWindow && { ...baseWindow,
-      before: goal.priority && goal.priority !== 'A' ? Math.min(baseWindow.before, 7) : baseWindow.before,
+      before: goal.priority === 'C' ? 0 : goal.priority && goal.priority !== 'A' ? Math.min(baseWindow.before, 7) : baseWindow.before,
       after: key === 'marathon' ? 21 : baseWindow.after };
     if (d !== 0 && (!window || d > window.before || -d > window.after)) continue;
     const stage = d === 0 ? 'race' : d > 0 ? 'taper' : 'recovery';
@@ -55,14 +56,14 @@ export function raceProtectionForDay(config: RaceCalendarConfig, localWeek: numb
       : d <= 2 ? {run:25,bike:40,swim:30,brick:0,strength:0}
       : d <= 7 ? {run:45,bike:90,swim:50,brick:0,strength:0}
       : {run:key === 'ironman' ? 75 : 60,bike:key === 'ironman' ? 150 : 90,swim:60,brick:0,strength:0};
-    candidates.push({stage,daysToRace:d,objective:key,raceDate:goal.raceDate,label:goal.raceName ?? goal.objective ?? key,easyOnly,restOnly,maxMinutes});
+    candidates.push({stage,priority:goal.priority,daysToRace:d,objective:key,raceDate:goal.raceDate,label:goal.raceName ?? goal.objective ?? key,easyOnly,restOnly,maxMinutes});
   }
   // A competition cannot silently override another competition's recovery window.
   return candidates.find(p => p.stage === 'race') ?? candidates.find(p => p.stage === 'recovery') ?? candidates[0];
 }
 export function protectedRaceWeekType(config: RaceCalendarConfig, week: number, fallback: 'load'|'recovery'|'taper'|'race') {
   const protections = RACE_DAYS.map(d => raceProtectionForDay(config,week,d)).filter(p => p !== undefined);
-  if (protections.some(p => p.stage === 'race')) return 'race' as const;
+  if (protections.some(p => p.stage === 'race' && p.priority !== 'C')) return 'race' as const;
   if (protections.some(p => p.stage === 'recovery' && p.daysToRace >= -14)) return 'recovery' as const;
   if (protections.some(p => p.stage === 'taper')) return 'taper' as const;
   return fallback;
@@ -74,6 +75,7 @@ export function raceProtectionPrompt(config: RaceCalendarConfig, week: number): 
     if(start===undefined || date===undefined)return [];
     const raceWeek=Math.floor((date-start)/604800000)+1-(config.globalWeekOffset??0);
     const key=normalizeRepairGoal(goal.objective);
+    if(goal.priority==='C' && week<raceWeek)return [];
     if(key==='marathon' && week===raceWeek-1)return ['CONTRAT ALLURE MARATHON : 1–2 rappels chiffrés totalisant au moins 15 min à allure marathon, jamais des accélérations de 30 s seules. Réduire le volume autour, conserver vélo/natation faciles ; course B ≠ pic A.'];
     if(key==='ironman' && week===raceWeek-2)return ['CONTRAT AFFÛTAGE IRONMAN : conserver un vélo autonome de 120–150 min avec rappels à effort Ironman et une course de 60–75 min ; réduire le volume ailleurs, ne pas supprimer tous les efforts longs.'];
     if(key==='marathon' && week>raceWeek && week<=raceWeek+3)return ['CONTRAT REPRISE MARATHON : comparer à la dernière charge pré-course, pas au plafond théorique : au plus 45 %, 70 %, 90 % en S+1, S+2, S+3. Aucun minimum à remplir en récupération ; douleurs/foulée anormale = pas de reprise course. S+3 : au plus deux séances clés non maximales, sans Z5/VO₂max ni brick exigeant. Repères de coaching, pas preuve de récupération individuelle.'];
@@ -82,6 +84,7 @@ export function raceProtectionPrompt(config: RaceCalendarConfig, week: number): 
   return [...weekly,...RACE_DAYS.flatMap(day => {
     const p = raceProtectionForDay(config,week,day);
     if (!p) return [];
+    if (p.stage === 'race' && p.priority === 'C') return [`${day} · COURSE C ${p.label} le ${p.raceDate}. Séance d’entraînement à intensité contrôlée, sans affûtage, activation dédiée ni effort maximal. Seule activité ce jour.`];
     if (p.stage === 'race') return [`${day}: COURSE ${p.label} le ${p.raceDate}, seule activité ; aucune séance ajoutée.`];
     return [`${day}: ${p.stage === 'recovery' ? 'récupération après' : 'affûtage avant'} ${p.label} (${p.daysToRace < 0 ? 'J+' : 'J−'}${Math.abs(p.daysToRace)}). ${p.restOnly ? 'Repos complet.' : `${p.easyOnly ? 'Facile uniquement, aucun seuil/tempo/VO₂max/sprint. Reprise course seulement sans douleur, foulée normale ; jamais de quota obligatoire à remplir.' : 'Rappels spécifiques non fatigants ; pas de VO₂max ni de séance de développement. Avant marathon : conserver 1–2 rappels chiffrés à allure marathon ; après J+14 : au plus deux séances clés dans la semaine, sans brick exigeant.'} Plafonds par séance: ${Object.entries(p.maxMinutes).map(([s,m])=>`${s} ${m} min`).join(', ')}.`} Ces protections priment sur volume, sorties longues, maintien et renforcement.`];
   })].join('\n');

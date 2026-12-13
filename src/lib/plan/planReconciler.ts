@@ -1827,7 +1827,9 @@ export function ensureIntermediateRaceDays(
     const raceSession = existing[0] ?? makeRaceSession(
       race.day,
       `🏁 COURSE ${race.priority ?? 'B'} — Jour J (${spec.label})`,
-      `Course intermédiaire déclarée par le coach (${race.label}). Échauffement selon protocole, ` +
+      race.priority === "C"
+        ? `Course C (${race.label}) · séance d’entraînement à intensité contrôlée selon la consigne du coach, sans effort maximal.`
+        : `Course intermédiaire déclarée par le coach (${race.label}). Échauffement selon protocole, ` +
         `pacing conforme à l'objectif fixé, sans prise de risque compromettant l'objectif principal.`,
       spec.sport,
       spec.durationMin,

@@ -565,6 +565,9 @@ export function referenceSessions(opts: { triathlon: boolean; trail?: boolean })
 
 const CARB_LOADING = "si l'épreuve dépasse 90 min, charge glucidique les 36 à 48 h avant (10 à 12 g/kg par 24 h, ACSM 2016), déjà répétée avant une répétition en conditions de course";
 
+export const BRIEF_VARIETY = "Variété : deux séances de qualité successives du même type ne sont jamais identiques (format, durée des répétitions, récupération, terrain ou cadence changent). Une même séance de qualité revient au plus 2 fois par bloc, jamais deux semaines de suite. Les séances faciles varient aussi : parcours et terrain, lignes droites, éducatifs, cadence, matériel.";
+export const BRIEF_KEY_PROGRESSION = "Progression des séances clés : pour chaque type de séance clé, la dose augmente d'un bloc à l'autre (temps total dans le domaine visé, répétitions plus longues, récupérations plus courtes ou intensité plus proche de la course, un seul levier à la fois) et redescend en semaine allégée.";
+
 export function defaultRules(opts: { triathlon: boolean; masters: boolean; longCourse: boolean; trail?: boolean; mediumCourse?: boolean }): string {
   const r: string[] = [];
   r.push("Allures de course : les watts et allures du jour J sont fixés par des tests et des répétitions en conditions de course (deux répétitions dans les 8 dernières semaines), jamais par un chrono visé.");
@@ -574,8 +577,8 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
     ? "Charge et récupération : deux semaines de charge puis une semaine allégée de 30 à 40 % (athlète de 50 ans et plus)."
     : "Charge et récupération : deux à trois semaines de charge puis une semaine allégée de 30 à 40 %.");
   r.push("Séances exigeantes : trois par semaine en général ; quatre possibles pour un athlète confirmé si les semaines précédentes ont été bien tolérées. Répartition de l'intensité pyramidale à polarisée selon la phase.");
-  r.push("Variété : deux séances de qualité successives du même type ne sont jamais identiques (format, durée des répétitions, récupération, terrain ou cadence changent). Une même séance de qualité revient au plus 2 fois par bloc, jamais deux semaines de suite. Les séances faciles varient aussi : parcours et terrain, lignes droites, éducatifs, cadence, matériel.");
-  r.push("Progression des séances clés : pour chaque type de séance clé, la dose augmente d'un bloc à l'autre (temps total dans le domaine visé, répétitions plus longues, récupérations plus courtes ou intensité plus proche de la course, un seul levier à la fois) et redescend en semaine allégée. La vue d'ensemble indique cette progression pour chaque séance clé, par exemple seuil course : 5 × 6 min, puis 4 × 10 min, puis 3 × 15 min, puis 2 × 20 min.");
+  r.push(BRIEF_VARIETY);
+  r.push(BRIEF_KEY_PROGRESSION + " La vue d'ensemble indique cette progression pour chaque séance clé, par exemple seuil course : 5 × 6 min, puis 4 × 10 min, puis 3 × 15 min, puis 2 × 20 min.");
   r.push("Rappels de vitesse : garder un contact court avec les hautes intensités sans fatigue : lignes droites ou accélérations de 15 à 20 s (Z6) en fin de footing une à deux fois par semaine, et hors phase spécifique un court rappel VO₂max (Z5) toutes les 2 à 3 semaines.");
   r.push(referenceSessions(opts) + " Les conséquences des limiteurs (section 4) priment sur ces séances de référence.");
   r.push("Organisation des chantiers : blocs à dominante de 3 à 4 semaines. Dans un bloc, environ deux tiers des séances de qualité visent le limiteur dominant ; chacun des autres limiteurs garde une séance d'entretien par semaine. Aucun limiteur déjà travaillé ne reste plus de 4 semaines sans rappel (2 à 3 semaines pour les qualités glycolytiques). L'ordre des blocs suit le classement de la section 4, ajusté par la phase : limiteurs généraux tôt, spécifiques à l'approche de la course ; deux limiteurs qui se renforcent peuvent partager un bloc. Chaque bloc se termine par un test du limiteur dominant, qui décide du bloc suivant ; un limiteur encore limitant revient en dominante.");

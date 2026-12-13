@@ -1,3 +1,7 @@
+import { PlanBriefChoice } from "@/components/plan/PlanBriefChoice";
+import { briefCriticalSpeed } from "@/lib/aiBrief/aiBrief";
+import { planBriefPrompt, readPlanBrief, withPlanBrief } from "@/lib/aiBrief/planBrief";
+import { plannedWeekHistory } from "../../supabase/functions/_shared/planWindowContext";
 import { buildAthleteDiagnosticInput } from "@/lib/diagnostic/athleteDiagnosticInput";
 import { readCommittedLimiterPolicy, writeCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
 import { prepareGenerationContracts } from "@/lib/plan/prepareGenerationContracts";
@@ -1477,6 +1481,14 @@ export default function AITrainingPlanPage() {
   // Compute plan start date: Monday of the CURRENT week (not next week)
   // (weeksAvailable already computed above)
 
+  // Keep the opt-in scoped to this athlete, objective and exact preview. Never persist it in a plan draft.
+  const brief = useMemo(() => planEngine === "ia" && !isMultiMode && currentAthlete
+    ? readPlanBrief(currentAthlete.refs) : null, [planEngine, isMultiMode, currentAthlete]);
+  const [acceptedBrief, setAcceptedBrief] = useState<{ athleteId: string; objective: string; preview: string } | null>(null);
+  const includeBrief = !!brief && !!acceptedBrief && acceptedBrief.athleteId === currentAthlete?.id
+    && acceptedBrief.objective === objective && acceptedBrief.preview === JSON.stringify(brief);
+  useEffect(() => { setAcceptedBrief(null); }, [currentAthlete?.id, objective, planEngine, isMultiMode]);
+
   const buildConfigFromDiag = useCallback((
     diagnostic: AthleteDiagnostic,
     athleteAmbition?: string,
@@ -1617,8 +1629,15 @@ export default function AITrainingPlanPage() {
       coachLimiterOrder: coachLimiterOrder.length > 0 ? coachLimiterOrder : undefined,
     }).planConfig;
     // P3 diversité : l'ID athlète permet de charger l'historique de fiches déjà servies.
-    return { ...built, athleteId: athleteIdOverride ?? currentAthlete?.id };
-  }, [objective, raceName, raceFormat, raceDate, raceGoals, weeksAvailable, weeklyHours, chronicWeeklyHours, recentWeeklyHours, recentWeeksCount, maxDoubleDaysPerWeek, sessionsPerWeek, maxSessionsPerDay, strengthSessionsPerWeek, deloadCadence, ambition, constraints, planStartDate, coachLimiterOrder, trainingLevel, lockAmbition, terrainAvailability, crossTrainingVelo, crossTrainingNatation, approvedDemandingFamilies, trailDistanceKm, trailElevationM, trailTargetTimeH, trailMaxAltitudeM, currentAthlete?.id]);
+    const config = { ...built, athleteId: athleteIdOverride ?? currentAthlete?.id };
+    if (athleteIdOverride || isMultiMode || planEngine !== "ia" || !currentAthlete) return config;
+    const history = getSnapshotsForAthlete(currentAthlete.id);
+    const cs = briefCriticalSpeed({
+      refs: getEffectiveRefs(currentAthlete, history),
+      snapshot: getEffectiveSnapshot(currentAthlete, history),
+    });
+    return withPlanBrief(config, includeBrief && objEff === objective ? brief : null, cs);
+  }, [objective, raceName, raceFormat, raceDate, raceGoals, weeksAvailable, weeklyHours, chronicWeeklyHours, recentWeeklyHours, recentWeeksCount, maxDoubleDaysPerWeek, sessionsPerWeek, maxSessionsPerDay, strengthSessionsPerWeek, deloadCadence, ambition, constraints, planStartDate, coachLimiterOrder, trainingLevel, lockAmbition, terrainAvailability, crossTrainingVelo, crossTrainingNatation, approvedDemandingFamilies, trailDistanceKm, trailElevationM, trailTargetTimeH, trailMaxAltitudeM, currentAthlete, isMultiMode, planEngine, getSnapshotsForAthlete, includeBrief, brief]);
 
 
   // ─── Mémorise le dernier payload du formulaire coach (interdictions, limiteurs
@@ -2822,7 +2841,7 @@ export default function AITrainingPlanPage() {
     if (regenQuotaEntry) regenQuotaEntry.quota = protectDedicatedRideQuota(regenQuotaEntry.quota, regenQuotaEntry.floors);
     const regenQuotaTransport = buildWeekQuotaTransport(weekNumber, regenQuotaEntry, isLCWPlan,
       new Set(catalogueForWeek(catalogResult.repairCatalog, { phase: regenQuotaEntry?.phase, objective: regenObjective, weekType: regenWeekType, terrainAvailability: fullPlanConfig.terrainAvailability }).eligible
-        .map(m => normalizeRepairSport(m.sport) as import("@/engines/plan/weeklySlotLayout").LayoutSport)), regenConstraintRules.dayBans, declaredRaceSlotsForWeek(fullPlanConfig,weekNumber));
+        .map(m => normalizeRepairSport(m.sport) as import("@/engines/plan/weeklySlotLayout").LayoutSport)), regenConstraintRules.dayBans, declaredRaceSlotsForWeek(fullPlanConfig,weekNumber), fullPlanConfig.preferredRunDay);
     const regenLayout = regenQuotaTransport._weeklyQuotas[weekNumber]?.layout;
     const regenConflicts = regenQuotaEntry && regenLayout ? planningFeasibility(regenQuotaEntry.quota, regenLayout) : [];
     if (regenConflicts.length) {
@@ -2861,6 +2880,11 @@ export default function AITrainingPlanPage() {
           planConfig: {
             ...fullPlanConfig,
             ...regenQuotaTransport,
+            coachBrief: undefined,
+            _weeklyQuotasPromptByChunk: [
+              [regenQuotaTransport._weeklyQuotasPromptByChunk[0], planBriefPrompt(fullPlanConfig),
+                plannedWeekHistory(parsedPlan.weeks.filter(w => w.weekNumber < weekNumber))].filter(Boolean).join("\n\n"),
+            ],
             constraints: [
               fullPlanConfig.constraints || "",
               constraintText,
@@ -4267,6 +4291,11 @@ export default function AITrainingPlanPage() {
                 readInput={()=>({athleteId:currentAthlete.id,athlete:athleteContext.data,diagnostic:athleteContext.diagnostic,config:buildConfigWithCoachOverrides(athleteContext.diagnostic),pageLimiterOrder:coachLimiterOrder,coachPayload:lastCoachOverridesPayload})}/>
             )}
             {planEngine==='ia' && <>
+            {brief && currentAthlete && (
+              <PlanBriefChoice brief={brief} checked={includeBrief} disabled={isLoading || isRegenerating}
+                onChange={selected => setAcceptedBrief(selected
+                  ? { athleteId: currentAthlete.id, objective, preview: JSON.stringify(brief) } : null)} />
+            )}
             {currentAthlete && <SpecificPaceDoseSelect athleteId={currentAthlete.id}/>}
             <Button variant="outline" disabled={isLoading||!hasData} onClick={()=>{void handleGenerate(undefined,true);}}>Prévalider sans IA</Button>
             <PlanPrevalidationPanel report={prevalidation}/>

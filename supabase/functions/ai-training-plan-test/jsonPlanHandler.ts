@@ -1,3 +1,4 @@
+import { plannedWeekHistory, windowCalendarPrompt } from "../_shared/planWindowContext.ts";
 import { prevalidateTransport } from "../_shared/prevalidateTransport.ts";
 import { prevalidatePlanWeeks, type PrevalidationInputWeek } from "../_shared/planPrevalidation.ts";
 import { catalogueTrainingMinimaForWeek } from "../_shared/catalogueTrainingMinima.ts";
@@ -1856,9 +1857,9 @@ export function handleJSONPlanRequest(input: HandlerInput): Response {
   const totalWeeks = planConfig?.weeksAvailable || 12;
   const terrainHardBan = buildTerrainHardBanBlock(planConfig);
   const athleteConstraintsBlock = buildAthleteConstraintsBlock(planConfig?.constraints);
-  const canonicalRaceCard = buildCanonicalRaceCard(athleteData, planConfig);
+  const canonicalRaceCard = planConfig?._expressFinisher ? null : buildCanonicalRaceCard(athleteData, planConfig);
   const structuredDiagnostic = buildStructuredDiagnosticBlock(planConfig, totalWeeks);
-  const baseUserPrompt = buildUserPrompt(athleteData, planConfig, catalogDurationStats);
+  const baseUserPrompt = buildUserPrompt(athleteData, planConfig, catalogDurationStats, true);
 
   // ─── Rappel dynamique signatures LCW — voir lcwSignatureReminder.ts.
   // ⚠️ Uniquement pour une génération complète multi-chunk fraîche —
@@ -2187,6 +2188,8 @@ export function handleJSONPlanRequest(input: HandlerInput): Response {
             athleteConstraintsBlock || null,
             terrainHardBan || null,
             baseUserPrompt,
+            windowCalendarPrompt(planConfig, chunk.start, chunk.end),
+            plannedWeekHistory(collectedChunks.flatMap(c => c.weeks)) || null,
             quotasBlock ? `\n${quotasBlock}\n` : null,
             catalogDump ? `\n${filterDump(catalogDump)}\n` : null,
             weeklyCatalogBlock,

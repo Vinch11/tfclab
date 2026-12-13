@@ -1,3 +1,4 @@
+import { cycleStartDate } from "../../../supabase/functions/_shared/planWindowContext";
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * PLAN WINDOW REGEN — Option 2 : Régénération partielle ciblée (IA légère)
@@ -242,7 +243,6 @@ export function buildWindowRegenConfig(req: WindowRegenRequest): {
     ...periodizationLines,
     ...lcwReminderLines,
     "",
-    `📚 CONTEXTE PASSÉ (4 dernières semaines réalisées) :`,
     pastSummary,
     "",
     `🎯 ANCRAGE FUTUR : ${futureAnchor}`,
@@ -258,6 +258,9 @@ export function buildWindowRegenConfig(req: WindowRegenRequest): {
 
   const windowConfig: PlanConfig = {
     ...req.baseConfig,
+    // globalWeekOffset is relative to the cycle. Dated quotas, race protections
+    // and the prompt must all resolve the same day. Never mutate the parent.
+    planStartDate: cycleStartDate(req.baseConfig.planStartDate, cycle?.startWeek ?? 1),
     weeksAvailable: windowSize,
     constraints: constraintsBlock,
     // On désactive la rampe initiale : on n'est PAS en début de prépa
