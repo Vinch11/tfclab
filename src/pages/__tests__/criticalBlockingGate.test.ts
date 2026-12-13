@@ -61,11 +61,11 @@ describe("NON_DEROGABLE_RULES — distinction blocage dur / dérogeable (AITrain
 
   it("ne bloque PAS les autres règles critiques existantes — restent dérogeables via confirmation explicite", () => {
     const otherCriticalRules = [
-      "anti_repetition", "catalog_ratio", "daily_session_floor",
+      "anti_repetition", "session_prescription", "daily_session_floor",
       "demanding_session_accumulation", "injury_risk_compliance",
       "key_session_self_declaration_mismatch", "key_sessions",
       "key_sessions_per_sport", "lcw_signature_missing", "limiter_coherence",
-      "load_pattern", "lorang_categories", "overall_catalog_ratio",
+      "load_pattern", "lorang_categories",
       "phase_coherence", "polarization", "progression",
       "prohibition_compliance", "race_day", "race_day_only_fiche_misplaced",
       "rest_day_coherence", "session_density", "sport_objective_coherence",
@@ -96,7 +96,7 @@ describe("NON_DEROGABLE_RULES — distinction blocage dur / dérogeable (AITrain
    */
   it("la présence d'une seule issue non-dérogeable bloque la sauvegarde même noyée dans de nombreuses erreurs critiques dérogeables", () => {
     const derogableRules = [
-      "anti_repetition", "catalog_ratio", "daily_session_floor",
+      "anti_repetition", "session_prescription", "daily_session_floor",
       "sport_ratio", "progression", "polarization", "race_day",
     ];
     const issues = [

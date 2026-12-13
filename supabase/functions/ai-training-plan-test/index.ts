@@ -1,3 +1,4 @@
+import { MARKDOWN_SESSION_POLICY } from "../_shared/planSessionPolicy.ts";
 import { prevalidateTransport } from "../_shared/prevalidateTransport.ts";
 import { planReleaseResponse, planContractResponse } from "../_shared/planReleaseInfo.ts";
 import { technicalGenerationConfig } from "../_shared/planDiagnosticPrivacy.ts";
@@ -180,7 +181,7 @@ serve(async (req) => {
     const expressPrefix = typeof planConfig?._expressFinisherPromptPrefix === "string" && planConfig._expressFinisherPromptPrefix.trim().length > 0
       ? `${planConfig._expressFinisherPromptPrefix.trim()}\n\n`
       : "";
-    const systemPrompt = `${expressPrefix}${baseSystemPrompt}`;
+    const systemPrompt = `${expressPrefix}${baseSystemPrompt}\n\n${MARKDOWN_SESSION_POLICY}`;
     console.info("[plan_prompt] prepared", { characters: systemPrompt.length, express: !!expressPrefix });
     let userPrompt: string;
     if (regenerateWeek) {
@@ -238,9 +239,6 @@ Ces mentions sont OBLIGATOIRES si les données CP/W' sont disponibles dans le pr
       // Deduplicate: if all phases return the same catalog, inject once
       const uniqueCatalogs = [...new Set(monoblocCatalogParts)];
       userPrompt += "\n\n" + uniqueCatalogs.join("\n\n");
-      userPrompt += `\n\n→ Utilise PRIORITAIREMENT les séances du catalogue ci-dessus.
-→ Si AUCUNE séance ne correspond, tu peux CRÉER une séance [Custom] en respectant le format et la méthodologie.
-→ Ratio cible : ≥80% séances catalogue, ≤20% séances custom.`;
     }
 
     // 🚨 TERRAIN HARD-BAN — prepend en TÊTE du userPrompt pour overrider les exemples
@@ -885,12 +883,7 @@ ${recapSection}${multiObjChunkReminder}
 
 🔄 PHASE ACTIVE ESTIMÉE : ${activePhase}
 → Les séances clés de ce bloc doivent correspondre à cette phase ET aux limiteurs ci-dessus.
-→ Utilise PRIORITAIREMENT les séances du catalogue ci-dessus qui correspondent à cette phase.
-→ Si AUCUNE séance du catalogue ne correspond précisément à l'objectif/phase/sport requis, tu peux CRÉER une séance sur mesure en respectant :
-  1. Le format identique (titre explicite, zones, durée, structure Warm-up/Main/Cool-down)
-  2. Les principes méthodologiques du plan (polarisation 80/20, progression, cohérence de phase)
-  3. Marque-la avec [Custom] dans le titre pour la distinguer des protocoles validés
-→ Ratio cible : ≥80% séances catalogue, ≤20% séances custom. Si tu dépasses 20% custom, justifie pourquoi.
+→ Adapte les séances à la progression du bloc précédent et maintiens la polarisation des intensités prescrite.
 
 ${prescribedPaces ? `🎯 ALLURES / PUISSANCES / FC PRESCRITES (réf. bloc 1 — ANCRAGE OBLIGATOIRE, ne pas dériver) :\n${prescribedPaces}\n→ Toute séance d'intensité de ce bloc DOIT utiliser ces ancrages (ou une variation justifiée ±5%). Ne pas inventer de nouvelles valeurs.\n\n` : ""}🧠 MÉMOIRE GLOBALE DU PLAN (synthèse de TOUS les blocs déjà générés — anti-amnésie) :
 ${globalPlanMemory || "(aucun bloc précédent)"}
@@ -1255,7 +1248,7 @@ La version précédente contenait des séances TRAIL/MONTAGNE INTERDITES dans un
 - AUCUNE séance en terrain trail/nature/off-road
 - Sports autorisés UNIQUEMENT : natation, vélo (route/HT), course à pied (route/piste), brique, renforcement
 
-✅ Utilise EXCLUSIVEMENT les séances du catalogue triathlon injecté (préfixes B_LCW_, B_703_, B_IM_, A_IM_, B_BIKE_, B_RUN_, B_SWIM_, etc.).
+✅ Si tu utilises une fiche, son ID doit provenir du catalogue triathlon injecté. Les mêmes interdictions valent pour les séances sur mesure.
 
 Génère directement le tableau "### Semaine ${wNum}" au format complet Lundi→Dimanche.${wbalReminder}`;
 

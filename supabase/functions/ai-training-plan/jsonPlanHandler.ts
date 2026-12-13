@@ -2029,7 +2029,7 @@ export function handleJSONPlanRequest(input: HandlerInput): Response {
           const regenCatalogBlock = (regenCatalogDump && regenWeeksForChunk.length > 0)
             ? `\n🔒 CATALOGUE RESTREINT — RÉGÉNÉRATION INTER-CYCLES (${regenWeeksForChunk.map((w) => `S${w}`).join(", ")} UNIQUEMENT) :\n` +
               `Pour ${regenWeeksForChunk.length > 1 ? "ces semaines précisément" : "cette semaine précisément"} (creux volontaire entre deux cycles d'objectifs — vraie récupération, -40% volume, PAS d'intensité), ` +
-              `IGNORE le catalogue principal ci-dessus et choisis EXCLUSIVEMENT parmi les fiches ci-dessous (déjà filtrées : aucune fiche build/peak). ` +
+              `IGNORE le catalogue principal ci-dessus. Pour une fiche, seuls les IDs ci-dessous sont autorisés. Même sur mesure, impose la récupération sans intensité. ` +
               `Les autres semaines de ce bloc continuent d'utiliser normalement le catalogue principal.\n${regenCatalogDump}\n`
             : null;
 
@@ -2098,7 +2098,7 @@ export function handleJSONPlanRequest(input: HandlerInput): Response {
             return ids.length === 0 || ids.every(id => admissibleIds.has(id));
           }).join("\n");
           const executableVariants = executableCatalogueVariantsForWeeks(catalogueContractsByWeek, [...admissibleIds]);
-          const weeklyCatalogBlock = `Phases obligatoires calculées par semaine : ${JSON.stringify(Object.fromEntries(Object.entries(catalogueContractsByWeek).map(([w,c]) => [w,c.phase])))}\nADMISSIBILITÉ STRICTE PAR SEMAINE : seuls ces IDs sont autorisés pour chaque semaine. Aucun ID d'une autre semaine du chunk. Catalogue insuffisant : ne pas inventer d'équivalence. Compétitions officielles custom=true, catalogId=null.\n${JSON.stringify(eligibilityByWeek)}\nVariantes numériques autorisées PAR SEMAINE puis ID (variantKey explicite obligatoire pour une adaptation) : ${JSON.stringify(executableVariants)}`;
+          const weeklyCatalogBlock = `Phases obligatoires calculées par semaine : ${JSON.stringify(Object.fromEntries(Object.entries(catalogueContractsByWeek).map(([w,c]) => [w,c.phase])))}\nADMISSIBILITÉ STRICTE PAR SEMAINE : pour une fiche, seuls ces IDs sont autorisés pour chaque semaine. Le sur mesure reste possible dans les limites de la semaine. Aucun ID d'une autre semaine du chunk. Catalogue insuffisant : ne pas inventer d'équivalence. Compétitions officielles custom=true, catalogId=null.\n${JSON.stringify(eligibilityByWeek)}\nVariantes numériques autorisées PAR SEMAINE puis ID (variantKey explicite obligatoire pour une adaptation) : ${JSON.stringify(executableVariants)}`;
           const chunkHeader = regenerateWeek
             ? `Régénère UNIQUEMENT la semaine ${regenerateWeek.weekNumber} (phase ${regenerateWeek.phase ?? "?"}, thème "${regenerateWeek.theme ?? ""}") du plan de ${regenerateWeek.totalWeeks} semaines.`
             : isFirst
