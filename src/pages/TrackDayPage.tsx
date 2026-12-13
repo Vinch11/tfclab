@@ -2,7 +2,8 @@ import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot"
 import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { assessTrack } from "@/lib/diagnostic/trackAssessment";
-import { PROFILE_IDS, TRACK_PROFILES, suggestTrackProfile, trackDistances, trackProfile, trackLaps } from "@/lib/diagnostic/trackProtocol";
+import { PROFILE_IDS, TRACK_PROFILES, j2ForTime, parseTrackTime, suggestTrackProfile, trackDistances, trackProfile, trackLaps } from "@/lib/diagnostic/trackProtocol";
+import { TrackDayModelGuide } from "@/components/TrackDayModelGuide";
 import { RunQualitySummary } from "@/components/RunQualitySummary";
 import { withThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { DayBlockNav } from "@/components/DayBlockNav";
@@ -10,7 +11,6 @@ import { DurabilityDayLink } from "@/components/DurabilityDayLink";
 /**
  * TrackDayPage — TFCL Track Day™
  * Sprints, CS individualisée à distance et VMA indépendante.
- * en une seule séance.
  *
  * Références :
  *  - Billat 2001 (VMA & TTE)
@@ -124,8 +124,12 @@ function TrackDayForm() {
   const [approvedRun, setApprovedRun] = useState("");
   const [second30, setSecond30] = useState("");
   const [referenceTime, setReferenceTime] = useState("");
-  const speedHint = num(referenceTime) > 0 ? 10800 / num(referenceTime) : effectiveRefs.vma;
-  const suggested = suggestTrackProfile(speedHint);
+  const refSeconds = parseTrackTime(referenceTime);
+  const invalidTime = !!referenceTime.trim() && refSeconds == null;
+  const speedHint = refSeconds ? 10800 / refSeconds : effectiveRefs.vma;
+  const recommendation = j2ForTime(refSeconds);
+  const suggested = recommendation?.profile ?? suggestTrackProfile(speedHint);
+  const outsideGuide = refSeconds != null && !recommendation;
   const profile = series ? trackProfile(series) : suggested;
   const express = trackVariant === 'express';
   const timed = trackVariant === 'timed';
@@ -433,21 +437,23 @@ function TrackDayForm() {
           </Button>
         </div>
 
-        <section className="rounded-2xl border bg-card p-4 space-y-3" aria-label="Choisir les distances du Track Day">
-          <h2 className="font-semibold">Quelles distances pour cet athlète ?</h2>
+        <section id="guide-j2" className="scroll-mt-20 rounded-2xl border bg-card p-4 space-y-3" aria-label="Choisir les distances du Track Day">
+          <h2 className="font-semibold">Quel J2 choisir dans Nolio ?</h2>
           <div className="grid gap-3 sm:grid-cols-2 text-sm">
-            <label>3 000 m prévu ou récent (s, facultatif)
-              <Input type="number" min="1" value={referenceTime} placeholder="Ex. 690" onChange={e => setReferenceTime(e.target.value)} />
+            <label className="min-w-0">3 000 m prévu ou récent (facultatif)
+              <Input type="text" autoComplete="off" maxLength={14} value={referenceTime} placeholder="12:30, 12’30 ou 750 s"
+                aria-invalid={invalidTime} aria-describedby="track-time-help" onChange={e => setReferenceTime(e.target.value)} />
             </label>
-            <label>Série de distances
+            <label className="min-w-0">Série de distances
               <select aria-label="Série de distances" className="w-full min-h-11 rounded-md border bg-background px-2" value={series}
                 onChange={e => changeSeries(e.target.value)}>
-                <option value="">Auto · {TRACK_PROFILES[suggested].label}</option>
+                <option value="">{invalidTime || outsideGuide ? "À vérifier" : "Auto"} · {TRACK_PROFILES[suggested].label}</option>
                 {PROFILE_IDS.map(id => <option value={id} key={id}>{TRACK_PROFILES[id].label} · {trackDistances(id, express).join(' / ')} m</option>)}
               </select>
             </label>
           </div>
-          <p className="text-xs text-muted-foreground">Suggestion {TRACK_PROFILES[suggested].label.toLowerCase()} {num(referenceTime) > 0 ? "selon le 3 000 m" : effectiveRefs.vma ? "selon la VMA du bilan" : "par défaut"}. {express ? "Vise environ 10 à 15 min et 3 à 4 min." : "Vise environ 10 à 15 min, 6 à 8 min et 3 à 4 min."} Le choix reste modifiable avant la saisie.</p>
+          <TrackDayModelGuide suggested={invalidTime || outsideGuide ? null : suggested}
+            basis={refSeconds ? "time" : effectiveRefs.vma ? "vma" : "default"} selected={profile} invalidTime={invalidTime} />
           {speedHint && (distances[0] * 3.6 / speedHint > 900 || distances[distances.length - 1] * 3.6 / speedHint < 120) ?
             <p className="text-sm text-amber-700 dark:text-amber-300">Durée prévue hors plage. Change de série ou choisis les efforts de 3, 7 et 12 min dans les tests chronométrés.</p> : null}
           <ol className="grid gap-2 sm:grid-cols-3 text-sm">
@@ -455,7 +461,7 @@ function TrackDayForm() {
             <li className="rounded-xl bg-primary/10 p-3"><strong>48 à 72 h après J1</strong><br/>{distances.join(' → ')} m</li>
             <li className="rounded-xl bg-muted p-3"><strong>VMA · À part</strong><br/>6 min sur jambes fraîches</li>
           </ol>
-          <p className="text-xs text-muted-foreground">Enregistre chaque journée à sa date. Pour le suivi Express, choisis les deux distances du bloc 3. Un changement de série efface les chronos en cours.</p>
+          <p className="text-xs text-muted-foreground">{express ? "En suivi Express, vise 10 à 15 min et 3 à 4 min." : "Vise 10 à 15 min, 6 à 8 min et 3 à 4 min."} Enregistre chaque journée à sa date. Un changement de série efface les chronos en cours.</p>
         </section>
         <DayBlockNav sport="run" runMode={timed ? "vma" : express ? "express" : "distance"} />
         <DurabilityDayLink sport="run" />
