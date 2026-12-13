@@ -6,7 +6,7 @@
  * Retourne `null` tant qu'il n'y a pas assez de données (pas de valeur par défaut).
  */
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   computeRunDurabilityProxy,
   fetchRunLongRecords,
@@ -14,32 +14,27 @@ import {
   type RunDurabilityProxy,
 } from "@/lib/durability/runDurabilityFromRecords";
 
+export function useRunDurabilityProxyQuery(
+  athleteId: string | null | undefined,
+  paceThresholdSecPerKm: number | null | undefined,
+  vmaKmh: number | null | undefined,
+  windowMonths: number | null = 18,
+) {
+  const thresholdSpeed = resolveThresholdSpeedMps(paceThresholdSecPerKm, vmaKmh);
+  return useQuery({
+    queryKey: ["run-durability", athleteId, thresholdSpeed, windowMonths],
+    enabled: !!athleteId && !!thresholdSpeed,
+    queryFn: async () => computeRunDurabilityProxy(await fetchRunLongRecords(athleteId, windowMonths), thresholdSpeed),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useRunDurabilityProxy(
   athleteId: string | null | undefined,
   paceThresholdSecPerKm: number | null | undefined,
   vmaKmh: number | null | undefined,
   windowMonths: number | null = 18,
 ): RunDurabilityProxy | null {
-  const [proxy, setProxy] = useState<RunDurabilityProxy | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const thresholdSpeed = resolveThresholdSpeedMps(paceThresholdSecPerKm, vmaKmh);
-    if (!athleteId || !thresholdSpeed) {
-      setProxy(null);
-      return;
-    }
-    fetchRunLongRecords(athleteId, windowMonths)
-      .then((records) => {
-        if (!cancelled) setProxy(computeRunDurabilityProxy(records, thresholdSpeed));
-      })
-      .catch(() => {
-        if (!cancelled) setProxy(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteId, paceThresholdSecPerKm, vmaKmh, windowMonths]);
-
-  return proxy;
+  return useRunDurabilityProxyQuery(athleteId, paceThresholdSecPerKm, vmaKmh, windowMonths).data ?? null;
 }

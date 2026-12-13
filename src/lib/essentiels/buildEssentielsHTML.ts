@@ -4,7 +4,7 @@ import editionCSS from '../reportKit/editions.css?raw';
  * buildEssentielsHTML — Export PDF imprimable des 8 piliers essentiels.
  */
 
-import type { EssentielsBundle, PillarData, PillarMetric } from "./computeEssentielsData";
+import { formatNumber, formatPillarValue, type EssentielsBundle, type PillarData, type PillarMetric } from "./computeEssentielsData";
 
 function esc(s: string): string {
   return String(s)
@@ -16,51 +16,31 @@ function esc(s: string): string {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  ok: "#1F9D6B",
-  warn: "#C8860D",
   missing: "#97949F",
   info: "#5555E0",
 };
 const STATUS_LABEL: Record<string, string> = {
-  ok: "Dans la cible",
-  warn: "À travailler",
   missing: "Données insuffisantes",
   info: "Information",
 };
 
-function formatMetric(m: PillarMetric): string {
-  if (m.value == null || !isFinite(m.value) || m.value === 0) {
-    return `<span style="color:#97949F;font-style:italic">—</span>`;
-  }
-  const v = (m.decimals != null ? m.value.toFixed(m.decimals) : m.value.toString()).replace(
-    ".",
-    ",",
-  );
-  return `<strong>${v}</strong>${m.unit ? ` <span style="color:#6E6B78;font-size:11px">${esc(m.unit)}</span>` : ""}`;
-}
-
-/** SVG horizontal gauge: scale [min,max], target band [tmin,tmax], value pointer */
 function renderGauge(m: PillarMetric): string {
-  if (m.value == null || !Number.isFinite(m.value) || m.value === 0 || !m.scale) return "";
-  const [sMin, sMax] = m.scale;
-  const pct = (v: number) => Math.max(0, Math.min(100, ((v - sMin) / (sMax - sMin)) * 100));
-  const valuePct = pct(m.value);
-  const targetBand =
-    m.target != null ? `<rect x="${pct(m.target[0])}%" y="0" width="${(pct(m.target[1]) - pct(m.target[0])).toFixed(2)}%" height="12" fill="#E4F5EE" stroke="#1F9D6B" stroke-width="0.5" />` : "";
-
-  return `
-    <svg viewBox="0 0 100 18" preserveAspectRatio="none" style="width:100%;height:22px;margin-top:4px;display:block">
-      <rect x="0" y="3" width="100" height="12" fill="#F2F0E9" rx="2" />
-      ${m.target ? `<rect x="${pct(m.target[0])}" y="3" width="${(pct(m.target[1]) - pct(m.target[0])).toFixed(2)}" height="12" fill="#A8E3CB" rx="2"/>` : ""}
-      <line x1="${valuePct.toFixed(2)}" y1="0" x2="${valuePct.toFixed(2)}" y2="18" stroke="#14131A" stroke-width="0.8" />
-      <circle cx="${valuePct.toFixed(2)}" cy="9" r="1.8" fill="#14131A" />
-    </svg>
-    <div style="display:flex;justify-content:space-between;font-size:9px;color:#97949F;margin-top:2px">
-      <span>${sMin}</span>
-      ${m.target ? `<span style="color:#1F9D6B">cible ${m.target[0]}–${m.target[1]}</span>` : "<span></span>"}
-      <span>${sMax}</span>
-    </div>
-  `;
+  const { reference, value, range } = m;
+  if (reference == null || reference <= 0) return "";
+  const caption = range
+    ? "Plage " + formatNumber(range.min) + "–" + formatNumber(range.max)
+    : "Repère TFCL " + formatNumber(reference);
+  const label = '<div style="font-size:10px;color:#5C5966;margin-top:3px">' + caption + " " + esc(m.unit) + "</div>";
+  if (value == null) return label;
+  const max = Math.max(value, reference, range?.max ?? 0) * 1.16;
+  const position = (n: number) => 100 * n / max;
+  return `<svg viewBox="0 0 100 8" preserveAspectRatio="none" style="width:100%;height:14px;margin-top:4px;display:block">
+    <rect x="0" y="2" width="100" height="4" fill="#F2F0E9" rx="2" />
+    <rect x="0" y="2" width="${position(value)}" height="4" fill="#BCC6FA" rx="2" />
+    ${range ? `<rect x="${position(range.min)}" y="1" width="${position(range.max - range.min)}" height="6" fill="#1F9D6B" opacity=".35"/>`
+      : `<line x1="${position(reference)}" y1="0" x2="${position(reference)}" y2="8" stroke="#1F9D6B"/>`}
+    <circle cx="${position(value)}" cy="4" r="1.6" fill="#14131A" />
+  </svg>${label}`;
 }
 
 function renderPillar(p: PillarData): string {
@@ -70,11 +50,12 @@ function renderPillar(p: PillarData): string {
     .map(
       (m) => `
     <div style="margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap">
         <span style="font-size:12px;color:#5C5966">${esc(m.label)}</span>
-        <span style="font-size:14px;color:#14131A">${formatMetric(m)}</span>
+        <span style="font-size:14px;color:#14131A"><strong>${m.value == null ? "Données insuffisantes" : esc(formatPillarValue(m))}</strong></span>
       </div>
       ${renderGauge(m)}
+      ${m.source ? `<div style="font-size:10px;color:#5C5966">${esc(m.source)}</div>` : ""}
     </div>
   `,
     )
@@ -90,11 +71,11 @@ function renderPillar(p: PillarData): string {
       </div>
     </header>
 
-    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:16px">
-      <div>${metricsHTML}</div>
+    <div style="display:grid;grid-template-columns:${p.metrics.length ? "1fr 1.4fr" : "1fr"};gap:16px">
+      ${metricsHTML ? `<div>${metricsHTML}</div>` : ""}
       <div style="font-size:11.5px;color:#14131A;line-height:1.5">
         <p style="margin:0 0 8px 0;padding:8px 10px;background:#FAF9F5;border-left:3px solid ${color};border-radius:4px">
-          <strong>Lecture :</strong> ${esc(p.interpretation)}
+          <strong>Lecture ·</strong> ${esc(p.interpretation)}
         </p>
       </div>
     </div>
@@ -115,7 +96,7 @@ function renderPillar(p: PillarData): string {
     </div>
 
     <div style="margin-top:8px;font-size:9px;color:#97949F;border-top:1px dashed #E7E4DC;padding-top:6px">
-      Source : ${esc(p.source)}
+      Source · ${esc(p.source)}
     </div>
   </section>
   `;
@@ -145,7 +126,7 @@ export function buildEssentielsHTML(b: EssentielsBundle): string {
 </head>
 <body><main class="edition specialty">
   ${editionCover({label:"Essentiels",name:b.athleteName,title:"Les huit piliers du bilan",
-    intro:"Chaque pilier relie un chiffre du bilan à une question d’entraînement. Retrouve son origine, sa signification et son application sur le terrain.",
+    intro:"Les repères de l’analyse et leurs sources, avec les données qui restent à compléter.",
     meta:[["Objectif", b.athleteObjectif],["Bilan", b.snapshotDate ?? "À compléter"],["Édition du",b.generatedAt]]})}
   ${editionNav(b.pillars.map(p => [`pilier-${p.number}`,p.shortTitle]))}
   ${b.pillars.map(renderPillar).join("")}

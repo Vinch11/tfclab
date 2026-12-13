@@ -391,21 +391,9 @@ function SortableMetricRow({ id, gap, metricInfo, isReorderMode }: {
 }
 
 export function AnalyseSection({ diagnostic, className, coverage, profileInput, snapshot, tests = [] }: AnalyseSectionProps & { profileInput?: CoachingCompassInput | null; snapshot?: DbSnapshot | null; tests?: DbTest[] }) {
-  const { limiter, synthesis } = diagnostic;
-  const referenceView = diagnosticMetricPresentation(diagnostic);
-  const gapAnalysis = useMemo<AnalysisGap[]>(
-    () => referenceView.scored.map((gap) => gap.metric === "VLamax"
-      ? {
-          ...gap,
-          target: diagnostic.targets.vlamaxRange.optimal,
-          targetRange: {
-            min: diagnostic.targets.vlamaxRange.min,
-            max: diagnostic.targets.vlamaxRange.max,
-          },
-        }
-      : gap),
-    [limiter.gapAnalysis, diagnostic.targets.vlamaxRange]
-  );
+  const { synthesis } = diagnostic;
+  const referenceView = useMemo(() => diagnosticMetricPresentation(diagnostic), [diagnostic]);
+  const gapAnalysis: AnalysisGap[] = referenceView.scored;
 
   const [isReorderMode, setIsReorderMode] = useState(false);
 
@@ -462,7 +450,7 @@ export function AnalyseSection({ diagnostic, className, coverage, profileInput, 
   // gaps, sinon le badge peut contredire le headline (ex. "Prêt" affiché à
   // côté d'un score "À développer") alors que les deux décrivent le même
   // diagnostic. Seul cas où on affiche "—" : aucune métrique mesurée du tout.
-  const scoreValue = known.length === 0 ? null : synthesis.globalScore;
+  const scoreValue = referenceView.score;
   const scoreTone: StatusTone = scoreValue == null
     ? "unknown"
     : synthesis.globalCategory === "ready" ? "excellent"
