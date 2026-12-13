@@ -21,11 +21,14 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Sparkles, Download, ArrowRight, CheckCircle2, AlertTriangle, Info, HelpCircle } from "lucide-react";
+import { Sparkles, Download, ArrowRight, Info, HelpCircle } from "lucide-react";
 import { useAthletes } from "@/contexts/AthleteContext";
-import { useCloudDataContext } from "@/contexts/CloudDataContext";
+import { useDashboardAnalysis } from "@/hooks/useDashboardAnalysis";
+import { ReferenceGauge } from "@/components/charts/ReferenceGauge";
 import {
   computeEssentielsData,
+  formatNumber,
+  formatPillarValue,
   type PillarData,
   type PillarMetric,
 } from "@/lib/essentiels/computeEssentielsData";
@@ -36,22 +39,8 @@ import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<
   string,
-  { color: string; bg: string; border: string; label: string; Icon: typeof CheckCircle2 }
+  { color: string; bg: string; border: string; label: string; Icon: typeof Info }
 > = {
-  ok: {
-    color: "text-emerald-600",
-    bg: "bg-emerald-50 dark:bg-emerald-500/10",
-    border: "border-emerald-200 dark:border-emerald-500/30",
-    label: "Dans la cible",
-    Icon: CheckCircle2,
-  },
-  warn: {
-    color: "text-amber-600",
-    bg: "bg-amber-50 dark:bg-amber-500/10",
-    border: "border-amber-200 dark:border-amber-500/30",
-    label: "À travailler",
-    Icon: AlertTriangle,
-  },
   missing: {
     color: "text-slate-500",
     bg: "bg-slate-50 dark:bg-slate-500/10",
@@ -69,69 +58,21 @@ const STATUS_STYLES: Record<
 };
 
 function MetricGauge({ m }: { m: PillarMetric }) {
-  if (m.value == null || !isFinite(m.value) || m.value === 0) {
-    return (
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs text-muted-foreground">{m.label}</span>
-        <span className="text-xs italic text-muted-foreground">Données insuffisantes</span>
-      </div>
-    );
-  }
-
-  const formatted =
-    (m.decimals != null ? m.value.toFixed(m.decimals) : String(m.value)).replace(".", ",");
-
-  if (!m.scale) {
-    return (
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs text-muted-foreground">{m.label}</span>
-        <span className="text-sm font-semibold text-foreground">
-          {formatted}
-          {m.unit && <span className="ml-1 text-xs text-muted-foreground">{m.unit}</span>}
-        </span>
-      </div>
-    );
-  }
-
-  const [sMin, sMax] = m.scale;
-  const pct = (v: number) => Math.max(0, Math.min(100, ((v - sMin) / (sMax - sMin)) * 100));
-  const valuePct = pct(m.value);
-  const inTarget =
-    m.target && m.value >= m.target[0] && m.value <= m.target[1];
-
+  const hasGauge = m.reference != null && m.reference > 0 && m.value != null;
   return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs text-muted-foreground">{m.label}</span>
-        <span className={cn("text-sm font-semibold", inTarget ? "text-emerald-600" : "text-foreground")}>
-          {formatted}
-          {m.unit && <span className="ml-1 text-xs text-muted-foreground">{m.unit}</span>}
-        </span>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="text-sm font-medium">{m.label}</span>
+        {!hasGauge && <span className="text-sm font-semibold tabular-nums">
+          {m.value == null ? "Données insuffisantes" : formatPillarValue(m)}
+        </span>}
       </div>
-      <div className="relative h-2.5 rounded-full bg-muted overflow-hidden">
-        {m.target && (
-          <div
-            className="absolute top-0 h-full bg-emerald-200 dark:bg-emerald-500/30"
-            style={{
-              left: `${pct(m.target[0])}%`,
-              width: `${pct(m.target[1]) - pct(m.target[0])}%`,
-            }}
-          />
-        )}
-        <div
-          className="absolute top-1/2 -translate-y-1/2 w-1 h-4 bg-foreground rounded-full"
-          style={{ left: `calc(${valuePct}% - 2px)` }}
-        />
-      </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground/70">
-        <span>{sMin}</span>
-        {m.target && (
-          <span className="text-emerald-600 dark:text-emerald-400">
-            cible {m.target[0]}–{m.target[1]}
-          </span>
-        )}
-        <span>{sMax}</span>
-      </div>
+      {hasGauge && <ReferenceGauge name={m.label} value={m.value} target={m.reference}
+        unit={m.unit} range={m.range} />}
+      {!hasGauge && m.reference != null && <p className="text-xs text-muted-foreground">
+        Repère TFCL · {formatNumber(m.reference)} {m.unit}
+      </p>}
+      {m.source && <p className="text-xs text-muted-foreground">{m.source}</p>}
     </div>
   );
 }
@@ -168,17 +109,12 @@ function PillarCard({
 
       <CardContent className="p-4 space-y-4">
         {/* Visualisation dédiée */}
-        <div className="rounded-lg bg-muted/30 p-2 border border-border/50">
-          <PillarVisual p={p} ctx={ctx} />
-        </div>
+        <PillarVisual p={p} ctx={ctx} />
 
         {/* Métriques chiffrées avec jauge */}
-        <div className="space-y-3">
-          {p.metrics.map((m, i) => (
-            <MetricGauge key={i} m={m} />
-          ))}
-        </div>
-
+        {p.metrics.length > 0 && <div className="space-y-4">
+          {p.metrics.map(m => <MetricGauge key={m.label} m={m} />)}
+        </div>}
 
         <div
           className={cn(
@@ -189,7 +125,7 @@ function PillarCard({
             s.color,
           )}
         >
-          <span className="font-semibold">Lecture : </span>
+          <span className="font-semibold">Lecture · </span>
           <span className="text-foreground/90">{p.interpretation}</span>
         </div>
 
@@ -212,7 +148,7 @@ function PillarCard({
                 <p className="text-muted-foreground leading-relaxed">{p.howToAct}</p>
               </div>
               <div className="text-[10px] text-muted-foreground/70 italic border-t pt-2">
-                Source : {p.source}
+                Source · {p.source}
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -225,15 +161,15 @@ function PillarCard({
 export default function EssentielsPage() {
   const navigate = useNavigate();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
-  const { snapshots, tests } = useCloudDataContext();
+  const analysis = useDashboardAnalysis();
   const [activeTab, setActiveTab] = useState("essentiels");
   const [staffMode, setStaffMode] = useState(
     () => localStorage.getItem("vlab-staff-mode") === "true",
   );
 
   const bundle = useMemo(
-    () => computeEssentielsData({ athlete: currentAthlete, snapshots: snapshots || [], tests: tests || [] }),
-    [currentAthlete, snapshots, tests],
+    () => analysis.pending ? null : computeEssentielsData(analysis),
+    [analysis],
   );
 
   const handleExportPDF = () => {
@@ -303,7 +239,7 @@ export default function EssentielsPage() {
             </Select>
             {bundle && (
               <Badge variant="secondary" className="text-[10px] sm:text-xs">
-                Snapshot : {bundle.snapshotDate ?? "aucun"}
+                Bilan du {bundle.snapshotDate.split("-").reverse().join("/")} · {bundle.athleteObjectif}
               </Badge>
             )}
           </CardContent>
@@ -312,7 +248,9 @@ export default function EssentielsPage() {
         {!bundle && (
           <Card className="border-dashed">
             <CardContent className="py-6 text-center text-sm text-muted-foreground">
-              Sélectionnez un athlète pour afficher ses 8 essentiels.
+              {analysis.pending ? "Chargement du bilan et des chronos…" : currentAthlete
+                ? "Aucun bilan pour cet athlète. Ajoute un bilan depuis sa fiche."
+                : "Sélectionne un athlète pour afficher ses 8 essentiels."}
             </CardContent>
           </Card>
         )}
@@ -321,14 +259,14 @@ export default function EssentielsPage() {
           <div className="grid gap-3 sm:gap-4 grid-cols-1 lg:grid-cols-2">
             {bundle.pillars.map((p) => (
               <PillarCard
-                key={p.id}
+                key={currentAthlete?.id + p.id}
                 p={p}
                 ctx={{
-                  compassScores: bundle.compassScores,
+                  profiles: bundle.profiles,
+                  athleteName: bundle.athleteName,
                   completeness: bundle.completeness,
                 }}
               />
-
             ))}
           </div>
         )}
@@ -337,15 +275,15 @@ export default function EssentielsPage() {
         <Card className="border-dashed border-primary/20 bg-primary/5">
           <CardContent className="py-3 sm:py-4 px-3 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Pour aller plus loin : Dashboard (Compass), Diagnostic (audit signé), Simulation (race day).
+              Retrouve les mesures et leurs sources dans les analyses du dashboard.
             </p>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate("/diagnostic")}
+              onClick={() => navigate("/?vue=analyses")}
               className="shrink-0"
             >
-              Diagnostic <ArrowRight className="h-3.5 w-3.5 ml-1" />
+              Voir les analyses <ArrowRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </CardContent>
         </Card>

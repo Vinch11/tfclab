@@ -1,14 +1,12 @@
 import { SplashScreen } from "@/components/SplashScreen";
-import { latestPairs } from "@/lib/diagnostic/durabilityDay";
-import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
-import { readPerformanceGoal, storedPerformance, comparisonGoals } from "@/lib/coachingCompass/performanceComparison";
+import { useDashboardAnalysis } from "@/hooks/useDashboardAnalysis";
+import { comparisonGoals } from "@/lib/coachingCompass/performanceComparison";
 import { CoachDashboard } from "@/components/CoachDashboard";
 import { CompassProfileComparison } from "@/components/CompassProfileComparison";
 import { DashboardFactorStates } from "@/components/DashboardFactorStates";
 import { buildFactorStates } from "@/lib/coachingCompass/factorStates";
 import { compassFlow } from "@/lib/coachingCompass/compassFlow";
 import { format } from "date-fns";
-import { dashboardCoverage } from '@/lib/coachingCompass/dashboardConsistency';
 import { computeCoachingCompass } from '@/lib/coachingCompass';
 import { getVo2maxTarget } from '@/lib/v2/unifiedLimiterDetection';
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
@@ -37,7 +35,6 @@ import { CriticalEffortsPanel } from "@/components/CriticalEffortsPanel";
 import { AthleteProfileCompleteness, ProfileCompletenessChip } from "@/components/AthleteProfileCompleteness";
 import { AthleteRacesCard } from "@/components/AthleteRacesCard";
 import { readRacePriorities, withRacePriority } from "@/lib/races/racePriority";
-import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { LowCRRJustificationCard } from "@/components/LowCRRJustificationCard";
 import { DashboardRecommendationsCard } from "@/components/DashboardRecommendationsCard";
 import { SnapshotEvolutionChart } from "@/components/SnapshotEvolutionChart";
@@ -76,7 +73,7 @@ import { LorangTestChecklist } from "@/components/LorangTestChecklist";
 import { FatMaxTFCLCard } from "@/components/FatMaxTFCLCard";
 import { FatMaxRaceIntensityChart } from "@/components/charts/FatMaxRaceIntensityChart";
 import { FatCarbOxidationChart } from "@/components/charts/FatCarbOxidationChart";
-import { computeFatMaxTFCL, estimateProfileFatMaxPctFTP, FatMaxObjectif } from "@/lib/v2/fatmaxTFCL";
+import { computeFatMaxTFCL, FatMaxObjectif } from "@/lib/v2/fatmaxTFCL";
 import { ObjectifPrincipal } from "@/lib/reference";
 // ✅ Zones Métaboliques - Carte unifiée (Phase 1b UX)
 import { MetabolicZonesUnifiedCard } from "@/components/MetabolicZonesUnifiedCard";
@@ -102,9 +99,7 @@ import { AnalyseSection } from "@/components/simplified/AnalyseSection";
 import { LeviersSection } from "@/components/simplified/LeviersSection";
 
 // ✅ Engines unifiés
-import { computeDiagnostic, type DiagnosticInput } from "@/engines/diagnostic";
-import { estimateFromRaceChronos, type RaceChronos } from "@/engines/diagnostic/raceTimeEstimator";
-import { predictRaceDurationMin, AMBITION_LEVEL_TO_PREDICTOR } from "@/lib/raceTimePredictor";
+import { estimateFromRaceChronos } from "@/engines/diagnostic/raceTimeEstimator";
 
 // ✅ Cycle Intelligence Engine™
 import { CycleIntelligenceCard } from "@/components/CycleIntelligenceCard";
@@ -123,14 +118,11 @@ import { WbalRecoveryCard } from "@/components/WbalRecoveryCard";
 // ✅ CP/W' Courbe Puissance-Durée
 import { CPWPrimeCurveCard } from "@/components/CPWPrimeCurveCard";
 // ✅ CP/W' computation for limiter detection
-import { analyzeCriticalPower } from "@/lib/v2/criticalPowerModel";
 
 // ✅ Roadmap Stratégique
 import { RoadmapStrategique } from "@/components/RoadmapStrategique";
 import { detectUnifiedLimiter, type UnifiedLimiterResult } from "@/engines/diagnostic";
 // ✅ FIX 11 - Effective Refs (source unique de vérité)
-import { getEffectiveRefs, computeFtpKg } from "@/lib/effectiveRefs";
-import { resolveCompassSportFocus } from "@/lib/sportMainDeduction";
 
 // ✅ Guide interactif de complétion des données
 import { DataCompletionGuide } from "@/components/DataCompletionGuide";
@@ -220,9 +212,7 @@ import { ProfileChoiceDialog } from "@/components/ProfileChoiceDialog";
 
 // ✅ Legacy types/helpers (utilisés par tes composants actuels)
 import { getDernierSnapshot, getObjectifLabel, type ObjectifType } from "@/types/athlete";
-import { computeVLamaxEffectif, type VLamaxEffectif, computeTTEEffectif, type TTEEffectif, getSourceLabel } from "@/engines/diagnostic";
-import { latestSportVlamaxTest } from "@/lib/vlamaxEffectif";
-import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
+import { type VLamaxEffectif, type TTEEffectif, getSourceLabel } from "@/engines/diagnostic";
 
 import { adaptPotentielV2ToLegacyShape, insufficientPotentielResult, type PotentielPhysiologiqueEffectif } from "@/lib/potentielPhysiologiqueEffectif";
 // ✅ RACE READINESS EFFECTIF - Source unique de vérité
@@ -238,8 +228,6 @@ import {
   normalizeAmbitionLevel,
 } from "@/types/ambitionLevel";
 import { deriveRaceTargets, mapObjectiveToSport } from "@/lib/deriveRaceTargets";
-import { readVo2max } from "@/lib/snapshotTestDays";
-import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 
 type LabProjection = import("@/lib/coachingCompass/types").CoachingCompassInput;
 const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => React.ReactElement } = {}) => {
@@ -248,7 +236,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   const location = useLocation();
 
   // ✅ Cloud data pour les données brutes (snapshots, tests, checkins)
-  const { snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, getCheckinsForAthlete, plans, getPlan } = useCloudDataContext();
+  const { snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, plans, getPlan } = useCloudDataContext();
   
   // ✅ Plan Sync — détecte les changements de métriques clés
   const { pendingSync, isAlertVisible, detectKeyMetricChanges, dismissSync } = usePlanSnapshotSync();
@@ -275,7 +263,6 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
     visibleAthletes,
     hiddenAthletes,
     toggleAthleteHidden,
-    currentAthlete: contextCurrentAthlete, 
     selectedAthleteId, 
     setSelectedAthleteId 
   } = useAthletes();
@@ -283,24 +270,12 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   // ✅ Running Focus Mode - activé automatiquement pour objectifs CAP
   const { isRunningOnly, raceType, raceLabel, targets: runningTargets } = useRunningFocusMode();
 
-  // Mapper currentAthlete du contexte vers le format DbAthlete attendu par Index
-  const currentAthlete = useMemo(() => {
-    if (!contextCurrentAthlete) return null;
-    // Retourner un format compatible DbAthlete pour les composants existants
-    return {
-      id: contextCurrentAthlete.id,
-      name: contextCurrentAthlete.nom,
-      goal: contextCurrentAthlete.objectif,
-      refs: contextCurrentAthlete.refs,
-      vo2max: contextCurrentAthlete.vo2max,
-      active_snapshot_id: contextCurrentAthlete.active_snapshot_id,
-      birth_date: contextCurrentAthlete.dateNaissance,
-      sex: contextCurrentAthlete.sexe === 'M' || contextCurrentAthlete.sexe === 'F' ? contextCurrentAthlete.sexe : null,
-      is_hidden: contextCurrentAthlete.is_hidden ?? false,
-      coach_id: "", // Non utilisé dans Index
-      created_at: "", // Non utilisé dans Index
-    } as DbAthlete;
-  }, [contextCurrentAthlete]);
+  const {
+    currentAthlete, currentAmbition, effectiveCloudSnapshot, effectiveRefs, ftpKg: ftp_kg,
+    vlamaxEffectif, tteEffectif, tteEffectifRun, cpResultForLimiter, wprimeKjForLimiter,
+    targetRaceDurationMin, dashDiagnostic, profileInput, dashboardCompleteness: coverage,
+  } = useDashboardAnalysis();
+  const dashboardCompleteness = coverage ?? { score: 0, manquants: ["Bilan de référence"] };
 
   // ✅ Race Goals - Gestion des objectifs de course (après currentAthlete)
   const {
@@ -416,11 +391,6 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
     return [];
   });
 
-  // Ambition courante (stockée dans athlete.refs.ambition)
-  const currentAmbition: AmbitionLevel = useMemo(() => {
-    return getAthleteAmbition(currentAthlete);
-  }, [currentAthlete]);
-
   const updateCurrentAthleteAmbition = useCallback(
     async (ambition: AmbitionLevel) => {
       if (!currentAthlete) return;
@@ -508,118 +478,10 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   // ============================================
   const snapshotLegacy = legacyAthlete ? (getDernierSnapshot(legacyAthlete) as any) : null;
 
-  // On reprend aussi le snapshot cloud effectif pour calculs PRO fiables
-  const effectiveCloudSnapshot = useMemo(() => {
-    if (!currentAthlete) return null;
-    return pickEffectiveSnapshot(currentAthlete.id, currentAthlete.active_snapshot_id);
-  }, [currentAthlete, snapshots]);
-
-  // 🏆 Records course Nolio (cat="par") → calibration croisée VLamax course (M3)
-  const activeSnapshotVma = useMemo(() => {
-    if (!currentAthlete) return null;
-    const snap = pickReferenceSnapshot(snapshots, currentAthlete.id, currentAthlete.active_snapshot_id);
-    return snap?.vma ?? null;
-  }, [currentAthlete, snapshots]);
-  // Fenêtre de calibration VLamax (mois) — paramètre coach, défaut 12 mois (rec. niveau actuel)
-  const raceRecordsWindowMonths = useMemo<number | null>(() => {
-    const refs = (currentAthlete?.refs && typeof currentAthlete.refs === "object")
-      ? currentAthlete.refs as Record<string, unknown>
-      : {};
-    const v = refs.raceRecordsWindowMonths;
-    if (v === null) return null; // "Tout" explicite
-    if (typeof v === "number" && Number.isFinite(v) && v > 0) return v;
-    return 12;
-  }, [currentAthlete]);
-  const raceRecordsForVlamax = useAthleteRaceRecords(currentAthlete?.id, activeSnapshotVma, raceRecordsWindowMonths);
-  // Proxy durabilité course (TTE) dérivé des chronos longs — loi de Riegel
-  const runDurabilityProxy = useRunDurabilityProxy(
-    currentAthlete?.id,
-    (effectiveCloudSnapshot as any)?.pace_threshold_sec_per_km ?? null,
-    activeSnapshotVma,
-  );
-
-  // ✅ VLamax EFFECTIF - Source unique de vérité (utilise données Cloud)
-  const vlamaxEffectif = useMemo<VLamaxEffectif>(() => {
-    if (!currentAthlete) {
-      return { value: null, source: "unknown", confidence: 0, label: "VLamax (non disponible)" };
-    }
-    return computeVLamaxEffectif({
-      athleteId: currentAthlete.id,
-      objectif: currentAthlete.goal || "IM",
-      activeSnapshotId: currentAthlete.active_snapshot_id,
-      tests,
-      sportOverride: isRunningOnly ? "cap" : "velo",
-      snapshots: snapshots.map(mapSnapshotToV2),
-      raceRecords: raceRecordsForVlamax,
-    });
-  }, [currentAthlete, tests, snapshots, raceRecordsForVlamax, isRunningOnly]);
-
-
   const vlamax = vlamaxEffectif.value ?? 0;
-
-  // ✅ FIX 11 - Effective Refs centralisées (plus de fallback 70kg/18%)
-  const effectiveRefs = useMemo(() => {
-    return getEffectiveRefs(currentAthlete, snapshots);
-  }, [currentAthlete, snapshots]);
-
-  // FTP et poids depuis les refs effectives (null si non renseigné, pas de fallback)
-  const ftp = useMemo(() => effectiveRefs.ftp ?? 0, [effectiveRefs]);
-  const poids = useMemo(() => effectiveRefs.weightKg, [effectiveRefs]);
-  const ftp_kg = useMemo(() => computeFtpKg(effectiveRefs), [effectiveRefs]);
-
-  // ✅ TTE EFFECTIF - Source unique de vérité
-  const tteEffectif = useMemo<TTEEffectif>(() => {
-    if (!effectiveCloudSnapshot || !currentAthlete) {
-      return {
-        tte_min: 0,
-        source: "unknown",
-        confidence: 0,
-        label: "TTE (non disponible)",
-        target: currentAthlete ? getTTETargetByAmbition(currentAthlete.goal || "IM", currentAmbition, currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null) : 0,
-        status: "warning",
-        status_message: "Aucune donnée"
-      };
-    }
-    // Sport explicite (aligné sur dashDiagnostic/computeTTEFromInput, qui
-    // reçoit sportFocus=isRunningOnly via diagnosticInput) — sans ça, cette
-    // instance retombait sur l'inférence par regex de tteEffectif.ts, qui
-    // peut diverger du toggle Running Focus Mode pour un triathlon (ex.
-    // objectif "70.3" avec tte_observed_min ET tte_observed_min_run tous
-    // deux renseignés). Cette valeur alimente directement
-    // unifiedLimiterResult/fatigueEffectifForCompass/compassInputMemo, donc
-    // la divergence était visible sur plusieurs cartes du même Dashboard.
-    return computeTTEEffectif({
-      ftp: effectiveCloudSnapshot.ftp ?? null,
-      tss_7d: effectiveCloudSnapshot.tss_7d ?? null,
-      tte_mode: effectiveCloudSnapshot.tte_mode ?? "LOAD",
-      tte_observed_min: effectiveCloudSnapshot.tte_observed_min ?? null,
-      tte_observed_min_run: (effectiveCloudSnapshot as any).tte_observed_min_run ?? null,
-      tte_proxy_min_run: runDurabilityProxy?.tteMin ?? null,
-      tte_proxy_confidence: runDurabilityProxy?.confidence ?? null,
-      tte_proxy_label: runDurabilityProxy?.label ?? null,
-      sport: isRunningOnly ? "run" : "bike",
-      objectif: currentAthlete.goal || "IM",
-      age: currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null, // F33
-    });
-  }, [effectiveCloudSnapshot, currentAthlete, isRunningOnly, runDurabilityProxy]);
-
-  // Display-only course reference: no global load or cycling threshold fallback.
-  const tteEffectifRun = useMemo(() => {
-    if (!effectiveCloudSnapshot || !currentAthlete) return null;
-    return computeTTEEffectif({
-      tte_observed_min_run: effectiveCloudSnapshot.tte_observed_min_run ?? null,
-      tte_proxy_min_run: runDurabilityProxy?.tteMin ?? null,
-      tte_proxy_confidence: runDurabilityProxy?.confidence ?? null,
-      tte_proxy_label: runDurabilityProxy?.label ?? null,
-      sport: 'run', objectif: currentAthlete.goal || 'IM',
-      age: currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null,
-    });
-  }, [effectiveCloudSnapshot, currentAthlete, runDurabilityProxy]);
-
-  // ✅ Valeur TTE affichée partout (Index) - fallback 0 pour compatibilité
-  const tte = useMemo(() => {
-    return tteEffectif?.tte_min ?? 0;
-  }, [tteEffectif]);
+  const ftp = effectiveRefs.ftp ?? 0;
+  const poids = effectiveRefs.weightKg;
+  const tte = tteEffectif.tte_min;
 
   // ✅ DECISION RELIABILITY ENGINE - Score de confiance décisionnelle
   const decisionReliability = useMemo<DecisionReliabilityResult>(() => {
@@ -649,148 +511,10 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
     });
   }, [currentAthlete, user, effectiveCloudSnapshot, vlamaxEffectif, tteEffectif]);
 
-  // ✅ W' computation for limiter detection
-  const cpResultForLimiter = useMemo(() => {
-    if (!effectiveCloudSnapshot) return null;
-    return analyzeCriticalPower({
-      pmax_5s: effectiveCloudSnapshot.pmax_5s,
-      p30s_w: effectiveCloudSnapshot.p30s_w,
-      p60s_w: effectiveCloudSnapshot.p60s_w,
-      map5min_w: effectiveCloudSnapshot.map5min_w,
-      ftp: effectiveCloudSnapshot.ftp,
-    });
-  }, [effectiveCloudSnapshot]);
-
-  // CP incohérent avec la FTP (écart > 20 W) : le W′ issu de la même régression
-  // n'est pas fiable — on affiche « Données insuffisantes » plutôt qu'un chiffre.
-  const wprimeKjForLimiter = cpResultForLimiter && !cpResultForLimiter.cpBounded
-    ? (cpResultForLimiter.wprimeKJ ?? null)
-    : null;
-
-  // ✅ UNIFIED LIMITER - Pour Roadmap Stratégique
-  // F-24 — Durabilité : `targetRaceDurationMin` est désormais alimenté par un prédicteur
-  // calibré (Riegel sur chronos saisis, Daniels/scenarios sur VMA+ambition, baseline ajustée
-  // pour le triathlon). Si aucune source n'est disponible (ex. trail, données manquantes),
-  // on retourne `null` et la règle F-24 reste OFF (pas de fausse mesure).
-  // Voir src/lib/raceTimePredictor.ts.
-  const targetRacePrediction = useMemo(() => {
-    if (!currentAthlete) return null;
-    const chronos: RaceChronos = {
-      time_5k_sec: (effectiveCloudSnapshot as any)?.time_5k_sec ?? null,
-      time_10k_sec: (effectiveCloudSnapshot as any)?.time_10k_sec ?? null,
-      time_20k_sec: (effectiveCloudSnapshot as any)?.time_20k_sec ?? null,
-      time_half_sec: (effectiveCloudSnapshot as any)?.time_half_sec ?? null,
-      time_marathon_sec: (effectiveCloudSnapshot as any)?.time_marathon_sec ?? null,
-    };
-    return predictRaceDurationMin({
-      objective: currentAthlete.goal || null,
-      ambition: AMBITION_LEVEL_TO_PREDICTOR[currentAmbition],
-      raceChronos: chronos,
-      vmaKmh: effectiveRefs.vma,
-      thresholdPaceSecPerKm: (effectiveCloudSnapshot as any)?.pace_threshold_sec_per_km ?? null,
-      ftp: effectiveRefs.ftp,
-      weightKg: effectiveRefs.weightKg,
-      // Ne jamais retomber sur snapshot.vlamax (VLamax vélo) — même garde-fou
-      // qu'en #315/#316 : sans vlamax_run, pas de pénalité plutôt qu'une
-      // pénalité calculée depuis l'autre discipline.
-      vlamaxRun: (effectiveCloudSnapshot as any)?.vlamax_run ?? null,
-    });
-  }, [currentAthlete, effectiveCloudSnapshot, currentAmbition, effectiveRefs]);
-  const targetRaceDurationMin = targetRacePrediction?.targetRaceDurationMin ?? null;
-
-  // ✅ DIAGNOSTIC & PRESCRIPTION UNIFIÉS — Source unique pour TOUS les onglets
-  const { dashDiagnostic, dashPrescription } = useMemo(() => {
-    if (!currentAthlete || !effectiveCloudSnapshot) {
-      return { dashDiagnostic: null, dashPrescription: null };
-    }
-    const age = currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null;
-    const athleteCheckins = getCheckinsForAthlete(currentAthlete.id);
-    const sortedCheckins = [...athleteCheckins].sort((a, b) =>
-      new Date(b.date_iso).getTime() - new Date(a.date_iso).getTime()
-    );
-    const latestCheckin = sortedCheckins[0] || null;
-
-    const diagnosticInput: DiagnosticInput = {
-      fieldHold: fieldHoldBounds(tests, currentAthlete.id, (isRunningOnly) ? "run" : "bike", (isRunningOnly) ? effectiveCloudSnapshot.pace_threshold_sec_per_km : effectiveCloudSnapshot.ftp, new Date().toISOString().slice(0,10)),
-      athleteId: currentAthlete.id,
-      athleteName: currentAthlete.name,
-      age,
-      sex: (currentAthlete.sex === "M" || currentAthlete.sex === "F") ? currentAthlete.sex : null,
-      weightKg: effectiveCloudSnapshot.weight_kg ?? null,
-      objectif: currentAthlete.goal || "IM",
-      ambition: currentAmbition,
-      sportFocus: isRunningOnly ? "run" : "bike",
-      vo2max: effectiveCloudSnapshot.vo2max ?? null,
-      ftp: effectiveCloudSnapshot.ftp ?? null,
-      ftpKg: ftp_kg,
-      pmax5s: effectiveCloudSnapshot.pmax_5s ?? null,
-      p30sW: effectiveCloudSnapshot.p30s_w ?? null,
-      p60sW: effectiveCloudSnapshot.p60s_w ?? null,
-      map5minW: effectiveCloudSnapshot.map5min_w ?? null,
-      vma: effectiveCloudSnapshot.vma ?? null,
-      css: effectiveCloudSnapshot.css ?? null,
-      vlamax: effectiveCloudSnapshot.vlamax ?? null,
-      vlamaxRun: effectiveCloudSnapshot.vlamax_run ?? null,
-      vlamaxSource: effectiveCloudSnapshot.vlamax_source ?? null,
-      vlamaxProtocol: effectiveCloudSnapshot.vlamax_protocol ?? null,
-      vlamaxIsReference: effectiveCloudSnapshot.vlamax_is_reference ?? false,
-      // ✅ Cohérence globale : on injecte le VLamax effectif déjà calculé pour
-      // que dashDiagnostic.effectifs.vlamax === vlamaxEffectif partout.
-      vlamaxEffectifPrecomputed: vlamaxEffectif,
-      tteObservedMin: effectiveCloudSnapshot.tte_observed_min ?? null,
-      tteObservedMinRun: (effectiveCloudSnapshot as any).tte_observed_min_run ?? null,
-      tteProxyMinRun: runDurabilityProxy?.tteMin ?? null,
-      tteProxyConfidence: runDurabilityProxy?.confidence ?? null,
-      tteProxyLabel: runDurabilityProxy?.label ?? null,
-      tteMode: effectiveCloudSnapshot.tte_mode ?? null,
-      tss7d: effectiveCloudSnapshot.tss_7d ?? null,
-      fatigueState: effectiveCloudSnapshot.fatigue_state ?? null,
-      runEconomyScore: effectiveCloudSnapshot.run_economy_score ?? null,
-      runHrDriftPct: effectiveCloudSnapshot.run_hr_drift_pct ?? null,
-      paceThresholdSecPerKm: effectiveCloudSnapshot.pace_threshold_sec_per_km ?? null,
-      runningPower1s: effectiveCloudSnapshot.running_power_1s ?? null,
-      runningPower5s: effectiveCloudSnapshot.running_power_5s ?? null,
-      runningPower30s: effectiveCloudSnapshot.running_power_30s ?? null,
-      runningPower60s: effectiveCloudSnapshot.running_power_60s ?? null,
-      runningPower5min: effectiveCloudSnapshot.running_power_5min ?? null,
-      runningPowerThreshold: effectiveCloudSnapshot.running_power_threshold ?? null,
-      sprint15sDistance: effectiveCloudSnapshot.sprint_15s_distance ?? null,
-      bikeCadenceRpm: effectiveCloudSnapshot.bike_cadence_rpm ?? null,
-      bikeHrDriftFlag: effectiveCloudSnapshot.bike_hr_drift_flag ?? false,
-      protocolQuality: effectiveCloudSnapshot.protocol_quality ?? null,
-      wprimeKj: wprimeKjForLimiter,
-      cpDataQuality: cpResultForLimiter?.dataQuality ?? null,
-      // Audit 2D F29: ancre FatMax canonique unifiée (estimateProfileFatMaxPctFTP)
-      // Formule: clamp(78 − 52·(VLa−0.25) + 0.15·(VO2−50), 48, 82)
-      fatmax: isRunningOnly ? null : estimateProfileFatMaxPctFTP(vlamaxEffectif.value, effectiveCloudSnapshot.vo2max, effectiveCloudSnapshot.weight_kg, effectiveCloudSnapshot.ftp),
-      forceDevMode: effectiveCloudSnapshot.force_development_mode ?? false,
-      giIssuesFlag: effectiveCloudSnapshot.gi_issues_flag ?? false,
-      checkinData: latestCheckin ? {
-        sleep: latestCheckin.sleep,
-        fatigue: latestCheckin.fatigue,
-        soreness: latestCheckin.soreness,
-        stress: latestCheckin.stress,
-        motivation: latestCheckin.motivation,
-        painFlag: latestCheckin.pain_flag ?? false,
-      } : undefined,
-      raceChronos: {
-        time_5k_sec: (effectiveCloudSnapshot as any).time_5k_sec ?? null,
-        time_10k_sec: (effectiveCloudSnapshot as any).time_10k_sec ?? null,
-        time_20k_sec: (effectiveCloudSnapshot as any).time_20k_sec ?? null,
-        time_half_sec: (effectiveCloudSnapshot as any).time_half_sec ?? null,
-        time_marathon_sec: (effectiveCloudSnapshot as any).time_marathon_sec ?? null,
-        time_5k_date: (effectiveCloudSnapshot as any).time_5k_date ?? null,
-        time_10k_date: (effectiveCloudSnapshot as any).time_10k_date ?? null,
-        time_20k_date: (effectiveCloudSnapshot as any).time_20k_date ?? null,
-        time_half_date: (effectiveCloudSnapshot as any).time_half_date ?? null,
-        time_marathon_date: (effectiveCloudSnapshot as any).time_marathon_date ?? null,
-      },
-      targetRaceDurationMin, // F-24
-    };
-
-    const diagnostic = computeDiagnostic(diagnosticInput);
-    const prescription = computeDecision({
-      diagnostic,
+  const dashPrescription = useMemo(() => {
+    if (!dashDiagnostic || !effectiveCloudSnapshot) return null;
+    return computeDecision({
+      diagnostic: dashDiagnostic,
       context: { daysToRace: null, isRaceWeek: false, currentPhase: "build" },
       load: {
         tss7d: effectiveCloudSnapshot.tss_7d ?? null,
@@ -803,9 +527,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
         plannedCarbsGH: 60,
       } : undefined,
     });
-
-    return { dashDiagnostic: diagnostic, dashPrescription: prescription };
-  }, [currentAthlete, effectiveCloudSnapshot, currentAmbition, isRunningOnly, ftp_kg, wprimeKjForLimiter, cpResultForLimiter, vlamaxEffectif, targetRaceDurationMin, runDurabilityProxy, getCheckinsForAthlete, tests]);
+  }, [dashDiagnostic, currentAthlete, effectiveCloudSnapshot]);
 
   const unifiedLimiterResult = useMemo<UnifiedLimiterResult | null>(() => {
     if (dashDiagnostic) return dashDiagnostic.limiter;
@@ -854,6 +576,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   }, [dashDiagnostic, vlamaxEffectif]);
 
   const alignedTteEffectif = useMemo(() => {
+    if (isRunningOnly && tteEffectifRun) return tteEffectifRun;
     if (dashDiagnostic) {
       return {
         tte_min: dashDiagnostic.effectifs.tte.tte_min,
@@ -863,7 +586,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       } as TTEEffectif;
     }
     return tteEffectif;
-  }, [dashDiagnostic, tteEffectif]);
+  }, [dashDiagnostic, tteEffectif, isRunningOnly, tteEffectifRun]);
 
   const alignedLimiterResult = useMemo(() => {
     return dashDiagnostic ? dashDiagnostic.limiter : unifiedLimiterResult;
@@ -937,7 +660,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
         } : undefined,
       });
     } catch { return null; }
-  }, [currentAthlete, effectiveCloudSnapshot, currentAmbition, ftp_kg, vlamaxEffectif, tteEffectif, fatigueEffectifForCompass, unifiedLimiterResult]);
+  }, [currentAthlete, effectiveCloudSnapshot, currentAmbition, ftp_kg, vlamaxEffectif, tteEffectif, fatigueEffectifForCompass, unifiedLimiterResult, isRunningOnly]);
 
   // ✅ LACTATE THRESHOLDS — Pour Coaching Compass
   const lactateThresholdsForCompass = useMemo(() => {
@@ -958,56 +681,9 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
 
   // ✅ COMPASS INPUT mémorisé — réutilisé par CoachingCompassCard + AthleteProfile
   const compassInputMemo = useMemo(() => {
-    if (!currentAthlete || !effectiveCloudSnapshot) return null;
-    const sameVlamax = alignedVlamaxEffectif.value === vlamaxEffectif.value && alignedVlamaxEffectif.source === vlamaxEffectif.source;
+    if (!profileInput) return null;
     return {
-      durabilityPairs: latestPairs(tests, currentAthlete.id),
-      ftp: effectiveRefs.ftp,
-      poids: effectiveRefs.weightKg,
-      vo2max: effectiveCloudSnapshot.vo2max ?? currentAthlete.vo2max ?? null,
-      vo2maxOrigin: effectiveCloudSnapshot.vo2max ? readVo2max(effectiveCloudSnapshot).origin : null,
-      vmaSource: effectiveCloudSnapshot.vma ? originDisplaySource(readThresholdOrigin(effectiveCloudSnapshot.field_sources, "vma")) : null,
-      ftpSource: effectiveCloudSnapshot.ftp ? originDisplaySource(readThresholdOrigin(effectiveCloudSnapshot.field_sources, "ftp")) : null,
-      tss7d: effectiveCloudSnapshot.tss_7d ?? null,
-      snapshotDate: effectiveCloudSnapshot.date ?? null,
-      fieldTestDates: fieldTestDates(effectiveCloudSnapshot),
-      snapshotUpdatedAt: effectiveCloudSnapshot.updated_at ?? null,
-      pmax5s: effectiveCloudSnapshot.pmax_5s ?? null,
-      p30sW: effectiveCloudSnapshot.p30s_w ?? null,
-      p60sW: effectiveCloudSnapshot.p60s_w ?? null,
-      map5minW: effectiveCloudSnapshot.map5min_w ?? null,
-      runEconomyScore: effectiveCloudSnapshot.run_economy_score ?? null,
-      hrDriftPct: effectiveCloudSnapshot.run_hr_drift_pct ?? null,
-      vma: effectiveRefs.vma,
-      paceThresholdSecPerKm: effectiveCloudSnapshot.pace_threshold_sec_per_km ?? null,
-      fatmax: null as number | null,
-      vlamaxEffectif: {
-        value: alignedVlamaxEffectif.value, confidence: alignedVlamaxEffectif.confidence, source: alignedVlamaxEffectif.source,
-        range: alignedVlamaxEffectif.range ?? (sameVlamax ? vlamaxEffectif.range : undefined),
-        date: alignedVlamaxEffectif.details?.date ?? (sameVlamax ? vlamaxEffectif.details?.date : undefined),
-      },
-      latestVlamaxTest: latestSportVlamaxTest(tests, currentAthlete.id, isRunningOnly ? "run" : "bike"),
-      vlamaxRunReference: isRunningOnly ? vlamaxEffectif : computeVLamaxEffectif({
-        athleteId: currentAthlete.id, objectif: currentAthlete.goal || "IM", sportOverride: "cap",
-        activeSnapshotId: effectiveCloudSnapshot.id, snapshots: [effectiveCloudSnapshot], tests, raceRecords: raceRecordsForVlamax,
-      }),
-      tteEffectif: { tte_min: alignedTteEffectif.tte_min, confidence: alignedTteEffectif.confidence, source: alignedTteEffectif.source },
-      tteEffectifRun: computeTTEEffectif({ sport: 'run', objectif: currentAthlete.goal || 'IM', age: currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null, tte_observed_min_run: effectiveCloudSnapshot.tte_observed_min_run ?? null, tte_proxy_min_run: runDurabilityProxy?.tteMin ?? null, tte_proxy_confidence: runDurabilityProxy?.confidence ?? null, tte_proxy_label: runDurabilityProxy?.label ?? null }),
-      fatigueEffectif: fatigueEffectifForCompass ? {
-        score: fatigueEffectifForCompass.score,
-        level: String(fatigueEffectifForCompass.level),
-        confidence: fatigueEffectifForCompass.confidence,
-      } : null,
-      limiterResult: unifiedLimiterResult ? {
-        primaryLimiter: unifiedLimiterResult.primaryLimiter,
-        categoryRanking: unifiedLimiterResult.categoryRanking,
-        limiterLabel: unifiedLimiterResult.limiterLabel,
-        limiterExplanation: unifiedLimiterResult.limiterExplanation,
-        limiterEmoji: unifiedLimiterResult.limiterEmoji,
-        gapAnalysis: unifiedLimiterResult.gapAnalysis,
-        confidence: unifiedLimiterResult.confidence,
-        fatigueWarning: (unifiedLimiterResult as any).fatigueWarning ?? null,
-      } : null,
+      ...profileInput,
       potentielPhysiologique: potentielPhysiologiqueEffectif ? {
         score: potentielPhysiologiqueEffectif.score,
         potential: (potentielPhysiologiqueEffectif as any).potential ?? potentielPhysiologiqueEffectif.score,
@@ -1031,22 +707,8 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
         confidence: lorangStrategyForCompass.confidence,
       } : null,
       lactateThresholds: lactateThresholdsForCompass,
-      wprimeKj: wprimeKjForLimiter ?? null,
-      criticalMetrics: (effectiveCloudSnapshot as { critical_metrics?: unknown }).critical_metrics,
-      objectif: currentAthlete.goal || "IM",
-      ambition: currentAmbition,
-      sportFocus: isRunningOnly
-        ? "run"
-        : resolveCompassSportFocus(effectiveCloudSnapshot, { goal: currentAthlete.goal }, "triathlon"),
-      athleteAge: currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null,
-      athleteId: currentAthlete.id,
-      athleteSex: currentAthlete.sex,
-      css: effectiveRefs.css,
-      performanceObservation: storedPerformance(currentAthlete.goal || "IM", effectiveCloudSnapshot),
-      performanceGoal: readPerformanceGoal(comparisonGoals(currentAthlete.refs)[`${currentAthlete.goal || "IM"}:${currentAmbition}`]),
-      targetRacePrediction,
     };
-  }, [currentAthlete, effectiveCloudSnapshot, effectiveRefs, alignedVlamaxEffectif, vlamaxEffectif, alignedTteEffectif, runDurabilityProxy, fatigueEffectifForCompass, unifiedLimiterResult, potentielPhysiologiqueEffectif, lorangStrategyForCompass, lactateThresholdsForCompass, wprimeKjForLimiter, currentAmbition, isRunningOnly, targetRacePrediction, tests, raceRecordsForVlamax]);
+  }, [profileInput, potentielPhysiologiqueEffectif, lorangStrategyForCompass, lactateThresholdsForCompass]);
 
   const dashboardInput = useMemo(() => compassInputMemo && { ...compassInputMemo, potentielPhysiologique: null }, [compassInputMemo]);
   const dashboardCompass = useMemo(() => dashboardInput && computeCoachingCompass(dashboardInput), [dashboardInput]);
@@ -1057,7 +719,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   const dashboardAxes = dashboardPresentation?.disciplineAxes
     ? [...dashboardPresentation.disciplineAxes.bike, ...dashboardPresentation.disciplineAxes.run]
     : dashboardPresentation?.runningDiagnostic?.axes ?? dashboardPresentation?.axes ?? [];
-  const dashboardCompleteness = useMemo(() => compassInputMemo ? dashboardCoverage(compassInputMemo) : { score: 0, manquants: ['Bilan de référence'] }, [compassInputMemo]);
+
 
   const { markAsReferenceWeek } = useDecisionReliability();
 

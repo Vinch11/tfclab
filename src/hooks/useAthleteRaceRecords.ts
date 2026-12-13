@@ -11,34 +11,28 @@
  * temps de référence).
  */
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { fetchAthleteRaceRecords } from "@/lib/effectiveRefs";
 import type { RaceRecordsInput } from "@/lib/v2/vlamaxRunV2Enhanced";
+
+export function useAthleteRaceRecordsQuery(
+  athleteId: string | null | undefined,
+  vma: number | null,
+  windowMonths: number | null = 12,
+) {
+  return useQuery({
+    queryKey: ["athlete-race-records", athleteId, vma, windowMonths],
+    enabled: !!athleteId && !!vma && vma > 0,
+    queryFn: () => fetchAthleteRaceRecords(athleteId, vma, windowMonths),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
 
 export function useAthleteRaceRecords(
   athleteId: string | null | undefined,
   vma: number | null,
   windowMonths: number | null = 12,
 ): RaceRecordsInput | null {
-  const [records, setRecords] = useState<RaceRecordsInput | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!athleteId || !vma || vma <= 0) {
-      setRecords(null);
-      return;
-    }
-    fetchAthleteRaceRecords(athleteId, vma, windowMonths)
-      .then((r) => {
-        if (!cancelled) setRecords(r);
-      })
-      .catch(() => {
-        if (!cancelled) setRecords(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteId, vma, windowMonths]);
-
-  return records;
+  return useAthleteRaceRecordsQuery(athleteId, vma, windowMonths).data ?? null;
 }
