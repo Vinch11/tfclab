@@ -15,6 +15,7 @@ import { analyzeCriticalPower } from "@/lib/v2/criticalPowerModel";
 import { estimateProfileFatMaxPctFTP } from "@/lib/v2/fatmaxTFCL";
 import type { RaceRecordsInput } from "@/lib/v2/vlamaxRunV2Enhanced";
 import { computeVLamaxEffectif, latestSportVlamaxTest, type VLamaxEffectif } from "@/lib/vlamaxEffectif";
+import { referencePace } from "@/lib/criticalMetrics";
 import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { fieldTestDates } from "./daySnapshot";
@@ -36,7 +37,9 @@ export function buildDashboardAnalysis({
   athlete, snapshots, tests, checkins, isRunningOnly, raceRecordsForVlamax, runDurabilityProxy,
 }: DashboardSources) {
   const effectiveRefs = getEffectiveRefs(athlete, snapshots);
-  const snapshot = effectiveRefs.snapshotUsed;
+  const raw = effectiveRefs.snapshotUsed;
+  const snapshot = raw && raw.pace_threshold_sec_per_km && !referencePace(raw)
+    ? { ...raw, pace_threshold_sec_per_km: null } : raw;
   const ftpKg = computeFtpKg(effectiveRefs);
   const age = calculateAge(athlete?.birth_date);
   const ambition = getAthleteAmbition(athlete);

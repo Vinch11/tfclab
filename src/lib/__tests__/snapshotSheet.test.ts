@@ -17,7 +17,7 @@ describe("fiche en lecture", () => {
   });
   it("la CP confirmée passe avant la FTP ; la provenance du seuil course est affichée", () => {
     expect(blocks.bike.summary).toBe("CP 195 W (confirmée) · 5 min 230 W");
-    expect(blocks.run.rows.find(r => r.label === "Allure seuil")).toEqual({ label: "Allure seuil", value: "5:05/km", source: "Track Day" });
+    expect(blocks.run.rows.find(r => r.label === "Allure seuil")).toEqual({ label: "Allure seuil", value: "5:05/km", source: "Estimation issue de la CS" });
     expect(blocks.swim.summary).toBe("CSS 1:50/100 m");
   });
   it("une VO₂max de montre est signalée hors calculs ; un bloc vide est « À compléter »", () => {

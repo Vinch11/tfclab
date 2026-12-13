@@ -10,7 +10,7 @@
 import type { Json } from '@/integrations/supabase/types';
 
 export type ThresholdField = 'ftp' | 'pace_threshold_sec_per_km' | 'vma';
-export type ThresholdOrigin = 'test_20min' | 'cp_test' | 'track_day_cs' | 'vma_test' | 'calculator' | 'watch' | 'entered';
+export type ThresholdOrigin = 'test_20min' | 'cp_test' | 'track_day_cs' | 'estimated_1500' | 'lab' | 'vma_test' | 'calculator' | 'watch' | 'entered';
 
 export const THRESHOLD_ORIGIN_OPTIONS: Record<ThresholdField, { value: ThresholdOrigin; label: string }[]> = {
   ftp: [
@@ -20,22 +20,25 @@ export const THRESHOLD_ORIGIN_OPTIONS: Record<ThresholdField, { value: Threshold
     { value: 'entered', label: 'Autre / saisie libre' },
   ],
   pace_threshold_sec_per_km: [
+    { value: 'lab', label: 'Seuil mesuré en laboratoire' },
     { value: 'test_20min', label: 'Test seuil 20 min TFCL réalisé (× 0,95)' },
-    { value: 'track_day_cs', label: 'Track Day : 1 500 m + 3 000 m maximaux (vitesse critique)' },
+    { value: 'track_day_cs', label: 'Track Day · seuil estimé à partir de la CS' },
     { value: 'calculator', label: 'Calculateur TFCL (estimation avant test)' },
     { value: 'watch', label: 'Montre (Garmin…)' },
     { value: 'entered', label: 'Autre / saisie libre' },
   ],
   // VMA : même mécanisme de provenance ; elle n'ancre jamais la grille de zones (isMeasuredOrigin l'ignore).
   vma: [
-    { value: 'vma_test', label: 'Test VMA réalisé (Track Day, demi-Cooper, VAMEVAL…)' },
+    { value: 'lab', label: 'VMA mesurée en laboratoire' },
+    { value: 'vma_test', label: 'Test VMA indépendant (6 min, VAMEVAL…)' },
+    { value: 'estimated_1500', label: 'Estimation sur le 1 500 m du test CS' },
     { value: 'calculator', label: 'Estimation (records, calculateur TFCL)' },
     { value: 'watch', label: 'Montre (Garmin…)' },
     { value: 'entered', label: 'Autre / saisie libre' },
   ],
 };
 
-const ORIGINS = new Set<ThresholdOrigin>(['test_20min', 'cp_test', 'track_day_cs', 'vma_test', 'calculator', 'watch', 'entered']);
+const ORIGINS = new Set<ThresholdOrigin>(['test_20min', 'cp_test', 'track_day_cs', 'estimated_1500', 'lab', 'vma_test', 'calculator', 'watch', 'entered']);
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 
 /** Provenance déclarée, ou null si le champ n'en a pas (bilans antérieurs). */
@@ -55,7 +58,7 @@ export function withThresholdOrigin(fieldSources: unknown, field: ThresholdField
 }
 
 /** Un seuil issu d'un test réalisé peut ancrer les zones ; les autres sont des estimations. */
-export const isMeasuredOrigin = (origin: ThresholdOrigin | null) => origin === 'test_20min' || origin === 'cp_test' || origin === 'track_day_cs';
+export const isMeasuredOrigin = (origin: ThresholdOrigin | null) => origin === 'test_20min' || origin === 'cp_test' || origin === 'lab';
 
 /**
  * Provenance déclarée → source affichée dans le Compass et les rapports (lecture seule) :
@@ -63,7 +66,10 @@ export const isMeasuredOrigin = (origin: ThresholdOrigin | null) => origin === '
  */
 export function originDisplaySource(origin: ThresholdOrigin | null | undefined): string | null {
   if (!origin) return null;
-  if (origin === 'test_20min' || origin === 'cp_test' || origin === 'track_day_cs' || origin === 'vma_test') return 'observed';
+  if (origin === 'lab') return 'lab';
+  if (origin === 'estimated_1500') return 'estimation sur 1 500 m';
+  if (origin === 'track_day_cs') return 'estimation';
+  if (origin === 'test_20min' || origin === 'cp_test' || origin === 'vma_test') return 'observed';
   if (origin === 'watch') return 'watch';
   if (origin === 'calculator') return 'estimation';
   return 'coach';

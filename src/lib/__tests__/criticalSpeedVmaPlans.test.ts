@@ -12,12 +12,12 @@ const running = (kmh: number, extra: object = {}) => ({ running: { critical: kmh
 
 describe("lecture partagée de la VC face à la VMA", () => {
   it("rapport, statut, et utilisable quand VMA et VC sont récentes", () => {
-    const r = readRunningCriticalSpeed(running(13.9), 16, "2026-12-01")!;
+    const r = readRunningCriticalSpeed(running(13.9), 16, "2026-12-01", "2026-12-13")!;
     expect(r.ratioPct).toBe(86.9);
     expect(r.usable).toBe(true);
   });
-  it("une VC estimée reste utilisable (choix du coach)", () => {
-    expect(readRunningCriticalSpeed(running(13.9, { status: "estimate" }), 16, "2026-12-01")!.usable).toBe(true);
+  it("une VC estimée reste visible mais ne pilote plus les allures", () => {
+    expect(readRunningCriticalSpeed(running(13.9, { status: "estimate" }), 16, "2026-12-01")!.usable).toBe(false);
   });
   it("non utilisable : tests à plus de 42 jours d'écart, ou rapport implausible", () => {
     expect(readRunningCriticalSpeed(running(13.9), 16, "2026-09-01")!.usable).toBe(false);

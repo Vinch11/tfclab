@@ -12,12 +12,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAthletes } from '@/contexts/AthleteContext';
 import { buildSportTestingNolioSessions, type NolioStepLike, type TestingWeekNolioSession } from '@/lib/diagnostic/testingWeekNolioSessions';
 import { buildCriticalSpeedNolioSessions } from '@/lib/diagnostic/criticalSpeedAssessment';
-import { buildTrackDayNolioSession, buildBikeDayNolioSession, buildCriticalTrackDayNolioSession, buildCriticalBikeDayNolioSession } from '@/lib/diagnostic/dayTestNolioSessions';
+import type { TrackProfile } from '@/lib/diagnostic/trackProtocol';
+import { buildTrackCampaign, buildTrackSeries, buildTrackDayNolioSession, buildVmaDay, buildBikeDayNolioSession, buildCriticalTrackDayNolioSession, buildCriticalBikeDayNolioSession } from '@/lib/diagnostic/dayTestNolioSessions';
 
 import { openPrintableHTML } from "@/lib/openPrintableHTML";
 import { compactSessions, type FieldModule } from "@/lib/diagnostic/compactFieldAssessment";
 
-export type TestRoute = FieldModule | 'durability-run' | 'durability-bike' | 'track-day' | 'bike-day' | 'cs-day' | 'cp-day' | 'plan-todo' | 'plan-all' | 'week-run' | 'week-bike' | 'critical';
+export type TestRoute = FieldModule | 'durability-run' | 'durability-bike' | 'track-day' | 'track-sprint' | 'track-series' | 'track-vma' | 'bike-day' | 'cs-day' | 'cp-day' | 'plan-todo' | 'plan-all' | 'week-run' | 'week-bike' | 'critical';
 const ROUTES: Record<TestRoute, { label: string; build: () => TestingWeekNolioSession[] }> = {
   'durability-run': {label:'Durabilité course', build: () => []},
   'durability-bike': {label:'Durabilité vélo', build: () => []},
@@ -27,9 +28,12 @@ const ROUTES: Record<TestRoute, { label: string; build: () => TestingWeekNolioSe
   'hold-run': {label:'Tenue à allure constante', build: () => compactSessions('hold-run')},
   'trail-repeat': {label:'Montée de référence', build: () => compactSessions('trail-repeat')},
   'easy-run': {label:'Course continue confortable', build: () => compactSessions('easy-run')},
-  'track-day': { label: 'TFCL Track Day™', build: () => [buildTrackDayNolioSession()] },
+  'track-day': { label: 'Track Day complet · J1 et J2', build: buildTrackCampaign },
+  'track-sprint': { label: 'J1 · Sprints', build: () => [buildTrackDayNolioSession()] },
+  'track-series': { label: 'J2 · Vitesse critique', build: () => [buildTrackSeries()] },
+  'track-vma': { label: 'VMA indépendante · 6 min', build: () => [buildVmaDay()] },
   'bike-day': { label: 'TFCL Bike Day™', build: () => [buildBikeDayNolioSession()] },
-  'cs-day': { label: 'Track Day · Vitesse critique (1000 m + 3000 m)', build: () => [buildCriticalTrackDayNolioSession()] },
+  'cs-day': { label: 'CS Express · 2 efforts', build: () => [buildCriticalTrackDayNolioSession()] },
   'cp-day': { label: 'Bike Day · Puissance critique (12, 5 et 3 min)', build: () => [buildCriticalBikeDayNolioSession()] },
   'plan-todo': { label: 'Plan des tests à faire ou à retester', build: () => [] },
   'plan-all': { label: 'Plan de tests complet', build: () => [] },
@@ -41,7 +45,7 @@ const offset = (s: TestingWeekNolioSession) => (s.weekNumber - 1) * 7 + s.dayInd
 
 export type TestPlans = Partial<Record<'plan-todo' | 'plan-all', { label: string; sessions: TestingWeekNolioSession[] }>>;
 
-export function TestSessionsNolioExport({ routes, ftp, pace, plans }: { routes: TestRoute[]; ftp?: number | null; pace?: number | null; plans?: TestPlans }) {
+export function TestSessionsNolioExport({ routes, ftp, pace, plans, profile = 'standard' }: { routes: TestRoute[]; profile?: TrackProfile; ftp?: number | null; pace?: number | null; plans?: TestPlans }) {
   const { currentAthlete } = useAthletes();
   const [route, setRoute] = useState<TestRoute>(routes[0]);
   const [start, setStart] = useState(() => format(new Date(), 'yyyy-MM-dd'));
@@ -50,9 +54,12 @@ export function TestSessionsNolioExport({ routes, ftp, pace, plans }: { routes: 
   const [between, setBetween] = useState('45');
   const [targets, setTargets] = useState({bike:'', run:''});
   const sport = route === 'durability-bike' ? 'bike' : route === 'durability-run' ? 'run' : null;
-  const sessions = useMemo(() => (route === 'plan-todo' || route === 'plan-all' ? (plans?.[route]?.sessions ?? []) : sport ? durabilitySession(sport, Number(between), targets[sport]) : route === 'hold-bike' || route === 'hold-run'
+  const sessions = useMemo(() => (route === 'track-day' ? buildTrackCampaign(profile)
+    : route === 'track-series' ? [buildTrackSeries(profile)]
+    : route === 'cs-day' ? [buildCriticalTrackDayNolioSession(profile)]
+    : route === 'plan-todo' || route === 'plan-all' ? (plans?.[route]?.sessions ?? []) : sport ? durabilitySession(sport, Number(between), targets[sport]) : route === 'hold-bike' || route === 'hold-run'
     ? compactSessions(route, Number(holdMinutes), route === 'hold-bike' ? ftp : pace)
-    : ROUTES[route].build()).filter(s => s.structuredWorkout.length > 0), [route, holdMinutes, ftp, pace, sport, between, targets, plans]);
+    : ROUTES[route].build()).filter(s => s.structuredWorkout.length > 0), [route, holdMinutes, ftp, pace, sport, between, targets, plans, profile]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [open, setOpen] = useState<number | null>(null);
   const [nolioId, setNolioId] = useState<number | null>(null);

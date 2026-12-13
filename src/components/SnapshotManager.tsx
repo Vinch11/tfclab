@@ -50,7 +50,7 @@ import { latestPairs, pairedDecoupling } from "@/lib/diagnostic/durabilityDay";
 import { fillEmpty, labValuesToForm, type FillSource } from "@/lib/snapshotFill";
 import { CriticalEffortsPanel } from "@/components/CriticalEffortsPanel";
 import { parseStoredDurability, withDurability } from "@/lib/durability/longSessionDurability";
-import { criticalEnvelope, parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
+import { criticalEnvelope, mergeRunningTest, parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { ThresholdOriginSelect } from "@/components/ThresholdOriginSelect";
 import { readThresholdOrigin, withThresholdOrigin, type ThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 
@@ -837,7 +837,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
             <div className="space-y-1.5 rounded-md border border-border bg-muted/30 p-2 text-xs">
               <p className="font-medium">{tab === "bike" ? "Puissance critique et durabilité" : "Vitesse critique et durabilité"}</p>
               {sportRows.length ? sportRows.map(r => <p key={r.label}>{r.label} : <b>{r.value}</b>{r.source && ` (${r.source})`}</p>)
-                : <p className="text-muted-foreground">{tab === "bike" ? "CP / W′ : pas encore enregistrée (Bike Day « Puissance critique » ou records Nolio)." : "CS / D′ : pas encore enregistrée (Track Day 1 500 / 3 000 / 1 000 m ou records Nolio)."}</p>}
+                : <p className="text-muted-foreground">{tab === "bike" ? "CP / W′ : pas encore enregistrée (Bike Day « Puissance critique » ou records Nolio)." : "CS / D′ : pas encore enregistrée (Track Day · trois distances ou records Nolio indicatifs)."}</p>}
               {durRows.length ? durRows.map(r => <p key={r.label}>{r.label} : <b>{r.value}</b></p>)
                 : <p className="text-muted-foreground">Durabilité : pas encore mesurée (Durability Day ou sorties longues Nolio).</p>}
               <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setCriticalOpen(true); requestAnimationFrame(() => criticalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>
@@ -881,7 +881,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
         }}
       />
 
-      <details ref={criticalRef} open={criticalOpen} onToggle={(e) => setCriticalOpen((e.currentTarget as HTMLDetailsElement).open)} className="border-b border-border"><summary className="cursor-pointer py-3 text-sm font-medium">Repères critiques · Course et vélo{filledFrom.critical_metrics ? ` · rempli depuis ${filledFrom.critical_metrics}` : ""}</summary><CriticalEffortsPanel athleteLabel={athleteName} stored={parseStoredCriticalMetrics((formData as Record<string, unknown>).critical_metrics)} onSave={(sport, value) => setFormData(prev => { const m = criticalEnvelope(prev.critical_metrics); if (value) m[sport] = value; else delete m[sport]; return { ...prev, critical_metrics: Object.keys(m).length ? JSON.stringify(m) : "" }; })}/></details>
+      <details ref={criticalRef} open={criticalOpen} onToggle={(e) => setCriticalOpen((e.currentTarget as HTMLDetailsElement).open)} className="border-b border-border"><summary className="cursor-pointer py-3 text-sm font-medium">Repères critiques · Course et vélo{filledFrom.critical_metrics ? ` · rempli depuis ${filledFrom.critical_metrics}` : ""}</summary><CriticalEffortsPanel athleteLabel={athleteName} stored={parseStoredCriticalMetrics((formData as Record<string, unknown>).critical_metrics)} onSave={(sport, value) => setFormData(prev => { let m = criticalEnvelope(prev.critical_metrics); if (sport === "running" && value) m = mergeRunningTest(m, value, new Date().toISOString().slice(0, 10)); else if (value) m[sport] = value; else delete m[sport]; return { ...prev, critical_metrics: Object.keys(m).length ? JSON.stringify(m) : "" }; })}/></details>
 
       <p className="text-sm font-medium pt-1">Compléments</p>
 

@@ -17,8 +17,8 @@ import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
 import type { DbAthlete, DbSnapshot } from "@/hooks/useCloudData";
 import { classifySession } from "@/lib/plan/timeline/planTimeline";
 import { extractLimiterKeywords } from "@/lib/plan/limiterKeywords";
-import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
-import { NOLIO_RUN_CS_METRIC } from "@/lib/criticalSpeedVma";
+import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
+import { NOLIO_RUN_CS_METRIC, readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 import { bikeZoneFromText, splitWeekNote, type TemplateContent, type TemplateCycle, type TemplateSession, type WorkoutPart } from "@/lib/nolioPlan/templateToPlan";
 
 export type Domain = "moderate" | "heavy" | "severe";
@@ -291,8 +291,9 @@ export function overviewRefsFor(athlete: DbAthlete | null, snapshots: DbSnapshot
   const snap = getEffectiveSnapshot(athlete, snapshots);
   const eff = getEffectiveRefs(athlete, snapshots);
   const fcMax = eff.fcMax ?? null, vma = eff.vma ?? snap?.vma ?? null, ftp = eff.ftp ?? snap?.ftp ?? null;
-  const runCs = parseStoredCriticalMetrics(snap?.critical_metrics).running;
-  const cs = runCs && runCs.coachReview?.verdict !== "reject" ? runCs.critical * 3.6 : null;
+  const runCs = snap && readRunningCriticalSpeed(snap.critical_metrics, vma, fieldTestDates(snap).vma ?? snap.date, undefined,
+    (snap.field_sources as { vma?: { source?: string } } | null)?.vma?.source);
+  const cs = runCs?.usable ? runCs.csKmh : null;
   if (!snap) return { refs: { run: null, bike: null, vma, ftp, fcMax, cs }, note: "Pas de bilan de référence : domaines d'après le texte des séances." };
   const input = { ...snap, ftp, vma, fc_max: fcMax, weight_kg: eff.weightKg ?? snap.weight_kg };
   const opts = { ambition, fcMax };

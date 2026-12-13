@@ -19,6 +19,7 @@ import { buildRaceCard, isTriathlon, raceKindFromObjective, RACE_LABEL, type Rac
 import { AMBITION_DEFINITIONS, normalizeAmbitionLevel } from "@/types/ambitionLevel";
 import { getVlamaxTarget } from "@/lib/v2/vlamaxTargets";
 import { racePriority, type RacePriority } from "@/lib/races/racePriority";
+import { referencePace } from "@/lib/criticalMetrics";
 import { csEquivalences, NOLIO_RUN_CS_METRIC, readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -323,10 +324,10 @@ function buildFrame(input: AiBriefInput, mainRace: AiBriefRaceGoal | null, kind:
   ];
 }
 
-export function briefCriticalSpeed(input: Pick<AiBriefInput, "snapshot" | "refs">): BriefCriticalSpeed | null {
+export function briefCriticalSpeed(input: Pick<AiBriefInput, "snapshot" | "refs"> & Partial<Pick<AiBriefInput, "today">>): BriefCriticalSpeed | null {
   const snap = input.snapshot;
   if (!snap) return null;
-  const r = readRunningCriticalSpeed(snap.critical_metrics, input.refs.vma, fieldTestDates(snap).vma ?? snap.date ?? null);
+  const r = readRunningCriticalSpeed(snap.critical_metrics, input.refs.vma, fieldTestDates(snap).vma ?? snap.date ?? null, input.today, String(obj(obj(snap.field_sources).vma).source ?? ""));
   if (!r) return null;
   return { kmh: r.csKmh, pace: formatMinSec(3600 / r.csKmh), ratioPct: r.ratioPct, status: r.status, date: frDate(r.latestEffortDate),
     usable: r.usable, blocking: r.blocking, equivalences: csEquivalences(r.ratioPct) };
@@ -358,7 +359,7 @@ function buildReferences(input: AiBriefInput): BriefField[] {
   if (positive(refs.ftp) && positive(refs.weightKg)) out.push(field("ftp_kg", "FTP / kg", `${frNum(refs.ftp / refs.weightKg, 2)} W/kg`, { detail: "Calculé (FTP / poids)" }));
   out.push(field("css", "CSS natation", positive(refs.css) ? `${formatMinSec(refs.css)}/100 m` : null, { required: true, detail: positive(refs.css) ? `Bilan du ${dated("css") ?? "?"}` : null }));
   out.push(field("vma", "VMA", positive(refs.vma) ? `${frNum(refs.vma, 1)} km/h` : null, { required: true, source: sourceOf(vma.origin), detail: positive(refs.vma) ? originDetail(vma, dated("vma")) : null }));
-  const paceSec = snapshot?.pace_threshold_sec_per_km;
+  const paceSec = referencePace(snapshot, input.today);
   out.push(field("threshold_pace", "Allure seuil course", positive(paceSec) ? `${formatMinSec(paceSec)}/km` : null, { source: sourceOf(pace.origin), detail: positive(paceSec) ? originDetail(pace, dated("pace_threshold_sec_per_km")) : null }));
   const cs = briefCriticalSpeed(input);
   if (cs) out.push(field("cs_run", "Vitesse critique course", `${frNum(cs.kmh, 1)} km/h (${cs.pace}/km) · ${frNum(cs.ratioPct, 1)} % de la VMA`, {

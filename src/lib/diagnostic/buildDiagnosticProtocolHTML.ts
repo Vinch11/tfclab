@@ -1,3 +1,4 @@
+import { PROFILE_IDS, TRACK_PROFILES, TRACK_REST, TRACK_SAFETY, TRACK_VERSION, TRACK_VMA, TRACK_WARMUP, trackDistances, trackLaps, type TrackProfile } from './trackProtocol';
 import { criticalGuide, separateDay } from "./durabilityDay";
 import { openPrintableHTML, EMBEDDED_PRINT_ONCLICK } from "@/lib/openPrintableHTML";
 import logoUrl from "@/assets/logo-2fc.png";
@@ -65,165 +66,62 @@ export type ProtocolDef = {
 
 
 
-const PROTOCOLS: Record<DiagnosticProtocol, ProtocolDef> = {
-  "track-day": {
-    name: "TFCL Track Day™",
-    emoji: "🏃",
-    subtitle: "Protocole piste 400m — VMA, VLamax, vitesse critique sur 3 points en 3h",
-    material: ["Piste 400m", "Chronomètre", "Cardiofréquencemètre", "Cônes 30m / 100m", "GPS / montre"],
-    blocks: [
-      {
-        title: "Bloc 1 — Neuromusculaire",
-        duration: "~20 min (échauffement inclus)",
-        instructions: [
-          "Échauffement progressif 15 min (footing + gammes).",
-          "3 lignes droites accélérées de 80m.",
-          "Sprint maximal 30m départ arrêté (×2, récup 3 min).",
-          "Mesurer le meilleur temps au chrono ou GPS.",
-        ],
-        rows: [
-          { measure: "Sprint 30m (essai 1)", unit: "secondes" },
-          { measure: "Sprint 30m (essai 2)", unit: "secondes" },
-          { measure: "FC max atteinte", unit: "bpm" },
-        ],
-      },
-      {
-        title: "Bloc 2 — Glycolytique (VLamax)",
-        duration: "~15 min",
-        instructions: [
-          "Récupération marche 5 min.",
-          "Effort maximal 15 secondes lancé (départ jogging).",
-          "Mesurer la distance parcourue exacte.",
-          "Récupération complète 10 à 12 min avant le 1 500 m.",
-        ],
-        rows: [
-          { measure: "Distance 15s lancé", unit: "mètres" },
-          { measure: "FC pic post-effort", unit: "bpm" },
-          { measure: "Lactate (si dispo)", unit: "mmol/L" },
-        ],
-      },
-      {
-        title: "Bloc 3 — Repère de vitesse aérobie (1 500 m)",
-        duration: "~15 min",
-        instructions: [
-          "Test 1500m à allure maximale stable.",
-          "Tour par tour (400m) à noter.",
-          "FC moyenne + FC pic à reporter.",
-        ],
-        rows: [
-          { measure: "Temps 1500m total", unit: "min:sec" },
-          { measure: "Tour 1 (400m)", unit: "sec" },
-          { measure: "Tour 2 (400m)", unit: "sec" },
-          { measure: "Tour 3 (400m)", unit: "sec" },
-          { measure: "Tour 4 (300m)", unit: "sec" },
-          { measure: "FC moyenne", unit: "bpm" },
-        ],
-      },
-      {
-        title: "Bloc 4 — Vitesse critique (3 000 m puis 1 000 m maximaux)",
-        duration: "~1h20 (2 × 30 min de récupération incluses)",
-        instructions: [
-          "Récupération 30 min : marche, puis footing très lent les 10 dernières minutes.",
-          "3 000 m à allure maximale régulière (7,5 tours). Noter le temps et chaque tour.",
-          "Récupération 30 min, même principe.",
-          "1 000 m à allure maximale régulière (2,5 tours). Noter le temps.",
-        ],
-        rows: [
-          { measure: "Temps 3 000 m total", unit: "min:sec" },
-          { measure: "Tours 1 à 7,5 (400 m)", unit: "sec" },
-          { measure: "Temps 1 000 m total", unit: "min:sec" },
-          { measure: "FC pic", unit: "bpm" },
-        ],
-      },
+type TrackPrintSelection = { profile: TrackProfile; express: boolean };
+
+function trackProtocol({ profile, express }: TrackPrintSelection = { profile: "standard", express: false }): ProtocolDef {
+  const distances = trackDistances(profile, express);
+  const sprint: Block = {
+    title: "J1 · Bloc 1 — Sprints", duration: "environ 55 min",
+    instructions: [
+      TRACK_WARMUP,
+      "Deux sprints de 30 m départ arrêté. Récupère 3 min après chaque sprint.",
+      "Marche 5 min puis prends 20 m d’élan pour un effort maximal lancé de 15 s. Mesure la distance exacte.",
+      "Récupère 10 min en marchant puis termine par 10 min en Z1.",
     ],
-    results: [
-      { metric: "VMA estimée", unit: "km/h" },
-      { metric: "Vitesse critique (CS, 3 points)", unit: "km/h" },
-      { metric: "D′ (réserve au-dessus de la CS)", unit: "m" },
-      { metric: "VLamax estimée (sans lactate)", unit: "mmol/L/s" },
-      { metric: "FC max observée", unit: "bpm" },
+    rows: [{ measure: "Sprint 30m (essai 1)", unit: "s" }, { measure: "Sprint 30m (essai 2)", unit: "s" }, { measure: "Distance en 15 s", unit: "m" }],
+  };
+  const series: Block = {
+    title: (express ? "CS Express" : "J2 · Bloc 3 — Vitesse critique") + " · " + distances.join(" / ") + " m",
+    duration: express ? "environ 1 h 20" : "environ 2 h",
+    instructions: [
+      express ? "Suivi à deux points, sans modification des zones." : "Prévois 48 à 72 h après les sprints.",
+      TRACK_WARMUP, TRACK_REST,
+      ...distances.map(m => m + " m · " + trackLaps(m) + ". Vise ton meilleur chrono, à allure régulière."),
+      "Note les passages aux 400 m, le ressenti sur 10, la FC maximale si disponible, le vent et les incidents.",
+      "Retour au calme en Z1 pendant " + (express ? 10 : 15) + " min.", TRACK_SAFETY,
     ],
+    rows: [...distances.map(m => ({ measure: "Temps " + m + " m", unit: "s" })), { measure: "FC max atteinte", unit: "bpm" }],
+  };
+  const vma: Block = {
+    title: "Autre jour · VMA indépendante", duration: "environ 40 min",
+    instructions: [TRACK_VMA, TRACK_WARMUP, "Cours 6 min à effort maximal régulier. Note la distance puis trottine 10 min en Z1."],
+    rows: [{ measure: "Distance en 6 min", unit: "m" }],
+  };
+  return {
+    name: express ? "TFCL CS Express" : "TFCL Track Day™", emoji: "🏃",
+    subtitle: TRACK_PROFILES[profile].label + " · " + TRACK_VERSION + " · Piste de 400 m, couloir 1",
+    material: ["Chronomètre", "Repères de distance", "Cônes", "Montre avec tours manuels"],
+    blocks: express ? [series] : [sprint, series, vma],
+    results: [{ metric: express ? "CS estimée" : "CS à valider par le coach", unit: "km/h" }, { metric: "D′ estimé", unit: "m" }],
     detailed: [
-      {
-        title: "Préparation 48h avant",
-        items: [
-          "J-2 : entraînement léger Z1-Z2 max 45 min, aucun effort intense.",
-          "J-1 : repos complet ou marche 30 min. Hydratation 35 ml/kg/jour.",
-          "Repas pré-test (3h avant) : 1.5-2 g/kg glucides, faible en fibres et graisses.",
-          "Caféine optionnelle 3 mg/kg 45 min avant (si habituel).",
-          "Échauffement matinal court (10 min mobilité) avant arrivée sur piste.",
-        ],
-      },
-      {
-        title: "Conditions de validité",
-        items: [
-          "Température piste 10-22°C, vent < 15 km/h, piste sèche.",
-          "FC repos matinale dans ±5 bpm de la baseline 7 jours.",
-          "RPE pré-test ≤ 3/10 (fraîcheur subjective).",
-          "Récupération inter-blocs respectée (sinon VLamax sur-estimée).",
-          "Sprint 30m : départ debout 3-points, chrono déclenché au premier mouvement.",
-          "1500m : départ lancé 20m, allure régulière (variations < 3 sec/tour).",
-        ],
-      },
-      {
-        title: "Formules de calcul",
-        items: [
-          "Vitesse sur 1 500 m (km/h) = 5 400 / temps en secondes. Repère de terrain pour estimer la VMA.",
-          "Vitesse critique CS (m/s) = 1 500 / (temps 3 000 m − temps 1 500 m) ; D′ (m) = 3 000 − CS × temps 3 000 m (modèle distance–temps).",
-          "Avec le 1 000 m : CS et D′ par régression sur les trois courses (distance = D′ + CS × temps), confirmées dans le Day par le coach.",
-          "Allure seuil enregistrée dans le bilan = CS / 1,01 : la grille de zones retrouve ainsi la CS.",
-          "Si le 3 000 m dépasse 15 min, la CS reste une estimation : utiliser le test vitesse critique en temps (3, 7 et 12 min).",
-          "VLamax course ≈ −0,5066 + 0,01420 × distance 15 s : régression interne (15 coureurs), estimation sans lactate. Avec un lecteur de lactate : prélèvements avant et après le sprint (méthode de Mader).",
-          "FC max retenue = max(FC pic 1500m, FC pic 3000m).",
-        ],
-      },
-      {
-        title: "Erreurs fréquentes à éviter",
-        items: [
-          "Sprint 15s lancé trop court (départ < 20m) → distance sous-estimée.",
-          "Pacing 1500m positif (départ trop rapide) → temps majoré 3-5%.",
-          "3 000 m lancé avant les 30 min de récupération → CS sous-estimée.",
-          "3 000 m couru « au ressenti » au lieu d’un effort maximal → CS fausse : les deux efforts doivent être maximaux.",
-          "Chronomètre arrêté en avance (avant ligne) → erreur 0.2-0.5s.",
-          "Athlète fatigué (CTL élevé, sommeil < 7h) → VLamax sous-estimée 10-15%.",
-        ],
-      },
-      {
-        title: "Sécurité & arrêt du test",
-        items: [
-          "Arrêt immédiat si : douleur thoracique, vertige, FC > 220−âge soutenu.",
-          "Pression artérielle pré-test si athlète > 40 ans ou ATCD cardio.",
-          "Présence d'un second observateur recommandée (chronométrage + sécurité).",
-          "Retour au calme 15 min Z1 obligatoire après le 3 000 m.",
-        ],
-      },
+      { title: "Avant le test", items: ["Arrive reposé. Note la date de chaque séance. Garde le même terrain et des conditions comparables.", TRACK_SAFETY] },
+      { title: "Calcul et validation", items: [
+        "La pente de la droite distance–temps donne la CS en m/s. Multiplie par 3,6 pour obtenir les km/h. L’ordonnée à l’origine donne D′ en mètres.",
+        "Trois efforts maximaux de 2 à 15 min, le plus long au moins trois fois plus long que le plus court. Vérifie séparément la stabilité de la pente et de D′.",
+        "Seule une CS récente et validée peut modifier les zones. Le seuil déduit de la CS divisée par 1,01 est indicatif. Conserve un seuil indépendant.",
+        "Une VMA déduite du 1 500 m reste indicative. Un test indépendant permet de classer le ratio CS/VMA.",
+      ] },
     ],
     alternatives: {
-      material: [
-        "Pas de GPS fiable : utiliser piste 400m étalonnée + chrono manuel (double chronométreur si possible).",
-        "Pas de cardio thoracique : remplacer par montre optique poignet (précision ±5-8 bpm sur pics) — ne pas retenir la FC pic instantanée.",
-        "Pas de lactate portable : conserver le protocole, la VLamax reste estimée par la distance 15s lancé (RMSE 0.073).",
-        "Pas de cônes : marquer 30m au sol avec adhésif ou peinture temporaire.",
-      ],
-      terrain: [
-        "Piste 400m indispo : boucle route plate 1500m (variations dénivelé < 1 %) — corriger VMA −2 % vs piste.",
-        "Tapis calibré possible : 1 500 m et 3 000 m à 1 % d'inclinaison (compense l'absence de résistance à l'air), les blocs sprint restent extérieurs. Ne pas mélanger tapis et piste pour un même athlète.",
-        "Sol mouillé ou vent > 15 km/h : reporter les blocs sprint (biais ±0.3 s), garder 1 500 m + 3 000 m.",
-        "Piste synthétique très souple ou tartan usé : noter l'état de surface (temps 30m majoré 0.1-0.2 s).",
-      ],
-      short: [
-        "Version 60 min : Échauffement + Sprint 15s lancé + Test 1500m VMA (sprint 30m et 3 000 m retirés). VLamax + VMA seulement, sans vitesse critique.",
-        "Version « profil rapide » (75 min) : Échauffement + Sprint 30m + 15s lancé + 1500m VMA (3 000 m reporté à un autre jour, dans les 28 jours).",
-        "Si athlète débutant / masters : retirer le sprint 30m départ arrêté ; garder 15s lancé + 1500m + 3 000 m.",
-      ],
-      extended: [
-        "Tapis de saut disponible (My Jump 2 ou équivalent) : ajouter un CMJ (3 essais, meilleur gardé) après le Bloc 1 → CMJ hauteur (cm) et P1s estimée (formule Sayers) en complément du profil neuromusculaire.",
-        "Piste dégagée en plus des 30m : ajouter Sprint 100m et Sprint 200m lancés (récup complète entre chaque) après le Bloc 1, pour un profil vitesse-endurance plus complet.",
-        "Espace dégagé disponible : ajouter 5 bonds horizontaux (élan nul, meilleur essai gardé) → distance en mètres, en complément du CMJ.",
-      ],
+      terrain: ["Piste sèche et mesurée. Si les durées sont inadaptées, choisir le protocole chronométré de 3, 7 et 12 min."],
+      short: ["Pour le suivi Express, retenir les deux distances extrêmes de la même série."],
+      extended: [...PROFILE_IDS.map(id => TRACK_PROFILES[id].label + " · " + trackDistances(id, express).join(" / ") + " m"), ...(express ? [] : ["Hors protocole, sur un autre créneau si utile, saut vertical (My Jump 2) ou cinq bonds."])],
     },
-  },
+  };
+}
 
+const PROTOCOLS: Record<DiagnosticProtocol, ProtocolDef> = {
+  "track-day": trackProtocol(),
   "bike-day": {
     name: "TFCL Bike Day™",
     emoji: "🚴",
@@ -814,8 +712,9 @@ export function buildDiagnosticProtocolHTML(
   protocol: DiagnosticProtocol,
   athleteName?: string,
   logoBase64?: string,
+  track?: TrackPrintSelection,
 ): string {
-  const p = PROTOCOLS[protocol];
+  const p = protocol === "track-day" && track ? trackProtocol(track) : PROTOCOLS[protocol];
   const today = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
   const athlete = athleteName ? escapeHtml(athleteName) : blank("200px");
 
@@ -980,9 +879,10 @@ export async function openDiagnosticProtocolPrint(
   athleteName?: string,
   /** Logo custom du coach (useAppLogo().logoUrl) — défaut packagé si omis. */
   customLogoUrl?: string,
+  track?: TrackPrintSelection,
 ): Promise<void> {
   const logoBase64 = await imageToBase64(customLogoUrl || logoUrl);
-  const html = buildDiagnosticProtocolHTML(protocol, athleteName, logoBase64);
+  const html = buildDiagnosticProtocolHTML(protocol, athleteName, logoBase64, track);
   openPrintableHTML(html, { filenameHint: athleteName ? `Protocole — ${athleteName}` : "Protocole", includeInstructions: false });
 }
 

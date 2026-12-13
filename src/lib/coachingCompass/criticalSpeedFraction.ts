@@ -26,7 +26,7 @@ export function criticalSpeedFractionRow(input: CoachingCompassInput, vmaRow: Fa
   const value = Math.round(cs / vma * 1000) / 10;
   const vmaDate = input.fieldTestDates?.vma ?? input.snapshotDate;
   // Même lecture que le moteur de limiteurs : rapport implausible ou tests éloignés → ni zone, ni classement.
-  const plausible = readRunningCriticalSpeed(input.criticalMetrics, vma, vmaDate)?.usable ?? (value >= PLAUSIBLE.low && value <= PLAUSIBLE.high);
+  const plausible = readRunningCriticalSpeed(input.criticalMetrics, vma, vmaDate, today, input.vmaSource)?.usable ?? (value >= PLAUSIBLE.low && value <= PLAUSIBLE.high);
 
   const notes: string[] = [];
   if (critical.status !== "confirmed") notes.push("VC estimée, non validée par le coach.");

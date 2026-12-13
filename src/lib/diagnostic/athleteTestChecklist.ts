@@ -1,12 +1,13 @@
 import type { CoachingCompassInput } from "@/lib/coachingCompass/types";
 import { isLongObjective } from "@/lib/coachingCompass/factorStates";
 import { objectiveDemands } from "@/lib/coachingCompass/objectiveDemands";
-import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
+import { recentRunningSpeed, reserveUsable, parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
+import { suggestTrackProfile, type TrackProfile } from './trackProtocol';
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import type { TestingWeekNolioSession } from "./testingWeekNolioSessions";
 import {
-  buildBikeDayNolioSession, buildCriticalBikeDayNolioSession, buildTrackDayNolioSession,
+  buildBikeDayNolioSession, buildCriticalBikeDayNolioSession, buildTrackDayNolioSession, buildTrackSeries, buildVmaDay,
 } from "./dayTestNolioSessions";
 import { durabilityPlanSession, pairedDecoupling } from "./durabilityDay";
 
@@ -51,9 +52,9 @@ export const TEST_BLOCK: Record<TestKey, TestItem["block"]> = {
   "ftp-bike": { n: 2, what: "12, 5 et 3 min maximaux" },
   "cp-bike": { n: 2, what: "12, 5 et 3 min maximaux" },
   "sprint-run": { n: 1, what: "2 sprints de 30 m et un 15 s maximal" },
-  "vma-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
-  "threshold-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
-  "cs-run": { n: 3, what: "1 500 m et 3 000 m maximaux (ou 6 min et 20 min)" },
+  "vma-run": { n: 3, what: "6 min sur une journée indépendante" },
+  "threshold-run": { n: 3, what: "seuil estimé après validation de la CS ou référence indépendante" },
+  "cs-run": { n: 3, what: "3 chronos décroissants, 30 min de récupération" },
   "durability-bike": { n: null, what: "2 blocs de 10 min, au début et à la fin d’une sortie longue" },
   "durability-run": { n: null, what: "2 blocs de 10 min, au début et à la fin d’une sortie longue" },
 };
@@ -89,16 +90,17 @@ const P = {
   map5: ["5 min maximal dans le Bike Day · Puissance critique (12, 5 et 3 min, 30 min de récupération entre chaque).", "Noter la puissance moyenne. C'est aussi un des trois points de la puissance critique."],
   ftp: ["Déduite de la puissance critique (FTP = CP × 0,965) : pas de test séparé nécessaire.", "Test 20 min en contrôle seulement, un autre jour, reposé (FTP = 0,95 × P moyenne)."],
   cpBike: ["12 min, 5 min et 3 min maximaux, 30 min de récupération entre chaque (Bike Day · Puissance critique).", "Les trois points sont dans la même séance."],
-  sprintRun: ["Échauffement 15 min, accélérations en ligne droite, puis 2 sprints de 30 m départ arrêté et un effort maximal de 15 s.", "Noter les temps et la distance exacte."],
-  vma: ["Test 6 min (ou 1500 m) à allure maximale stable sur piste, reposé.", "Noter la distance ou le temps et chaque tour."],
-  threshold: ["Track Day : 1 500 m maximal, 30 min de récupération, puis 3 000 m maximal sur piste.", "Les deux temps donnent la vitesse critique ; l'allure seuil du bilan en découle (CS / 1,01)."],
-  cs: ["Track Day : 1 500 m, 3 000 m puis 1 000 m maximaux, 30 min de récupération entre chaque.", "Trois points dans la même séance, confirmés dans le Day."],
+  sprintRun: ["Échauffement 20 min, accélérations en ligne droite, puis 2 sprints de 30 m départ arrêté et un effort maximal de 15 s.", "Noter les temps et la distance exacte."],
+  vma: ["6 min à allure maximale régulière sur piste, un autre jour.", "Noter la distance en mètres et les passages."],
+  threshold: ["Garder le seuil indépendant si disponible. Après confirmation de la CS, le seuil déduit de CS / 1,01 reste une estimation."],
+  cs: ["Après les sprints, attendre 48 à 72 h. Trois distances décroissantes selon le niveau.", "Entre les efforts, marcher 20 min puis trottiner 10 min. Validation par le coach dans le bloc 3."],
   durability: ["Durability Day : deux blocs de 10 min à la même cible, au début et à la fin d'une sortie longue (vélo ≥ 2 h 30, course ≥ 1 h 30).", "Ou, sans Durability Day : meilleur effort de 20 min au début et dans le dernier tiers, sur au moins 2 sorties longues."],
   vo2: ["Test maximal en laboratoire, ou valeur estimée à partir de la VMA ou du test 5 min.", "Pas de protocole de terrain dédié dans l'app."],
 };
 
 export interface TestChecklist {
   items: TestItem[];
+  trackProfile?: TrackProfile;
   summary: { total: number; ok: number; stale: number; missing: number };
 }
 
@@ -137,17 +139,28 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
   if (run) {
     const ref = input.vlamaxRunReference;
     const tested = !!ref && num(ref.value) && /test|labo|reference/i.test(ref.source ?? "");
+    const sprint = (input.criticalMetrics as { trackSprints?: { flying15Metres?: number; date?: string } } | undefined)?.trackSprints;
     add({ key: "sprint-run", label: "Sprint course (15 s, 30 m)", sport: "run", feeds: "VLamax course", validityDays: other, day: "track-day", protocol: P.sprintRun,
-      valueText: tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: dated("sprint_15s_distance", "vlamax_run"),
-      note: !tested && ref && num(ref.value) ? "Valeur estimée, sans sprint testé." : undefined });
-    add({ key: "vma-run", label: "VMA course (6 min ou 1500 m)", sport: "run", feeds: "VMA, plafond aérobie course", validityDays: other, day: "track-day", protocol: P.vma,
+      valueText: num(sprint?.flying15Metres) ? fmt(sprint.flying15Metres) + " m en 15 s" : tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: sprint?.date ?? dated("sprint_15s_distance", "vlamax_run"),
+      note: !num(sprint?.flying15Metres) && !tested && ref && num(ref.value) ? "Valeur estimée, sans sprint testé." : undefined });
+    add({ key: "vma-run", label: "VMA course (6 min ou laboratoire)", sport: "run", feeds: "VMA, plafond aérobie course", validityDays: other, day: "track-day", protocol: P.vma,
       valueText: num(input.vma) ? fmt(input.vma) + " km/h" : null, date: dated("vma") });
-    add({ key: "threshold-run", label: "Allure seuil course (Track Day 1 500 m + 3 000 m)", sport: "run", feeds: "Allure au seuil", validityDays: other, day: "track-day", protocol: P.threshold,
+    if (input.vmaSource?.includes("1 500 m")) {
+      const row = items[items.length - 1];
+      row.status = "stale";
+      row.message = "VMA estimée sur le 1 500 m. Faire un test indépendant.";
+    }
+    add({ key: "threshold-run", label: "Allure seuil course (indépendante ou estimée)", sport: "run", feeds: "Allure au seuil", validityDays: other, day: "track-day", protocol: P.threshold,
       valueText: num(input.paceThresholdSecPerKm) ? pace(input.paceThresholdSecPerKm) : null, date: dated("pace_threshold_sec_per_km") });
     const cs = critical.running;
     add({ key: "cs-run", label: "Vitesse critique (CS) et D′", sport: "run", feeds: "Seuil critique, réserve anaérobie", validityDays: crit, day: "track-day", protocol: P.cs,
       valueText: cs ? "CS " + fmt(Math.round(cs.critical * 36) / 10) + " km/h · D′ " + fmt(Math.round(cs.reserve)) + " m" : null, date: cs?.latestEffortDate || null,
-      note: cs && cs.status !== "confirmed" ? "Estimation non validée par le coach." : undefined });
+      note: cs && cs.status !== "confirmed" ? "Estimation non validée par le coach." : cs && !reserveUsable(cs) ? "D′ à vérifier." : undefined });
+    if (cs && !recentRunningSpeed(cs, today)) {
+      const row = items[items.length - 1];
+      row.status = "stale";
+      row.message = "CS non validée ou périmée. Elle reste visible sans recalcul des zones.";
+    }
   }
   if (isLongObjective(input.objectif)) {
     for (const sport of [bike ? "bike" : null, run ? "run" : null] as const) {
@@ -164,19 +177,21 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
     }
   }
   const count = (s: TestStatus) => items.filter(i => i.status === s).length;
-  return { items, summary: { total: items.length, ok: count("ok"), stale: count("stale"), missing: count("missing") } };
+  return { items, trackProfile: suggestTrackProfile(input.vma), summary: { total: items.length, ok: count("ok"), stale: count("stale"), missing: count("missing") } };
 }
 
 /** Days qui couvrent les tests de la checklist, durabilité comprise ; le laboratoire se programme à part. */
-const DAY_BUILDERS: Record<"bike-day" | "track-day" | "cp-day" | "durability-bike" | "durability-run", { sport: "bike" | "run"; build: () => TestingWeekNolioSession; label: string }> = {
+const DAY_BUILDERS: Record<"bike-day" | "track-day" | "track-vma" | "cs-day" | "cp-day" | "durability-bike" | "durability-run", { sport: "bike" | "run"; build: () => TestingWeekNolioSession; label: string }> = {
   "bike-day": { sport: "bike", build: buildBikeDayNolioSession, label: "Bike Day · Sprints" },
-  "track-day": { sport: "run", build: buildTrackDayNolioSession, label: "Track Day" },
+  "track-day": { sport: "run", build: buildTrackDayNolioSession, label: "Track Day · Sprints" },
+  "cs-day": { sport: "run", build: buildTrackSeries, label: "Track Day · Vitesse critique" },
+  "track-vma": { sport: "run", build: buildVmaDay, label: "Test VMA · 6 min" },
   "cp-day": { sport: "bike", build: buildCriticalBikeDayNolioSession, label: "Bike Day · Puissance critique" },
   "durability-bike": { sport: "bike", build: () => durabilityPlanSession("bike"), label: "Durability Day · vélo" },
   "durability-run": { sport: "run", build: () => durabilityPlanSession("run"), label: "Durability Day · course" },
 };
-// La vitesse critique est intégrée au Track Day (1 500, 3 000 et 1 000 m) ; la durabilité vient en dernier.
-const ORDER = ["bike-day", "track-day", "cp-day", "durability-bike", "durability-run"] as const;
+const ORDER = ["bike-day", "track-day", "cp-day", "cs-day", "durability-bike", "track-vma", "durability-run"] as const;
+const plannedDay = (item: TestItem) => item.key === "vma-run" ? "track-vma" : item.key === "cs-run" || item.key === "threshold-run" ? "cs-day" : item.day;
 
 export interface PlannedDay { day: (typeof ORDER)[number]; label: string; dayNumber: number; covers: string[]; session: TestingWeekNolioSession }
 
@@ -186,14 +201,14 @@ export interface PlannedDay { day: (typeof ORDER)[number]; label: string; dayNum
  * qui couvrent un test à faire ou à retester.
  */
 export function buildTestingPlan(checklist: TestChecklist, all = false): PlannedDay[] {
-  const selected = ORDER.filter(d => checklist.items.some(i => i.day === d && (all || i.status !== "ok")));
+  const selected = ORDER.filter(d => checklist.items.some(i => plannedDay(i) === d && (all || i.status !== "ok")));
   const lastBySport: Record<string, number> = {};
   let previous = -1;
   return selected.map(day => {
     const def = DAY_BUILDERS[day];
     const offset = Math.max(previous + 1, (lastBySport[def.sport] ?? -10) + 2);
     previous = offset; lastBySport[def.sport] = offset;
-    const session = { ...def.build(), weekNumber: 1 + Math.floor(offset / 7), dayIndex: offset % 7 };
-    return { day, label: def.label, dayNumber: offset + 1, covers: checklist.items.filter(i => i.day === day).map(i => i.label), session };
+    const session = { ...(day === "cs-day" ? buildTrackSeries(checklist.trackProfile) : def.build()), weekNumber: 1 + Math.floor(offset / 7), dayIndex: offset % 7 };
+    return { day, label: def.label, dayNumber: offset + 1, covers: checklist.items.filter(i => plannedDay(i) === day).map(i => i.label), session };
   });
 }

@@ -1,3 +1,4 @@
+import { RunQualitySummary } from '@/components/RunQualitySummary';
 import { useState } from 'react';
 import { format, subDays } from 'date-fns';
 import { toast } from 'sonner';
@@ -7,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { supabase } from '@/integrations/supabase/client';
 import type { DbSnapshot } from '@/hooks/useCloudData';
 import type { CriticalEffort } from '@/lib/criticalEfforts';
-import { criticalEnvelope, parseStoredCriticalMetrics } from '@/lib/criticalMetrics';
+import { criticalEnvelope, mergeRunningTest, parseStoredCriticalMetrics } from '@/lib/criticalMetrics';
 import { criticalSpeedRecords, criticalSpeedTestRows, reviewCriticalSpeed } from '@/lib/diagnostic/criticalSpeedResults';
 import type { NolioRecordRow } from '@/lib/lab/nolioCalibration';
 
@@ -45,17 +46,18 @@ export function CriticalSpeedTestPanel({ snapshot, updateSnapshot }: { snapshot:
     try {
       const { data: latest, error } = await supabase.from('snapshots').select('critical_metrics').eq('id', snapshot.id).eq('athlete_id', snapshot.athlete_id).single();
       if (error) throw error;
-      const metrics = { ...criticalEnvelope(latest.critical_metrics), running: stored };
+      const metrics = mergeRunningTest(latest.critical_metrics, stored, today);
+      const key = metrics.runningCandidate ? 'runningCandidate' : 'running';
       const raw = JSON.parse(JSON.stringify(metrics));
       if (!await updateSnapshot(snapshot.id, { critical_metrics: raw })) throw new Error('save');
       const { data, error: readError } = await supabase.from('snapshots').select('critical_metrics').eq('id', snapshot.id).single();
-      const saved = parseStoredCriticalMetrics(data?.critical_metrics).running;
+      const saved = parseStoredCriticalMetrics({ running: criticalEnvelope(data?.critical_metrics)[key] }).running;
       // Postgres JSONB reorders object keys: compare values, not serialization order.
       if (readError || !saved || saved.critical !== stored.critical || saved.reserve !== stored.reserve || saved.status !== stored.status || saved.savedAt !== stored.savedAt || saved.efforts.length !== stored.efforts.length || saved.efforts.some((e, i) => {
         const expected = stored.efforts[i];
         return !expected || e.id !== expected.id || e.durationSec !== expected.durationSec || e.value !== expected.value || e.date !== expected.date || e.confirmed !== expected.confirmed || e.conditions !== expected.conditions || e.session !== expected.session;
       })) throw new Error('readback');
-      setMessage('Vitesse critique enregistrée et relue dans le bilan.'); toast.success('Vitesse critique enregistrée');
+      setMessage(key === 'runningCandidate' ? 'Estimation conservée à part. La CS validée reste active.' : 'Vitesse critique enregistrée et relue dans le bilan.'); toast.success('Vitesse critique enregistrée');
     } catch { setMessage('Enregistrement ou relecture non confirmé : vérifiez le bilan avant toute utilisation.'); }
     finally { setBusy(false); }
   };
@@ -73,8 +75,9 @@ export function CriticalSpeedTestPanel({ snapshot, updateSnapshot }: { snapshot:
       <label className="text-sm">Conditions et capteur<Input aria-label={`VC conditions ${i + 1}`} value={e.conditions} onChange={v => change(i, { conditions: v.target.value, confirmed: false })} /></label>
     </div><label className="flex min-h-11 gap-3 items-start text-sm"><Checkbox aria-label={`VC confirmer test ${i + 1}`} checked={e.confirmed} onCheckedChange={v => change(i, { confirmed: v === true })} />Je confirme l’effort maximal continu, sans repos, les mesures, l’athlète, les conditions comparables et une récupération suffisante.</label><Button variant="outline" size="sm" disabled={busy} onClick={() => { setApproved(false); setEfforts(rows => rows.filter((_, n) => n !== i)); }}>Retirer cet effort</Button></fieldset>)}</div>
     {fit.critical > 0 && <dl className="grid grid-cols-2 gap-4"><div><dt className="text-sm">Vitesse critique</dt><dd className="text-2xl font-semibold">{(fit.critical * 3.6).toFixed(2)} km/h</dd></div><div><dt className="text-sm">D′</dt><dd className="text-2xl font-semibold">{fit.reserve.toFixed(0)} m</dd></div></dl>}
+    <RunQualitySummary quality={fit.runQuality} />
     {efforts.length > 0 && [...fit.errors, ...fit.warnings].map(m => <p key={m} className="text-sm text-destructive">{m}</p>)}
-    <label className="flex min-h-11 items-start gap-3 text-sm"><Checkbox aria-label="Valider VC pour les plans" checked={approved} disabled={fit.status !== 'eligible' || busy} onCheckedChange={v => setApproved(v === true)} />Je valide ces repères pour les propositions du plan. Chaque ajustement restera soumis à mon accord ; aucun classement de limiteurs ne change.</label>
+    <label className="flex min-h-11 items-start gap-3 text-sm"><Checkbox aria-label="Valider VC pour les plans" checked={approved} disabled={fit.status !== 'eligible' || busy} onCheckedChange={v => setApproved(v === true)} />Je valide la CS pour les zones et le bilan. Seul un D′ stable autorise les propositions fondées sur la réserve.</label>
     <Button disabled={!stored || busy} onClick={save}>{busy ? 'Vérification…' : stored?.status === 'confirmed' ? 'Enregistrer VC validée coach' : 'Enregistrer VC comme estimation'}</Button>
     <p className="text-xs text-muted-foreground">Tests récents : 42 jours maximum pour les propositions. Records non confirmés : indicateurs uniquement. Enregistrer remplace uniquement VC/D′ course de ce bilan, pas CP/W′ vélo ou les autres mesures.</p>
     {message && <p role="status" className="text-sm">{message}</p>}

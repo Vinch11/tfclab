@@ -89,8 +89,8 @@ describe("tests selon le sport et l'objectif", () => {
 describe("tout tester en quelques jours", () => {
   it("plan complet : un Day par jour, 48 h entre deux Days du même sport", () => {
     const plan = buildTestingPlan(buildTestChecklist(base, "2026-11-20"), true);
-    expect(plan.map(d => d.day)).toEqual(["bike-day", "track-day", "cp-day", "durability-bike", "durability-run"]);
-    expect(plan.map(d => d.dayNumber)).toEqual([1, 2, 3, 5, 6]); // 48 h entre deux Days du même sport ; la durabilité en dernier
+    expect(plan.map(d => d.day)).toEqual(["bike-day", "track-day", "cp-day", "cs-day", "durability-bike", "track-vma", "durability-run"]);
+    expect(plan.map(d => d.dayNumber)).toEqual([1, 2, 3, 4, 5, 6, 8]); // 48 h entre deux Days du même sport ; la durabilité en dernier
     const bike = plan.filter(d => d.day === "bike-day" || d.day === "cp-day").map(d => d.dayNumber);
     expect(bike[1] - bike[0]).toBeGreaterThanOrEqual(2);
     expect(plan[0].session.sport).toBe("bike");
@@ -100,7 +100,9 @@ describe("tout tester en quelques jours", () => {
   it("plan des tests à faire : seulement les Days qui couvrent un test à faire ou à retester", () => {
     const c = buildTestChecklist(input({ vma: null, paceThresholdSecPerKm: null }), "2026-11-20");
     const todo = buildTestingPlan(c, false).map(d => d.day);
-    expect(todo).toContain("track-day");
+    expect(todo).toContain("cs-day");
+    expect(todo).toContain("track-vma");
+    expect(todo).not.toContain("track-day");
     expect(todo).not.toContain("bike-day"); // tests vélo à jour
   });
   it("tout est à jour : plan vide, plan complet disponible", () => {
@@ -108,7 +110,7 @@ describe("tout tester en quelques jours", () => {
       running: { critical: 4.2, reserve: 200, status: "confirmed", latestEffortDate: "2026-11-10", efforts: [], warnings: [] } } }), "2026-11-20");
     const todo = buildTestingPlan(c, false);
     expect(todo).toEqual([]);
-    expect(buildTestingPlan(c, true).length).toBe(5);
+    expect(buildTestingPlan(c, true).length).toBe(7);
   });
   it("Durability Day : deux blocs enregistrés rendent la durabilité « à jour »", () => {
     const c = buildTestChecklist(input({ durabilityPairs: [{ day: "2026-11-15", sport: "bike", between: 120, target: "200", early: "200", late: "200", hr1: 140, hr2: 146, rpe1: 4, rpe2: 6, context: "home-trainer" }, { day: "2026-11-16", sport: "run", between: 60, target: "5:30", early: "5:30", late: "5:30", hr1: 150, hr2: 156, rpe1: 4, rpe2: 6, context: "piste" }], }), "2026-11-20");
@@ -118,6 +120,6 @@ describe("tout tester en quelques jours", () => {
   });
   it("les semaines suivantes sont décalées proprement", () => {
     const plan = buildTestingPlan(buildTestChecklist(base, "2026-11-20"), true);
-    for (const d of plan) { expect(d.session.dayIndex).toBeGreaterThanOrEqual(0); expect(d.session.dayIndex).toBeLessThan(7); expect(d.session.weekNumber).toBe(1); }
+    for (const d of plan) { expect(d.session.dayIndex).toBeGreaterThanOrEqual(0); expect(d.session.dayIndex).toBeLessThan(7); expect(d.session.weekNumber).toBe(1 + Math.floor((d.dayNumber - 1) / 7)); }
   });
 });

@@ -30,7 +30,7 @@ export const SNAPSHOT_SOURCE_LABEL: Record<string, string> = {
   profil_express: "Profil express",
 };
 const ORIGIN_LABEL: Record<ThresholdOrigin, string> = {
-  test_20min: "test 20 min", cp_test: "Bike Day", track_day_cs: "Track Day", vma_test: "test VMA", calculator: "calculateur", watch: "montre", entered: "saisie",
+  test_20min: "test 20 min", cp_test: "Bike Day", track_day_cs: "Estimation issue de la CS", estimated_1500: "Estimation sur 1 500 m", lab: "Laboratoire", vma_test: "test VMA", calculator: "calculateur", watch: "montre", entered: "saisie",
 };
 const VO2_LABEL: Record<Vo2maxOrigin, string> = { lab: "labo", estimated: "estimation 3,5 × VMA", watch: "montre, hors calculs", entered: "saisie" };
 

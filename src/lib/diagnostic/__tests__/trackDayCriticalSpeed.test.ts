@@ -21,12 +21,12 @@ describe('Track Day — vitesse critique 1 500 m + 3 000 m', () => {
     expect(criticalSpeedFromTrack(0, 800).valid).toBe(false);
   });
 
-  it("l'allure seuil enregistrée (CS / 1,01) redonne la CS dans la grille corrigée, marquée comme mesurée", () => {
+  it("un seuil déduit du Track Day ne réintroduit pas une CS non confirmée dans les zones", () => {
     const cs = criticalSpeedFromTrack(t1500, t3000);
     const pace = Math.round(3600 / ((cs.csMs * 3.6) / THRESHOLD_TO_CRITICAL.run));
     const grid = anchoredRunGrid({ vma: 14, pace_threshold_sec_per_km: pace, field_sources: withThresholdOrigin({}, 'pace_threshold_sec_per_km', 'track_day_cs') }, { today: '2026-11-24' })!;
-    expect(grid.critical).toBeCloseTo(cs.csMs * 3.6, 1);
-    expect(grid.source).toBe('threshold_test');
-    expect(grid.measured).toBe(true);
+    expect(grid.alerts.join(' ')).toContain('exclu');
+    expect(grid.source).toBe('vma_estimate');
+    expect(grid.measured).toBe(false);
   });
 });

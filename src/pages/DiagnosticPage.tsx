@@ -113,7 +113,7 @@ const sections = [
     id: "track-day",
     tier: "court" as SectionTier,
     title: "TFCL Track Day™",
-    description: "Protocole piste en 3h — sprints, VMA (1 500 m) et vitesse critique sur 3 points (1 500, 3 000 et 1 000 m)",
+    description: "Sprints puis vitesse critique 48 à 72 h plus tard. Distances adaptées, suivi Express et VMA indépendante.",
     objectif: "Profil course complet en une séance : VMA, VLamax estimée, vitesse critique et D′ confirmées dans le Day, allure seuil déduite. La durabilité se mesure au Durability Day.",
     icon: Timer,
     route: "/diagnostic/track-day",

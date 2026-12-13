@@ -177,7 +177,7 @@ export function snapshotReadiness(f: Form): ProfileReadiness[] {
   ];
 }
 
-const MEASURED_ORIGINS = new Set(["test_20min", "cp_test", "track_day_cs"]);
+const MEASURED_ORIGINS = new Set(["test_20min", "cp_test", "lab"]);
 
 /** Nombre de repères documentés par un test (Day, labo) : sert aux champs calculés ci-dessous. */
 function documentedAnchors(f: Form): number {

@@ -1,3 +1,4 @@
+import { RunQualitySummary } from '@/components/RunQualitySummary';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,6 +35,7 @@ function SportCard({ sport, m, onReview }: { sport: CriticalSport; m?: StoredCri
           <div><dt className="text-sm text-muted-foreground">{run ? 'Vitesse critique' : 'Puissance critique'}</dt><dd className="text-2xl font-semibold">{run ? `${(m.critical * 3.6).toFixed(2)} km/h` : `${Math.round(m.critical)} W`}</dd>{run && <dd className="text-sm">{pace(m.critical)} min/km</dd>}</div>
           <div><dt className="text-sm text-muted-foreground">{run ? 'D′' : 'W′'}</dt><dd className="text-2xl font-semibold">{run ? `${Math.round(m.reserve)} m` : `${(m.reserve / 1000).toFixed(1)} kJ`}</dd></div>
         </dl>
+    <RunQualitySummary quality={m.runQuality} />
         <p className="text-xs text-muted-foreground">R² {m.r2 === null ? 'non vérifiable' : m.r2.toFixed(4)} · écart max {m.residualPct.toFixed(1)} % · sensibilité {m.sensitivityPct === null ? 'non vérifiable' : `${m.sensitivityPct.toFixed(1)} %`} · enregistré le {m.savedAt}</p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-3">Date</th><th className="pr-3">Durée</th><th className="pr-3">{run ? 'Distance' : 'Puissance'}</th><th className="pr-3">Séance / conditions</th><th>Statut</th></tr></thead>
@@ -61,6 +63,7 @@ export default function CriticalMetricsPage() {
   const { snapshots, updateSnapshot } = useCloudDataContext();
   const snap = pickReferenceSnapshot(snapshots, currentAthlete?.id, (currentAthlete as { active_snapshot_id?: string | null } | null)?.active_snapshot_id ?? null);
   const metrics = parseStoredCriticalMetrics((snap as { critical_metrics?: unknown } | null)?.critical_metrics);
+  const pending = parseStoredCriticalMetrics({ running: criticalEnvelope(snap?.critical_metrics).runningCandidate }).running;
   const save = async (sport: CriticalSport, review: StoredCriticalSport['coachReview']) => {
     const value = metrics[sport];
     if (!snap || !value) return;
@@ -77,6 +80,12 @@ export default function CriticalMetricsPage() {
       <SportCard sport="cycling" m={metrics.cycling} onReview={r => save('cycling', r)} />
       <SportCard sport="running" m={metrics.running} onReview={r => save('running', r)} />
     </div>}
+    {pending && <section className="space-y-2 rounded-xl border p-4">
+      <h2 className="font-semibold">Dernier contrôle · Zones inchangées</h2>
+      <p className="text-sm">{pending.latestEffortDate} · {(pending.critical * 3.6).toFixed(2)} km/h · D′ {pending.reserve.toFixed(0)} m. La référence validée est conservée.</p>
+      <RunQualitySummary quality={pending.runQuality} />
+      {pending.warnings.map(w => <p key={w} className="text-sm">{w}</p>)}
+    </section>}
     {metrics.runningPower && <Card><CardHeader><CardTitle className="text-lg">Course · Puissance critique / W′</CardTitle></CardHeader><CardContent className="space-y-3"><Badge variant="secondary">Estimation sur records · à vérifier</Badge><p className="text-2xl font-semibold">CP {Math.round(metrics.runningPower.critical)} W · W′ {(metrics.runningPower.reserve / 1000).toFixed(1)} kJ</p><p className="text-sm text-muted-foreground">Puissance course spécifique au capteur, distincte du vélo et de VC/D′ ; aucune modification des limiteurs ni des séances.</p><ul className="space-y-2 text-sm">{metrics.runningPower.efforts.map(e => <li key={e.id}>{e.date} · {fmtDur(e.durationSec)} · {Math.round(e.value)} W · {e.session} · {e.conditions}</li>)}</ul></CardContent></Card>}
     <Button variant="outline" onClick={() => navigate('/')}>Modifier les efforts dans le bilan</Button>
   </main>;

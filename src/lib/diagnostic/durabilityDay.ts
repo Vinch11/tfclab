@@ -6,7 +6,7 @@ export type EnduranceSport = "bike" | "run";
 export const durabilityProtocol = "tfcl-durability-paired-v1";
 export const separateDay = "Prévoir la durabilité un autre jour que le Day ou les essais maximaux, pendant une sortie longue habituelle.";
 export const criticalGuide = {
-  run: "Vitesse critique : intégrée au Track Day (1500 m, 3000 m puis 1000 m maximaux, 30 min de récupération entre chaque). Les trois points tombent dans la même séance et se confirment dans le Day. Si le 3000 m dépasse 15 min, utiliser le test vitesse critique en temps (3, 7 et 12 min).",
+  run: "Track Day · Sprints puis vitesse critique 48 à 72 h plus tard. Trois distances décroissantes, séparées par 30 min. Pour un suivi Express, deux chronos donnent une estimation. Si les durées sortent de 2 à 15 min, adapte les distances ou utilise le test 3, 7 et 12 min.",
   bike: "Puissance critique : intégrée au Bike Day, séance « Puissance critique » (12 min, 5 min puis 3 min maximaux, 30 min de récupération entre chaque). Les trois points tombent dans la même séance et se confirment dans le Day ; la FTP en découle (CP × 0,965). Les sprints se font un autre jour.",
 };
 export function intensity(sport: EnduranceSport, raw: string) {

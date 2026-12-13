@@ -1,6 +1,6 @@
 import type { CriticalEffort } from '@/lib/criticalEfforts';
 /**
- * Vitesse critique du Track Day : 1 500 m puis 3 000 m maximaux, 30 min de récupération.
+ * Lecture historique du protocole à 2 points. Pour le Track Day actuel, utiliser assessTrack.
  *
  * Modèle distance–temps à deux points : d = D′ + CS·t, donc CS = (3000 − 1500) / (t3000 − t1500)
  * et D′ = 3000 − CS·t3000. Trois courses maximales le même jour avec 30 min de repos donnent la
@@ -33,7 +33,7 @@ export function criticalSpeedFromTrack(sec1500: number, sec3000: number): TrackC
 }
 
 /**
- * Trois courses maximales du Track Day (1 500 m, 3 000 m, 1 000 m ; 30 min de récupération)
+ * Deux ou trois courses du Track Day (série individualisée, 30 min de récupération)
  * converties en efforts critiques pour la politique TFCL (2 à 15 min, rapport ≥ 3).
  * `confirmed` = le coach atteste des efforts maximaux dans des conditions identiques.
  */
