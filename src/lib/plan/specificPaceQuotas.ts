@@ -66,7 +66,7 @@ export function weeklyPaceObjective(objective: string, week: number, calendar?: 
   const weekStart = monday + (week + (calendar.globalWeekOffset ?? 0) - 1) * 604800000;
   const next = datedRaceGoals(calendar).filter(g => {
     const date = strictRaceDate(g.raceDate);
-    return date !== undefined && date >= weekStart;
+    return g.priority !== "C" && date !== undefined && date >= weekStart;
   }).sort((a, b) => (a.raceDate ?? "").localeCompare(b.raceDate ?? ""))[0];
   return quotaObjectiveKey(next?.objective) === "marathon" ? "marathon" : objective;
 }

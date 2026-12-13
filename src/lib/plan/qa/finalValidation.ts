@@ -143,6 +143,15 @@ export function repairTracesToValidationIssues(traces: readonly string[] | undef
   return issues;
 }
 
+/** Local repair diagnostics cannot be reproduced from the final plan. Keep them
+ * with their original window, and run every structural check again after assembly. */
+export function windowRepairIssues(issues: readonly FinalValidationIssue[] | undefined, from: number, to: number) {
+  return (issues ?? []).filter(i => REPAIR_CODE_PATTERN.test(i.rule) && !STRUCTURALLY_REVALIDATED_REPAIR_CODES.has(i.rule)).map(i => ({
+    ...i,
+    message: `Bloc S${from}–S${to} (numéros locaux) · ${i.message}`,
+  }));
+}
+
 /** Lecture seule — ne modifie jamais le plan reçu.
  *
  * `ambitionPhysiology` (Correction sprint qualité M/IM, oct. 2026, #4) est

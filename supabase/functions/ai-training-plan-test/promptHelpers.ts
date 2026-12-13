@@ -1346,7 +1346,7 @@ export function computeGoalWeekForConfig(
   return raw;
 }
 
-export function buildUserPrompt(data: any, config: any, catalogDurationStats?: CatalogDurationStats | null): string {
+export function buildUserPrompt(data: any, config: any, catalogDurationStats?: CatalogDurationStats | null, jsonMode = false): string {
   const lines: string[] = ["## Demande de Plan d'Entraînement TFCL™\n"];
 
   const formatIsoDateFr = (iso?: string): string => {
@@ -1387,7 +1387,11 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   lines.push("### Configuration du Plan");
 
   // Multi-objective support
-  if (config.raceGoals && config.raceGoals.length > 0) {
+  if (jsonMode) {
+    // The JSON handler appends the dated calendar for this exact chunk.
+    lines.push("Objectif du plan · " + (config.objective || "à préciser"));
+    lines.push("Les quotas et créneaux de chaque semaine priment sur les exemples, les moyennes et les recommandations générales. Respecter les exclusions et la récupération.");
+  } else if (config.raceGoals && config.raceGoals.length > 0) {
     const isMulti = config.raceGoals.length > 1;
     if (isMulti) {
       lines.push("\n#### 🎯 PLANIFICATION MULTI-OBJECTIFS");
@@ -1615,7 +1619,9 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
 
   console.info("[race_target_resolution] completed");
 
-  if (derived.source === "snapshot" && derived.raceTimeSec != null && derived.paceRange && derived.timeRange) {
+  if (jsonMode && (coachTimeProvided || config._expressFinisher)) {
+    lines.push("Une cible de course du coach concerne uniquement l’épreuve associée. Conserver les zones individuelles et les restrictions du profil, sans recalculer les seuils à partir du chrono.");
+  } else if (derived.source === "snapshot" && derived.raceTimeSec != null && derived.paceRange && derived.timeRange) {
     lines.push(`- **🎯 CIBLE COURSE (snapshot — source unique) :** ${derived.humanSummary}`);
     lines.push(`  → Fourchette temps ±90s : ${Math.floor(derived.timeRange.lo / 60)}min${String(derived.timeRange.lo % 60).padStart(2, "0")}s → ${Math.floor(derived.timeRange.hi / 60)}min${String(derived.timeRange.hi % 60).padStart(2, "0")}s. Fourchette allure ±5s : ${Math.floor(derived.paceRange.lo / 60)}:${String(derived.paceRange.lo % 60).padStart(2, "0")}-${Math.floor(derived.paceRange.hi / 60)}:${String(derived.paceRange.hi % 60).padStart(2, "0")}/km.`);
     lines.push(`  → **La ligne "Jour de Course" DOIT afficher cet objectif temps.** Les séances Simulation/Race-pace/Juge de Paix DOIVENT être prescrites dans cette fourchette d'allure.`);
@@ -1637,7 +1643,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
 
   // === PACE TARGETS — SOURCE UNIQUE D'ALLURES (Chantier 1) ===
   // Toutes les allures des séances DOIVENT être tirées de ces valeurs. Aucune allure inventée.
-  if (derived.paceTargets) {
+  if (!jsonMode && derived.paceTargets) {
     const pt = derived.paceTargets;
     const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}/km`;
     // BUG constaté : l'ancien format "Xh YY" (ex: "0h38" pour un 10K en 38min)
@@ -1698,7 +1704,10 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
     lines.push(`- **Heures/semaine :** Non spécifié — utilise le volume OPTIMAL recommandé dans la littérature scientifique pour cet objectif × niveau d'ambition (cf. tableaux de référence TFCL ci-dessus).`);
   }
 
-  if (config.sessionsPerWeek) {
+  const hasJsonQuotas = jsonMode && Object.keys(config._weeklyQuotas ?? {}).length > 0;
+  if (hasJsonQuotas) {
+    lines.push("Respecter les nombres de séances cardio et de renforcements fixés séparément pour chaque semaine, y compris les adaptations de récupération.");
+  } else if (config.sessionsPerWeek) {
     lines.push(`- **⛔ SÉANCES/SEMAINE — CONTRAINTE DURE (SAISIE UTILISATEUR) :** EXACTEMENT ${config.sessionsPerWeek} séances/semaine.`);
     lines.push(`  → Comptent : swim, bike, run, brick, test, race-sim (toute séance cardio prescrite).`);
     lines.push(`  → NE COMPTENT PAS : renforcement musculaire / PPG / musculation / mobilité / yoga / étirements (ces séances s'ajoutent au quota et sont gérées par le paramètre "strengthSessionsPerWeek").`);
@@ -1707,7 +1716,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   } else {
     lines.push(`- **Séances/semaine :** Non spécifié — utilise le nombre de séances OPTIMAL recommandé dans la littérature scientifique pour cet objectif × niveau d'ambition (cf. tableaux de référence TFCL ci-dessus).`);
   }
-  if (config.strengthSessionsPerWeek !== undefined && config.strengthSessionsPerWeek !== null) {
+  if (!hasJsonQuotas && config.strengthSessionsPerWeek !== undefined && config.strengthSessionsPerWeek !== null) {
     if (config.strengthSessionsPerWeek === 0) {
       lines.push(`- **⚠️ Renforcement musculaire : 0 séance/sem — NE PAS inclure de séance de renforcement/musculation/PPG dans le plan.**`);
     } else {
@@ -1719,7 +1728,9 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
                      config.maxSessionsPerDay === 2 ? "2 séances/jour max (doubles autorisées, PAS de triples)" :
                      "3 séances/jour max (doubles et triples autorisées)";
     lines.push(`- **⚠️ Max séances par jour :** ${maxLabel}`);
-    if (config.maxSessionsPerDay === 1) {
+    if (jsonMode) {
+      lines.push("Maximum journalier, jamais un minimum. Ne pas ajouter de séance pour créer une double ou une triple.");
+    } else if (config.maxSessionsPerDay === 1) {
       lines.push(`  → RÈGLE STRICTE : 1 seule séance par jour. Aucune double séance. Chaque jour n'a qu'UNE SEULE ligne dans le tableau.`);
     } else if (config.maxSessionsPerDay === 2) {
       lines.push(`  → RÈGLE STRICTE : Maximum 2 séances par jour. Pas de triples. Chaque jour a 1 ou 2 lignes max dans le tableau.`);
@@ -1836,9 +1847,16 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   // (`catalogObjective`, déjà calculé côté client) quand présent — même
   // logique que `resolveSystemPromptObjective` (jsonPlanHandler.ts).
   const sportRatioObjective = (config.catalogObjective || config.objective || "").toUpperCase();
-  const sportRatios = getSportDistributionConstraint(sportRatioObjective, (config.ambition || ""), config.identifiedLimitersRaw ?? config.identifiedLimiters, catalogDurationStats);
-  if (sportRatios) {
-    lines.push(sportRatios);
+  if (jsonMode) {
+    // The full reference requests an extra Markdown table and sets a second
+    // sessions/week target. Only carry its sport ratios into the JSON contract.
+    const ref = SPORT_RATIO_REFS[normalizeObjKey(sportRatioObjective)]?.[normalizeAmbKey(config.ambition || "")];
+    if (ref?.swimPct && ref.bikePct && ref.runPct) {
+      lines.push(`Repères sur les minutes d’endurance du bloc · natation ${ref.swimPct.join("–")} %, vélo ${ref.bikePct.join("–")} %, course ${ref.runPct.join("–")} %. Respecter les quotas individuels et les semaines protégées.`);
+    }
+  } else {
+    const sportRatios = getSportDistributionConstraint(sportRatioObjective, (config.ambition || ""), config.identifiedLimitersRaw ?? config.identifiedLimiters, catalogDurationStats);
+    if (sportRatios) lines.push(sportRatios);
   }
   lines.push(...buildObjectiveSportLockLines(config));
 
@@ -1846,7 +1864,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   // Empêche l'IA de prescrire des séances irréalistes (ex: 4h vélo en S1 pour finisher)
   // ou trop courtes en pic (ex: 1h30 LR en S10 pour elite Ironman).
   // Les bornes viennent du catalogue TFCL™ validé — pas de chiffres arbitraires.
-  if (catalogDurationStats && Object.keys(catalogDurationStats).length > 0) {
+  if (!jsonMode && catalogDurationStats && Object.keys(catalogDurationStats).length > 0) {
     const ambKeyDur = normalizeAmbKey(config?.ambition || "");
     // Ramp factor S1-S2 : finisher démarre plus prudemment, elite peut taper plus haut tôt
     const startFactor = ambKeyDur === "finisher" ? 0.75 : ambKeyDur === "elite" ? 0.95 : 0.85;
@@ -1872,7 +1890,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   if (config.constraints) lines.push(`- **Contraintes :** ${config.constraints}`);
 
   // === CALENDAR MAPPING: inject exact dates for each week so the AI can anchor races precisely ===
-  if (config.planStartDate && config.weeksAvailable) {
+  if (!jsonMode && config.planStartDate && config.weeksAvailable) {
     const startMs = parseIsoDateUtc(config.planStartDate);
     if (startMs !== undefined) {
       const totalW = config.weeksAvailable as number;
@@ -2580,7 +2598,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   // Cible maintenant les vrais JALONS (isFullPeak=false), quelle que soit
   // leur étiquette A/B/C — un 2e (ou 3e) objectif A suffisamment espacé est
   // déjà couvert par sa propre section pic complet, jamais par ce rappel.
-  if (config.raceGoals && config.raceGoals.length > 1) {
+  if (!jsonMode && config.raceGoals && config.raceGoals.length > 1) {
     const classificationForReminders = classifyMultiObjectiveGoals(config.raceGoals);
     const otherGoals = classificationForReminders
       .filter((c) => !c.isFullPeak && c.goal.raceDate)
@@ -2636,7 +2654,9 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   // dans un plan Ironman), où le verrou sport interdit déjà la natation.
   const objKeyForTriCheck = normalizeObjKey(config.catalogObjective || config.objective || "");
   const isTriathlon = ["IM", "703"].includes(objKeyForTriCheck);
-  if (isTriathlon) {
+  if (isTriathlon && jsonMode) {
+    lines.push("En triathlon, répartir les disciplines dans les créneaux disponibles. Éviter deux intensités le même jour hors brique planifiée.");
+  } else if (isTriathlon) {
     lines.push("\n### 🔥🔥🔥 DOUBLES/TRIPLES SÉANCES — RÈGLE #1 LA PLUS IMPORTANTE 🔥🔥🔥");
     lines.push("Un plan triathlon IM/70.3 n'est PAS un plan de course à pied. Un triathlète s'entraîne PLUSIEURS FOIS PAR JOUR.");
     lines.push("⛔ Un jour avec 1 seule séance (hors repos) est une ERREUR GRAVE pour World Class/Elite/Competitor.");
@@ -2700,7 +2720,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
   const weeks = config.weeksAvailable || 12;
 
   // Multi-objective final reminder
-  if (config.raceGoals && config.raceGoals.length > 1) {
+  if (!jsonMode && config.raceGoals && config.raceGoals.length > 1) {
     const classification = classifyMultiObjectiveGoals(config.raceGoals);
     const sortedGoals = classification.map((c) => c.goal);
     const fullPeaks = classification.filter((c) => c.isFullPeak && c.goal.raceDate);
@@ -2752,7 +2772,7 @@ export function buildUserPrompt(data: any, config: any, catalogDurationStats?: C
     }
   }
 
-  lines.push(`\n---\nGénère le plan COMPLET de ${weeks} semaines, semaine par semaine, SANS EN OMETTRE AUCUNE. Chaque semaine a son propre tableau. Ne résume jamais. Chaque séance doit être actionnable immédiatement.`);
+  if (!jsonMode) lines.push(`\n---\nGénère le plan COMPLET de ${weeks} semaines, semaine par semaine, SANS EN OMETTRE AUCUNE. Chaque semaine a son propre tableau. Ne résume jamais. Chaque séance doit être actionnable immédiatement.`);
 
   return lines.join("\n");
 }

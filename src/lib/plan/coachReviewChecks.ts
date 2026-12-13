@@ -128,18 +128,21 @@ function dayLabel(s: ReviewSessionLike): string {
 // ── 1. Deux séances intenses du même sport, deux jours de suite ─────────────
 function backToBack(plan: ReviewPlanLike): CoachReviewIssue[] {
   const out: CoachReviewIssue[] = [];
-  for (const w of plan.weeks) {
-    const t = weekType(plan, w);
-    if (t === "race") continue;
+  const last = new Map<SportKey, { week: number; session: ReviewSessionLike }>();
+  for (const w of [...plan.weeks].sort((a, b) => a.weekNumber - b.weekNumber)) {
+    if (weekType(plan, w) === "race") continue;
     const q = w.sessions.filter(isQualitySession).sort((a, b) => a.dayIndex - b.dayIndex);
-    for (let i = 1; i < q.length; i++) {
-      const a = q[i - 1], b = q[i];
-      if (b.dayIndex - a.dayIndex !== 1) continue;
-      const sp = sportKey(a.sport);
-      if (sp !== sportKey(b.sport)) continue;
+    for (const b of q) {
+      const sp = sportKey(b.sport);
+      const previous = last.get(sp);
+      last.set(sp, { week: w.weekNumber, session: b });
+      if (!previous) continue;
+      const a = previous.session;
+      if ((w.weekNumber - previous.week) * 7 + b.dayIndex - a.dayIndex !== 1) continue;
+      const secondWeek = previous.week === w.weekNumber ? "" : `S${w.weekNumber} `;
       out.push({
         rule: "review_back_to_back_intensity", severity: "warning", weekNumber: w.weekNumber, dayIndex: b.dayIndex,
-        message: `S${w.weekNumber} ${dayLabel(a)} et ${dayLabel(b)} : deux séances ${SPORT_LABEL[sp]} intenses d'affilée (« ${a.title} » puis « ${b.title} »). Espacer d'au moins 48 h ou alléger la seconde.`,
+        message: `S${previous.week} ${dayLabel(a)} et ${secondWeek}${dayLabel(b)} : deux séances ${SPORT_LABEL[sp]} intenses d'affilée (« ${a.title} » puis « ${b.title} »). Espacer d'au moins 48 h ou alléger la seconde.`,
       });
     }
   }

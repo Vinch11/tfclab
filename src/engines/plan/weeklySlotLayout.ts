@@ -63,6 +63,7 @@ function midpoint(r: { min: number; max: number }): number {
 }
 
 export interface SlotLayoutOptions {
+  preferredRunDay?: DayName;
   maintenance?: boolean;
   /** Actual compatible catalogue coverage; never drops a mandatory minimum. */
   availableSports?: ReadonlySet<LayoutSport>;
@@ -315,8 +316,8 @@ function buildLayout(
     }
   };
   // CAP restante — RÈGLE 2A.3 : jamais un run autonome le même jour qu'un brick.
-  const fillRun = () => {
-    for (const d of rrRun) {
+  const fillRun = (candidates = rrRun) => {
+    for (const d of candidates) {
       if (remaining.run <= 0) break;
       if (!canAdd(d, "run") || hasSportOn(d, "run") || hasSportOn(d, "brick")) continue;
       findDay(d).slots.push(
@@ -357,6 +358,11 @@ function buildLayout(
 
   };
 
+  // Reserve the track before optional cross-training. The existing fill routine
+  // still enforces rest, spacing, long sessions, race slots and daily capacity.
+  if (weekType === "load" && opts.preferredRunDay && rrRun.includes(opts.preferredRunDay)) {
+    fillRun([opts.preferredRunDay]);
+  }
   if (useAvailableDays) fillStrength();
   for (const s of (useAvailableDays ? ["run", "bike", "swim"] as const : order)) fillers[s]();
   if (!useAvailableDays) fillStrength();

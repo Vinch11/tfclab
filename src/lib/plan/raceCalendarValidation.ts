@@ -81,13 +81,13 @@ export function validateRaceTrajectory(plan: Pick<FinalValidationPlanLike,'weeks
         }
       }
       const reminderWeek = plan.weeks.find(w=>w.weekNumber === raceWeek-1);
-      if (reminderWeek) {
+      if (reminderWeek && goal.priority !== "C") {
         const reminders = reminderWeek.sessions.filter(s=>!s.isRest && normalizeRepairSport(s.sport)==='run' && /allure\s*marathon|\bAM\b/i.test(`${s.title} ${s.details}`));
         const amount = reminders.reduce((n,s)=>n+racePaceMinutes(`${s.title} ${s.details}`),0);
         if (amount < 15) issues.push({rule:'race_calendar_marathon_reminder_missing',severity:'warning',message:`S${reminderWeek.weekNumber}: conserver 1–2 rappels totalisant au moins 15 min à allure marathon, sans séance de développement.`});
       }
     }
-    if (key === 'ironman') {
+    if (key === 'ironman' && goal.priority !== 'C') {
       const week = plan.weeks.find(w=>w.weekNumber===raceWeek-2);
       if (week) for (const [sport,min] of [['bike',120],['run',60]] as const) {
         if (!week.sessions.some(s=>!s.isRest && normalizeRepairSport(s.sport)===sport && (s.durationMin ?? parseSessionDurationMin(s as never) ?? 0)>=min))

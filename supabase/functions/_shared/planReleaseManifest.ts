@@ -2,14 +2,14 @@
 export const CHECKED_IN_PLAN_RELEASE_INFO = {
   "manifestVersion": 2,
   "components": {
-    "frontend": "544c8d1ffc2855dfb13c1fa38d8bb81f8b165a3300dfe0330f3af62aadd96df2",
-    "ai-training-plan": "923be129849d592e2ec7fe16a5ac193064a7bd57ef4c4969dbbb1cf8618d2772",
-    "ai-training-plan-test": "a185c4a77e7e7ecdd4f9f9fbd167c141a3251af971730a081b35696e113b45c3"
+    "frontend": "d369ea2ca5f39a7a0f8cb8fccab6f8650373397bea5b92b23cce58292babfffe",
+    "ai-training-plan": "3bb0fa35167068ed7d47242fb7a8df47b4743ed86b4dd5c983b2a01e6e772445",
+    "ai-training-plan-test": "cc2c281647850aa92e0bb49be1d1ccf7436085b0776cc639763d996d2c0eba46"
   },
-  "contractHash": "b265c1000684d57f910c63b1d55fa938678dd7175eb822e5c3561848824bf830",
+  "contractHash": "ca3be148577edf3a941dd2dd9b0c4ab39ce77f271eccbc0c8088f002af3f6e56",
   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
-  "releaseId": "2c671d2e723c2df0e321eecedeb3a034118031d37909e94a1e89898ce1ebce7e",
+  "releaseId": "a27fce669c6a5f1c479bbdecca955eb18c0f35709321c5d24ec69d9800c7a6f4",
   "attested": false,
   "deploymentAttested": false,
   "provenance": "declared-source",
