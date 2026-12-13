@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, FileDown, RefreshCw, AlertTriangle, CalendarDays, Flag } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { CoachSheetButton } from "@/components/CoachSheet";
 import { SidebarLayout } from "@/components/SidebarLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ import { useAppLogo } from "@/hooks/useAppLogo";
 import { imageToBase64 } from "@/lib/imageToBase64";
 import { weeklyTimeBreakdown } from "@/lib/plan/weeklyTimeBreakdown";
 import { pickMainRace, readAiBriefOverrides } from "@/lib/aiBrief/aiBrief";
-import { mergeSteps, knownIds, readStepsCache, writeStepsCache } from "@/lib/nolioPlan/stepsCache";
+import { nolioPlanCall as call, listPlanTemplates, readPlanTemplate } from "@/lib/nolioPlan/readPlanTemplate";
 import { planTargetKeys, targetCheck, type TargetStatus } from "@/lib/nolioPlan/athleteTargets";
 import {
   readExternalPlanRef, templateCover, templateStartDate, templateToParsedPlan, withExternalPlanRef,
@@ -46,21 +46,6 @@ const SPORT_TONE: Record<string, string> = {
   Course: "bg-orange-500/10 text-orange-700 border-orange-500/30 dark:text-orange-400",
   Renforcement: "bg-violet-500/10 text-violet-700 border-violet-500/30 dark:text-violet-400",
 };
-const ERRORS: Record<string, string> = {
-  library_scope_missing: "TFCL n'a pas encore le droit de lire votre bibliothèque Nolio. Reconnectez Nolio (page Nolio) pour accepter la lecture de la bibliothèque.",
-  not_connected: "Nolio n'est pas connecté.",
-  template_not_found: "Ce modèle n'existe plus dans votre bibliothèque Nolio.",
-};
-
-async function call(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke("nolio-v2-oauth", { body });
-  if (error) {
-    let code = "";
-    try { code = (await (error as { context?: Response }).context?.json())?.error ?? ""; } catch { /* corps illisible */ }
-    throw new Error(ERRORS[code] ?? "Lecture Nolio impossible.");
-  }
-  return data;
-}
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => iso(new Date(Date.parse(s + "T00:00:00Z") + n * 86400000));
 const frDate = (s: string) => s.split("-").reverse().join("/");
@@ -95,22 +80,17 @@ export default function NolioPlanPage() {
 
   useEffect(() => { setTemplateId(saved?.template ?? ""); setStartDate(saved?.startDate ?? ""); setContent(null); }, [athleteId, saved?.template, saved?.startDate]);
   useEffect(() => {
-    call({ action: "plan_templates" }).then(d => setTemplates(d?.templates ?? [])).catch(e => setError(e.message));
+    listPlanTemplates().then(setTemplates).catch(e => setError(e.message));
   }, []);
 
   const load = useCallback(async (id: string) => {
     setBusy(true); setError(null);
     try {
-      // Déroulés déjà lus pour ce modèle : Nolio ne relit que ceux qui manquent si le modèle n'a pas changé.
-      const cached = readStepsCache(localStorage, id);
-      const d = await call({ action: "plan_template", template: id, ...(cached ? { cached_updated_at: cached.updatedAt, known: knownIds(cached) } : {}) });
-      if (!d?.template) throw new Error("Lecture Nolio impossible.");
-      const merged = mergeSteps(d.template as TemplateContent, typeof d.updatedAt === "string" ? d.updatedAt : null, cached, (d.reused ?? 0) > 0);
-      if (merged.cache) writeStepsCache(localStorage, id, merged.cache);
-      setContent(merged.content);
-      setStepsMissing(typeof d.stepsMissing === "number" ? d.stepsMissing : 0);
-      setRateLimited(d.rateLimited === true);
-      return merged.content;
+      const { template, stepsMissing, rateLimited } = await readPlanTemplate(id);
+      setContent(template);
+      setStepsMissing(stepsMissing);
+      setRateLimited(rateLimited);
+      return template;
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture Nolio impossible."); return null; }
     finally { setBusy(false); }
   }, []);
@@ -194,7 +174,7 @@ export default function NolioPlanPage() {
         </div>
 
         {!athlete ? (
-          <Card><CardContent className="p-6 text-sm text-muted-foreground text-center">Choisissez un athlète.</CardContent></Card>
+          <Card><CardContent className="p-6 text-sm text-muted-foreground text-center">Choisissez un athlète ou <Link to="/planning/fiche-coach" className="text-primary underline">créez une fiche PDF sans profil TFCL</Link>.</CardContent></Card>
         ) : (
           <>
             <Card><CardContent className="p-4 space-y-3">
@@ -220,6 +200,7 @@ export default function NolioPlanPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button className="min-h-11 gap-2" disabled={!templateId || busy} onClick={show}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} /> {busy ? "Lecture…" : "Afficher le plan"}</Button>
+                {content && content.id === templateId && !busy && <CoachSheetButton source={{ template: content, stepsMissing }} athleteName={athlete.name} startDate={start} />}
                 {plan && <>
                   <Button variant="outline" className="min-h-11 gap-2" onClick={() => pdf("landscape")}><FileDown className="size-4" /> PDF paysage</Button>
                   <Button variant="outline" className="min-h-11 gap-2" onClick={() => pdf("portrait")}><FileDown className="size-4" /> PDF portrait</Button>

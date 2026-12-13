@@ -31,6 +31,7 @@ import { extractContextLines } from "@/lib/plan/sessionContextDelta";
 import { formatFicheText } from "@/lib/ficheTextFormatter";
 import { mapSessionsToDates } from "@/lib/aiPlanParser";
 import { parseSessionTitle } from "@/lib/parseSessionTitle";
+import { CoachSheetButton } from "@/components/CoachSheet";
 import { exportAIPlanToPDF } from "@/lib/aiPlanPDFExport";
 import { AIPlanVolumeChart } from "@/components/AIPlanVolumeChart";
 import { GapAmbitionPanel } from "@/components/GapAmbitionPanel";
@@ -1898,6 +1899,8 @@ export function AIPlanViewer({ plan: planProp, onPlanChange, startDate, raceGoal
               )}
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <CoachSheetButton source={{ plan: { ...plan, title: correctedTitle }, origin: "Plan IA" }} athleteName={athleteName}
+                startDate={startDate && Number.isFinite(+startDate) ? format(startDate, "yyyy-MM-dd") : ""} />
               <Button variant="outline" size="sm" onClick={handleExportPDF}>
                 <Printer className="h-4 w-4 mr-1" /> PDF paysage
               </Button>

@@ -24,6 +24,7 @@ import Index from "./pages/Index";
 // Lazy: split into per-route chunks
 const DiagnosticPage = lazy(() => import("./pages/DiagnosticPage"));
 const NolioV2Page = lazy(() => import("./pages/NolioV2Page"));
+const CoachSheetPage = lazy(() => import("./pages/CoachSheetPage"));
 const PlanningPage = lazy(() => import("./pages/PlanningPage"));
 const TestsPage = lazy(() => import("./pages/TestsPage"));
 const LabPage = lazy(() => import("./pages/LabPage"));
@@ -170,6 +171,7 @@ export default function App() {
                   <Route path="/planning" element={<ProtectedRoute><PlanningPage /></ProtectedRoute>} />
                   <Route path="/planning/ai-plan" element={<ProtectedRoute><AITrainingPlanPage /></ProtectedRoute>} />
                   <Route path="/planning/ai-brief" element={<ProtectedRoute><AiBriefPage /></ProtectedRoute>} />
+                  <Route path="/planning/fiche-coach" element={<ProtectedRoute><CoachSheetPage /></ProtectedRoute>} />
                   <Route path="/planning/nolio-plan" element={<ProtectedRoute><NolioPlanPage /></ProtectedRoute>} />
                   <Route path="/debug/plan-qa" element={<ProtectedRoute><CoachOnlyGate><PlanQAPage /></CoachOnlyGate></ProtectedRoute>} />
                   {/* Dev-only — harness Playwright, jamais dans un build de prod (import.meta.env.DEV statiquement false). Pas de ProtectedRoute : exprès, voir MobileNavHarness.tsx. */}
