@@ -16,6 +16,7 @@ import {
   CalendarDays,
   RefreshCw,
   FileText,
+  FileDown,
   CalendarRange,
 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -48,6 +49,15 @@ const sections = [
     route: "/planning/nolio-plan",
     color: "text-indigo-500",
     bgColor: "bg-indigo-500/10",
+  },
+  {
+    id: "coach-sheet",
+    title: "Fiche coach PDF",
+    description: "Volumes, séances clés et repères de terrain à partir d’un plan TFCL ou d’un modèle Nolio, même sans fiche athlète.",
+    icon: FileDown,
+    route: "/planning/fiche-coach",
+    color: "text-teal-600",
+    bgColor: "bg-teal-500/10",
   },
   {
     id: "templates",

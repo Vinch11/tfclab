@@ -1,3 +1,4 @@
+import { CoachSheetButton } from '@/components/CoachSheet';
 import {detClientUrl} from './detClientUrl';
 import {marathonTimeLabel,withMarathonTime} from './marathonTarget';
 import {useEffect, useMemo, useRef, useState} from 'react';
@@ -76,6 +77,7 @@ export function DetCoachPanel({readInput,disabled,revision,clm,defaultOpen=false
     setHistory(history);
   }
   const [busy,setBusy]=useState(false);
+  const [sheetInfo,setSheetInfo]=useState<{athleteName?:string;startDate?:string}>({});
   const [result,setResult]=useState<DetPlan|null>(null);
   const [error,setError]=useState<{message:string;outside:boolean;trial?:FrequencyTrial}|null>(null);
   const [trialStatus,setTrialStatus]=useState<'running'|{message:string}|null>(null);
@@ -112,6 +114,7 @@ export function DetCoachPanel({readInput,disabled,revision,clm,defaultOpen=false
       submitted=structuredClone({...input,timeTrial,trailLongRunLimits,recentLongRideMinutes,marathonRecentLongRunMinutes,roadReturnThresholdReps,trailGuidanceReview});
       const plan=await runGeneration(submitted,controller.signal);
       if(controller.signal.aborted)return;
+      setSheetInfo({athleteName:submitted.athlete.nom,startDate:submitted.config.planStartDate});
       setResult(plan);setReview(trailGuidanceReview??null);
     }catch(reason){
       if(!controller.signal.aborted) {
@@ -182,6 +185,7 @@ export function DetCoachPanel({readInput,disabled,revision,clm,defaultOpen=false
       {result && <div aria-live="polite">
         <h3 className="font-semibold">{result.title}</h3>
         <p>Plan assemblé · Revue sportive du coach en attente.</p>
+        {!pendingTerrain && !busy && <CoachSheetButton source={{plan:result,origin:"DET"}} {...sheetInfo}/>}
         {pendingTerrain>0 && <p>Guidage trail à compléter pour {pendingTerrain} fiche(s) V3. Renseignez le parcours observé, la sortie de référence et les efforts par bloc avant l’export.</p>}
         <p>{result.weeks.length} semaines{result._detSourceProposal.limiterOrder.length>0?' · '+result._detSourceProposal.limiterOrder.join(' → '):''}</p>
         <p className="whitespace-pre-line">{result.diagnostic}</p>
