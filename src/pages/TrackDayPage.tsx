@@ -438,7 +438,7 @@ function TrackDayForm() {
         </div>
 
         <section id="guide-j2" className="scroll-mt-20 rounded-2xl border bg-card p-4 space-y-3" aria-label="Choisir les distances du Track Day">
-          <h2 className="font-semibold">Quel J2 choisir dans Nolio ?</h2>
+          <h2 className="font-semibold">Quel J2 choisir dans Nolio&nbsp;?</h2>
           <div className="grid gap-3 sm:grid-cols-2 text-sm">
             <label className="min-w-0">3 000 m prévu ou récent (facultatif)
               <Input type="text" autoComplete="off" maxLength={14} value={referenceTime} placeholder="12:30, 12’30 ou 750 s"
