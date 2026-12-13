@@ -8,6 +8,35 @@ export const TRACK_PROFILES = {
 } as const;
 export type TrackProfile = keyof typeof TRACK_PROFILES;
 export const PROFILE_IDS = Object.keys(TRACK_PROFILES) as TrackProfile[];
+// Modèles personnels de TESTING TFCL. Les limites s'entendent à la seconde entière.
+const j2Limits = [
+  ['long', 637], ['standard', 749], ['medium', 925], ['short', 1350],
+] as const;
+const displayTime = (seconds: number) => Math.floor(seconds / 60) + '’' + String(seconds % 60).padStart(2, '0');
+export const TRACK_J2_GUIDE = j2Limits.map(([profile, through], i) => {
+  const { label, metres } = TRACK_PROFILES[profile];
+  return {
+    profile, through,
+    range: i === 0 ? 'Moins de ' + displayTime(through + 1)
+      : displayTime(j2Limits[i - 1][1] + 1) + ' à ' + displayTime(through),
+    name: 'J2 CS ' + metres[0] + ' · ' + (profile === 'medium' ? 'Inter.' : label),
+  };
+});
+
+/** Accepte le chrono de la piste et les anciennes saisies en secondes. */
+export function parseTrackTime(value: string): number | null {
+  const raw = value.trim().replace(/\s*s$/i, '');
+  const clock = /^(\d{1,2})\s*[:'’′]\s*([0-5]\d)(?:["”″])?$/.exec(raw);
+  const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2])
+    : /^\d+(?:[.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+  return Number.isFinite(seconds) && seconds >= 1 ? seconds : null;
+}
+
+export function j2ForTime(seconds: number | null) {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 1 || seconds > j2Limits[j2Limits.length - 1][1]) return null;
+  return TRACK_J2_GUIDE.find(row => Math.floor(seconds) <= row.through) ?? null;
+}
+
 export const trackProfile = (key: string): TrackProfile => PROFILE_IDS.find(id => id === key) ?? 'standard';
 export const trackDistances = (id: TrackProfile, express = false) => {
   const [long, middle, short] = TRACK_PROFILES[id].metres;

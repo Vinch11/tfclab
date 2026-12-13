@@ -1,4 +1,4 @@
-import { PROFILE_IDS, TRACK_PROFILES, TRACK_REST, TRACK_SAFETY, TRACK_VERSION, TRACK_VMA, TRACK_WARMUP, trackDistances, trackLaps, type TrackProfile } from './trackProtocol';
+import { PROFILE_IDS, TRACK_J2_GUIDE, TRACK_PROFILES, TRACK_REST, TRACK_SAFETY, TRACK_VERSION, TRACK_VMA, TRACK_WARMUP, trackDistances, trackLaps, type TrackProfile } from './trackProtocol';
 import { criticalGuide, separateDay } from "./durabilityDay";
 import { openPrintableHTML, EMBEDDED_PRINT_ONCLICK } from "@/lib/openPrintableHTML";
 import logoUrl from "@/assets/logo-2fc.png";
@@ -705,6 +705,15 @@ export function getProtocolDef(protocol: DiagnosticProtocol): ProtocolDef {
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+function j2GuideHtml(profile?: TrackProfile) {
+  return `<div style="break-inside:avoid;page-break-inside:avoid">
+    <h3>Choisir le J2 dans Nolio · TESTING TFCL</h3>
+    <table><thead><tr><th>Temps estimé sur 3 000 m</th><th>Modèle Nolio</th></tr></thead>
+    <tbody>${TRACK_J2_GUIDE.map(row => `<tr${row.profile === profile ? ' style="background:#ededfc;font-weight:700"' : ''}>
+      <td>${escapeHtml(row.range)}</td><td>${escapeHtml(row.name)}</td></tr>`).join("")}</tbody></table>
+  </div>`;
+}
+
 const blank = (width = "100%") =>
   `<span style="display:inline-block;border-bottom:1px solid #555;min-width:80px;width:${width};height:14px;"></span>`;
 
@@ -851,6 +860,7 @@ export function buildDiagnosticProtocolHTML(
   <h2>3 · Protocole détaillé</h2>
   ${blocksHtml}
   ${protocol === "bike-day" || protocol === "track-day" ? `<h3>Pour compléter ce Day</h3><p>${criticalGuide[protocol === "bike-day" ? "bike" : "run"]}</p><p>${separateDay} Deux blocs de 10 minutes à la même cible encadrent une période d’endurance choisie par le coach.</p>` : ""}
+  ${protocol === "track-day" && !track?.express ? j2GuideHtml(track?.profile ?? "standard") : ""}
 
   ${alternativesHtml ? `<h2>4 · Variantes &amp; adaptations <span style="font-size:9pt;font-weight:normal;color:#666;">(si contrainte matériel, terrain ou temps)</span></h2>${alternativesHtml}` : ""}
 
@@ -1037,6 +1047,7 @@ function buildProtocolChapter(
 
     <h2>${chapterNumber}.A — Protocole pas à pas</h2>
     ${blocksHtml}
+    ${protocol === "track-day" ? j2GuideHtml() : ""}
     ${protocol === "bike-day" || protocol === "track-day" ? `<p>${criticalGuide[protocol === "bike-day" ? "bike" : "run"]} ${separateDay}</p>` : ""}
 
     ${detailedHtml ? `<h2>${chapterNumber}.B — Cadre scientifique &amp; sécurité</h2>${detailedHtml}` : ""}
