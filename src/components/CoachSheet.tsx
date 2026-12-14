@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import {
   readSheetSource,
   sportName,
   when,
+  type CoachSheet,
   type SheetSource,
 } from "@/lib/coachSheet/model";
 
@@ -28,6 +29,89 @@ interface Props {
   startDate?: string | null;
 }
 const selectClass = "h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm";
+type PdfResult =
+  | { sheet: CoachSheet; ready: true; url: string; file: File }
+  | { sheet: CoachSheet; ready: false };
+
+function CoachSheetDownload({ sheet }: { sheet: CoachSheet }) {
+  const [result, setResult] = useState<PdfResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // Prepare the file ahead of the tap. Safari and embedded previews need a real
+  // user gesture to open a document or present the system share sheet.
+  useEffect(() => {
+    let active = true;
+    let url: string | undefined;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { coachPdf, sheetFilename } = await import("@/lib/coachSheet/pdf");
+        if (!active) return;
+        const file = new File([coachPdf(sheet).output("blob")], sheetFilename(sheet), { type: "application/pdf" });
+        url = URL.createObjectURL(file);
+        setResult({ sheet, ready: true, url, file });
+      } catch {
+        if (active) setResult({ sheet, ready: false });
+      }
+    }, 200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [sheet, attempt]);
+
+  if (result?.sheet !== sheet) {
+    return (
+      <Button type="button" className="min-h-11 w-full gap-2" disabled>
+        <Loader2 className="size-4 animate-spin" /> Préparation du PDF…
+      </Button>
+    );
+  }
+  if (!result.ready) {
+    return (
+      <div role="alert" className="space-y-2 text-sm">
+        <p>La création du PDF a échoué.</p>
+        <Button type="button" variant="outline" onClick={() => {
+          setResult(null);
+          setAttempt((n) => n + 1);
+        }}>
+          Réessayer
+        </Button>
+      </div>
+    );
+  }
+  const { url, file } = result;
+  const share = async () => {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        toast.error("Utilisez « Ouvrir le PDF » pour l’enregistrer depuis le navigateur.");
+      }
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <Button asChild className="min-h-11 w-full gap-2">
+        <a href={url} download={file.name}><Download className="size-4" /> Télécharger la fiche PDF</a>
+      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" className="min-h-11">
+          <a href={url} target="_blank" rel="noopener noreferrer">Ouvrir le PDF</a>
+        </Button>
+        {navigator.canShare?.({ files: [file] }) && (
+          <Button type="button" variant="outline" className="min-h-11" onClick={share}>Partager le PDF</Button>
+        )}
+      </div>
+      {window.self !== window.top && (
+        <a href={window.location.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-primary underline">
+          Ouvrir TFCL hors de l’aperçu
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function CoachSheetForm({ source, athleteName, startDate }: Props) {
   const input = useMemo(() => readSheetSource(source), [source]);
   const [title, setTitle] = useState(input.title);
@@ -40,25 +124,16 @@ export function CoachSheetForm({ source, athleteName, startDate }: Props) {
   const [to, setTo] = useState(input.weeks.at(-1)?.n ?? 1);
   const [note, setNote] = useState("");
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>();
-  const [saving, setSaving] = useState(false);
   const sheet = useMemo(
-    () => makeSheet(input, { name, focus, start, from, to, note, selectedKeys }),
-    [input, name, focus, start, from, to, note, selectedKeys],
+    () => ({
+      ...makeSheet(input, { name, focus, start, from, to, note, selectedKeys }),
+      title: title.trim() || "Plan d’entraînement",
+    }),
+    [input, name, focus, start, from, to, note, selectedKeys, title],
   );
   const marked = new Set(sheet.highlights.map((e) => e.id));
   const invalidDate = !!start && !monday(start);
   const empty = !sheet.highlights.length;
-  const download = async () => {
-    setSaving(true);
-    try {
-      const { downloadSheet } = await import("@/lib/coachSheet/pdf");
-      downloadSheet({ ...sheet, title: title.trim() || "Plan d’entraînement" });
-    } catch {
-      toast.error("Le PDF n’a pas pu être créé. Vérifiez le plan et réessayez.");
-    } finally {
-      setSaving(false);
-    }
-  };
   return (
     <div className="min-w-0 space-y-4">
       <label className="grid min-w-0 gap-1.5 text-sm font-medium">
@@ -276,10 +351,13 @@ export function CoachSheetForm({ source, athleteName, startDate }: Props) {
           Aucune séance à détailler. Modifiez la période ou la sélection.
         </p>
       )}
-      <Button className="min-h-11 w-full gap-2" onClick={download} disabled={saving || invalidDate || empty}>
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-        {saving ? "Préparation…" : "Télécharger la fiche PDF"}
-      </Button>
+      {invalidDate || empty ? (
+        <Button type="button" className="min-h-11 w-full gap-2" disabled>
+          <Download className="size-4" /> Télécharger la fiche PDF
+        </Button>
+      ) : (
+        <CoachSheetDownload sheet={sheet} />
+      )}
     </div>
   );
 }

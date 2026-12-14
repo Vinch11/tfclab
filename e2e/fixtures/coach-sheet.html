@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Test de la fiche coach</title>
+  </head>
+  <body>
+    <main id="root"></main>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { CoachSheetForm } from "/src/components/CoachSheet.tsx";
+
+      const template = {
+        id: "pfr_test", name: "Cycle de test", description: "", nbWeeks: 1, notes: [], cycles: [],
+        sessions: [{
+          week: 1, day: 2, kind: "training", name: "Sortie repère", sport: "run", sportName: "Course",
+          description: "Footing facile", durationSec: 1800, distanceKm: null, rpe: 3, goalType: null,
+        }],
+      };
+      createRoot(document.querySelector("#root")).render(
+        React.createElement(CoachSheetForm, { source: { template, stepsMissing: 0 }, athleteName: "Test" }),
+      );
+    </script>
+  </body>
+</html>

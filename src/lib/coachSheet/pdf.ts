@@ -454,7 +454,3 @@ export function coachPdf(s: CoachSheet) {
   );
   return doc;
 }
-
-export function downloadSheet(sheet: CoachSheet) {
-  coachPdf(sheet).save(sheetFilename(sheet));
-}
