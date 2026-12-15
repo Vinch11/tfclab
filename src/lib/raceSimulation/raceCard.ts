@@ -22,7 +22,7 @@ import { raceBikePower, raceBikeSpeedKmh, type RaceBikePowerResult } from "./rac
 import { estimateRunSplitMin, V_SEUIL_FRACTION_BY_AMBITION, normalizeToRunSplitAmbition } from "@/lib/v2/runSplitEstimator";
 import { anchoredBikeGrid, anchoredRunGrid, type AnchoredGrid, type AnchoredGridSnapshot } from "@/lib/zones/anchoredZoneGrid";
 import type { SheetBlockId } from "@/lib/snapshotSheet";
-import { planRaceFuel, type FuelPlan } from "./raceFuel";
+import { carbBurnGH, durationCeiling, planRaceFuel, type FuelPlan } from "./raceFuel";
 import { bikeDetail, runDetail, segmentFeed, type BikeDetail, type RunDetail, type SegmentFeed } from "./raceDetail";
 import { DEFAULT_PRODUCTS, PRODUCT_LABEL, productText, type RaceProducts } from "./raceNutritionProfile";
 
@@ -102,6 +102,8 @@ export interface RaceCardInput {
 }
 
 export interface Target { text: string; value: number; range: [number, number]; unit: "W" | "s/km" | "s/100m" }
+/** Note de ravitaillement quand la durée totale d'une épreuve enchaînée est inconnue. */
+export const FUEL_TOTAL_UNKNOWN_NOTE = "Durée totale inconnue (un segment n'est pas calculé) : l'apport sera précisé une fois l'épreuve complète.";
 export interface RaceSegment {
   sport: SegmentSport;
   label: string;
@@ -112,6 +114,11 @@ export interface RaceSegment {
   timeMin: number | null;
   timeRange: [number, number] | null;
   carbs: { text: string; why: string; gh: [number, number]; burnGH: number | null } | null;
+  /**
+   * Glucides dépensés estimés (g/h) à la cible centrale, quelle que soit la durée et même sans apport
+   * prescrit. null = non calculable (VO₂max, VLamax ou poids manquant) ; absent = pas de cible ou natation.
+   */
+  burnGH?: number | null;
   hr: string | null;
   /** Détail terrain, passages, hydratation et plan de ravitaillement (vélo et course). */
   detail?: { bike?: BikeDetail; run?: RunDetail; feed?: SegmentFeed };
@@ -270,11 +277,18 @@ export function buildRaceCard(input: RaceCardInput): RaceCard {
   for (const { segs, plan } of plans) for (const seg of segs) {
     const f = seg.sport === "bike" || seg.sport === "run" ? plan.segments[seg.sport] : undefined;
     if (f) seg.carbs = { text: f.text, why: f.why, gh: f.intake, burnGH: f.burnGH };
+    // Dépense exposée pour tout segment vélo/course qui a une cible, même court ou sans apport prescrit :
+    // celle du plan de ravitaillement quand elle existe, sinon le même modèle, le même profil et la même chaleur.
+    if ((seg.sport === "bike" || seg.sport === "run") && seg.target) seg.burnGH = f?.burnGH ?? carbBurnGH(seg.sport, seg.target.value, profile);
   }
   const main = plans.find(p => p.plan.needG != null)?.plan ?? plans[0]?.plan ?? null;
   const fuel = { method: plans.some(p => p.plan.method === "individual") ? "individual" as const : "guideline" as const,
     glycogenG: lcw ? null : main?.glycogenG ?? null, needG: lcw ? null : main?.needG ?? null, supplyG: lcw ? null : main?.supplyG ?? null,
     warning: plans.map(p => p.plan.warning).find(Boolean) ?? null, notes: [...new Set(plans.flatMap(p => p.plan.notes))] };
+  // Épreuve enchaînée incomplète : la somme des seuls segments connus ne permet pas de conclure
+  // « moins d'une heure, pas besoin de manger ». La conclusion reste ouverte, sans dose inventée.
+  const totalUnknown = !lcw && segments.some(s => s.timeMin == null);
+  if (totalUnknown && durationCeiling(segments.reduce((a, x) => a + (x.timeMin ?? 0), 0), null) == null) fuel.notes = [FUEL_TOTAL_UNKNOWN_NOTE];
   if (fuel.method === "guideline" && sportSegs.some(s => s.sport !== "swim" && (s.timeMin ?? 0) >= 60)) {
     if (!positive(athlete.vo2max)) missing.push({ label: "VO₂max", block: "labo", why: "glucides brûlés à la cible (repère général sinon)" });
   }

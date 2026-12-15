@@ -3,7 +3,8 @@
  *
  * Une ligne par discipline de l'épreuve, dans l'ordre et sans les transitions : intensité visée,
  * glucides dépensés estimés et apport conseillé. Projection en lecture seule de la carte de course
- * (`buildRaceCard`) : cible = `target.text`, dépense = `carbs.burnGH` à la cible centrale,
+ * (`buildRaceCard`) : cible = `target.text`, dépense = `burnGH` du segment à la cible centrale
+ * (quelle que soit la durée, même sans apport prescrit),
  * apport = `carbs.gh`. Aucun calcul physiologique ici. Une donnée absente garde son état
  * (« À compléter », « Non calculable »…) et n'est jamais remplacée par 0.
  * Lu par la page Simulation, la carte de course exportée et les rapports athlète (standard et Express).
@@ -16,6 +17,7 @@ export const INTENSITY_CARBS_COLUMNS = ["Discipline", "Intensité de course vis�
 export const SWIM_BURN_STATE = "Non modélisé";
 export const SWIM_INTAKE_STATE = "Non prévu pendant la nage";
 export const TO_COMPLETE = "À compléter";
+export const INTAKE_UNDETERMINED = "Indéterminé";
 
 export type IntensitySport = "swim" | "bike" | "run";
 /** Une cellule : une valeur réelle de la carte (`known`) ou un état lisible. */
@@ -64,8 +66,12 @@ export function raceIntensityCarbs(card: RaceCard, raceLabel?: string): Intensit
     // Même durée de référence que la carte : l'épreuve entière, ou la journée en Long Course Weekend.
     const raceMin = card.lcw ? s.timeMin ?? 0 : totalMin;
     const short = durationCeiling(raceMin, null) == null;
+    // Épreuve enchaînée incomplète : la durée totale est inconnue, donc pas de conclusion « moins d'une heure ».
+    const totalUnknown = !card.lcw && card.segments.some(x => x.timeMin == null);
     const hasTarget = !!s.target && s.timeMin != null;
-    const burnGH = finite(s.carbs?.burnGH) && s.carbs!.burnGH! >= 0 ? s.carbs!.burnGH! : null;
+    // Champ commun du segment ; `carbs.burnGH` seulement pour une carte qui ne le porte pas.
+    const rawBurn = s.burnGH !== undefined ? s.burnGH : s.carbs?.burnGH;
+    const burnGH = finite(rawBurn) && rawBurn >= 0 ? rawBurn : null;
     const gh = validRange(s.carbs?.gh) ? [s.carbs!.gh[0], s.carbs!.gh[1]] as [number, number] : null;
     const intensity: IntensityCell = s.target ? { text: intensityText(s), known: true } : { text: TO_COMPLETE, known: false, hint: s.source };
 
@@ -73,12 +79,12 @@ export function raceIntensityCarbs(card: RaceCard, raceLabel?: string): Intensit
     if (burnGH != null) burn = { text: `≈ ${Math.round(burnGH)} g/h`, known: true, hint: "à la cible centrale" };
     else if (s.sport === "swim") burn = { text: SWIM_BURN_STATE, known: false };
     else if (!hasTarget) burn = { text: TO_COMPLETE, known: false, hint: "cible de course manquante" };
-    else if (s.carbs) burn = { text: "Non calculable", known: false, hint: "VO₂max, VLamax ou poids manquant" };
-    else burn = { text: "Non calculé", known: false, hint: short ? "épreuve de moins d'une heure" : "segment de moins de 30 min" };
+    else burn = { text: "Non calculable", known: false, hint: "VO₂max, VLamax ou poids manquant" };
 
-    if (gh) intake = { text: rangeText(gh), known: true };
+    if (gh) intake = { text: rangeText(gh), known: true, ...(totalUnknown ? { hint: "calculé sur les segments connus" } : {}) };
     else if (s.sport === "swim") intake = { text: SWIM_INTAKE_STATE, known: false };
     else if (!hasTarget) intake = { text: TO_COMPLETE, known: false, hint: "cible de course manquante" };
+    else if (totalUnknown && short) intake = { text: INTAKE_UNDETERMINED, known: false, hint: "durée totale de l'épreuve inconnue" };
     else if (short) intake = { text: "Pas besoin de manger", known: false, hint: "moins d'une heure : rinçage de bouche avec une boisson sucrée" };
     else if (!s.carbs) intake = { text: "Pas d'apport prévu", known: false, hint: "segment de moins de 30 min" };
     else intake = { text: "Non calculable", known: false };

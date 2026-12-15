@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildRaceCard, type RaceCard, type RaceCardAthlete } from "@/lib/raceSimulation/raceCard";
-import { INTENSITY_CARBS_COLUMNS, INTENSITY_CARBS_TITLE, raceIntensityCarbs, SWIM_BURN_STATE, SWIM_INTAKE_STATE, TO_COMPLETE } from "@/lib/raceSimulation/raceIntensityCarbs";
+import { buildRaceCard, FUEL_TOTAL_UNKNOWN_NOTE, type RaceCard, type RaceCardAthlete } from "@/lib/raceSimulation/raceCard";
+import { carbBurnGH } from "@/lib/raceSimulation/raceFuel";
+import { INTENSITY_CARBS_COLUMNS, INTENSITY_CARBS_TITLE, INTAKE_UNDETERMINED, raceIntensityCarbs, SWIM_BURN_STATE, SWIM_INTAKE_STATE, TO_COMPLETE } from "@/lib/raceSimulation/raceIntensityCarbs";
 import { intensityCarbsHTML } from "@/lib/raceSimulation/raceIntensityCarbsHTML";
 import { buildRaceCardHTML } from "@/lib/raceSimulation/buildRaceCardHTML";
 import { reportRaceIntensity } from "@/lib/raceSimulation/raceCardData";
@@ -78,15 +79,15 @@ describe("récapitulatif « Intensité et glucides en course »", () => {
 
   it("valeurs nulles et 0 : une absence reste un état, un 0 calculé reste 0", () => {
     const c = clone(card("IM"));
-    seg(c, "bike").carbs!.burnGH = null;
-    seg(c, "run").carbs!.burnGH = 0;
+    seg(c, "bike").burnGH = null;
+    seg(c, "run").burnGH = 0;
     let s = raceIntensityCarbs(c);
     expect(s.rows[1].burn).toMatchObject({ text: "Non calculable", known: false });
     expect(s.rows[2].burn).toMatchObject({ text: "≈ 0 g/h", known: true });
     // Fourchette vide ou illisible : pas d'« apport de 0 g/h ».
     seg(c, "bike").carbs!.gh = [0, 0];
     seg(c, "run").carbs!.gh = [NaN, NaN] as [number, number];
-    seg(c, "run").carbs!.burnGH = NaN;
+    seg(c, "run").burnGH = NaN;
     s = raceIntensityCarbs(c);
     expect(s.rows[1].intake).toMatchObject({ text: "Non calculable", known: false });
     expect(s.rows[2].intake.known).toBe(false);
@@ -102,8 +103,63 @@ describe("récapitulatif « Intensité et glucides en course »", () => {
     expect(seg(c, "run").timeMin!).toBeLessThan(60);
     expect(s.rows[0].intensity.known).toBe(true);
     expect(s.rows[0].intake).toMatchObject({ text: "Pas besoin de manger", known: false });
-    expect(s.rows[0].burn.known).toBe(false);
     expect(s.notes.join(" ")).toContain("Moins d'une heure");
+  });
+
+  it("10 km de 45–55 min avec tous les repères : dépense chiffrée, sans apport prescrit", () => {
+    // Allure seuil 4:45/km → 10 km entre 45 et 55 min.
+    const a = { ...athlete, snapshot: { ...athlete.snapshot!, vma: 14, pace_threshold_sec_per_km: 285 } };
+    const c = card("10K", a), run = seg(c, "run"), s = raceIntensityCarbs(c);
+    expect(run.timeMin!).toBeGreaterThanOrEqual(45); expect(run.timeMin!).toBeLessThanOrEqual(55);
+    // Même fonction, même cible centrale, même profil que le plan de ravitaillement.
+    const expected = carbBurnGH("run", run.target!.value, { weightKg: a.weightKg, vo2max: a.vo2max, vlamaxBike: a.vlamaxBike, vlamaxRun: a.vlamaxRun, toleranceGH: a.carbToleranceGH, heat: false });
+    expect(expected).toBeGreaterThan(0);
+    expect(run.burnGH).toBe(expected);
+    expect(run.carbs).toBeNull();
+    expect(s.rows[0].burn).toMatchObject({ text: `≈ ${Math.round(expected!)} g/h`, known: true });
+    expect(s.rows[0].burnGH).toBe(expected);
+    expect(s.rows[0].gh).toBeNull();
+    expect(s.rows[0].intake).toMatchObject({ text: "Pas besoin de manger", known: false });
+    expect(intensityCarbsHTML(s)).toContain(`≈ ${Math.round(expected!)} g/h`);
+    // Chaleur : même facteur que le plan ; profil incomplet : absence, pas 0.
+    expect(seg(buildRaceCard({ kind: "10K", lcw: false, athlete: a, today, heat: true }), "run").burnGH!).toBeGreaterThan(expected!);
+    const noVo2 = raceIntensityCarbs(card("10K", { ...a, vo2max: null }));
+    expect(noVo2.rows[0].burn).toMatchObject({ text: "Non calculable", known: false });
+    expect(noVo2.rows[0].burnGH).toBeNull();
+  });
+
+  it("segment de moins de 30 min (triathlon Sprint) : dépense chiffrée, apport non prescrit", () => {
+    const c = card("Sprint"), run = seg(c, "run"), s = raceIntensityCarbs(c);
+    expect(run.timeMin!).toBeLessThan(30);
+    expect(run.carbs).toBeNull();
+    expect(s.rows[2].burn.known).toBe(true);
+    expect(s.rows[2].burnGH).toBe(run.burnGH);
+    expect(s.rows[2].intake.known).toBe(false);
+    // Les segments avec apport gardent la dépense du plan de ravitaillement, sans changement de dose.
+    const im = card("IM");
+    expect(seg(im, "bike").burnGH).toBe(seg(im, "bike").carbs!.burnGH);
+    expect(seg(im, "run").burnGH).toBe(seg(im, "run").carbs!.burnGH);
+  });
+
+  it("triathlon incomplet : pas de conclusion « moins d'une heure » sur les seuls segments connus", () => {
+    // Sprint sans FTP : seules la natation et la course sont connues, leur somme fait moins d'une heure.
+    const a = { ...athlete, ftpW: null, snapshot: { ...athlete.snapshot!, ftp: null } };
+    const c = card("Sprint", a), s = raceIntensityCarbs(c);
+    expect(c.partial).toBe(true);
+    expect(c.segments.reduce((t, x) => t + (x.timeMin ?? 0), 0)).toBeLessThan(60);
+    expect(s.rows[1].burn).toMatchObject({ text: TO_COMPLETE, known: false });
+    expect(s.rows[1].intake).toMatchObject({ text: TO_COMPLETE, known: false });
+    expect(s.rows[1].burnGH).toBeNull();
+    // Course : cible et profil connus → dépense chiffrée ; apport laissé indéterminé.
+    expect(s.rows[2].burn.known).toBe(true);
+    expect(s.rows[2].intake).toMatchObject({ text: INTAKE_UNDETERMINED, known: false });
+    const text = `${s.notes.join(" ")} ${intensityCarbsHTML(s)}`;
+    expect(text).not.toContain("Pas besoin de manger");
+    expect(text).not.toMatch(/Moins d'une heure/i);
+    expect(c.fuel.notes).toEqual([FUEL_TOTAL_UNKNOWN_NOTE]);
+    expect(intensityCarbsHTML(s)).not.toMatch(/(?<![\d,.])0 g\/h/);
+    // Même épreuve complète : la conclusion normale revient.
+    expect(card("Sprint").fuel.notes).not.toContain(FUEL_TOTAL_UNKNOWN_NOTE);
   });
 
   it("Long Course Weekend : une ligne par jour", () => {
