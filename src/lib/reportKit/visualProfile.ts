@@ -233,7 +233,7 @@ function interpolate(curve: PerformanceReportInput['curve'], power: number, key:
   return null;
 }
 
-function metabolicFigures(p: PerformanceReportInput, coach: boolean): string {
+function metabolicFigures(p: PerformanceReportInput, coach: boolean, raceTableBelow = false): string {
   if (!p.sports?.includes('bike') || !valid(p.physio.ftp) || !p.curve || p.curve.length < 3) return '';
   const curve = p.curve.filter((pt) => valid(pt.power));
   if (curve.length < 3) return '';
@@ -274,7 +274,10 @@ function metabolicFigures(p: PerformanceReportInput, coach: boolean): string {
     reading: (fatMaxW
       ? `${w.fatMaxText} est de ${fmt(fatMaxW)} W. Sur la courbe du modèle, l’oxydation des graisses reste proche de son maximum (≈ ${fmt(peak.fatGh)} g/h) entre ${fmt(Math.min(...plateau))} et ${fmt(Math.max(...plateau))} W. `
       : `Parmi les intensités tracées, le maximum d’oxydation lipidique est de ${fmt(peak.fatGh)} g/h à ${fmt(peak.power)} W. `)
-      + (race && raceCarbs && raceCarbs.every((v) => v != null)
+      // Rapport athlète avec le récapitulatif de course : la dépense à la cible n'est chiffrée qu'une fois, dans le tableau.
+      + (race && raceTableBelow
+        ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W), la dépense estimée et l’apport conseillé sont résumés dans le tableau « Intensité et glucides en course » ci-dessous. La courbe décrit ce que tu brûles, pas la quantité à avaler.`
+        : race && raceCarbs && raceCarbs.every((v) => v != null)
         ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W), le modèle estime une consommation de glucides d’environ ${fmt(Math.round(raceCarbs[0]!))}–${fmt(Math.round(raceCarbs[1]!))} g/h. C’est la dépense, pas la quantité à avaler : le ravitaillement se construit à l’entraînement selon ${w.tolerance}.`
         : 'La courbe glucides décrit la consommation estimée pendant l’effort. Le ravitaillement dépend aussi de la durée et de la tolérance digestive.'),
   });
@@ -316,7 +319,7 @@ function gaugeNote(r: FactorRow): string | undefined {
   return [r.engineNote, conv].filter(Boolean).join(' ') || undefined;
 }
 
-export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach: boolean): VisualProfile {
+export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach: boolean, o: { raceTableBelow?: boolean } = {}): VisualProfile {
   const sports = p.sports ?? [];
   const gauges = (d.reportBrief?.sections ?? [])
     .map(({ sport, rows }) => {
@@ -372,7 +375,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
     portrait: gauges + (coach && snapshot ? bodyComposition(snapshot) : ''),
     terrain,
     evolution: sports.map((sp, i) => historyFigures(d, sp, coach, i === 0)).join(''),
-    metabolism: metabolicFigures(p, coach),
+    metabolism: metabolicFigures(p, coach, !!o.raceTableBelow),
   };
 }
 

@@ -8,6 +8,11 @@ test('Ironman : cibles par segment, curseur et règles', async ({ page }, info) 
   await expect(page.getByText('Natation 3,8 km')).toBeVisible();
   await expect(page.getByText('Et si… ?')).toBeVisible();
   await expect(page.getByText('Les règles du jour')).toBeVisible();
+  // Récapitulatif unique : une ligne par discipline (sans transitions), quatre colonnes côte à côte.
+  const recap = page.getByTestId('intensity-carbs');
+  await expect(recap.getByRole('columnheader')).toHaveCount(4);
+  await expect(recap.getByRole('row')).toHaveCount(4);
+  await expect(recap.getByText('Non prévu pendant la nage')).toBeVisible();
   // Glucides individualisés : apport conseillé et raison (dépense + marge) sur le vélo et la course.
   await expect(page.getByText('Glucides à prendre')).toHaveCount(2);
   await expect(page.getByText(/dépense ≈ \d+ g\/h/).first()).toBeVisible();
@@ -29,6 +34,7 @@ test('Ironman : cibles par segment, curseur et règles', async ({ page }, info) 
 test('Marathon : chrono de la fiche prérempli puis comparaison prévu / réel', async ({ page }, info) => {
   await page.goto('/__e2e/race-card?race=Marathon');
   await expect(page.getByText('Course 42,2 km')).toBeVisible();
+  await expect(page.getByTestId('intensity-carbs').getByRole('row')).toHaveCount(2);
   await expect(page.getByPlaceholder('3:58:12')).toHaveValue('3:58:12');
   await page.getByRole('button', { name: 'Enregistrer le résultat' }).click();
   await expect(page.getByRole('cell', { name: 'Total' })).toBeVisible();

@@ -10,7 +10,8 @@ import { computeVLamaxEffectif, type VLamaxEffectif } from "@/lib/vlamaxEffectif
 import { readCarbTolerance } from "./carbTolerance";
 import { readRaceProducts, readSweatTest } from "./raceNutritionProfile";
 import { normalizeAmbitionLevel } from "@/types/ambitionLevel";
-import { raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "./raceCard";
+import { buildRaceCard, raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "./raceCard";
+import { raceIntensityCarbs, type IntensityCarbSummary } from "./raceIntensityCarbs";
 
 const ageFrom = (birth: string | null | undefined, today: string) => {
   if (!birth) return null;
@@ -85,4 +86,39 @@ export function simulationUnavailable(athlete: { goal?: string | null } | null, 
 export function simulationHiddenFor(goal: string | null | undefined): boolean {
   const r = raceKindFromObjective(goal);
   return "reason" in r && r.reason === "not_needed";
+}
+
+export interface ReportRaceIntensity {
+  /** Récapitulatif de la carte de course, ou null si l'objectif n'est pas simulé. */
+  summary: IntensityCarbSummary | null;
+  /** Ce qui limite le récapitulatif (objectif non simulé, données de course absentes), sinon null. */
+  limit: string | null;
+}
+
+/**
+ * Récapitulatif « Intensité et glucides en course » des rapports athlète : la carte de course de
+ * l'objectif principal, avec les mêmes choix enregistrés que la page Simulation (course datée de
+ * cette distance et son format Long Course Weekend, sinon le réglage local de l'objectif principal).
+ * La chaleur annoncée est un réglage du jour, non enregistré : elle n'est pas reprise.
+ */
+export function reportRaceIntensity(athlete: DbAthlete | null, snapshots: DbSnapshot[], tests: Parameters<typeof raceCardAthlete>[3] = [], goals: GoalLike[] | null | undefined = [],
+  o: { today?: string; lcwManual?: boolean } = {}): ReportRaceIntensity {
+  const main = raceKindFromObjective(athlete?.goal);
+  if (!main.kind) {
+    const reason = "reason" in main ? main.reason : "unknown";
+    return { summary: null, limit: reason === "not_needed" ? "Pas de simulation de course pour un objectif StartToRun ou 5 km : l'allure se règle avec les zones de course, et un effort de moins d'une heure ne demande pas de manger."
+      : reason === "trail" ? "Objectif trail : l'intensité et les glucides dépendent du dénivelé et se lisent dans la simulation trail, pas dans ce récapitulatif."
+      : "Aucune course simulable (10 km, semi, marathon ou triathlon) n'est enregistrée comme objectif : le récapitulatif de course ne peut pas être établi." };
+  }
+  try {
+    const option = raceOptions(athlete, goals, o.today).find(x => x.kind === main.kind);
+    const lcw = (main.kind === "IM" || main.kind === "703") && (option?.goalId ? option.lcw : !!o.lcwManual);
+    const card = buildRaceCard({ kind: main.kind, lcw, athlete: raceCardAthlete(athlete, snapshots, o.today, tests), today: o.today });
+    const summary = raceIntensityCarbs(card, option?.label);
+    const missing = [...new Set(card.missing.map(m => m.label))];
+    return { summary, limit: summary.hasRaceData ? null
+      : `Le bilan ne contient pas encore de repère de course${missing.length ? ` (à compléter : ${missing.join(", ")})` : ""} : l'intensité visée et les glucides ne peuvent pas être chiffrés pour le moment.` };
+  } catch {
+    return { summary: null, limit: "La simulation de course n'a pas pu être calculée avec ce bilan." };
+  }
 }

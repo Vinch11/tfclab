@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SegmentFeed } from "@/lib/raceSimulation/raceDetail";
 import { bikeWhatIf, runWhatIf, fmtDuration, fmtPace, isTriathlon, type RaceCard, type RaceSegment, type Confidence } from "@/lib/raceSimulation/raceCard";
+import { INTENSITY_CARBS_COLUMNS, raceIntensityCarbs, type IntensityCell } from "@/lib/raceSimulation/raceIntensityCarbs";
 import { compareResult, fmtRaceTime, parseRaceTime, readRaceResults, snapshotPrediction, withRaceResult, withoutRaceResult } from "@/lib/raceSimulation/raceResults";
 
 const SPORT_ICON = { swim: Waves, t1: Timer, bike: Bike, t2: Timer, run: Footprints } as const;
@@ -43,6 +44,8 @@ export function RaceCardBody({ card, weightKg, athleteId, raceKey, raceDate, ref
         ) : <p className="text-sm text-muted-foreground">Temps total indisponible : complète les données ci-dessus.</p>}
       </CardContent></Card>
 
+      <IntensityCarbsCard card={card} />
+
       <div className="space-y-2">{card.segments.map((s, i) => <SegmentCard key={`${s.sport}-${i}`} s={s} />)}</div>
 
       {card.fuel.warning && <Card className="border-amber-500/40 bg-amber-500/5"><CardContent className="p-3 text-sm">{card.fuel.warning}</CardContent></Card>}
@@ -63,6 +66,35 @@ export function RaceCardBody({ card, weightKg, athleteId, raceKey, raceDate, ref
   );
 }
 
+
+/** Récapitulatif « Intensité et glucides en course » : une ligne par discipline, quatre colonnes côte à côte. */
+function IntensityCarbsCard({ card }: { card: RaceCard }) {
+  const summary = raceIntensityCarbs(card);
+  if (!summary.rows.length) return null;
+  const cell = (c: IntensityCell) => (
+    <td className="py-2 pr-2 align-top break-words">
+      <span className={c.known ? "font-semibold tabular-nums" : "italic text-muted-foreground"}>{c.text}</span>
+      {c.hint && <span className="block text-[10px] sm:text-xs leading-tight text-muted-foreground">{c.hint}</span>}
+    </td>
+  );
+  return (
+    <Card data-testid="intensity-carbs"><CardHeader className="pb-2"><CardTitle className="text-base">{summary.title}</CardTitle></CardHeader>
+      <CardContent className="pt-0 space-y-2">
+        <table className="w-full table-fixed text-xs sm:text-sm">
+          <thead><tr className="text-left text-[10px] sm:text-xs text-muted-foreground">
+            {INTENSITY_CARBS_COLUMNS.map((c, i) => <th key={c} className={`font-medium pb-1 pr-2 align-bottom ${i === 0 ? "w-[21%]" : i === 1 ? "w-[29%]" : ""}`}>{c}</th>)}
+          </tr></thead>
+          <tbody>{summary.rows.map(r => (
+            <tr key={r.discipline} className="border-t">
+              <td className="py-2 pr-2 align-top font-medium break-words">{r.discipline}</td>
+              {cell(r.intensity)}{cell(r.burn)}{cell(r.intake)}
+            </tr>
+          ))}</tbody>
+        </table>
+        <ul className="space-y-0.5 text-xs text-muted-foreground">{summary.notes.map(n => <li key={n}>{n}</li>)}</ul>
+      </CardContent></Card>
+  );
+}
 
 function SegmentCard({ s }: { s: RaceSegment }) {
   const Icon = SPORT_ICON[s.sport];

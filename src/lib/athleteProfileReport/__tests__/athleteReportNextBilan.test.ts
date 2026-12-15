@@ -19,10 +19,16 @@ describe('rapport athlète du 04/12/2026', () => {
     expect(html).toContain('<b>VMA course</b> · allure seuil à 91 % de la VMA');
   });
 
-  it('les glucides à prévoir en course viennent de la simulation, à côté de la dépense du modèle', () => {
-    const html = buildAthleteProfileReportHTML({ ...(base as object), raceCarbs: [{ label: 'Vélo', gh: [60, 75] }, { label: 'Course à pied', gh: [45, 60] }] } as never);
-    expect(html).toContain('À prévoir en course');
-    expect(html).toContain('Vélo : 60–75 g de glucides par heure · Course à pied : 45–60 g de glucides par heure');
+  it('les glucides à prévoir en course viennent de la simulation : un seul récapitulatif par discipline', () => {
+    const cell = (text: string) => ({ text, known: true });
+    const row = (sport: string, discipline: string, intensity: string, burn: string, gh: [number, number]) => ({ sport, discipline, label: discipline, intensity: cell(intensity), burn: cell(burn), intake: cell(`${gh[0]}–${gh[1]} g/h`), intakeWhy: null, burnGH: null, gh, minutes: 300 });
+    const summary = { title: 'Intensité et glucides en course', raceLabel: 'Ironman', hasRaceData: true, runOnly: false, notes: [],
+      rows: [row('bike', 'Vélo', '130–135 W', '≈ 50 g/h', [60, 75]), row('run', 'Course à pied', '5:40–5:50 min/km', '≈ 45 g/h', [45, 60])] };
+    const html = buildAthleteProfileReportHTML({ ...(base as object), raceIntensity: { summary, limit: null } } as never);
+    expect(html).toContain('Intensité et glucides en course');
+    expect(html).toContain('60–75 g/h');
+    expect(html).toContain('45–60 g/h');
+    expect(html).toContain('≈ 50 g/h');
   });
 
   it('pas de nom interne de bloc ni de décimales inutiles', () => {

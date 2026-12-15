@@ -10,6 +10,7 @@ import { metricSourceLabel } from '../coachingCompass/presentation';
 import { garminBoxHTML } from '../reportKit/garminBox';
 import type { AthleteProfileReportInput } from './types';
 import { carbsExample, objectiveFamily } from '../reportKit/athletePedagogy';
+import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceIntensityCarbsHTML';
 
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
@@ -127,11 +128,19 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const illustrations = d.visuals;
   const portrait = visualChapter('empreinte','Ton profil en un regard','L’aiguille bleue représente ton bilan. Le vert situe le repère utilisé pour ton objectif. Chaque cadran se lit dans sa propre unité.', illustrations?.portrait ?? '');
   const terrain = visualChapter('terrain','De tes tests à tes séances','Ces repères viennent de tes efforts enregistrés. Ils donnent un sens concret aux sensations et aux chiffres de ta montre.', illustrations?.terrain ?? '');
-  // Glucides à avaler en course : ceux de la simulation de course (même calcul que la page /race),
-  // à côté de la dépense du modèle, pour que la dépense ne soit pas lue comme une consigne (04/12/2026).
-  const carbExamples = (d.raceCarbs ?? []).map(c => carbsExample(c.label, c.gh, c.minutes)).filter(Boolean);
-  const carbs = d.raceCarbs?.length ? `<div class="note keep-together"><b>À prévoir en course</b><p>${d.raceCarbs.map(c => `${esc(c.label)} : ${c.gh[0]}–${c.gh[1]} g de glucides par heure`).join(' · ')}.</p>${carbExamples.map(t => `<p>${esc(t!)}</p>`).join('')}<p>Calculé par la simulation de course à partir de ton profil. Ton coach l’ajustera à l’entraînement selon ta tolérance digestive.</p></div>` : '';
-  const fuels = visualChapter('carburants','Ce qui alimente ton effort à vélo','Voici comment ton profil influence le recours aux graisses et aux glucides selon les watts que tu développes.', (illustrations?.metabolism ?? '') + carbs);
+  // Un seul récapitulatif par discipline (intensité visée, dépense estimée, apport conseillé), lu sur la
+  // carte de course de la page /race ; les exemples chiffrés suivent, sans second tableau (15/12/2026).
+  const race = d.raceIntensity?.summary ?? null;
+  const carbExamples = (race?.rows ?? []).filter(r => r.gh && r.sport !== 'swim').map(r => carbsExample(r.discipline, [Math.round(r.gh![0]), Math.round(r.gh![1])], r.minutes)).filter(Boolean);
+  const carbs = race?.rows.length ? `<div class="keep-together">${intensityCarbsHTML(race, { heading: 'h3', showRace: true })}${carbExamples.map(t => `<p>${esc(t!)}</p>`).join('')}<p>Ces valeurs viennent de la simulation de course faite à partir de ton profil. La dépense est une estimation ; l’apport est ce que tu prévois de manger et de boire, à tester à l’entraînement avec ton coach.</p></div>` : '';
+  const curve = illustrations?.metabolism ?? '';
+  // Le chapitre ne se présente comme un chapitre vélo que s'il ne contient que la courbe vélo.
+  const fuelTitle = curve && !race ? 'Ce qui alimente ton effort à vélo' : race?.runOnly ? 'Ce qui alimente ton effort en course à pied' : 'Ce qui alimente ton effort en course';
+  const fuelDeck = curve && race ? 'La courbe montre, à vélo, comment ton profil partage l’effort entre graisses et glucides selon les watts. Le tableau résume ensuite chaque discipline de ta course.'
+    : curve ? 'Voici comment ton profil influence le recours aux graisses et aux glucides selon les watts que tu développes.'
+    : race?.runOnly ? 'Voici l’allure visée pour ta course, les glucides que ton corps devrait brûler à cette allure et ceux à prévoir.'
+    : 'Voici, pour chaque discipline de ta course, l’intensité visée, les glucides que ton corps devrait brûler et ceux à prévoir.';
+  const fuels = visualChapter('carburants', fuelTitle, fuelDeck, curve + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
   const nav:[string,string][]=[['portrait','Ton profil']];
   if (portrait) nav.push(['empreinte','Tes jauges']);
@@ -141,6 +150,6 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   if (swim) nav.push(['reperes-swim','Natation']);
   nav.push(...sports.map((sp):[string,string]=>['reperes-'+sp,sportName[sp]]));
   nav.push(['suivi','Ton prochain bilan']);
-  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS,
+  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS,
     body: `<main class="edition">${cover}${editionNav(nav)}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
 }

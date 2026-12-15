@@ -1,7 +1,6 @@
 import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
 import { buildProfileCompleteness } from "@/lib/diagnostic/profileCompleteness";
-import { buildRaceCard, raceKindFromObjective } from "@/lib/raceSimulation/raceCard";
-import { raceCardAthlete } from "@/lib/raceSimulation/raceCardData";
+import { reportRaceIntensity } from "@/lib/raceSimulation/raceCardData";
 import type { AthleteProfileReportInput } from "@/lib/athleteProfileReport/types";
 import { readVo2max } from "@/lib/snapshotTestDays";
 import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
@@ -9682,24 +9681,13 @@ function buildBeginnerReportHTML(payload: ExportPayload, logoBase64: string): st
 // =============================================
 
 /**
- * Rapport athlète : tests du prochain bilan (même calcul que la carte Profil de la fiche) et glucides
- * à prévoir en course (même simulation que la page /race). Absent si indisponible.
+ * Rapport athlète : tests du prochain bilan (même calcul que la carte Profil de la fiche) et récapitulatif
+ * « Intensité et glucides en course » (même carte de course et mêmes choix enregistrés que la page /race).
  */
-export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[], tests: DbTest[]): Pick<AthleteProfileReportInput, "nextBilan" | "raceCarbs"> {
+export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[], tests: DbTest[], raceGoals: Parameters<typeof reportRaceIntensity>[3] = [], lcwManual = false): Pick<AthleteProfileReportInput, "nextBilan" | "raceIntensity"> {
   const p = buildProfileCompleteness(athlete, snapshots, tests);
   const nextBilan = { toDo: p.toDo, toRedo: p.toRedo, toCheck: p.toCheck };
-  const { kind } = raceKindFromObjective(athlete.goal);
-  let raceCarbs: AthleteProfileReportInput["raceCarbs"] = null;
-  if (kind) {
-    try {
-      const card = buildRaceCard({ kind, athlete: raceCardAthlete(athlete, snapshots, undefined, tests) });
-      const name: Record<string, string> = { bike: "Vélo", run: "Course à pied" };
-      raceCarbs = card.segments.filter(s => s.carbs && (s.sport === "bike" || s.sport === "run"))
-        .map(s => ({ label: name[s.sport] ?? s.label, gh: [Math.round(s.carbs!.gh[0]), Math.round(s.carbs!.gh[1])] as [number, number], minutes: s.timeMin ?? null }));
-      if (!raceCarbs.length) raceCarbs = null;
-    } catch { raceCarbs = null; }
-  }
-  return { nextBilan, raceCarbs };
+  return { nextBilan, raceIntensity: reportRaceIntensity(athlete, snapshots, tests, raceGoals, { lcwManual }) };
 }
 
 export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
@@ -9763,11 +9751,14 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       const opts = { ambitionLabel: payload.ambition.label, generatedAt: new Date().toLocaleDateString("fr-BE"), logoBase64 };
       payload.calendar = calendar.data ?? null;
       const snapshot = payload.effectiveSnapshot;
+      // Même réglage Long Course Weekend que la page Simulation quand l'objectif n'a pas de course datée.
+      const lcwManual = localStorage.getItem(`lcw-manual-${athlete.id}`) === "true";
       let html: string;
       if (snapshot?.source === "finisher-express") {
         html = buildExpressEdition({ coach: kind === "coach", name: athlete.name, goal: getObjectifLabel(athlete.goal), ambition: opts.ambitionLabel,
             date: snapshot.date, logo: logoBase64, snapshot, calendar: payload.calendar,
             sport: payload.coachingCompass.presentation?.sport === "run" ? "run" : "bike",
+            race: reportRaceIntensity(athlete, snapshots, tests, exportRaceGoals, { lcwManual }),
             evidence: kind === "coach" ? buildStaffEvidenceHTML(athlete.id, snapshot, tests, calibrationEvidences ?? calibration.evidences) : "" });
       } else {
         const performance = computePerformanceReport(payload, opts);
@@ -9775,7 +9766,8 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
           html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences);
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false), ...athleteReportExtras(athlete, snapshots, tests) });
+          const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }

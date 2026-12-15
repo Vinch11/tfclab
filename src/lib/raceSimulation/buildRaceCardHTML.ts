@@ -1,14 +1,17 @@
 /**
- * Export athlète : la carte de course sur une page (cibles par segment, temps, FC, glucides,
- * règles du jour et zones Garmin). Mêmes chiffres que la page Simulation.
+ * Export athlète : la carte de course (récapitulatif « Intensité et glucides en course », temps et FC
+ * par segment, règles du jour et zones Garmin). Mêmes chiffres que la page Simulation : les glucides
+ * ne figurent que dans le récapitulatif, pas dans un second tableau.
  */
 import { esc, reportDocument } from "@/lib/reportKit";
 import { GARMIN_BOX_CSS, garminBoxHTML } from "@/lib/reportKit/garminBox";
 import { anchoredBikeGrid, anchoredRunGrid } from "@/lib/zones/anchoredZoneGrid";
 import { garminFiveZones } from "@/lib/zones/garminZones";
 import { fmtDuration, isTriathlon, type RaceCard, type RaceCardAthlete, type RaceSegment } from "./raceCard";
+import { raceIntensityCarbs } from "./raceIntensityCarbs";
+import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from "./raceIntensityCarbsHTML";
 
-const CSS = `${GARMIN_BOX_CSS}
+const CSS = `${GARMIN_BOX_CSS}${INTENSITY_CARBS_CSS}
 .rc{max-width:190mm;margin:0 auto;padding:14mm 12mm;font-family:Outfit,-apple-system,sans-serif;color:#1d1b2e}
 .rc h1{font-size:26px;margin:0}.rc .sub{color:#6b6880;font-size:13px;margin:4px 0 14px}
 .rc .total{display:flex;gap:18px;align-items:baseline;border:1px solid #e6e3f2;border-radius:14px;padding:12px 14px;margin-bottom:14px}
@@ -44,7 +47,7 @@ export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; race
   const rows = card.segments.map(s => `<tr><td>${s.day ? `<div class="day">Jour ${s.day}</div>` : ""}${esc(s.label)}</td>
     <td class="t">${s.target ? esc(s.target.text) : s.sport.startsWith("t") ? "—" : "à compléter"}</td>
     <td>${s.timeMin != null ? esc(fmtDuration(s.timeMin)) : "—"}${s.timeRange ? `<div class="note">${esc(fmtDuration(s.timeRange[0]))} – ${esc(fmtDuration(s.timeRange[1]))}</div>` : ""}</td>
-    <td>${s.hr ? esc(s.hr) : "—"}</td><td>${s.carbs ? `${esc(s.carbs.text)}<div class="note">${esc(s.carbs.why)}</div>` : "—"}</td></tr>`).join("");
+    <td>${s.hr ? esc(s.hr) : "—"}</td></tr>`).join("");
   const total = card.lcw
     ? `<div class="total"><span>Trois épreuves sur trois jours : chaque jour est une course à part.</span></div>`
     : card.totalMin != null ? `<div class="total"><b>${esc(fmtDuration(card.totalMin))}</b><span>temps prévu${card.totalRange ? ` · fourchette ${esc(fmtDuration(card.totalRange[0]))} – ${esc(fmtDuration(card.totalRange[1]))}` : ""}${card.partial ? " · total partiel (données manquantes)" : ""}</span></div>` : "";
@@ -57,7 +60,9 @@ export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; race
     <h1>${esc(o.athleteName)} · ${esc(o.raceLabel)}</h1>
     <p class="sub">Carte de course${isTriathlon(card.kind) && !card.lcw ? " · natation, vélo, course" : ""}${card.lcw ? " · Long Course Weekend" : ""}</p>
     ${total}
-    <table class="seg"><thead><tr><th>Segment</th><th>Cible</th><th>Temps</th><th>FC repère</th><th>Glucides</th></tr></thead><tbody>${rows}</tbody></table>
+    ${intensityCarbsHTML(raceIntensityCarbs(card, o.raceLabel), { showWhy: true })}
+    <h2>Temps et fréquence cardiaque par segment</h2>
+    <table class="seg"><thead><tr><th>Segment</th><th>Cible</th><th>Temps</th><th>FC repère</th></tr></thead><tbody>${rows}</tbody></table>
     ${card.segments.some(s => s.detail) ? `<h2>Sur le terrain</h2>${card.segments.map(detailHTML).join("")}` : ""}
     ${card.nutrition.shopping.length ? `<h2>Ravitaillement à préparer</h2><ol>${card.nutrition.shopping.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
     ${card.nutrition.preRace.length ? `<h2>Avant le départ</h2><ol>${card.nutrition.preRace.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
