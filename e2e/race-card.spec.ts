@@ -4,12 +4,13 @@ import { expect, test } from '@playwright/test';
 test('Ironman : cibles par segment, curseur et règles', async ({ page }, info) => {
   await page.goto('/__e2e/race-card?race=IM');
   await expect(page.getByTestId('race-total')).toBeVisible();
-  await expect(page.getByText('130–135 W', { exact: true })).toBeVisible();
   await expect(page.getByText('Natation 3,8 km')).toBeVisible();
   await expect(page.getByText('Et si… ?')).toBeVisible();
   await expect(page.getByText('Les règles du jour')).toBeVisible();
   // Récapitulatif unique : une ligne par discipline (sans transitions), quatre colonnes côte à côte.
   const recap = page.getByTestId('intensity-carbs');
+  // La cible vélo apparaît aussi dans le détail vélo : on la vérifie dans le récapitulatif.
+  await expect(recap.getByText('130–135 W', { exact: true })).toBeVisible();
   await expect(recap.getByRole('columnheader')).toHaveCount(4);
   await expect(recap.getByRole('row')).toHaveCount(4);
   await expect(recap.getByText('Non prévu pendant la nage')).toBeVisible();
