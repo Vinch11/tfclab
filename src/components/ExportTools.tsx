@@ -104,7 +104,7 @@ import { buildCompassReportSummaryHTML, buildCompassReportReferencesHTML, compas
 import { completeProfileHTML } from '@/lib/coachingCompass/completeProfile';
 import { buildStaffEvidenceHTML } from '@/lib/coachingCompass/staffEvidence';
 import { buildReportReadingHTML } from '@/lib/coachingCompass/reportReading';
-import { comparisonGoals, readPerformanceGoal } from '@/lib/coachingCompass/performanceComparison';
+import { comparisonGoals, performanceGoalKey, readPerformanceGoal } from '@/lib/coachingCompass/performanceComparison';
 import { latestPairs } from '@/lib/diagnostic/durabilityDay';
 import { reportFieldEvidence } from '@/lib/reportKit/fieldEvidence';
 import { reportSportDurability, reportSportZoneSets } from '@/lib/reportKit/sportDiagramData';
@@ -2017,7 +2017,7 @@ function buildExportPayload(
     sportFocus: sportFocusForLimiter === 'run' ? 'run' : resolveCompassSportFocus(effectiveSnapshot, athlete, "triathlon"),
     athleteAge: athleteAge,
     athleteSex: athlete.sex === "M" || athlete.sex === "F" ? athlete.sex : null,
-    performanceGoal: readPerformanceGoal(comparisonGoals(athlete.refs)[`${athlete.goal || 'IM'}:${ambition}`]),
+    performanceGoal: readPerformanceGoal(comparisonGoals(athlete.refs)[performanceGoalKey(athlete.goal, ambition)]),
   };
   const reportCompass = computeCoachingCompass(compassInput);
 

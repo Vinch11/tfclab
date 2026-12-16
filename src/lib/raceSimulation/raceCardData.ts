@@ -9,7 +9,8 @@ import { computeTTEEffectif } from "@/lib/tteEffectif";
 import { computeVLamaxEffectif, type VLamaxEffectif } from "@/lib/vlamaxEffectif";
 import { readCarbTolerance } from "./carbTolerance";
 import { readRaceProducts, readSweatTest } from "./raceNutritionProfile";
-import { normalizeAmbitionLevel } from "@/types/ambitionLevel";
+import { getAthleteAmbition, normalizeAmbitionLevel } from "@/types/ambitionLevel";
+import { comparisonGoals, performanceGoalKey, readPerformanceGoal, type PerformanceGoal } from "@/lib/coachingCompass/performanceComparison";
 import { buildRaceCard, raceKindFromObjective, RACE_LABEL, type RaceCardAthlete, type RaceKind } from "./raceCard";
 import { raceIntensityCarbs, type IntensityCarbSummary } from "./raceIntensityCarbs";
 
@@ -88,6 +89,16 @@ export function simulationHiddenFor(goal: string | null | undefined): boolean {
   return "reason" in r && r.reason === "not_needed";
 }
 
+/**
+ * Objectif personnel enregistré dans le Compass (`refs.compassPerformance`, clé objectif:ambition),
+ * seulement si l'épreuve simulée est celle de l'objectif de la fiche : jamais transposé à une autre
+ * distance ni à une autre ambition. Lecture seule.
+ */
+export function coachGoalForRace(athlete: { goal?: string | null; refs?: unknown } | null, kind: RaceKind): PerformanceGoal | null {
+  if (!athlete || raceKindFromObjective(athlete.goal).kind !== kind) return null;
+  return readPerformanceGoal(comparisonGoals(athlete.refs)[performanceGoalKey(athlete.goal, getAthleteAmbition(athlete))]);
+}
+
 export interface ReportRaceIntensity {
   /** Récapitulatif de la carte de course, ou null si l'objectif n'est pas simulé. */
   summary: IntensityCarbSummary | null;
@@ -114,7 +125,7 @@ export function reportRaceIntensity(athlete: DbAthlete | null, snapshots: DbSnap
     const option = raceOptions(athlete, goals, o.today).find(x => x.kind === main.kind);
     const lcw = (main.kind === "IM" || main.kind === "703") && (option?.goalId ? option.lcw : !!o.lcwManual);
     const card = buildRaceCard({ kind: main.kind, lcw, athlete: raceCardAthlete(athlete, snapshots, o.today, tests), today: o.today });
-    const summary = raceIntensityCarbs(card, option?.label);
+    const summary = raceIntensityCarbs(card, option?.label, coachGoalForRace(athlete, main.kind));
     const missing = [...new Set(card.missing.map(m => m.label))];
     return { summary, limit: summary.hasRaceData ? null
       : `Le bilan ne contient pas encore de repère de course${missing.length ? ` (à compléter : ${missing.join(", ")})` : ""} : l'intensité visée et les glucides ne peuvent pas être chiffrés pour le moment.` };

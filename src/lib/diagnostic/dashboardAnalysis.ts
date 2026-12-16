@@ -3,7 +3,7 @@ import type { DbAthlete, DbCheckin, DbSnapshot, DbTest } from "@/hooks/useCloudD
 import { calculateAge } from "@/lib/ageAdjustment";
 import type { CoachingCompassInput } from "@/lib/coachingCompass";
 import { dashboardCoverage } from "@/lib/coachingCompass/dashboardConsistency";
-import { comparisonGoals, readPerformanceGoal, storedPerformance } from "@/lib/coachingCompass/performanceComparison";
+import { comparisonGoals, performanceGoalKey, readPerformanceGoal, storedPerformance } from "@/lib/coachingCompass/performanceComparison";
 import type { RunDurabilityProxy } from "@/lib/durability/runDurabilityFromRecords";
 import { computeFtpKg, getEffectiveRefs } from "@/lib/effectiveRefs";
 import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
@@ -223,7 +223,7 @@ export function buildDashboardAnalysis({
     athleteSex: athlete.sex,
     css: effectiveRefs.css,
     performanceObservation: storedPerformance(goal, snapshot),
-    performanceGoal: readPerformanceGoal(comparisonGoals(athlete.refs)[`${goal}:${ambition}`]),
+    performanceGoal: readPerformanceGoal(comparisonGoals(athlete.refs)[performanceGoalKey(goal, ambition)]),
     targetRacePrediction,
   };
   return {

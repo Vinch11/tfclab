@@ -42,6 +42,22 @@ test('Marathon : chrono de la fiche prérempli puis comparaison prévu / réel',
   await page.screenshot({ path: `playwright-report/race-card-marathon-${info.project.name.replace(/\s+/g, '-')}.png`, fullPage: true });
 });
 
+test('Objectif du coach : deux scénarios distincts par discipline, sans débordement', async ({ page }) => {
+  await page.goto('/__e2e/race-card?race=IM&coach=1');
+  const recap = page.getByTestId('intensity-carbs');
+  await expect(recap.getByTestId('intensity-carbs-discipline')).toHaveCount(3);
+  await expect(recap.getByTestId('scenario-forecast')).toHaveCount(3);
+  await expect(recap.getByTestId('scenario-coach')).toHaveCount(3);
+  // La prévision garde ses chiffres ; l'objectif a les siens et la puissance vélo n'est pas une consigne.
+  await expect(recap.getByTestId('scenario-forecast').nth(1).getByText('130–135 W', { exact: true })).toBeVisible();
+  const coachBike = recap.getByTestId('scenario-coach').nth(1);
+  await expect(coachBike.getByText('150 W', { exact: true })).toBeVisible();
+  await expect(coachBike.getByText(/Objectif vélo à valider en sortie longue/)).toBeVisible();
+  await expect(recap.getByTestId('scenario-coach').nth(2).getByText('5:41 min/km', { exact: true })).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
 test('Long Course Weekend : trois jours', async ({ page }) => {
   await page.goto('/__e2e/race-card?race=IM&lcw=1');
   await expect(page.getByText('Jour 1 · Natation 3,8 km')).toBeVisible();

@@ -11,6 +11,7 @@ import { garminBoxHTML } from '../reportKit/garminBox';
 import type { AthleteProfileReportInput } from './types';
 import { carbsExample, objectiveFamily } from '../reportKit/athletePedagogy';
 import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceIntensityCarbsHTML';
+import { COACH_LABEL, FORECAST_LABEL } from '../raceSimulation/raceIntensityCarbs';
 
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
@@ -131,8 +132,10 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   // Un seul récapitulatif par discipline (intensité visée, dépense estimée, apport conseillé), lu sur la
   // carte de course de la page /race ; les exemples chiffrés suivent, sans second tableau (15/12/2026).
   const race = d.raceIntensity?.summary ?? null;
-  const carbExamples = (race?.rows ?? []).filter(r => r.gh && r.sport !== 'swim').map(r => carbsExample(r.discipline, [Math.round(r.gh![0]), Math.round(r.gh![1])], r.minutes)).filter(Boolean);
-  const carbs = race?.rows.length ? `<div class="keep-together">${intensityCarbsHTML(race, { heading: 'h3', showRace: true })}${carbExamples.map(t => `<p>${esc(t!)}</p>`).join('')}<p>Ces valeurs viennent de la simulation de course faite à partir de ton profil. La dépense est une estimation ; l’apport est ce que tu prévois de manger et de boire, à tester à l’entraînement avec ton coach.</p></div>` : '';
+  // Exemples : toujours rattachés à leur scénario (prévision du modèle ou objectif du coach), jamais présentés comme une consigne validée.
+  const example = (label: string, c: { gh: [number, number] | null; minutes: number | null }) => c.gh ? carbsExample(label, [Math.round(c.gh[0]), Math.round(c.gh[1])], c.minutes) : null;
+  const carbExamples = (race?.rows ?? []).filter(r => r.sport !== 'swim').flatMap(r => [example(`${FORECAST_LABEL} · ${r.discipline}`, r), r.coach ? example(`${COACH_LABEL} · ${r.discipline}`, r.coach) : null]).filter(Boolean);
+  const carbs = race?.rows.length ? `<div class="keep-together">${intensityCarbsHTML(race, { heading: 'h3', showRace: true })}${carbExamples.map(t => `<p>${esc(t!)}</p>`).join('')}<p>Les lignes « ${FORECAST_LABEL} » viennent de la simulation de course faite à partir de ton profil : ce sont des estimations du modèle, pas des consignes validées. La dépense est une estimation ; l’apport est ce que tu prévois de manger et de boire, à tester à l’entraînement avec ton coach.${race.coach ? ` Les lignes « ${COACH_LABEL} » reprennent le chrono${race.coach.bikeToValidate ? ' et la puissance' : ''} que ton coach envisage pour cette course${race.coach.bikeToValidate ? ' : la puissance à vélo reste un objectif à valider en sortie longue' : ''}.` : ''}</p></div>` : '';
   const curve = illustrations?.metabolism ?? '';
   // Le chapitre ne se présente comme un chapitre vélo que s'il ne contient que la courbe vélo.
   const fuelTitle = curve && !race ? 'Ce qui alimente ton effort à vélo' : race?.runOnly ? 'Ce qui alimente ton effort en course à pied' : 'Ce qui alimente ton effort en course';

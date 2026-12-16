@@ -9,6 +9,7 @@ import { anchoredBikeGrid, anchoredRunGrid } from "@/lib/zones/anchoredZoneGrid"
 import { garminFiveZones } from "@/lib/zones/garminZones";
 import { fmtDuration, isTriathlon, type RaceCard, type RaceCardAthlete, type RaceSegment } from "./raceCard";
 import { raceIntensityCarbs } from "./raceIntensityCarbs";
+import type { PerformanceGoal } from "@/lib/coachingCompass/performanceComparison";
 import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from "./raceIntensityCarbsHTML";
 
 const CSS = `${GARMIN_BOX_CSS}${INTENSITY_CARBS_CSS}
@@ -42,7 +43,7 @@ function detailHTML(s: RaceSegment): string {
   return `<h3>${esc(s.day ? `Jour ${s.day} · ` : "")}${esc(s.label)}</h3>${head}${terr}${splits}${pass.length ? `<p class="chips">Passages : ${esc(pass.join(" · "))}</p>` : ""}${feed}`;
 }
 
-export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; raceLabel: string; athlete: RaceCardAthlete; generatedAt: string }): string {
+export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; raceLabel: string; athlete: RaceCardAthlete; generatedAt: string; coachGoal?: PerformanceGoal | null }): string {
   const { card, athlete } = o;
   const rows = card.segments.map(s => `<tr><td>${s.day ? `<div class="day">Jour ${s.day}</div>` : ""}${esc(s.label)}</td>
     <td class="t">${s.target ? esc(s.target.text) : s.sport.startsWith("t") ? "—" : "à compléter"}</td>
@@ -60,7 +61,7 @@ export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; race
     <h1>${esc(o.athleteName)} · ${esc(o.raceLabel)}</h1>
     <p class="sub">Carte de course${isTriathlon(card.kind) && !card.lcw ? " · natation, vélo, course" : ""}${card.lcw ? " · Long Course Weekend" : ""}</p>
     ${total}
-    ${intensityCarbsHTML(raceIntensityCarbs(card, o.raceLabel), { showWhy: true })}
+    ${intensityCarbsHTML(raceIntensityCarbs(card, o.raceLabel, o.coachGoal), { showWhy: true })}
     <h2>Temps et fréquence cardiaque par segment</h2>
     <table class="seg"><thead><tr><th>Segment</th><th>Cible</th><th>Temps</th><th>FC repère</th></tr></thead><tbody>${rows}</tbody></table>
     ${card.segments.some(s => s.detail) ? `<h2>Sur le terrain</h2>${card.segments.map(detailHTML).join("")}` : ""}
@@ -68,7 +69,7 @@ export function buildRaceCardHTML(o: { card: RaceCard; athleteName: string; race
     ${card.nutrition.preRace.length ? `<h2>Avant le départ</h2><ol>${card.nutrition.preRace.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
     <h2>Les règles du jour</h2><ol>${card.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
     ${garmin}
-    <p class="foot">Prévision Two For Coaching Lab du ${esc(o.generatedAt)} : une fourchette, pas une promesse. Chaleur, vent et parcours la modifient. Les glucides tiennent compte de ta dépense estimée et de ce que tu as toléré à l’entraînement : teste-les sur une sortie longue avant la course.</p>
+    <p class="foot">Prévision TFCL (Two For Coaching Lab) du ${esc(o.generatedAt)} : une fourchette, pas une promesse. Chaleur, vent et parcours la modifient. Les glucides tiennent compte de ta dépense estimée et de ce que tu as toléré à l’entraînement : teste-les sur une sortie longue avant la course.</p>
   </main>`;
   return reportDocument({ title: `Carte de course · ${o.athleteName}`, body, extraCSS: CSS });
 }

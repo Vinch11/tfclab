@@ -113,3 +113,5 @@ export function comparisonGoals(refs: unknown): Record<string, unknown> {
   const value = (refs as Record<string, unknown>).compassPerformance;
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
+/** Clé canonique d'un objectif personnel dans `refs.compassPerformance` : objectif de la fiche et ambition. */
+export function performanceGoalKey(goal: string | null | undefined, ambition: string): string { return `${goal || 'IM'}:${ambition}`; }

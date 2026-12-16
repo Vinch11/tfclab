@@ -255,15 +255,15 @@ function metabolicFigures(p: PerformanceReportInput, coach: boolean, raceTableBe
   const raceCarbs = race ? [carbAt(race.low), carbAt(race.high)] : null;
   // Édition coach : on parle de l'athlète ; édition athlète : tutoiement.
   const w = coach
-    ? { fatMax: 'Repère FatMax', fatMaxText: 'Le repère FatMax', race: 'À la puissance de course visée', tolerance: 'sa tolérance digestive' }
-    : { fatMax: 'Ton repère FatMax', fatMaxText: 'Ton repère FatMax', race: 'À ta puissance de course visée', tolerance: 'ta tolérance digestive' };
+    ? { fatMax: 'Repère FatMax', fatMaxText: 'Le repère FatMax', race: 'À la puissance de course prévue par TFCL', tolerance: 'sa tolérance digestive' }
+    : { fatMax: 'Ton repère FatMax', fatMaxText: 'Ton repère FatMax', race: 'À la puissance de course prévue par TFCL', tolerance: 'ta tolérance digestive' };
   const fuel = tracePlot({
     title: 'À quelle puissance changent les carburants utilisés ?',
     xLabel: 'Puissance (W)',
     yLabel: 'Oxydation (g/h)',
     xGuides: [
       fatMaxW ? { value: fatMaxW, label: w.fatMax, unit: 'W' } : { value: peak.power, label: 'Pic lipidique tracé', unit: 'W' },
-      ...(race ? [{ value: Math.round((race.low + race.high) / 2), label: 'Puissance de course visée', unit: 'W' }] : []),
+      ...(race ? [{ value: Math.round((race.low + race.high) / 2), label: 'Puissance de course · prévision TFCL', unit: 'W' }] : []),
       { value: p.physio.ftp, label: 'FTP du bilan', unit: 'W' },
     ],
     traces: [
@@ -276,9 +276,9 @@ function metabolicFigures(p: PerformanceReportInput, coach: boolean, raceTableBe
       : `Parmi les intensités tracées, le maximum d’oxydation lipidique est de ${fmt(peak.fatGh)} g/h à ${fmt(peak.power)} W. `)
       // Rapport athlète avec le récapitulatif de course : la dépense à la cible n'est chiffrée qu'une fois, dans le tableau.
       + (race && raceTableBelow
-        ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W), la dépense estimée et l’apport conseillé sont résumés dans le tableau « Intensité et glucides en course » ci-dessous. La courbe décrit ce que tu brûles, pas la quantité à avaler.`
+        ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W, estimation du modèle et non consigne validée), la dépense estimée et l’apport sont résumés dans le tableau « Intensité et glucides en course » ci-dessous. La courbe décrit ce que tu brûles, pas la quantité à avaler.`
         : race && raceCarbs && raceCarbs.every((v) => v != null)
-        ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W), le modèle estime une consommation de glucides d’environ ${fmt(Math.round(raceCarbs[0]!))}–${fmt(Math.round(raceCarbs[1]!))} g/h. C’est la dépense, pas la quantité à avaler : le ravitaillement se construit à l’entraînement selon ${w.tolerance}.`
+        ? `${w.race} (${fmt(race.low)}–${fmt(race.high)} W, estimation du modèle et non consigne validée), le modèle estime une consommation de glucides d’environ ${fmt(Math.round(raceCarbs[0]!))}–${fmt(Math.round(raceCarbs[1]!))} g/h. C’est la dépense, pas la quantité à avaler : le ravitaillement se construit à l’entraînement selon ${w.tolerance}.`
         : 'La courbe glucides décrit la consommation estimée pendant l’effort. Le ravitaillement dépend aussi de la durée et de la tolérance digestive.'),
   });
   if (!coach) return fuel;

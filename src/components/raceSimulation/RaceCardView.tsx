@@ -15,7 +15,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SegmentFeed } from "@/lib/raceSimulation/raceDetail";
 import { bikeWhatIf, runWhatIf, fmtDuration, fmtPace, isTriathlon, type RaceCard, type RaceSegment, type Confidence } from "@/lib/raceSimulation/raceCard";
-import { INTENSITY_CARBS_COLUMNS, raceIntensityCarbs, type IntensityCell } from "@/lib/raceSimulation/raceIntensityCarbs";
+import { COACH_LABEL, FORECAST_LABEL, INTENSITY_CARBS_COLUMNS, SCENARIO_COLUMNS, raceIntensityCarbs, type IntensityCell, type ScenarioCells } from "@/lib/raceSimulation/raceIntensityCarbs";
+import type { PerformanceGoal } from "@/lib/coachingCompass/performanceComparison";
 import { compareResult, fmtRaceTime, parseRaceTime, readRaceResults, snapshotPrediction, withRaceResult, withoutRaceResult } from "@/lib/raceSimulation/raceResults";
 
 const SPORT_ICON = { swim: Waves, t1: Timer, bike: Bike, t2: Timer, run: Footprints } as const;
@@ -26,7 +27,9 @@ const CONFIDENCE: Record<Confidence, { label: string; cls: string }> = {
 };
 
 /** Corps de la carte de course, sous le choix de la course et les données manquantes. */
-export function RaceCardBody({ card, weightKg, athleteId, raceKey, raceDate, refs, onSaveRefs }: {
+export function RaceCardBody({ card, coachGoal, weightKg, athleteId, raceKey, raceDate, refs, onSaveRefs }: {
+  /** Objectif personnel du Compass pour cette épreuve et cette ambition (affichage seul). */
+  coachGoal?: PerformanceGoal | null;
   card: RaceCard; weightKg: number | null; athleteId: string | null; raceKey: string; raceDate: string | null;
   refs: unknown; onSaveRefs: (refs: Record<string, unknown>) => Promise<void>;
 }) {
@@ -44,7 +47,7 @@ export function RaceCardBody({ card, weightKg, athleteId, raceKey, raceDate, ref
         ) : <p className="text-sm text-muted-foreground">Temps total indisponible : complète les données ci-dessus.</p>}
       </CardContent></Card>
 
-      <IntensityCarbsCard card={card} />
+      <IntensityCarbsCard card={card} coachGoal={coachGoal} />
 
       <div className="space-y-2">{card.segments.map((s, i) => <SegmentCard key={`${s.sport}-${i}`} s={s} />)}</div>
 
@@ -67,30 +70,53 @@ export function RaceCardBody({ card, weightKg, athleteId, raceKey, raceDate, ref
 }
 
 
-/** Récapitulatif « Intensité et glucides en course » : une ligne par discipline, quatre colonnes côte à côte. */
-function IntensityCarbsCard({ card }: { card: RaceCard }) {
-  const summary = raceIntensityCarbs(card);
+/**
+ * Récapitulatif « Intensité et glucides en course ». Prévision TFCL seule : une ligne par discipline,
+ * quatre colonnes. Avec un objectif du coach : par discipline, les deux scénarios côte à côte,
+ * chacun avec sa propre intensité, sa dépense et son apport (jamais fusionnés).
+ */
+function IntensityCarbsCard({ card, coachGoal }: { card: RaceCard; coachGoal?: PerformanceGoal | null }) {
+  const summary = raceIntensityCarbs(card, undefined, coachGoal);
   if (!summary.rows.length) return null;
-  const cell = (c: IntensityCell) => (
-    <td className="py-2 pr-2 align-top break-words">
-      <span className={c.known ? "font-semibold tabular-nums" : "italic text-muted-foreground"}>{c.text}</span>
-      {c.hint && <span className="block text-[10px] sm:text-xs leading-tight text-muted-foreground">{c.hint}</span>}
-    </td>
+  const value = (c: IntensityCell) => (<>
+    <span className={c.known ? "font-semibold tabular-nums" : "italic text-muted-foreground"}>{c.text}</span>
+    {c.hint && <span className="block text-[10px] sm:text-xs leading-tight text-muted-foreground">{c.hint}</span>}
+  </>);
+  const cell = (c: IntensityCell) => <td className="py-2 pr-2 align-top break-words">{value(c)}</td>;
+  const scenario = (label: string, c: ScenarioCells, coach: boolean) => (
+    <div data-testid={coach ? "scenario-coach" : "scenario-forecast"} className={`min-w-0 rounded-lg border p-2 sm:p-3 ${coach ? "border-dashed border-primary/50 bg-primary/5" : "bg-muted/30"}`}>
+      <p className={`text-[10px] sm:text-xs font-semibold uppercase tracking-wide ${coach ? "text-primary" : "text-muted-foreground"}`}>{label}</p>
+      <dl className="mt-1 space-y-1.5 text-xs sm:text-sm break-words">
+        {([[SCENARIO_COLUMNS[1], c.intensity], [SCENARIO_COLUMNS[2], c.burn], [SCENARIO_COLUMNS[3], c.intake]] as const).map(([name, v]) => (
+          <div key={name}><dt className="text-[10px] sm:text-xs text-muted-foreground">{name}</dt><dd>{value(v)}</dd></div>
+        ))}
+      </dl>
+    </div>
   );
   return (
     <Card data-testid="intensity-carbs"><CardHeader className="pb-2"><CardTitle className="text-base">{summary.title}</CardTitle></CardHeader>
       <CardContent className="pt-0 space-y-2">
-        <table className="w-full table-fixed text-xs sm:text-sm">
-          <thead><tr className="text-left text-[10px] sm:text-xs text-muted-foreground">
-            {INTENSITY_CARBS_COLUMNS.map((c, i) => <th key={c} className={`font-medium pb-1 pr-2 align-bottom ${i === 0 ? "w-[21%]" : i === 1 ? "w-[29%]" : ""}`}>{c}</th>)}
-          </tr></thead>
-          <tbody>{summary.rows.map(r => (
-            <tr key={r.discipline} className="border-t">
-              <td className="py-2 pr-2 align-top font-medium break-words">{r.discipline}</td>
-              {cell(r.intensity)}{cell(r.burn)}{cell(r.intake)}
-            </tr>
-          ))}</tbody>
-        </table>
+        {summary.coach ? (
+          <div className="space-y-3">{summary.rows.map(r => (
+            <div key={r.discipline} data-testid="intensity-carbs-discipline" className="space-y-1.5">
+              <p className="text-sm font-medium">{r.discipline}</p>
+              <div className="grid grid-cols-2 gap-2">{scenario(FORECAST_LABEL, r, false)}{r.coach && scenario(COACH_LABEL, r.coach, true)}</div>
+            </div>
+          ))}</div>
+        ) : (<>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{FORECAST_LABEL}</p>
+          <table className="w-full table-fixed text-xs sm:text-sm">
+            <thead><tr className="text-left text-[10px] sm:text-xs text-muted-foreground">
+              {INTENSITY_CARBS_COLUMNS.map((c, i) => <th key={c} className={`font-medium pb-1 pr-2 align-bottom ${i === 0 ? "w-[21%]" : i === 1 ? "w-[29%]" : ""}`}>{c}</th>)}
+            </tr></thead>
+            <tbody>{summary.rows.map(r => (
+              <tr key={r.discipline} className="border-t">
+                <td className="py-2 pr-2 align-top font-medium break-words">{r.discipline}</td>
+                {cell(r.intensity)}{cell(r.burn)}{cell(r.intake)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </>)}
         <ul className="space-y-0.5 text-xs text-muted-foreground">{summary.notes.map(n => <li key={n}>{n}</li>)}</ul>
       </CardContent></Card>
   );

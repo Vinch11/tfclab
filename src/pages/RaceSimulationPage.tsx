@@ -23,7 +23,7 @@ import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { openPrintableHTML } from "@/lib/openPrintableHTML";
 import { buildRaceCard } from "@/lib/raceSimulation/raceCard";
 import { RaceCardBody } from "@/components/raceSimulation/RaceCardView";
-import { raceCardAthlete, raceOptions, simulationUnavailable } from "@/lib/raceSimulation/raceCardData";
+import { coachGoalForRace, raceCardAthlete, raceOptions, simulationUnavailable } from "@/lib/raceSimulation/raceCardData";
 import { buildRaceCardHTML } from "@/lib/raceSimulation/buildRaceCardHTML";
 
 export default function RaceSimulationPage() {
@@ -61,9 +61,12 @@ export default function RaceSimulationPage() {
   useEffect(() => { setHeat(false); }, [option?.key]);
   const card = useMemo(() => option ? buildRaceCard({ kind: option.kind, lcw, heat, athlete: cardAthlete }) : null, [option, lcw, heat, cardAthlete]);
 
+  // Objectif personnel du Compass : seulement pour l'épreuve et l'ambition de la fiche (lecture seule).
+  const coachGoal = useMemo(() => option ? coachGoalForRace(athlete, option.kind) : null, [athlete, option]);
+
   const exportCard = () => {
     if (!card || !option) return;
-    const html = buildRaceCardHTML({ card, athleteName: currentAthlete?.nom ?? "Athlète", raceLabel: option.label, athlete: cardAthlete, generatedAt: new Date().toLocaleDateString("fr-FR") });
+    const html = buildRaceCardHTML({ card, athleteName: currentAthlete?.nom ?? "Athlète", raceLabel: option.label, athlete: cardAthlete, generatedAt: new Date().toLocaleDateString("fr-FR"), coachGoal });
     openPrintableHTML(html, { responsive: true, filenameHint: `Carte_de_course_${(currentAthlete?.nom ?? "athlete").replace(/\s+/g, "_")}_${option.kind}`, autoPrint: false });
   };
 
@@ -123,7 +126,7 @@ export default function RaceSimulationPage() {
               </CardContent></Card>
             )}
 
-            <RaceCardBody card={card} weightKg={cardAthlete.weightKg} athleteId={athleteId} raceKey={option.key} raceDate={option.date} refs={athlete?.refs}
+            <RaceCardBody card={card} coachGoal={coachGoal} weightKg={cardAthlete.weightKg} athleteId={athleteId} raceKey={option.key} raceDate={option.date} refs={athlete?.refs}
               onSaveRefs={async refs => { if (athlete) await updateAthlete(athlete.id, { refs: refs as never }); }} />
           </>
         )}

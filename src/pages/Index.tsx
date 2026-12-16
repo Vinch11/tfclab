@@ -1,6 +1,6 @@
 import { SplashScreen } from "@/components/SplashScreen";
 import { useDashboardAnalysis } from "@/hooks/useDashboardAnalysis";
-import { comparisonGoals } from "@/lib/coachingCompass/performanceComparison";
+import { comparisonGoals, performanceGoalKey } from "@/lib/coachingCompass/performanceComparison";
 import { CoachDashboard } from "@/components/CoachDashboard";
 import { CompassProfileComparison } from "@/components/CompassProfileComparison";
 import { DashboardFactorStates } from "@/components/DashboardFactorStates";
@@ -1491,7 +1491,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           dashboardInput && <CoachingCompassCard input={dashboardInput} athleteName={currentAthlete.name} staffMode={staffMode}
             onSavePerformanceGoal={async goal => {
               const refs = currentAthlete.refs && typeof currentAthlete.refs === "object" && !Array.isArray(currentAthlete.refs) ? currentAthlete.refs as Record<string, unknown> : {};
-              return updateAthlete(currentAthlete.id, { refs: { ...refs, compassPerformance: { ...comparisonGoals(refs), [`${currentAthlete.goal || "IM"}:${currentAmbition}`]: goal } } as Parameters<typeof updateAthlete>[1]["refs"] });
+              return updateAthlete(currentAthlete.id, { refs: { ...refs, compassPerformance: { ...comparisonGoals(refs), [performanceGoalKey(currentAthlete.goal, currentAmbition)]: goal } } as Parameters<typeof updateAthlete>[1]["refs"] });
             }}
           />;
         return <CoachDashboard

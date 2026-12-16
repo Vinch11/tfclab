@@ -22,7 +22,7 @@ import { raceBikePower, raceBikeSpeedKmh, type RaceBikePowerResult } from "./rac
 import { estimateRunSplitMin, V_SEUIL_FRACTION_BY_AMBITION, normalizeToRunSplitAmbition } from "@/lib/v2/runSplitEstimator";
 import { anchoredBikeGrid, anchoredRunGrid, type AnchoredGrid, type AnchoredGridSnapshot } from "@/lib/zones/anchoredZoneGrid";
 import type { SheetBlockId } from "@/lib/snapshotSheet";
-import { carbBurnGH, durationCeiling, planRaceFuel, type FuelPlan } from "./raceFuel";
+import { carbBurnGH, durationCeiling, planRaceFuel, type FuelPlan, type FuelProfile } from "./raceFuel";
 import { bikeDetail, runDetail, segmentFeed, type BikeDetail, type RunDetail, type SegmentFeed } from "./raceDetail";
 import { DEFAULT_PRODUCTS, PRODUCT_LABEL, productText, type RaceProducts } from "./raceNutritionProfile";
 
@@ -140,6 +140,8 @@ export interface RaceCard {
   missing: MissingField[];
   ambitionAssumed: boolean;
   bike: RaceBikePowerResult | null;
+  /** Profil utilisé pour les glucides (poids, VO₂max, VLamax, tolérance, chaleur) : entrées en lecture seule, pour recalculer un autre scénario avec les mêmes données. */
+  fuelProfile: FuelProfile;
   fuel: { method: FuelPlan["method"]; glycogenG: number | null; needG: number | null; supplyG: number | null; warning: string | null; notes: string[] };
   /** Ravitaillement : produits utilisés, liste à préparer, avant le départ. */
   nutrition: { products: { label: string; text: string; custom: boolean }[]; shopping: string[]; preRace: string[]; sweatMeasured: boolean };
@@ -339,7 +341,7 @@ export function buildRaceCard(input: RaceCardInput): RaceCard {
   const totalMin = segments.length && !lcw ? segments.reduce((s, x) => s + (x.timeMin ?? 0), 0) : null;
   const totalRange: [number, number] | null = totalMin != null ? [segments.reduce((s, x) => s + (x.timeRange?.[0] ?? 0), 0), segments.reduce((s, x) => s + (x.timeRange?.[1] ?? 0), 0)] : null;
 
-  return { kind, label: RACE_LABEL[kind], lcw, segments, fuel, nutrition, totalMin: totalMin && totalMin > 0 ? totalMin : null, totalRange, partial, rules: raceRules(kind, lcw, bike, segments.find(s => s.sport === "run") ?? null), missing, ambitionAssumed, bike, run };
+  return { kind, label: RACE_LABEL[kind], lcw, segments, fuel, fuelProfile: profile, nutrition, totalMin: totalMin && totalMin > 0 ? totalMin : null, totalRange, partial, rules: raceRules(kind, lcw, bike, segments.find(s => s.sport === "run") ?? null), missing, ambitionAssumed, bike, run };
 }
 
 function normalizeAmbitionKey(a: string | null | undefined): string {

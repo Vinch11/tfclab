@@ -232,3 +232,141 @@ describe("mêmes chiffres dans la carte exportée et les rapports", () => {
     expect(buildExpressEdition(express)).not.toContain(INTENSITY_CARBS_TITLE);
   });
 });
+
+// ── Deux scénarios : « Prévision TFCL » et « Objectif du coach » (profil fictif) ──
+import { planRaceFuel } from "@/lib/raceSimulation/raceFuel";
+import { COACH_BIKE_STATE, COACH_LABEL, COACH_NOT_SET, FORECAST_LABEL } from "@/lib/raceSimulation/raceIntensityCarbs";
+import { coachGoalForRace } from "@/lib/raceSimulation/raceCardData";
+
+describe("objectif du coach à côté de la prévision TFCL", () => {
+  const goal = { minutes: 700, swimMinutes: 76, bikeMinutes: 350, runMinutes: 240, bikeWatts: 150 };
+  const profile = { weightKg: 52, vo2max: 48, vlamaxBike: { value: 0.2, measured: false }, vlamaxRun: { value: 0.3, measured: false }, toleranceGH: 75, heat: false };
+
+  it("sans objectif : prévision seule, libellée « Prévision TFCL », chiffres inchangés", () => {
+    const c = card("IM"), s = raceIntensityCarbs(c), again = raceIntensityCarbs(c, undefined, null);
+    expect(s.coach).toBeNull();
+    expect(s.rows.every(r => r.coach === undefined)).toBe(true);
+    expect(again).toEqual(s);
+    expect(s.notes[0]).toContain(FORECAST_LABEL);
+    const html = intensityCarbsHTML(s);
+    expect(html).toContain(FORECAST_LABEL);
+    expect(html).not.toContain(COACH_LABEL);
+  });
+
+  it("triathlon complet : chaque scénario a sa propre intensité, sa dépense et son apport", () => {
+    const c = card("IM"), s = raceIntensityCarbs(c, undefined, goal), plain = raceIntensityCarbs(c);
+    // La prévision n'est pas modifiée par la présence de l'objectif.
+    s.rows.forEach((r, i) => { const { coach, ...forecast } = r; expect(coach).toBeDefined(); expect(forecast).toEqual(plain.rows[i]); });
+    const [swim, bike, run] = s.rows.map(r => r.coach!);
+    // Natation : 76 min sur 3,8 km = 2:00 min/100 m ; dépense non modélisée, pas d'apport.
+    expect(swim.intensity).toMatchObject({ text: "2:00 min/100\u00a0m", known: true });
+    expect(swim.burn.text).toBe(SWIM_BURN_STATE);
+    expect(swim.intake.text).toBe(SWIM_INTAKE_STATE);
+    // Vélo : watts saisis, jamais une consigne validée ; durée saisie rappelée.
+    expect(bike.intensity.text).toBe("150 W");
+    expect(bike.intensity.hint).toContain(COACH_BIKE_STATE);
+    expect(bike.intensity.hint).toContain("5 h 50");
+    expect(bike.minutes).toBe(350);
+    // Course : 4 h sur 42,195 km = 5:41 min/km.
+    expect(run.intensity.text).toBe("5:41 min/km");
+    expect(run.minutes).toBe(240);
+    // Dépense à CETTE intensité et apport du scénario : mêmes fonctions, même profil, durées du scénario.
+    const pace = 240 * 60 / 42.195;
+    expect(bike.burnGH).toBeCloseTo(carbBurnGH("bike", 150, profile)!, 6);
+    expect(run.burnGH).toBeCloseTo(carbBurnGH("run", pace, profile)!, 6);
+    const plan = planRaceFuel([{ sport: "swim", minutes: 76, target: 120 }, { sport: "bike", minutes: 350, target: 150 }, { sport: "run", minutes: 240, target: pace }], 700, profile);
+    expect(bike.gh).toEqual(plan.segments.bike!.intake);
+    expect(run.gh).toEqual(plan.segments.run!.intake);
+    // Jamais fusionnés : la dépense de l'objectif diffère de celle de la prévision quand l'intensité diffère.
+    expect(bike.burnGH).not.toBeCloseTo(s.rows[1].burnGH!, 3);
+    expect(s.coach).toMatchObject({ partial: false, bikeToValidate: true });
+    const notes = s.notes.join(" ");
+    expect(notes).toContain("ni une consigne validée ni un résultat de test");
+    expect(notes).toContain(COACH_BIKE_STATE);
+  });
+
+  it("marathon : le chrono saisi devient une allure sur la distance de la carte", () => {
+    const s = raceIntensityCarbs(card("Marathon"), undefined, { minutes: 240 });
+    expect(s.rows).toHaveLength(1);
+    expect(s.rows[0].coach!.intensity.text).toBe("5:41 min/km");
+    expect(s.rows[0].coach!.burnGH).toBeCloseTo(carbBurnGH("run", 240 * 60 / 42.195, profile)!, 6);
+    expect(s.rows[0].coach!.gh).toEqual(planRaceFuel([{ sport: "run", minutes: 240, target: 240 * 60 / 42.195 }], 240, profile).segments.run!.intake);
+    expect(s.coach!.bikeToValidate).toBe(false);
+  });
+
+  it("objectif partiel : les disciplines non saisies restent « Non renseigné », sans 0 ni split inventé", () => {
+    // Seul le split course est saisi : ni la natation ni le vélo ne sont déduits du temps total.
+    const s = raceIntensityCarbs(card("IM"), undefined, { minutes: 700, runMinutes: 240 });
+    const [swim, bike, run] = s.rows.map(r => r.coach!);
+    expect(swim.intensity).toMatchObject({ text: COACH_NOT_SET, known: false });
+    expect(bike.intensity).toMatchObject({ text: COACH_NOT_SET, known: false });
+    expect(bike.burn).toMatchObject({ text: COACH_NOT_SET, known: false });
+    expect(bike.intake).toMatchObject({ text: COACH_NOT_SET, known: false });
+    expect(bike.burnGH).toBeNull(); expect(bike.gh).toBeNull(); expect(bike.minutes).toBeNull();
+    expect(run.intensity.text).toBe("5:41 min/km");
+    expect(run.gh).not.toBeNull();
+    expect(s.coach!.partial).toBe(true);
+    expect(s.notes.join(" ")).toMatch(/partiel \(natation, vélo : non renseigné\).*sans bilan de glycogène/);
+    expect(intensityCarbsHTML(s)).not.toMatch(/(?<![\d,.])0 g\/h/);
+    // Watts sans durée : la durée de la prévision est reprise et l'hypothèse est écrite.
+    const c = card("IM"), w = raceIntensityCarbs(c, undefined, { minutes: 700, bikeWatts: 150 });
+    expect(w.rows[1].coach!.minutes).toBe(seg(c, "bike").timeMin);
+    expect(w.notes.join(" ")).toContain("Durée vélo du coach non saisie");
+    // Durée sans watts : aucune puissance ni dépense inventée.
+    const d = raceIntensityCarbs(c, undefined, { minutes: 700, bikeMinutes: 350, runMinutes: 240 });
+    expect(d.rows[1].coach!.intensity).toMatchObject({ text: COACH_NOT_SET, known: false });
+    expect(d.rows[1].coach!.burnGH).toBeNull();
+    expect(d.coach!.bikeToValidate).toBe(false);
+  });
+
+  it("aucun scénario affiché sans intensité saisie, pour un autre parcours, une autre distance ou une autre ambition", () => {
+    expect(raceIntensityCarbs(card("IM"), undefined, { minutes: 700 }).coach).toBeNull();
+    expect(raceIntensityCarbs(card("Marathon"), undefined, { minutes: 240, distanceKm: 30 }).coach).toBeNull();
+    const refs = { ambition: "competitor", compassPerformance: { "IM:competitor": goal, "Marathon:finisher": { minutes: 240 } } };
+    expect(coachGoalForRace({ goal: "IM", refs }, "IM")).toEqual(goal);
+    expect(coachGoalForRace({ goal: "IM", refs }, "Marathon")).toBeNull();
+    expect(coachGoalForRace({ goal: "IM", refs }, "703")).toBeNull();
+    expect(coachGoalForRace({ goal: "IM", refs: { ...refs, ambition: "finisher" } }, "IM")).toBeNull();
+    expect(coachGoalForRace({ goal: "Marathon", refs }, "Marathon")).toBeNull();
+    expect(coachGoalForRace({ goal: "IM", refs: { ambition: "competitor" } }, "IM")).toBeNull();
+    expect(coachGoalForRace({ goal: "IM", refs: { ambition: "competitor", compassPerformance: { "IM:competitor": { minutes: -5 } } } }, "IM")).toBeNull();
+    expect(coachGoalForRace(null, "IM")).toBeNull();
+  });
+
+  it("10 km sous l'heure et Long Course Weekend : mêmes états que la prévision, par scénario", () => {
+    const short = raceIntensityCarbs(card("10K"), undefined, { minutes: 50 }).rows[0].coach!;
+    expect(short.intensity.text).toBe("5:00 min/km");
+    expect(short.burn.known).toBe(true);
+    expect(short.intake).toMatchObject({ text: "Pas besoin de manger", known: false });
+    expect(short.gh).toBeNull();
+    const c = card("IM", athlete, true), s = raceIntensityCarbs(c, undefined, goal);
+    expect(s.rows.map(r => r.discipline)).toEqual(["Jour 1 · Natation", "Jour 2 · Vélo", "Jour 3 · Course à pied"]);
+    // Chaque jour est une épreuve à part, comme sur la carte.
+    expect(s.rows[1].coach!.gh).toEqual(planRaceFuel([{ sport: "bike", minutes: 350, target: 150 }], 350, profile).segments.bike!.intake);
+    expect(s.rows[2].coach!.gh).toEqual(planRaceFuel([{ sport: "run", minutes: 240, target: 240 * 60 / 42.195 }], 240, profile).segments.run!.intake);
+  });
+
+  it("chaleur : la dépense de l'objectif suit le même réglage que la carte", () => {
+    const hot = buildRaceCard({ kind: "IM", athlete, today, heat: true });
+    expect(raceIntensityCarbs(hot, undefined, goal).rows[1].coach!.burnGH).toBeCloseTo(carbBurnGH("bike", 150, { ...profile, heat: true })!, 6);
+  });
+
+  it("carte exportée et rapports : deux lignes par discipline, la puissance du coach n'est pas une consigne", () => {
+    const c = card("IM");
+    const html = buildRaceCardHTML({ card: c, athleteName: "Athlète test", raceLabel: "Ironman", athlete, generatedAt: "16/12/2026", coachGoal: goal });
+    expect(html.split("icr-forecast\"").length - 1).toBe(3);
+    expect(html.split("icr-coach\"").length - 1).toBe(3);
+    expect(html).toContain(COACH_BIKE_STATE);
+    expect(html).toContain("150 W");
+    expect(html.split("<table class=\"icr-table").length - 1).toBe(1);
+    const summary = raceIntensityCarbs(c, "Ironman", goal);
+    const report = buildAthleteProfileReportHTML({ ...reportBase, objectifLabel: "Ironman", sports: ["swim", "bike", "run"], raceIntensity: { summary, limit: null } } as never);
+    expect(report).toContain(`${FORECAST_LABEL} · Vélo`);
+    expect(report).toContain(`${COACH_LABEL} · Vélo`);
+    expect(report).toContain("pas des consignes validées");
+    expect(report).toContain("à valider en sortie longue");
+    const express = buildExpressEdition({ coach: false, name: "Athlète test", goal: "Ironman", ambition: "Compétiteur", date: "2026-11-25", logo: "", snapshot: { fc_max: 190, weight_kg: 52 }, evidence: "", race: { summary, limit: null } } as never);
+    expect(express).toContain(COACH_LABEL);
+    expect(express).toContain(COACH_BIKE_STATE);
+  });
+});
