@@ -1,5 +1,5 @@
-import { computeDecouplingPct } from '../durabilityDecoupling.ts';
-import { CRITICAL_POLICY, fitCriticalEfforts, type CriticalEffort, type CriticalSport } from '../criticalEfforts.ts';
+import { computeDecouplingPct } from '../../src/lib/durabilityDecoupling.ts';
+import { CRITICAL_POLICY, fitCriticalEfforts, type CriticalEffort, type CriticalSport } from '../../src/lib/criticalEfforts.ts';
 
 export const HISTORICAL_PHYSIOLOGY_VERSION = 'tfcl-history-shadow-v1';
 export type Sport = 'cycling' | 'running';

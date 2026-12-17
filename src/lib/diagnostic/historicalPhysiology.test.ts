@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { historicalDecoupling, summarizeHistoricalDecoupling, estimateHistoricalCritical, type PairedSession, type HistoricalCriticalEffort } from './historicalPhysiology.ts';
+import { historicalDecoupling, summarizeHistoricalDecoupling, estimateHistoricalCritical, type PairedSession, type HistoricalCriticalEffort } from '../../../research/historical-physiology/historicalPhysiology.ts';
 
 const today='2026-12-17';
 function ride(id='r1',hrLate=150):PairedSession {
