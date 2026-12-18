@@ -9,8 +9,8 @@ export interface TerrainMetric { key: string; unit: string; values: TerrainValue
 export interface TerrainEvidence { runningTargets?: TargetStatus[]; complete: boolean; athlete: string; from: string; to: string; metrics: TerrainMetric[]; records: ReviewedRecord[] }
 export type TerrainField = 'weight_kg'|'fc_repos'|'fc_max'|'vo2max'|'ftp'|'vma'|'pace_threshold'|'css'|'pmax_5s'|'p30s_w'|'p60s_w'|'map5min_w'|'run_power_max'|'run_power_1s'|'run_power_5s'|'run_power_30s'|'run_power_60s'|'run_power_5min'|'run_power_threshold';
 export interface TerrainProposal { field: TerrainField; label: string; value: string; unit: string; kind: 'observed'|'watch'|'estimate'; detail: string; date: string; origin?: 'calculator'|'watch'|'entered'; range?: string }
-export interface RecoveryMetric { key:string; label:string; unit:string; latest:number; median:number; min:number; max:number; count:number; date:string }
-export interface TerrainDraft { runningReferences?: RunningReference[]; version:1; athlete:string; from:string; to:string; proposals:TerrainProposal[]; recovery:RecoveryMetric[] }
+export interface RecoveryMetric { periodTo?:string; key:string; label:string; unit:string; latest:number; median:number; min:number; max:number; count:number; date:string }
+export interface TerrainDraft { recoveryTo?:string; runningReferences?: RunningReference[]; version:1; athlete:string; from:string; to:string; proposals:TerrainProposal[]; recovery:RecoveryMetric[] }
 export interface TerrainResult { runningReferences?: RunningReference[]; proposals:TerrainProposal[]; critical:Partial<Record<CriticalMetricKey,StoredCriticalSport>>; recovery:RecoveryMetric[]; restricted:string[] }
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const rounded = (n:number,d=0) => Math.round(n*10**d)/10**d;
@@ -80,6 +80,9 @@ export function buildTerrainProfile(data:TerrainEvidence):TerrainResult {
       const fit=fitCriticalEfforts(unique,sport,data.to);const stored=toStoredCritical(fit,unique,false,data.to);
       if(!stored)continue;
       stored.warnings.push('Records glissants non maximaux, possiblement imbriqués ; repère de terrain uniquement.');
+      if (unique[0].session && unique.every(e => e.session === unique[0].session && e.date === unique[0].date)) {
+        stored.warnings.push('Tous les segments viennent de la même séance. Vérifie que chaque effort était continu et maximal et que les récupérations sont exclues.');
+      }
       if(!result.critical[key] || stored.residualPct<result.critical[key]!.residualPct)result.critical[key]=stored;
     }
   }
@@ -112,6 +115,9 @@ export function readSavedTerrainDraft(fieldSources:unknown):TerrainDraft|null{
     return (sources[key] as Record<string,unknown>|null)?.assistant==='nolio_terrain';
   })};
 }
+export function declaredRunningCs(fieldSources:unknown):RunningReference|undefined {
+  return readSavedTerrainDraft(fieldSources)?.runningReferences?.find(r=>r.key==='VITESSECRITIQUERUNNING' && r.unit==='km/h' && /^\d{4}-\d{2}-\d{2}$/.test(r.date));
+}
 export function terrainFieldLabel(fieldSources:unknown,field:string):string|undefined{
   const sources=fieldSources && typeof fieldSources==='object' ? fieldSources as Record<string,unknown> : {};
   const source=sources[field] as Record<string,unknown>|null;
@@ -142,11 +148,15 @@ export function applyTerrainSelection<T extends Record<string,unknown>>(current:
   for(const [key,value] of Object.entries(result.critical))if(selected.has(key)&&!(key in critical)&&value){critical[key]=value;filled.push(key);}
   if(filled.some(k=>['cycling','running','runningPower'].includes(k)))form.critical_metrics=JSON.stringify(critical);
   if(applied.length||includeRecovery||retained.length){
-    const draft:TerrainDraft={version:1,runningReferences:[...existing.filter(r=>!retained.some(n=>n.key===r.key)),...retained],athlete:data.athlete,from:data.from,to:data.to,proposals:[...(old?.proposals??[]).filter(p=>!applied.some(a=>a.field===p.field)),...applied],recovery:includeRecovery?result.recovery:old?.recovery??[]};
+    const draft:TerrainDraft={version:1,recoveryTo:includeRecovery?data.to:old?.recoveryTo??old?.to,runningReferences:[...existing.filter(r=>!retained.some(n=>n.key===r.key)),...retained],athlete:data.athlete,from:data.from,to:data.to,proposals:[...(old?.proposals??[]).filter(p=>!applied.some(a=>a.field===p.field)),...applied],recovery:includeRecovery?result.recovery:old?.recovery??[]};
     form.terrain_import=JSON.stringify(draft);
     if(applied.length && empty(current.ftp_origin)&&empty(current.pace_threshold_origin)&&Number(current.protocol_quality??3)<=3)form.protocol_quality='2';
   }
   return {form:form as T,filled};
+}
+function terrainSource(prior:Record<string,unknown>,p:TerrainProposal) {
+  return {...prior,source:p.field==='vo2max'?'watch':ORIGIN[p.field]?p.origin??'entered':p.kind==='estimate'?'estimated':'nolio',
+    assistant:'nolio_terrain',protocol:p.detail,testDate:p.date,estimate:p.kind!=='observed',nonMaximal:p.kind==='observed',workingRange:p.range??null};
 }
 /** Runs after normal snapshot serialization; retains metadata only while the imported value/origin is unchanged. */
 export function withTerrainSources(sources:Record<string,unknown>,form:Record<string,unknown>):Record<string,unknown>{
@@ -155,7 +165,7 @@ export function withTerrainSources(sources:Record<string,unknown>,form:Record<st
   for(const p of draft.proposals){
     const key=p.field==='vo2max'?'vo2max_watch':DB_FIELDS[p.field]??p.field;
     const prior=(next[key]??{}) as Record<string,unknown>;
-    if(accepted.includes(p))next[key]={...prior,source:p.field==='vo2max'?'watch':ORIGIN[p.field] ? p.origin??'entered' : p.kind==='estimate'?'estimated':'nolio',assistant:'nolio_terrain',protocol:p.detail,testDate:p.date,estimate:p.kind!=='observed',nonMaximal:p.kind==='observed',workingRange:p.range??null};
+    if(accepted.includes(p))next[key]=terrainSource(prior,p);
     else if(prior.assistant==='nolio_terrain')delete next[key];
   }
   next.nolioTerrain={...draft,proposals:accepted};
@@ -163,4 +173,50 @@ export function withTerrainSources(sources:Record<string,unknown>,form:Record<st
 }
 export function terrainRecoveryDisplay(metric:RecoveryMetric,value:number){
   return metric.key==='SOMMEIL'? `${Math.floor(value/3600)} h ${String(Math.floor(value%3600/60)).padStart(2,'0')}`: `${rounded(value,1)}${metric.unit?' '+metric.unit:''}`;
+}
+
+/** A supplement adds selected evidence to an existing DB row. Never serialize the entire editor. */
+export function existingTerrainSupplement(snapshot: Record<string,unknown>, current: Record<string,unknown>,
+    data:TerrainEvidence, result:TerrainResult, selected:Set<string>, includeRecovery:boolean):Record<string,unknown> {
+  const sources = snapshot.field_sources && typeof snapshot.field_sources==='object' ? snapshot.field_sources as Record<string,unknown> : {};
+  const old = readSavedTerrainDraft(sources);
+  if (!data.complete || (old && old.athlete!==data.athlete)) return {};
+  const critical = criticalEnvelope(snapshot.critical_metrics);
+  let addedCritical=false;
+  const patch:Record<string,unknown> = {};
+  const nextSources = {...sources};
+  const proposals:TerrainProposal[]=[];
+  for(const p of result.proposals) {
+    const col = DB_FIELDS[p.field] ?? p.field;
+    if(!selected.has(p.field) || !empty(snapshot[col]) || !empty(current[p.field]) || old?.proposals.some(v=>v.field===p.field)) continue;
+    const field = p.field==='vo2max'?'vo2max_watch':col;
+    if(p.field==='vo2max' && sources[field]) continue;
+    const value = p.field==='pace_threshold' ? (() => {
+      const match = /^(\d+):([0-5]\d)$/.exec(p.value);
+      return match ? 60*Number(match[1])+Number(match[2]) : NaN;
+    })() : Number(p.value);
+    if(!finite(value)) continue;
+    const prior=(sources[field]??{}) as Record<string,unknown>;
+    nextSources[field]=terrainSource(prior,p);
+    if(p.field==='vo2max') Object.assign(nextSources[field] as object,{value,date:p.date});
+    else patch[col]=value;
+    proposals.push(p);
+  }
+  const inForm=criticalEnvelope(current.critical_metrics);
+  for(const [key,value] of Object.entries(result.critical)) {
+    if(selected.has(key) && value && !(key in critical) && !(key in inForm)) {critical[key]=value;addedCritical=true;}
+  }
+  if(addedCritical) patch.critical_metrics=critical;
+  const priorRefs=old?.runningReferences??[];
+  const refs=(result.runningReferences??[]).filter(r=>selected.has(r.key)&&!priorRefs.some(oldRef=>oldRef.key===r.key));
+  const savedRecovery=old?.recovery ?? [];
+  const recovery=includeRecovery ? result.recovery.filter(m=>!savedRecovery.some(previous=>previous.key===m.key)).map(m=>({...m,periodTo:data.to})) : [];
+  if(proposals.length||refs.length||recovery.length) {
+    const priorDraft=sources.nolioTerrain && typeof sources.nolioTerrain==='object'?sources.nolioTerrain as Record<string,unknown>:{};
+    nextSources.nolioTerrain={...priorDraft,version:1,athlete:data.athlete,from:data.from,to:data.to,
+      proposals:[...(readTerrainDraft(priorDraft)?.proposals??[]),...proposals],runningReferences:[...priorRefs,...refs],
+      recovery:[...savedRecovery,...recovery],recoveryTo:old?.recoveryTo??old?.to??data.to};
+    patch.field_sources=nextSources;
+  }
+  return patch;
 }

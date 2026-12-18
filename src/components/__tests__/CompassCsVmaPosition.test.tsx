@@ -36,3 +36,10 @@ it.each([null, 88, 102])('no personal marker when data are missing, ineligible o
   expect(screen.getByText('Comparaison indisponible')).toBeVisible();
   expect(screen.queryByTestId('cs-vma-gauge-marker')).not.toBeInTheDocument();
 });
+
+it('identifie la donnée manquante sur la carte fermée', () => {
+  const detail = 'VMA du bilan · 16,0 km/h · vitesse critique à renseigner';
+  render(<CompassCsVmaPosition metric={{ ...metric(null, false, false), detail }} expanded={false} onDetails={vi.fn()} />);
+  expect(screen.getByText(detail)).toBeVisible();
+  expect(screen.queryByTestId('cs-vma-gauge-marker')).not.toBeInTheDocument();
+});

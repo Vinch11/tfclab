@@ -22,11 +22,20 @@ export function criticalSpeedFractionRow(input: CoachingCompassInput, vmaBelow: 
   const vmaDate = input.fieldTestDates?.vma ?? input.snapshotDate;
   const speed = readRunningCriticalSpeed(input.criticalMetrics, vma, vmaDate, today, input.vmaSource);
   const base = { key: "csvma", label: "Vitesse critique en % de la VMA", unit: "%", evidence: ["cs-vvo2max-1998", "cs-mlss-2021"] };
+  const declared = input.declaredRunCs;
+  if (!critical && declared && Number.isFinite(declared.value) && declared.value > 0 && declared.date <= today && vma && Number.isFinite(vma) && vma > 0) {
+    return { ...base, source: "estimated", value: Math.round(declared.value / vma * 1000) / 10,
+      zone: null, tier: "coaching", state: "none", basis: null, engineNote: null,
+      caption: `VC déclarée dans Nolio le ${declared.date} · ${kmh(declared.value)} km/h · VMA ${kmh(vma)} km/h`,
+      reliability: { level: "review", notes: ["Protocole de la vitesse critique à confirmer avant de classer ce facteur."] },
+      action: { label: "Ouvrir le Track Day", href: "/diagnostic/track-day" } };
+  }
   if (!speed || !critical) {
     const missing = [];
-    if (!critical) missing.push("vitesse critique à renseigner");
-    else if (critical.coachReview?.verdict === "reject") missing.push("vitesse critique écartée par le coach");
+    if (!critical && !(declared && declared.date <= today)) missing.push("vitesse critique à renseigner");
+    else if (critical?.coachReview?.verdict === "reject") missing.push("vitesse critique écartée par le coach");
     if (vma == null || !Number.isFinite(vma) || vma <= 0) missing.push("VMA à renseigner");
+    else missing.unshift(`VMA du bilan · ${kmh(vma)} km/h`);
     return { ...base, source: "unknown", value: null, zone: null, tier: "cohort", state: "missing", basis: null, engineNote: null,
       caption: missing.join(" · "), action: { label: "Ouvrir le Track Day", href: "/diagnostic/track-day" } };
   }

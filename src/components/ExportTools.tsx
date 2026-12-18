@@ -2,6 +2,7 @@ import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
 import { buildProfileCompleteness } from "@/lib/diagnostic/profileCompleteness";
 import { reportRaceIntensity } from "@/lib/raceSimulation/raceCardData";
 import type { AthleteProfileReportInput } from "@/lib/athleteProfileReport/types";
+import { declaredRunningCs } from "@/lib/nolioTerrainProfile";
 import { readVo2max } from "@/lib/snapshotTestDays";
 import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { computePotentielEffectifRich, type PotentielPhysiologiqueEffectif, getWeightsBySport } from "@/lib/potentielPhysiologiqueEffectif";
@@ -2014,6 +2015,7 @@ function buildExportPayload(
     lactateThresholds: null,
     wprimeKj: cpResultForPayload && !cpResultForPayload.cpBounded ? cpResultForPayload.wprimeKJ : null,
     criticalMetrics: fieldEvidence.projected,
+    declaredRunCs: declaredRunningCs(effectiveSnapshot?.field_sources),
     durabilityPairs,
     objectif: athlete.goal || "IM",
     ambition: ambition,

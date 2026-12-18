@@ -98,3 +98,13 @@ it.each(["track_day_cs", "track_day_1500", "estimated_1500"])("une VMA dérivée
   expect(row(s)).toMatchObject({ state: "none", zone: null, provisionalComparison: false });
   expect(s.ranked.some(x => x.r.key === "csvma")).toBe(false);
 });
+
+it("affiche une VC Nolio datée sans fabriquer de D′ ni la classer",()=>{
+  const declaredRunCs={value:12,date:"2026-12-01"};
+  const result=build(16,null,undefined,{declaredRunCs});
+  expect(row(result)).toMatchObject({value:75,state:"none",zone:null,source:"estimated"});
+  expect(row(result)?.caption).toContain("déclarée dans Nolio");
+  expect(result.ranked.some(x=>x.r.key==="csvma")).toBe(false);
+  expect(row(build(16,null,running(13.9),{declaredRunCs}))?.value).toBe(86.9);
+  expect(row(build(16,null,running(13.9,{coachReview:{verdict:"reject"}}),{declaredRunCs}))?.value).toBeNull();
+});

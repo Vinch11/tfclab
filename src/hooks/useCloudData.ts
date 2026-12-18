@@ -450,7 +450,7 @@ export function useCloudData() {
     return row;
   };
 
-  const updateSnapshot = async (id: string, updates: Partial<DbSnapshot>) => {
+  const updateSnapshot = async (id: string, updates: Partial<DbSnapshot>, expectedUpdatedAt?: string) => {
     // Strip non-DB fields before sending to Supabase
     const { id: _id, created_at: _ca, updated_at: _ua, ...cleanUpdates } = updates as any;
     // Mêmes vérifications qu'à la création, appliquées aux champs modifiés.
@@ -459,9 +459,11 @@ export function useCloudData() {
       toast.error(`Données invalides : ${describeSnapshotIssues(updateCheck.error.issues)}`);
       return false;
     }
-    const { data: saved, error } = await supabase.from("snapshots").update(cleanUpdates)
-      .eq("id", id).select("*").single();
+    let request = supabase.from("snapshots").update(cleanUpdates).eq("id", id);
+    if (expectedUpdatedAt) request = request.eq("updated_at", expectedUpdatedAt);
+    const { data: saved, error } = await request.select("*").single();
     if (error || saved?.id !== id) {
+      if (expectedUpdatedAt && error?.code === "PGRST116") await loadData();
       toast.error("Le bilan modifié n’a pas pu être confirmé.");
       return false;
     }

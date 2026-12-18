@@ -8,6 +8,7 @@ import type { RunDurabilityProxy } from "@/lib/durability/runDurabilityFromRecor
 import { computeFtpKg, getEffectiveRefs } from "@/lib/effectiveRefs";
 import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
 import { AMBITION_LEVEL_TO_PREDICTOR, predictRaceDurationMin } from "@/lib/raceTimePredictor";
+import { declaredRunningCs } from "@/lib/nolioTerrainProfile";
 import { readVo2max } from "@/lib/snapshotTestDays";
 import { deduceSportMainFromGoal, resolveCompassSportFocus } from "@/lib/sportMainDeduction";
 import { computeTTEEffectif, type TTEEffectif } from "@/lib/tteEffectif";
@@ -215,6 +216,7 @@ export function buildDashboardAnalysis({
     lactateThresholds: null,
     wprimeKj: wprimeKjForLimiter ?? null,
     criticalMetrics: snapshot.critical_metrics,
+    declaredRunCs: declaredRunningCs(snapshot.field_sources),
     objectif: goal,
     ambition,
     // Comme compassDisplaySport, conserver les deux disciplines pour un objectif triathlon.

@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { applyTerrainSelection, buildTerrainProfile, withTerrainSources, readSavedTerrainDraft, terrainUnconfirmed, type TerrainEvidence } from '../nolioTerrainProfile';
+import { declaredRunningCs, existingTerrainSupplement, applyTerrainSelection, buildTerrainProfile, withTerrainSources, readSavedTerrainDraft, terrainUnconfirmed, type TerrainEvidence } from '../nolioTerrainProfile';
 import { snapshotConfidence, writeVo2max } from '../snapshotTestDays';
 import { criticalForSessions } from '../criticalMetrics';
 import { isMeasuredOrigin, readThresholdOrigin } from '../zones/thresholdOrigin';
@@ -53,5 +53,41 @@ describe('optional Nolio terrain profile',()=>{
    expect(buildTerrainProfile({...evidence,complete:false}).proposals).toEqual([]);
    expect(buildTerrainProfile({...evidence,records:[],metrics:[]}).proposals).toEqual([]);
    expect(buildTerrainProfile({...evidence,records:[record('other','par',600,100,'s/100m')],metrics:[]}).proposals).toEqual([]);
+ });
+});
+
+describe('complément d’un bilan existant',()=>{
+ it('préserve les champs, les réserves et les provenances même avec une sélection obsolète',()=>{
+   const result=buildTerrainProfile(evidence);
+   const existingRecovery={...result.recovery[0],median:42};
+   const cs={key:'VITESSECRITIQUERUNNING' as const,value:14,date:evidence.from,unit:'km/h'};
+   const previous={ftp:{source:'lab'},personal:{coach:'note'},nolioTerrain:{
+     version:1,athlete:evidence.athlete,from:evidence.from,to:evidence.from,proposals:[],recovery:[existingRecovery],runningReferences:[cs]
+   }};
+   const snapshot={date:evidence.from,vma:16,ftp:195,vo2max:51,fatigue_state:null,confidence:.9,field_sources:previous,
+     critical_metrics:{cycling:{critical:230,status:'confirmed'},notes:['coach']}};
+   result.runningReferences=[{...cs,value:16,date}, {key:'RESERVED',value:150,date,unit:'m'}];
+   const select=new Set(['ftp','vma','vo2max','weight_kg','cycling','css','VITESSECRITIQUERUNNING','RESERVED']);
+   const patch=existingTerrainSupplement(snapshot,{css:'101'},evidence,result,select,true);
+   expect(Object.keys(patch).sort()).toEqual(['field_sources','weight_kg']);
+   expect(patch.weight_kg).toBe(63);
+   expect(patch.field_sources).toMatchObject({ftp:previous.ftp,personal:previous.personal,nolioTerrain:{runningReferences:[cs,result.runningReferences[1]]}});
+   const saved=readSavedTerrainDraft(patch.field_sources)!;
+   expect(saved.recovery[0]).toEqual(existingRecovery);
+   expect(saved.recovery[1].periodTo).toBe(evidence.to);
+   expect(saved.recoveryTo).toBe(evidence.from);
+   expect(declaredRunningCs(patch.field_sources)).toEqual(cs);
+   expect(existingTerrainSupplement({...snapshot,...patch},{css:'101'},evidence,result,select,true)).toEqual({});
+   expect(existingTerrainSupplement(snapshot,{}, {...evidence, athlete:'other'},result,select,true)).toEqual({});
+   expect(existingTerrainSupplement(snapshot,{}, {...evidence, complete:false},result,select,true)).toEqual({});
+ });
+ it('ajoute les estimations sélectionnées avec les unités de stockage et isole la montre',()=>{
+   const result=buildTerrainProfile(evidence);
+   const snapshot={critical_metrics:{runningPower:{note:'keep'},other:8},field_sources:{notes:['coach']}};
+   const patch=existingTerrainSupplement(snapshot,{},evidence,result,new Set(['cycling','pace_threshold','vo2max']),false);
+   expect(Object.keys(patch).sort()).toEqual(['critical_metrics','field_sources','pace_threshold_sec_per_km']);
+   expect(patch.critical_metrics).toEqual({...snapshot.critical_metrics,cycling:result.critical.cycling});
+   expect(patch.pace_threshold_sec_per_km).toBe(276);
+   expect(patch.field_sources).toMatchObject({notes:['coach'],vo2max_watch:{value:56,source:'watch'},pace_threshold_sec_per_km:{source:'calculator'}});
  });
 });
