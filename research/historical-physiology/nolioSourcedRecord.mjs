@@ -30,13 +30,15 @@ export function checkActivity(row, activity, account) {
 }
 
 // The only supported request types in this isolated experiment.
-export function routeHistory(state, request, evidenceSearchComplete = false) {
+export function routeHistory(state, request, referenceStatus = "unreviewed") {
   if (request === "describe_20min" && state === "sourced") return "describe_observation";
   if (["conflict", "incomplete", "unavailable"].includes(state)) return "verify_source";
   if (!["sourced", "empty", "sport_absent"].includes(state)) return "locked";
   if (request === "describe_20min") return "search_existing_activity";
   if (request === "cycling_sprint_lactate") {
-    return evidenceSearchComplete === true ? "review_targeted_sprint_lactate_test" : "search_existing_reference";
+    if (referenceStatus === "documented_matching_protocol") return "review_existing_reference";
+    if (referenceStatus === "reviewed_no_matching_reference") return "review_targeted_sprint_lactate_test";
+    return "search_existing_reference";
   }
   return "locked";
 }
