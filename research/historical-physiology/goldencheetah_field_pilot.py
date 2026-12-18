@@ -33,7 +33,7 @@ def _arrays(time, watts):
     return t, p
 
 
-def mmp(time, watts):
+def mmp(time, watts, durations=DURATIONS):
     """No sorting, interpolation, or zero removal. Break at invalid samples/gaps."""
     t, p = _arrays(time, watts)
     # A reset/duplicate timestamp is ambiguous, not a second recording.
@@ -50,7 +50,7 @@ def mmp(time, watts):
         if not valid[a]:
             continue
         cs = np.r_[0., np.cumsum(p[a:b])]
-        for d in DURATIONS:
+        for d in durations:
             if b - a >= d:
                 val = float(np.max(cs[d:] - cs[:-d]) / d)
                 if val > 0:
