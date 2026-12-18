@@ -51,7 +51,7 @@ it.each([
   expect(screen.getByText(status ? /VC 13,9 km\/h/ : /vitesse critique à renseigner/)).toBeVisible();
   expect(screen.getByText('Grille de référence CS / VMA')).toBeVisible();
   if (status === 'estimate') expect(screen.getByText('Lecture indicative · Dans le repère TFCL · à confirmer')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'VMA', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'VMA' }));
   expect(screen.queryByTestId('compass-csvma-position')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
   expect(screen.getByTestId('compass-csvma-position')).toBeVisible();
