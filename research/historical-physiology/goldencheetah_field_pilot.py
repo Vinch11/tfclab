@@ -33,7 +33,7 @@ def _arrays(time, watts):
     return t, p
 
 
-def mmp(time, watts, durations=DURATIONS):
+def mmp_windows(time, watts, durations=DURATIONS):
     """No sorting, interpolation, or zero removal. Break at invalid samples/gaps."""
     t, p = _arrays(time, watts)
     # A reset/duplicate timestamp is ambiguous, not a second recording.
@@ -52,10 +52,17 @@ def mmp(time, watts, durations=DURATIONS):
         cs = np.r_[0., np.cumsum(p[a:b])]
         for d in durations:
             if b - a >= d:
-                val = float(np.max(cs[d:] - cs[:-d]) / d)
-                if val > 0:
-                    best[d] = max(best.get(d, 0), val)
+                sums = cs[d:] - cs[:-d]
+                offset = int(np.argmax(sums))
+                val = float(sums[offset] / d)
+                if val > 0 and (d not in best or val > best[d][0]):
+                    best[d] = (val, int(a) + offset)
     return best
+
+
+def mmp(time, watts, durations=DURATIONS):
+    """Preserve the power-only interface for the historical pilots."""
+    return {d: power for d, (power, _) in mmp_windows(time, watts, durations).items()}
 
 
 def decoupling(time, watts, bpm):
