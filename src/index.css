@@ -17,21 +17,27 @@
 .compass-radar-plot { width: 100%; max-width: 560px; display: block; margin-inline: auto; overflow: visible; }
 .compass-radar-grid { fill: none; stroke: hsl(var(--compass-grid)); stroke-width: 1; }
 .compass-radar-axis { stroke: hsl(var(--compass-grid)); stroke-width: 1; stroke-dasharray: 2 5; }
-.compass-radar-target { fill: hsl(var(--compass-reference) / .06); stroke: hsl(var(--compass-reference) / .75); stroke-width: 1.5; stroke-dasharray: 5 5; }
-.compass-radar-band { stroke: hsl(var(--compass-reference)); stroke-width: 8; stroke-linecap: round; }
-.compass-legend-band { width: 20px; height: 6px; border-radius: 3px; background: hsl(var(--compass-reference)); }
-.compass-radar-profile { fill: hsl(var(--compass-ink) / .17); stroke: hsl(var(--compass-ink)); stroke-width: 2.5; stroke-linejoin: round; }
-.compass-radar-segment { stroke: hsl(var(--compass-ink)); stroke-width: 2.5; }
+.compass-radar-target { fill: hsl(var(--compass-reference) / .06); stroke: hsl(var(--compass-reference) / .9); stroke-width: 2.2; stroke-dasharray: 5 4; }
+.compass-radar-band { stroke: hsl(var(--compass-reference)); stroke-width: 1.6; stroke-linecap: butt; }
+.compass-radar-range-fill { fill: hsl(var(--compass-reference) / .30); }
+.compass-radar-range-cap { stroke: hsl(var(--compass-reference)); stroke-width: 2.4; stroke-linecap: round; }
+.compass-legend-band { width: 20px; height: 9px; border-top: 2px solid hsl(var(--compass-reference)); border-bottom: 2px solid hsl(var(--compass-reference)); border-radius: 1px; background: hsl(var(--compass-reference) / .30); }
+.compass-radar-profile { fill: hsl(var(--compass-ink) / .17); stroke: hsl(var(--compass-ink)); stroke-width: 3; stroke-linejoin: round; }
+.compass-radar-segment { stroke: hsl(var(--compass-ink)); stroke-width: 3; }
 .compass-radar-dot-halo { fill: hsl(var(--background)); }
 .compass-radar-dot { fill: hsl(var(--compass-ink)); }
-.compass-radar-label { fill: hsl(var(--muted-foreground)); font-family: var(--font-body); font-size: 13px; font-weight: 500; }
-.compass-radar-value { fill: hsl(var(--foreground)); font-family: var(--font-heading); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.compass-radar-label { fill: hsl(var(--muted-foreground)); font-family: var(--font-body); font-size: 14px; font-weight: 500; }
+.compass-radar-reference-label { fill: hsl(var(--compass-reference)); font-family: var(--font-body); font-size: 15px; font-weight: 650; }
+.compass-radar-status { fill: hsl(var(--muted-foreground)); font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+.compass-radar-status--inside { fill: hsl(var(--compass-reference)); font-weight: 700; }
+.compass-radar-value { fill: hsl(var(--foreground)); font-family: var(--font-heading); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .compass-radar-unit { fill: hsl(var(--muted-foreground)); font-size: 10px; font-weight: 400; }
 .compass-legend-athlete { width: 20px; height: 3px; background: hsl(var(--compass-ink)); display: inline-block; }
 .compass-legend-target { width: 20px; height: 0; border-top: 2px dashed hsl(var(--compass-reference)); display: inline-block; }
 
-/* Fixed-scale CS/VMA detail, part of the radar on desktop and narrow phones. */
+/* Fixed-scale CS/VMA detail, shown only when its radar axis is selected. */
 .compass-radar-provisional-dot { fill: hsl(var(--background)); stroke: hsl(var(--compass-ink)); }
+.compass-radar-provisional-center { fill: hsl(var(--compass-ink)); }
 .compass-csvma-position {
   margin: 1rem auto 0;
   max-width: 100%;
@@ -46,8 +52,6 @@
 .compass-csvma-heading, .compass-csvma-values, .compass-csvma-result-line { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; }
 .compass-csvma-heading, .compass-csvma-values { justify-content: space-between; }
 .compass-csvma-heading h4 { font-size: .95rem; font-weight: 650; letter-spacing: -.01em; }
-.compass-csvma-details { color: hsl(var(--compass-ink)); font-size: .75rem; min-height: 44px; margin-block: -.35rem; padding: .2rem .25rem; text-decoration: underline; text-underline-offset: 3px; border-radius: .3rem; }
-.compass-csvma-details:focus-visible { outline: 2px solid hsl(var(--compass-ink)); outline-offset: 2px; }
 .compass-csvma-values { align-items: flex-end; margin-top: .6rem; }
 .compass-csvma-caption { display: block; color: hsl(var(--muted-foreground)); font-size: .72rem; line-height: 1.35; }
 .compass-csvma-value { font-family: var(--font-heading); font-size: clamp(1.7rem, 5vw, 2.25rem); color: hsl(var(--foreground)); line-height: 1.2; font-weight: 650; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
