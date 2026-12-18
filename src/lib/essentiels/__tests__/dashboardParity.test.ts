@@ -35,6 +35,7 @@ function project(data: DashboardSources) {
 describe("Essentiels et PDF · mêmes données que la section Analyse", () => {
   it.each([
     ["confirmed", "vma_test", 80], ["estimate", "vma_test", null], ["confirmed", "estimated_1500", null],
+    ["confirmed", "watch", null], ["confirmed", "calculator", null],
   ] as const)("transmet la CS / VMA au classement du dashboard selon les deux tests (%s, %s)", (status, origin, expected) => {
     const data = sources();
     const today = new Date().toISOString().slice(0, 10);

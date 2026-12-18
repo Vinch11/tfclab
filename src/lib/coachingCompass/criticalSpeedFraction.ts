@@ -34,7 +34,6 @@ export function criticalSpeedFractionRow(input: CoachingCompassInput, vmaBelow: 
   if (critical.coachReview?.verdict === "reserve") notes.push("Le coach a émis une réserve sur la VC.");
   if (critical.latestEffortDate && days(critical.latestEffortDate, today) > CRITICAL_POLICY.maxAgeDays)
     notes.push(`Efforts VC de plus de ${CRITICAL_POLICY.maxAgeDays} jours : à refaire.`);
-  if (input.vmaSource && /estim|garmin|montre|calcul/i.test(input.vmaSource)) notes.push(`VMA d’origine « ${input.vmaSource} » : un test VMA rendrait le rapport fiable.`);
   const reading = !usable ? null
     : value < CS_VMA_ZONE.low
       ? (vmaBelow

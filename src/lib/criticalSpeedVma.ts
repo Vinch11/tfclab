@@ -60,6 +60,8 @@ export function readRunningCriticalSpeed(criticalMetrics: unknown, vmaKmh: numbe
   else if (!recentRunningSpeed(c, today)) blocking.push('VC expirée, datée dans le futur ou à vérifier.');
   if (vmaSource && /estimated_1500|track_day_1500|estimation sur 1 500 m/i.test(vmaSource))
     blocking.push('VMA déduite du 1 500 m. Vérifier le rapport avec un test VMA indépendant.');
+  else if (vmaSource && /estimated|estimé|estimation|track_day_cs|watch|montre|garmin|calcul/i.test(vmaSource))
+    blocking.push('VMA estimée. Confirmer la VMA avec un test indépendant avant de classer le rapport.');
   if (ratioPct < CS_VMA_PLAUSIBLE.low || ratioPct > CS_VMA_PLAUSIBLE.high)
     blocking.push(`Rapport VC/VMA de ${ratioPct.toLocaleString("fr-BE")} % hors de la plage plausible (${CS_VMA_PLAUSIBLE.low}–${CS_VMA_PLAUSIBLE.high} %) : vérifier la VMA et les efforts de la VC.`);
   const latest = c.latestEffortDate || null;
