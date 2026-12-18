@@ -5,6 +5,7 @@
 |---|---|---|---|
 | Accumulation sanguine lactate CAP | Sprint 100 m, 16 participants Quittmann, prédicteur T2 vers référence T3 | MAE 0,106 mmol/L/s, baseline 0,147 ; exploration intra-cohorte | [Étape 2](historical-physiology-validation-stage2.md). Validation autre centre, historique préalable et intervalle individuel manquants |
 | Accumulation sanguine lactate vélo | Sprint 10, 15 ou 30 s séparément, 13 hommes Porter & Langley, LOAO | MAE par durée 0,127 / 0,150 / 0,031 mmol/L/s ; pas d'usage individuel | [Étape 3](historical-physiology-dqi-beta-stage3.md). Conventions distinctes, incohérences source, pas de validation temporelle/externe |
+| Accumulation sanguine lactate vélo, persistance de la référence | Harnish et al. (2023), deux sprints de 15 s, 18 H/12 F, A1 ; protocole 253fc37c | 30 paires ; MAE 0,162, RMSE 0,190, biais +0,038 mmol/L/s ; limites −0,333 à +0,409 | [Étape 8](historical-physiology-vlamax-transport-results.md). Référence calculée sur tests ; transport Porter non exécuté, couverture inconnue, historique libre absent. Décisions verrouillées |
 | CP et W′ vélo | 3 efforts 12/7/3 min répétés, 10 hommes entraînés Triska | Les limites test–retest dépassent ±10 W et ±2 kJ | [Étape 5](historical-physiology-cp-repeatability-results.md). Répétabilité de paramètres ajustés, sans transfert historique établi |
 | MMP vélo 300/1200 s, CP/W′ ajustés | GoldenCheetah libre, dix archives de convenance, deux fenêtres de 90 jours | 1/10 paire future, 0 double ajustement ; critère de 5 échoué | [Étape 7](historical-physiology-official-mirror-results.md). Performance observée uniquement |
 | Découplage cardio/puissance vélo | Même cohorte, fenêtres stables de 1200 s | 0/917 séances strictes ; aucun score de durabilité autorisé | [Étape 7](historical-physiology-official-mirror-results.md). Référence physiologique pré/post absente |
@@ -26,4 +27,4 @@
 | goldencheetah | 05c650780e77b1d8668c36078f60d310b3ec9cb44e5dd7fbd0e79b3248f77aa0 |
 | official-mirror | e8f08540b75f00a35816b14adecbe4acf411d03d31e15c514fa606023f6465b3 |
 
-Priorité suivante : identifier une cohorte sprint/lactate compatible, vérifier l'accès et l'antériorité des entrées. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
+Priorité suivante : reprendre le test intercentre gelé avec le CSV Porter à l’empreinte attendue et rechercher séparément une cohorte sprint/lactate avec historique libre antérieur. L’annexe A1 est disponible pour le test à test. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
