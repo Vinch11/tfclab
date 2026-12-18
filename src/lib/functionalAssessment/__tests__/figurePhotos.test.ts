@@ -9,7 +9,8 @@ describe("Functional assessment illustration media", () => {
     for (const figures of Object.values(FIGURES)) {
       expect(figures.some((figure) => !!getFigurePhoto(figure))).toBe(true);
     }
-    expect(getFigurePhoto(FIGURES.ankle[1])).toBeUndefined();
+    expect(getFigurePhoto(FIGURES.ankle[0])).toBeTruthy();
+    expect(getFigurePhoto(FIGURES.ankle[1])).toBeTruthy();
     expect(getFigurePhoto(FIGURES.trunk_pushup[0])).toBeUndefined();
   });
 

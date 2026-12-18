@@ -83,7 +83,7 @@ function FunctionalAssessmentWorkspace() {
 
   return (
     <SidebarLayout activeTab={activeTab} onTabChange={setActiveTab} staffMode={staffMode} onStaffModeChange={setStaffMode}>
-      <div className="mx-auto max-w-5xl space-y-4 pb-12 animate-fade-in sm:space-y-6">
+      <div className="mx-auto min-w-0 w-full max-w-5xl space-y-4 pb-6 sm:space-y-6 sm:pb-12 animate-fade-in">
         {!inWizard && (
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" aria-label="Retour aux tests" onClick={() => navigate("/diagnostic")}><ArrowLeft className="h-4 w-4" /></Button>
@@ -136,7 +136,7 @@ function FunctionalAssessmentWorkspace() {
               </div>
               <div>
                 <Label htmlFor="fa-date" className="text-xs">Date du bilan</Label>
-                <Input id="fa-date" type="date" className="h-12" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+                <Input id="fa-date" type="date" className="h-12 min-w-0 max-w-full text-base" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
               </div>
               <Button className="h-12 gap-2 px-6 text-base" disabled={!athlete} onClick={() => patch({ athlete: athleteId, bilan: NEW, etape: "0" })}>
                 <Plus className="size-5" /> Nouveau bilan
@@ -156,14 +156,14 @@ function FunctionalAssessmentWorkspace() {
                     const s = summarize(a.results);
                     return (
                       <li key={a.id} className="flex items-center gap-2 rounded-2xl border bg-card p-2 pl-4" data-testid="fa-history-item">
-                        <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left" onClick={() => patch({ athlete: athleteId, bilan: a.id, etape: String(firstOpenStep(a)) })}>
+                        <button type="button" className="grid min-h-12 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-left sm:flex sm:gap-3" onClick={() => patch({ athlete: athleteId, bilan: a.id, etape: String(firstOpenStep(a)) })}>
                           <span className="min-w-0 flex-1">
                             <span className="block font-semibold">{frDate(a.date)}</span>
                             <span className="block text-xs text-muted-foreground">{a.status === "completed" ? "Terminé" : "Brouillon · reprendre"}</span>
                           </span>
-                          {s.hasPain && <span className="flex items-center gap-1 text-xs font-medium text-destructive"><CircleAlert className="size-4" /> Douleur</span>}
-                          <span className="shrink-0 text-right">
-                            <span className="block text-lg font-bold tabular-nums">{s.complete ? `${s.total} / 21` : "Incomplet"}</span>
+                          {s.hasPain && <span className="col-span-2 flex items-center gap-1 text-xs font-medium text-destructive sm:order-none"><CircleAlert className="size-4" /> Douleur</span>}
+                          <span className="col-start-2 row-start-1 min-w-0 text-right sm:shrink-0">
+                            <span className="block text-base font-bold tabular-nums sm:text-lg">{s.complete ? `${s.total} / 21` : "Incomplet"}</span>
                             {!s.complete && <span className="block text-xs text-muted-foreground">{s.finalized} / 7 mouvements</span>}
                           </span>
                         </button>

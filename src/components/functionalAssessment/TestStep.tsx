@@ -1,3 +1,7 @@
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -15,21 +19,69 @@ const numberOrNull = (v: string) => {
   return Number.isFinite(n) ? n : null;
 };
 
-export function ProtocolCard({ id }: { id: TestId | "ankle" }) {
+/** On a phone, show one full-width pose instead of several tiny thumbnails. */
+function MobileProtocolGallery({ id }: { id: TestId | "ankle" }) {
   const figures = FIGURES[id];
+  const [index, setIndex] = useState(0);
+  const figure = figures[index];
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2" aria-label="Illustrations du mouvement">
+      {figures.length === 2 ? (
+        <div role="group" aria-label="Position du mouvement" className="grid grid-cols-2 gap-2">
+          {figures.map((f, i) => (
+            <button type="button" key={f.title} aria-pressed={i === index} onClick={() => setIndex(i)}
+              className={cn("min-h-12 min-w-0 rounded-xl border px-2 py-2 text-sm font-semibold leading-tight", i === index ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground")}>
+              {f.title.split(" · ")[0]}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div role="group" aria-label="Positions du mouvement" className="grid grid-cols-[48px_minmax(0,1fr)_48px] items-center gap-2">
+          <Button type="button" variant="outline" size="icon" className="size-12" aria-label="Illustration précédente" disabled={index === 0} onClick={() => setIndex((n) => n - 1)}><ChevronLeft /></Button>
+          <div className="min-w-0 text-center">
+            <p className="text-sm font-semibold leading-tight">{figure.title}</p>
+            <p className="text-xs tabular-nums text-muted-foreground">{index + 1} / {figures.length}</p>
+          </div>
+          <Button type="button" variant="outline" size="icon" className="size-12" aria-label="Illustration suivante" disabled={index === figures.length - 1} onClick={() => setIndex((n) => n + 1)}><ChevronRight /></Button>
+        </div>
+      )}
+      <FmsFigure key={figure.title} figure={figure} large showTitle={false} />
+      <p className="text-xs leading-relaxed text-muted-foreground">Photo de démonstration générée. Appuyer pour agrandir et voir les repères du schéma.</p>
+    </div>
+  );
+}
+
+export function ProtocolCard({ id }: { id: TestId | "ankle" }) {
+  const mobile = useIsMobile();
+  if (mobile) return <MobileProtocolGallery key={id} id={id} />;
+  return (
+    <div className="min-w-0 space-y-2">
       <div className="grid grid-cols-2 gap-3">
-        {figures.map((f) => <FmsFigure key={f.title} figure={f} />)}
+        {FIGURES[id].map((f) => <FmsFigure key={f.title} figure={f} />)}
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">Photos de démonstration générées. Appuyer pour agrandir et voir le schéma précis du protocole ; celui-ci et les critères écrits restent les repères de cotation.</p>
     </div>
   );
 }
 
+/** Keeps the written protocol and scoring reference one tap away without
+ * forcing coaches to scroll through long text on every attempt. */
+export function ProtocolDetails({ title, children }: { title: string; children: ReactNode }) {
+  const mobile = useIsMobile();
+  if (!mobile) return <section aria-label={title} className="min-w-0 rounded-2xl border bg-card p-4">{children}</section>;
+  return (
+    <details className="group min-w-0 rounded-xl border bg-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-base font-semibold [&::-webkit-details-marker]:hidden">
+        {title}<ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="border-t px-3 py-3">{children}</div>
+    </details>
+  );
+}
+
 export function Steps({ equipment, goal, steps, sideRule }: { equipment: string; goal: string; steps: readonly string[]; sideRule?: string }) {
   return (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-3 text-sm leading-relaxed md:space-y-2">
       <p><span className="font-semibold">Objectif.</span> {goal}</p>
       <p><span className="font-semibold">Matériel.</span> {equipment}{sideRule ? ` · ${sideRule}` : ""}</p>
       <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
@@ -50,15 +102,17 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
   const gap = (side: Side) => (side === "left" ? r.gapLeftCm : r.gapRightCm);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <div className="space-y-4">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:gap-5">
+      <div className="min-w-0 space-y-3">
         <ProtocolCard id={id} />
-        <Steps equipment={def.equipment} goal={def.goal} steps={def.steps} sideRule={def.sideRule} />
+        <ProtocolDetails key={id + "-protocol"} title="Protocole et matériel">
+          <Steps equipment={def.equipment} goal={def.goal} steps={def.steps} sideRule={def.sideRule} />
+        </ProtocolDetails>
       </div>
 
-      <div className="space-y-4">
-        <section aria-label="Critères de cotation" className="rounded-2xl border bg-card p-3">
-          <ul className="space-y-2 text-sm">
+      <div className="min-w-0 space-y-4" aria-label="Saisie du résultat">
+        <ProtocolDetails key={id + "-criteria"} title="Critères de cotation (0 à 3)">
+          <ul className="space-y-3 text-sm leading-relaxed md:space-y-2">
             {([3, 2, 1] as const).map((n) => (
               <li key={n} className="flex gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-base font-bold text-primary">{n}</span>
@@ -70,19 +124,19 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
               <span className="pt-1 leading-snug">Douleur à n'importe quel moment du mouvement{def.clearing ? " ou du test de dégagement" : ""}</span>
             </li>
           </ul>
-        </section>
+        </ProtocolDetails>
 
         {id === "rotary_stability" && <p className="text-xs text-muted-foreground">Version 2021 : le score 2 reste homolatéral. La variante diagonale et le contact coude-genou de l'ancien protocole ne sont pas utilisés.</p>}
         {id === "shoulder_mobility" && (
-          <section className="grid grid-cols-3 gap-2 rounded-2xl border bg-card p-3" aria-label="Mesures facultatives">
+          <section className="grid grid-cols-2 gap-3 rounded-2xl border bg-card p-3 sm:grid-cols-3" aria-label="Mesures facultatives">
             {([["handLengthCm", "Main (cm)"], ["gapLeftCm", "Écart G (cm)"], ["gapRightCm", "Écart D (cm)"]] as const).map(([key, label]) => (
-              <div key={key}>
-                <Label htmlFor={"sm-" + key} className="text-xs">{label}</Label>
-                <Input id={"sm-" + key} type="number" inputMode="decimal" min={0} step="0.5" className="h-11" value={r[key] ?? ""}
+              <div key={key} className={cn("min-w-0", key === "handLengthCm" && "col-span-2 sm:col-span-1")}>
+                <Label htmlFor={"sm-" + key} className="text-sm">{label}</Label>
+                <Input id={"sm-" + key} type="number" inputMode="decimal" min={0} step="0.5" className="h-12 min-w-0 text-base" value={r[key] ?? ""}
                   onChange={(e) => onChange({ [key]: numberOrNull(e.target.value) })} />
               </div>
             ))}
-            <p className="col-span-3 text-xs text-muted-foreground">Facultatif. Avec les deux mesures, un score est proposé ; à égalité avec une limite, le score inférieur.</p>
+            <p className="col-span-full text-xs text-muted-foreground">Facultatif. Avec les deux mesures, un score est proposé ; à égalité avec une limite, le score inférieur.</p>
           </section>
         )}
 
@@ -91,10 +145,10 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
             const suggestion = id === "shoulder_mobility" ? suggestShoulderScore(r.handLengthCm, gap(side)) : null;
             return (
               <div key={side} className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">{SIDE_LABEL[side]}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-base font-semibold">{SIDE_LABEL[side]}</p>
                   {suggestion !== null && r[side] !== suggestion && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => onChange({ [side]: suggestion })}>
+                    <Button type="button" variant="outline" className="min-h-11 whitespace-normal" onClick={() => onChange({ [side]: suggestion })}>
                       Score proposé : {suggestion} — appliquer
                     </Button>
                   )}
@@ -114,8 +168,8 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
               <ClearingButtons label={def.clearing.name} value={r.clearing ?? null} onChange={(v) => onChange({ clearing: v })} />
             ) : (
               SIDES.map((side) => (
-                <div key={side} className="grid grid-cols-[4.5rem_1fr] items-center gap-2">
-                  <span className="text-sm font-medium">{SIDE_LABEL[side]}</span>
+                <div key={side} className="grid min-w-0 gap-2 sm:grid-cols-[4.5rem_minmax(0,1fr)] sm:items-center">
+                  <span className="text-base font-medium">{SIDE_LABEL[side]}</span>
                   <ClearingButtons label={`${def.clearing!.name} ${SIDE_LABEL[side].toLowerCase()}`}
                     value={(side === "left" ? r.clearingLeft : r.clearingRight) ?? null}
                     onChange={(v) => onChange(side === "left" ? { clearingLeft: v } : { clearingRight: v })} />
@@ -138,7 +192,7 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
         <div className="space-y-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Compensations observées</p>
           <ToggleChips label="Compensations observées" options={def.compensations} selected={r.compensations ?? []} onToggle={toggleComp} />
-          <Input aria-label={`Note sur ${def.name}`} placeholder="Note (facultatif)" maxLength={600} className="h-11" value={r.note ?? ""} onChange={(e) => onChange({ note: e.target.value })} />
+          <Input aria-label={`Note sur ${def.name}`} placeholder="Note (facultatif)" maxLength={600} className="h-12 min-w-0 text-base" value={r.note ?? ""} onChange={(e) => onChange({ note: e.target.value })} />
         </div>
         <p className="text-xs text-muted-foreground">Trois essais au maximum, sans échauffement. Manuel V2.9, {def.manualPage}.</p>
       </div>

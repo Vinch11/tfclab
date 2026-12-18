@@ -6,7 +6,7 @@ const SCORE_HINT: Record<Score, string> = { 0: "Douleur", 1: "Échec", 2: "Compe
 /** Quatre grands boutons 0/1/2/3 ; un second appui efface la cotation (retour à « non coté »). */
 export function ScoreButtons({ label, value, onChange }: { label: string; value: Score | null; onChange: (v: Score | null) => void }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-4 gap-2">
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-2 min-[360px]:grid-cols-4">
       {([0, 1, 2, 3] as Score[]).map((n) => {
         const on = value === n;
         return (
@@ -17,7 +17,7 @@ export function ScoreButtons({ label, value, onChange }: { label: string; value:
             aria-label={`${label} : score ${n}`}
             onClick={() => onChange(on ? null : n)}
             className={cn(
-              "flex min-h-16 flex-col items-center justify-center rounded-2xl border-2 text-2xl font-bold tabular-nums transition active:scale-95",
+              "flex min-h-[68px] min-w-0 flex-col items-center justify-center rounded-2xl border-2 text-2xl font-bold tabular-nums transition active:scale-95",
               on && n === 0 && "border-destructive bg-destructive text-destructive-foreground",
               on && n > 0 && "border-primary bg-primary text-primary-foreground",
               !on && n === 0 && "border-destructive/40 bg-card text-destructive hover:bg-destructive/10",
@@ -25,7 +25,7 @@ export function ScoreButtons({ label, value, onChange }: { label: string; value:
             )}
           >
             {n}
-            <span className="text-[11px] font-medium leading-tight opacity-80">{SCORE_HINT[n]}</span>
+            <span className="px-0.5 text-xs font-medium leading-tight opacity-90">{SCORE_HINT[n]}</span>
           </button>
         );
       })}
@@ -48,7 +48,7 @@ export function ClearingButtons({ label, value, onChange }: { label: string; val
             aria-label={`${label} : ${text.toLowerCase()}`}
             onClick={() => onChange(on ? null : v)}
             className={cn(
-              "min-h-12 rounded-xl border-2 px-3 text-sm font-semibold transition active:scale-95",
+              "min-h-12 min-w-0 rounded-xl border-2 px-2 text-sm font-semibold transition active:scale-95",
               on && v && "border-destructive bg-destructive text-destructive-foreground",
               on && !v && "border-primary bg-primary text-primary-foreground",
               !on && v && "border-destructive/40 bg-card text-destructive hover:bg-destructive/10",
@@ -75,7 +75,7 @@ export function ToggleChips({ label, options, selected, onToggle }: { label: str
             aria-pressed={on}
             onClick={() => onToggle(o)}
             className={cn(
-              "min-h-11 rounded-full border px-3 text-sm transition",
+              "min-h-12 rounded-xl border px-3 text-sm transition",
               on ? "border-primary bg-primary/10 font-medium text-primary" : "border-border bg-card text-muted-foreground hover:border-primary/40",
             )}
           >
