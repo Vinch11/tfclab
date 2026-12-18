@@ -19,6 +19,7 @@
 | TTE cycliste à 95 % du contre-la-montre de 20 min | Maintien continu, Borszcz 2018 (23 hommes entraînés), Sitko 2022 (87 cyclistes) ; prédiction constante de 60 min, protocole 847e5f6a | Borszcz : biais +9,1 min, RMSE 17,85 min. Sitko : médiane 44 min, au moins 44/87 au-delà de ±10 min d’erreur. | [Étape 11](historical-physiology-tte-ftp20-results.md). Convention individuelle rejetée. Prédictions TFCLab, répétabilité, intervalles et décisions toujours à évaluer. |
 | Autres références de TTE vélo, TTE CAP et durabilité CAP | Effort continu à référence fixée par sport ; comparaison pré/post pour durabilité | Aucune série indépendante avec erreurs et couverture suffisantes documentée | Blocage des décisions qui en dépendent ; ne pas substituer la charge ou la dérive FC |
 | VMA et CS/D′ en CAP ; PMA en vélo ; CSS et technique en natation | Ancrages distincts selon les critères du périmètre ; aucune version historique admise | Testing documenté et revue de référence requis | Une vitesse, une puissance et une VO2peak ne sont pas interchangeables |
+| Contrat de candidature et intégrité du dossier | 7 périmètres sportifs synthétiques, contrôle logiciel étape 14 ; registre documentaire au commit 93f0cddd | 0/7 candidatures après correction contre 7/7 avant. Les 10/10 empreintes déjà inscrites correspondent au contenu versionné. | [Étape 14](historical-physiology-review-gate-results.md). Aucune validation d’athlète, d’intervalle, de plan ou d’isolation effective. |
 | DQI, classement, plan, vues Compass/Brief IA/IA/DET, isolation | Prototypes synthétiques, aucune population de décision externe admise | Décisions et plans verrouillés | [Critères](historical-physiology-beta-candidate-criteria.md). Cas datés hors échantillon, revue indépendante, accord coach et isolation effective restent ouverts |
 
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
@@ -35,5 +36,12 @@
 | tte-ftp20 | 05b4b56333d1f69c3f228cb070dad5780ca39e09c4faaafb56a5b17d97b1d95f |
 | vlamax-method-match | 12b709e7a99954cf83da9fb1f3f3b89669d709099ab171e6ba9dca4b98195caf |
 | vlamax-repeat-change | 3ec4602b531f8f75a4741a7c288148ddadd9653b20c8a28fe9c882ed09862de9 |
+| archive-coverage | f1cc321eb655a33ef9f2116b3b82ea1a687333421ebe90c64e7af388c9896630 |
+| external-aerobic-sensitivity | b847de1b079615c3ef0302b98b0e34273de9f0874fbd86fb99e0ba4b90993fd9 |
+| validation | 0a155f882872df1bf5ea3124f77602d524428fcd97527610c51124e7e77c967c |
+| vlamax-source-screen | f6e1e53cb6273edeb785a4f00f16bc7e5fb0b074c41247cdb75804560d550017 |
+| review-gate | f4a2fbae77d825e959d6574f3bb8e1678d15469b243440a23e8b28c6c9a9d0d9 |
+| vlamax-reference-audit | 3b550531fad846a605579d3b5ec7d989fdc9d702da034abbf6b74ce2d3c199c0 |
+| vlamax-transport | f1f6ea873bb6c93a1dbdb9e8e6aa0e40fa5521c6ec9384672122a7dbc3372236 |
 
 Priorité suivante : reprendre le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue et rechercher séparément une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
