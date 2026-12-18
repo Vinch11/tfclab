@@ -3,7 +3,7 @@
  * du calcul VLamax CAP V2 Enhanced à partir d'un snapshot brut.
  *
  * Utilisé par CalculationTraceDisplay pour rendre transparente la chaîne
- * de transformations VMA → ratio → VLamax_pace, P5s/P30s → Score G → VLamax,
+ * de transformations VMA → ratio → VLamax_pace, P30s/P60s → Score G → VLamax,
  * et la fusion finale.
  */
 
@@ -69,9 +69,6 @@ export function buildVLamaxRunV2Trace(input: VLamaxRunV2EnhancedInput): VLamaxRu
 
   // ── ÉTAPE 3: Score G puissance running
   if (c?.scoreG !== null && c?.scoreG !== undefined) {
-    if (c.r5 !== null) {
-      steps.push({ step: "Ratio P5s / RPT", value: c.r5, formula: "P5s_W / runPowerThreshold" });
-    }
     if (c.r30 !== null) {
       steps.push({ step: "Ratio P30s / RPT", value: c.r30, formula: "P30s_W / runPowerThreshold" });
     }
@@ -84,7 +81,7 @@ export function buildVLamaxRunV2Trace(input: VLamaxRunV2EnhancedInput): VLamaxRu
     steps.push({
       step: "Score G global (puissance)",
       value: c.scoreG,
-      formula: "Σ wᵢ × Sᵢ (P5s, P30s, P60s, P5min, TTE)",
+      formula: "Σ wᵢ × Sᵢ (P30s, P60s, P5min, TTE)",
     });
     if (c.vlamax_from_scoreG !== null) {
       steps.push({

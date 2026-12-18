@@ -435,8 +435,6 @@ export function computeVLamaxEffectif(params: ComputeVLamaxEffectifParams): VLam
         paceThresholdSecPerKm: effectiveSnapshot.pace_threshold_sec_per_km ?? null,
         tteMin: effectiveSnapshot.tte_observed_min_run ?? null,
         sprint15sDistance: effectiveSnapshot.sprint_15s_distance ?? null,
-        runningPowerMax: effectiveSnapshot.running_power_max ?? null,
-        runningPowerThreshold: effectiveSnapshot.running_power_threshold ?? null,
         weightKg: weight_kg ?? null,
         vlamaxRunMeasured: hasRunVlamaxMeasurementEvidence(effectiveSnapshot) ? effectiveSnapshot.vlamax_run ?? null : null,
       });

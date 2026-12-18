@@ -33,14 +33,14 @@ describe("computeVLamaxRunV2Enhanced — poids des Records (M3) réduit en fusio
   it("triple validation : M3 pèse 15% (pas 25%) — la valeur finale est plus proche de la moyenne Pace/ScoreG", () => {
     const withoutRecords = computeVLamaxRunV2Enhanced({
       runPowerThreshold: 300,
-      runPower5s: 550,
+      runPower60s: 375,
       runPower30s: 420,
       vma: 18,
       paceThresholdSecPerKm: 220,
     });
     const withRecords = computeVLamaxRunV2Enhanced({
       runPowerThreshold: 300,
-      runPower5s: 550,
+      runPower60s: 375,
       runPower30s: 420,
       vma: 18,
       paceThresholdSecPerKm: 220,

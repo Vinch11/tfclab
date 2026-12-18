@@ -23,7 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { parseNolioCurveCSV, mergeNolioCurveResultsMultiSport, NolioCurveResult, formatDuration, type MultiSportMergeResult } from "@/lib/nolioCurveParser";
 import { calibrateVLamaxFromMLSS } from "@/lib/v2/maderMetabolicModel";
 import { computeVLamaxBikeV2Enhanced, VLamaxBikeV2EnhancedResult, getVLamaxV2EnhancedCategory } from "@/lib/v2/vlamaxBikeV2Enhanced";
-import { computeVLamaxRunV2Enhanced, VLamaxRunV2EnhancedResult, getRunVLamaxCategory, getRunGlycolyticCategoryColor } from "@/lib/v2/vlamaxRunV2Enhanced";
+import { computeVLamaxRunV2Enhanced, VLamaxRunV2EnhancedResult, getRunVLamaxCategory } from "@/lib/v2/vlamaxRunV2Enhanced";
 import { refineVlamaxWithGlycolyticProfile, GlycolyticRefinementResult, getConvergenceColor, getConvergenceBadgeVariant, getConvergenceLabel } from "@/lib/v2/glycolyticProfileRefinement";
 import { toast } from "sonner";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid, ReferenceLine, Legend } from "recharts";
@@ -118,7 +118,7 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
     const { extracted } = runData;
     const rpt = extracted.run_power_threshold;
     if (!rpt || rpt <= 0) return null;
-    return computeVLamaxRunV2Enhanced({
+    const result = computeVLamaxRunV2Enhanced({
       runPowerThreshold: rpt,
       runPower1s: extracted.run_power_max ?? null,
       runPower5s: extracted.run_power_5s ?? null,
@@ -129,6 +129,7 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
       vma: extracted.vma ?? null,
       paceThresholdSecPerKm: extracted.pace_threshold ?? null,
     });
+    return result.formula === "insufficient" ? null : result;
   }, [runResult, merged, currentWeight]);
 
   // Glycolytic profile refinement (bike)
@@ -148,26 +149,8 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
     });
   }, [vlamaxResult, bikeResult, merged]);
 
-  // Glycolytic profile refinement (run)
-  const runGlycoRefinement = useMemo<GlycolyticRefinementResult | null>(() => {
-    if (!runVlamaxResult || !runVlamaxResult.runGlycolyticProfile) return null;
-    const gp = runVlamaxResult.runGlycolyticProfile;
-    return refineVlamaxWithGlycolyticProfile({
-      vlamaxScoreG: runVlamaxResult.value,
-      confidenceScoreG: runVlamaxResult.confidence,
-      rangeWidth: (runVlamaxResult.rangeMax - runVlamaxResult.rangeMin) / 2,
-      glycolyticIndex: gp.glycolyticIndex,
-      decayRate1to5: gp.decayRate1to5,
-      decayRate5to30: gp.decayRate5to30,
-      decayRate30to60: gp.decayRate30to60,
-      sport: "run",
-    });
-  }, [runVlamaxResult]);
-
-  const activeGlycoRefinement = bikeGlycoRefinement ?? runGlycoRefinement;
-
   // Use refined value if available, otherwise raw
-  const activeVlamax = bikeGlycoRefinement?.vlamaxRefined ?? runGlycoRefinement?.vlamaxRefined ?? vlamaxResult?.value ?? runVlamaxResult?.value ?? null;
+  const activeVlamax = bikeGlycoRefinement?.vlamaxRefined ?? vlamaxResult?.value ?? runVlamaxResult?.value ?? null;
 
   const delta = useMemo(() => {
     if (!activeVlamax || !previousVLamax || previousVLamax <= 0) return null;
@@ -313,16 +296,8 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
       if (runEx.run_power_max) notes.push(`Pmax run: ${runEx.run_power_max}W`);
       if (runEx.run_power_threshold) notes.push(`Pseuil run: ${runEx.run_power_threshold}W`);
       if (runVlamaxResult) {
-        // Sauvegarder la VLamax CAP calculée (affinée si disponible, sinon Score G)
-        const runVlamaxValue = runGlycoRefinement?.vlamaxRefined ?? runVlamaxResult.value;
-        values.vlamax_run = runVlamaxValue.toFixed(2);
+        values.vlamax_run = runVlamaxResult.value.toFixed(2);
         notes.push(`🏃 VLamax CAP: ${runVlamaxResult.value.toFixed(2)} [${runVlamaxResult.rangeMin.toFixed(2)}–${runVlamaxResult.rangeMax.toFixed(2)}]`);
-        if (runVlamaxResult.runGlycolyticProfile) {
-          notes.push(`Profil CAP: ${runVlamaxResult.runGlycolyticProfile.category}`);
-        }
-        if (runGlycoRefinement && runGlycoRefinement.convergence !== "insufficient") {
-          notes.push(`VLamax CAP affinée: ${runGlycoRefinement.vlamaxRefined.toFixed(2)} (${getConvergenceLabel(runGlycoRefinement.convergence)})`);
-        }
       }
       if (runEx.pace_5k) {
         const m5 = Math.floor(runEx.pace_5k / 60);
@@ -749,13 +724,13 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
               )}
 
               {/* === GLYCOLYTIC REFINEMENT CONVERGENCE === */}
-              {activeGlycoRefinement && activeGlycoRefinement.convergence !== "insufficient" && (
+              {bikeGlycoRefinement && bikeGlycoRefinement.convergence !== "insufficient" && (
                 <div className="p-3 rounded-lg border-2 border-primary/20 bg-primary/5 space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Zap className="w-4 h-4 text-primary" />
                     <p className="text-sm font-semibold">Affinage Profil Glycolytique</p>
-                    <Badge variant={getConvergenceBadgeVariant(activeGlycoRefinement.convergence)} className="ml-auto text-[10px]">
-                      {getConvergenceLabel(activeGlycoRefinement.convergence)}
+                    <Badge variant={getConvergenceBadgeVariant(bikeGlycoRefinement.convergence)} className="ml-auto text-[10px]">
+                      {getConvergenceLabel(bikeGlycoRefinement.convergence)}
                     </Badge>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -765,35 +740,35 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
                         {(vlamaxResult?.value ?? runVlamaxResult?.value ?? 0).toFixed(2)}
                       </p>
                     </div>
-                    {activeGlycoRefinement.vlamaxGlyco != null && (
+                    {bikeGlycoRefinement.vlamaxGlyco != null && (
                       <div className="p-2 rounded border border-border bg-background/70 text-center">
                         <p className="text-[9px] text-muted-foreground">Profil Glyco</p>
                         <p className="text-sm font-mono font-bold text-foreground">
-                          {activeGlycoRefinement.vlamaxGlyco.toFixed(2)}
+                          {bikeGlycoRefinement.vlamaxGlyco.toFixed(2)}
                         </p>
                       </div>
                     )}
                     <div className="p-2 rounded border border-primary/30 bg-primary/10 text-center">
                       <p className="text-[9px] text-muted-foreground">VLamax Affinée</p>
                       <p className="text-lg font-mono font-bold text-primary">
-                        {activeGlycoRefinement.vlamaxRefined.toFixed(2)}
+                        {bikeGlycoRefinement.vlamaxRefined.toFixed(2)}
                       </p>
                     </div>
                     <div className="p-2 rounded border border-border bg-background/70 text-center">
                       <p className="text-[9px] text-muted-foreground">Confiance</p>
                       <p className="text-sm font-mono font-bold text-foreground">
-                        {(activeGlycoRefinement.confidenceRefined * 100).toFixed(0)}%
+                        {(bikeGlycoRefinement.confidenceRefined * 100).toFixed(0)}%
                       </p>
-                      {activeGlycoRefinement.adjustment !== 0 && (
+                      {bikeGlycoRefinement.adjustment !== 0 && (
                         <p className="text-[9px] text-muted-foreground">
-                          Δ {activeGlycoRefinement.adjustment > 0 ? "+" : ""}{(activeGlycoRefinement.adjustment * 1000).toFixed(0)}‰
+                          Δ {bikeGlycoRefinement.adjustment > 0 ? "+" : ""}{(bikeGlycoRefinement.adjustment * 1000).toFixed(0)}‰
                         </p>
                       )}
                     </div>
                   </div>
-                  <p className="text-[10px] text-muted-foreground italic">{activeGlycoRefinement.explanation}</p>
-                  {activeGlycoRefinement.additionalSources.length > 0 && (
-                    <p className="text-[9px] text-muted-foreground">Sources: {activeGlycoRefinement.additionalSources.join(", ")}</p>
+                  <p className="text-[10px] text-muted-foreground italic">{bikeGlycoRefinement.explanation}</p>
+                  {bikeGlycoRefinement.additionalSources.length > 0 && (
+                    <p className="text-[9px] text-muted-foreground">Sources: {bikeGlycoRefinement.additionalSources.join(", ")}</p>
                   )}
                 </div>
               )}
@@ -836,10 +811,7 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
                     <div className="p-3 rounded border border-border bg-background/50 space-y-2">
                       <div className="flex items-center gap-2">
                         <Zap className="w-3.5 h-3.5 text-destructive" />
-                        <p className="text-xs font-semibold">Profil Glycolytique CAP</p>
-                        <Badge variant="outline" className={`ml-auto text-[10px] capitalize ${getRunGlycolyticCategoryColor(runVlamaxResult.runGlycolyticProfile.category)}`}>
-                          {runVlamaxResult.runGlycolyticProfile.category}
-                        </Badge>
+                        <p className="text-xs font-semibold">Profil de puissance CAP</p>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                         {runVlamaxResult.runGlycolyticProfile.glycolyticIndex != null && (
@@ -888,7 +860,7 @@ export function NolioImporter({ onImport, variant = "inline", previousVLamax, cu
               {vlamaxResult && runVlamaxResult && (
                 <CrossSportDelta
                   bikeVlamax={bikeGlycoRefinement?.vlamaxRefined ?? vlamaxResult.value}
-                  runVlamax={runGlycoRefinement?.vlamaxRefined ?? runVlamaxResult.value}
+                  runVlamax={runVlamaxResult.value}
                   bikeRange={[vlamaxResult.rangeMin, vlamaxResult.rangeMax]}
                   runRange={[runVlamaxResult.rangeMin, runVlamaxResult.rangeMax]}
                 />

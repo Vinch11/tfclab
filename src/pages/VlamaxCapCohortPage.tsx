@@ -140,10 +140,7 @@ export default function VlamaxCapCohortPage() {
     if (!Number.isFinite(measured) || measured <= 0) return null;
 
     const sprint = Number(form.sprint15sDistance);
-    const power = Number(form.runningPowerMax);
-    const hasSprint = Number.isFinite(sprint) && sprint > 0;
-    const hasPower = Number.isFinite(power) && power > 0;
-    if (!hasSprint && !hasPower) return null;
+    if (!Number.isFinite(sprint) || sprint <= 0) return null;
 
     const vma = Number(form.vmaKmh);
     const paceSec = paceMmSsToSec(form.paceThresholdMinPerKm);
@@ -151,14 +148,13 @@ export default function VlamaxCapCohortPage() {
     const est = estimateVLamaxCap({
       vma: Number.isFinite(vma) && vma > 0 ? vma : null,
       paceThresholdSecPerKm: paceSec,
-      sprint15sDistance: hasSprint ? sprint : null,
-      runningPowerMax: hasPower ? power : null,
+      sprint15sDistance: sprint,
     });
     const predicted = est?.value ?? null;
     if (predicted == null) return null;
     const delta = Number((predicted - measured).toFixed(3));
     return { measured, predicted, delta };
-  }, [form.vlamaxRunMeasured, form.sprint15sDistance, form.runningPowerMax, form.vmaKmh, form.paceThresholdMinPerKm]);
+  }, [form.vlamaxRunMeasured, form.sprint15sDistance, form.vmaKmh, form.paceThresholdMinPerKm]);
 
   // ─── Chargement cohorte du coach ─────────────────────────────────────
   const refresh = async () => {
@@ -222,7 +218,7 @@ export default function VlamaxCapCohortPage() {
     if (!Number.isFinite(measured) || measured <= 0) return toast.error("VLamax mesurée invalide");
     const hasSprint = Number.isFinite(sprint) && sprint > 0;
     const hasPower = Number.isFinite(power) && power > 0;
-    if (!hasSprint && !hasPower) return toast.error("Renseigner au moins Sprint 15s ou Puissance Max CAP");
+    if (!hasSprint) return toast.error("Renseigne la distance parcourue pendant le sprint de 15 secondes.");
 
     const tier = classifyAnchorTier(q);
     if (tier === "rejected") return toast.error("Qualité protocole insuffisante");
@@ -296,10 +292,9 @@ export default function VlamaxCapCohortPage() {
         <div className="flex items-start gap-2 sm:gap-3">
           <FlaskConical className="h-5 w-5 sm:h-6 sm:w-6 text-primary mt-1 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg sm:text-2xl font-bold break-words leading-tight">Cohorte VLamax CAP — Validation des ancrages Sprint/Puissance</h1>
+            <h1 className="text-lg sm:text-2xl font-bold break-words leading-tight">Cohorte VLamax CAP — Validation du sprint de 15 s</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Testez les ancrages d'interpolation de l'estimateur VLamax CAP (Sprint 15s,
-              Puissance Max CAP) contre vos mesures labo réelles. RMSE recalculé en direct,
+              Testez les ancrages d'interpolation de l'estimateur VLamax CAP (distance sur 15 s) contre vos mesures labo réelles. RMSE recalculé en direct,
               dual-tier labo/terrain — aucun calcul de l'app n'est modifié par cette page.
             </p>
           </div>
@@ -334,8 +329,7 @@ export default function VlamaxCapCohortPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <TierStatBlock title="Sprint 15s seul" stats={report.bySource.sprintOnly} compact />
-                <TierStatBlock title="Puissance seule" stats={report.bySource.powerOnly} compact />
-                <TierStatBlock title="Les deux" stats={report.bySource.both} compact />
+                <TierStatBlock title="Sprint avec puissance enregistrée" stats={report.bySource.both} compact />
               </div>
 
               {(report.notes.length > 0 || report.anchorSuggestions.length > 0) && (
@@ -394,10 +388,10 @@ export default function VlamaxCapCohortPage() {
                 <Field label="VLamax CAP mesurée labo (mmol/L/s)" hint="Référence — lactate post-sprint">
                   <Input type="number" step="0.01" placeholder="0.45" value={form.vlamaxRunMeasured} onChange={(e) => setForm({ ...form, vlamaxRunMeasured: e.target.value })} />
                 </Field>
-                <Field label="Sprint 15s — distance (m)" hint="Au moins un des deux signaux requis">
+                <Field label="Sprint 15s — distance (m)" hint="Distance requise pour la comparaison">
                   <Input type="number" step="1" placeholder="85" value={form.sprint15sDistance} onChange={(e) => setForm({ ...form, sprint15sDistance: e.target.value })} />
                 </Field>
-                <Field label="Puissance Max CAP (W)">
+                <Field label="Pic de puissance CAP (W)" hint="Observation facultative, exclue du calcul">
                   <Input type="number" step="1" placeholder="450" value={form.runningPowerMax} onChange={(e) => setForm({ ...form, runningPowerMax: e.target.value })} />
                 </Field>
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { refineVlamaxWithGlycolyticProfile } from "../glycolyticProfileRefinement";
 import { computeVLamaxRunV2Enhanced } from "../vlamaxRunV2Enhanced";
 
 describe("vlamaxRunV2Enhanced", () => {
@@ -88,4 +89,19 @@ describe("vlamaxRunV2Enhanced", () => {
       }
     });
   });
+});
+
+it("exclut les pics 1 s et 5 s de la sélection, du Score G et de sa confiance", () => {
+  const short = { runPowerThreshold: 375, runPower1s: 815, runPower5s: 751 };
+  expect(computeVLamaxRunV2Enhanced(short).formula).toBe("insufficient");
+  const longer = { runPowerThreshold: 375, runPower30s: 662, runPower60s: 635, runPower5min: 550 };
+  const withoutPeaks = computeVLamaxRunV2Enhanced(longer);
+  expect(withoutPeaks.formula).not.toBe("insufficient");
+  const withPeaks = computeVLamaxRunV2Enhanced({ ...short, ...longer });
+  expect(withPeaks).toMatchObject({ value: withoutPeaks.value, confidence: withoutPeaks.confidence,
+    components: withoutPeaks.components, sources: withoutPeaks.sources });
+  const result = refineVlamaxWithGlycolyticProfile({ sport: "run", vlamaxScoreG: withPeaks.value,
+    confidenceScoreG: withPeaks.confidence, rangeWidth: 0.08, glycolyticIndex: 2, decayRate1to5: 10,
+    decayRate5to30: 20, decayRate30to60: 5 });
+  expect(result).toMatchObject({ vlamaxRefined: withPeaks.value, confidenceRefined: withPeaks.confidence, adjustment: 0 });
 });

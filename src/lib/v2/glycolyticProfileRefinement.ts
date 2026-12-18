@@ -87,15 +87,9 @@ export interface GlycolyticRefinementResult {
  *   Index 2.5 → VLamax ~0.50
  *   Index 3.0 → VLamax ~0.65
  */
-function glycolyticIndexToVlamax(index: number, sport: "bike" | "run"): number {
-  if (sport === "bike") {
-    // Linear mapping: VLamax = 0.25 + (index - 1.5) * 0.30
-    return clamp(0.25 + (index - 1.5) * 0.30, 0.20, 1.05);
-  } else {
-    // Running: slightly different calibration
-    // VLamax = 0.25 + (index - 1.6) * 0.286
-    return clamp(0.25 + (index - 1.6) * 0.286, 0.20, 0.90);
-  }
+function glycolyticIndexToVlamax(index: number): number {
+  // Linear mapping: VLamax = 0.25 + (index - 1.5) * 0.30
+  return clamp(0.25 + (index - 1.5) * 0.30, 0.20, 1.05);
 }
 
 /**
@@ -145,7 +139,8 @@ export function refineVlamaxWithGlycolyticProfile(input: GlycolyticRefinementInp
   const hasD530 = decayRate5to30 != null;
   const hasD3060 = decayRate30to60 != null;
 
-  if (!hasGI && !hasD530) {
+  // The refinement depends on P5s / threshold. It is not a running VLamax protocol.
+  if (sport === "run" || (!hasGI && !hasD530)) {
     return {
       vlamaxRefined: vlamaxScoreG,
       confidenceRefined: confidenceScoreG,
@@ -162,7 +157,7 @@ export function refineVlamaxWithGlycolyticProfile(input: GlycolyticRefinementInp
   // 1. Estimate VLamax from glycolytic index
   let vlamaxGlyco: number | null = null;
   if (hasGI) {
-    vlamaxGlyco = glycolyticIndexToVlamax(glycolyticIndex!, sport);
+    vlamaxGlyco = glycolyticIndexToVlamax(glycolyticIndex!);
     additionalSources.push("GI");
   }
 
@@ -179,7 +174,7 @@ export function refineVlamaxWithGlycolyticProfile(input: GlycolyticRefinementInp
 
   if (vlamaxGlyco != null) {
     vlamaxGlyco += decayAdj;
-    vlamaxGlyco = clamp(vlamaxGlyco, sport === "bike" ? 0.20 : 0.20, sport === "bike" ? 1.05 : 0.90);
+    vlamaxGlyco = clamp(vlamaxGlyco, 0.20, 1.05);
   }
 
   // 3. Compute delta and convergence
@@ -202,7 +197,7 @@ export function refineVlamaxWithGlycolyticProfile(input: GlycolyticRefinementInp
   // 4. Compute blending adjustment
   // Blending weight: how much the glycolytic profile pulls the estimate
   // Bike: 15% blend (Score G already captures most), Run: 20% (glycolytic shape more informative)
-  const blendWeight = sport === "bike" ? 0.15 : 0.20;
+  const blendWeight = 0.15;
   let adjustment = 0;
 
   if (delta != null) {
@@ -232,7 +227,7 @@ export function refineVlamaxWithGlycolyticProfile(input: GlycolyticRefinementInp
   }
 
   // 5. Compute refined values
-  const boundsMax = sport === "bike" ? 1.05 : 0.90;
+  const boundsMax = 1.05;
   const vlamaxRefined = clamp(vlamaxScoreG + adjustment, 0.20, boundsMax);
 
   // Confidence adjustment

@@ -123,10 +123,9 @@ export function buildAnchorEntry(
     vma: Number.isFinite(vma) && vma > 0 ? vma : null,
     paceThresholdSecPerKm: Number.isFinite(pace) && pace > 0 ? pace : null,
     sprint15sDistance: hasSprint ? sprint : null,
-    runningPowerMax: hasPower ? pmax : null,
   });
 
-  const predicted = est?.value ?? null;
+  const predicted = hasSprint && est.method !== "insufficient" ? est.value : null;
   const delta = predicted != null ? Number((predicted - measured).toFixed(3)) : null;
 
   return {
@@ -216,18 +215,18 @@ export function buildAnchorReport(entries: AnchorTestEntry[]): AnchorReport {
       notes.push(`RMSE ${rmse} > tolérance, dérive modérée. Inspecter le bias (${combinedStats.bias}).`);
     } else {
       verdict = "incoherent";
-      notes.push(`RMSE ${rmse} > 1.5×tolérance — réancrage Sprint/Puissance recommandé.`);
+      notes.push(`RMSE ${rmse} > 1.5×tolérance — réancrage du sprint recommandé.`);
     }
   }
 
   if (combinedStats.bias != null && Math.abs(combinedStats.bias) > 0.04 && combinedStats.n >= 10) {
     if (combinedStats.bias > 0) {
       anchorSuggestions.push(
-        `Bias +${combinedStats.bias} : estimateur surestime VLamax. Réduire ancrages Sprint/Puissance d'environ ${(combinedStats.bias * 100).toFixed(0)}%.`,
+        `Bias +${combinedStats.bias} : estimateur surestime VLamax. Réduire ancrages du sprint d'environ ${(combinedStats.bias * 100).toFixed(0)}%.`,
       );
     } else {
       anchorSuggestions.push(
-        `Bias ${combinedStats.bias} : estimateur sous-estime VLamax. Augmenter ancrages Sprint/Puissance d'environ ${(Math.abs(combinedStats.bias) * 100).toFixed(0)}%.`,
+        `Bias ${combinedStats.bias} : estimateur sous-estime VLamax. Augmenter ancrages du sprint d'environ ${(Math.abs(combinedStats.bias) * 100).toFixed(0)}%.`,
       );
     }
   }

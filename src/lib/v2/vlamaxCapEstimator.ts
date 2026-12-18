@@ -3,7 +3,7 @@
  * Estimation automatique de VLamax course à pied basée sur:
  * - Ratio Pace Seuil / VMA (durabilité)
  * - Sprint 15s terrain (distance)
- * - Puissance course (Stryd/Garmin Running Power)
+ * - Mesure de lactate si disponible
  * - TTE (cross-validation)
  * - Économie de course (ajustement confiance via FIT import)
  * 
@@ -16,9 +16,10 @@ export interface VLamaxCapEstimateInput {
   paceThresholdSecPerKm: number | null;  // Pace seuil CAP (sec/km)
   tteMin?: number | null;                // Time to Exhaustion en minutes
   sprint15sDistance?: number | null;     // Distance parcourue en 15s (mètres)
-  runningPowerMax?: number | null;       // Puissance max course (W) - Stryd/Garmin
+  /** Retained for older callers. An instantaneous or unspecified peak is not VLamax evidence. */
+  runningPowerMax?: number | null;
   runningPowerThreshold?: number | null; // Puissance seuil course (W)
-  weightKg?: number | null;              // Poids pour sanity-check W/kg puissance course
+  weightKg?: number | null;
   // Données économie de course (import FIT)
   runEconomyScore?: number | null;       // Score 0-100 d'économie de course
   runHrDriftPct?: number | null;         // Dérive cardiaque (%)
@@ -55,7 +56,7 @@ const clampCap = (val: number): number =>
 /**
  * Estime VLamax CAP à partir des données de course à pied
  * Hiérarchie des sources:
- * 1. Sprint 15s + Puissance (si disponibles) → meilleure estimation
+ * 1. Mesure labo puis estimation de terrain incluant le sprint de 15 s
  * 2. Ratio Pace Seuil/VMA → estimation principale
  * 3. VMA seule → fallback conservateur
  */
@@ -65,9 +66,6 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
     paceThresholdSecPerKm, 
     tteMin, 
     sprint15sDistance, 
-    runningPowerMax, 
-    runningPowerThreshold,
-    weightKg,
     runEconomyScore,
     runHrDriftPct,
     vlamaxRunMeasured,
@@ -79,50 +77,6 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
   let economyConfidenceAdjustment = 0;
   let economyImpact: { modifier: number; reason: string } | undefined;
   let hasMeasured = false;
-
-  // Garde physiologique puissance CAP : les champs running_power_* peuvent être
-  // pollués par des records vélo/Nolio ou des pics Garmin non exploitables.
-  // Pour la VLamax CAP, on ignore la puissance si elle sort d'une plage cohérente.
-  const hasWeight = weightKg != null && Number.isFinite(weightKg) && weightKg > 35 && weightKg < 130;
-  const invalidPowerReasons: string[] = [];
-  let validRunningPowerMax = runningPowerMax;
-  let validRunningPowerThreshold = runningPowerThreshold;
-
-  if (validRunningPowerMax != null && validRunningPowerMax > 0) {
-    const pMaxWkg = hasWeight ? validRunningPowerMax / weightKg! : null;
-    if (validRunningPowerMax > 1200 || (pMaxWkg != null && pMaxWkg > 13.5)) {
-      invalidPowerReasons.push(`Pmax CAP ${Math.round(validRunningPowerMax)}W ignorée`);
-      validRunningPowerMax = null;
-    }
-  }
-
-  if (validRunningPowerThreshold != null && validRunningPowerThreshold > 0) {
-    const pThrWkg = hasWeight ? validRunningPowerThreshold / weightKg! : null;
-    if (
-      validRunningPowerThreshold < 120 ||
-      validRunningPowerThreshold > 520 ||
-      (pThrWkg != null && (pThrWkg < 2.0 || pThrWkg > 5.8))
-    ) {
-      invalidPowerReasons.push(`Pseuil CAP ${Math.round(validRunningPowerThreshold)}W ignorée`);
-      validRunningPowerThreshold = null;
-    }
-  }
-
-  if (
-    validRunningPowerMax != null && validRunningPowerMax > 0 &&
-    validRunningPowerThreshold != null && validRunningPowerThreshold > 0
-  ) {
-    const ratio = validRunningPowerMax / validRunningPowerThreshold;
-    if (ratio < 1.2 || ratio > 2.7) {
-      invalidPowerReasons.push(`ratio Pmax/Pseuil CAP ${ratio.toFixed(2)} incohérent`);
-      validRunningPowerMax = null;
-      validRunningPowerThreshold = null;
-    }
-  }
-
-  if (invalidPowerReasons.length > 0) {
-    details += `${invalidPowerReasons.join(" ; ")}. `;
-  }
 
   // =============================================
   // SOURCE 0: Mesure labo directe (DOMINANTE — P0)
@@ -162,49 +116,6 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
   }
 
   // =============================================
-  // SOURCE 2: Puissance course (Stryd/Garmin)
-  // =============================================
-  if (validRunningPowerMax !== null && validRunningPowerMax !== undefined && validRunningPowerMax > 0) {
-    /**
-     * Interpolation continue Puissance max → VLamax
-     * 350W → 0.28, 700W → 0.50, 1050W → 0.72
-     */
-    let estimated: number;
-    if (validRunningPowerMax <= 300) estimated = 0.25;
-    else if (validRunningPowerMax >= 1100) estimated = 0.78;
-    else {
-      // 300-1100W: interpolation linéaire 0.25 → 0.78
-      estimated = 0.25 + (validRunningPowerMax - 300) * 0.000663;
-    }
-    
-    estimates.push({ value: estimated, weight: 0.35, source: "Puissance Max" });
-    sources.push("Puissance CAP");
-    details += `Pmax: ${validRunningPowerMax}W → ${estimated.toFixed(3)}. `;
-  }
-
-  // =============================================
-  // SOURCE 3: Ratio Puissance (si threshold disponible)
-  // =============================================
-  if (validRunningPowerMax && validRunningPowerThreshold && validRunningPowerThreshold > 0) {
-    const powerRatio = validRunningPowerThreshold / validRunningPowerMax;
-    /**
-     * Interpolation continue ratio puissance → VLamax
-     * ratio 0.80 → 0.25, ratio 0.65 → 0.45, ratio 0.50 → 0.65
-     */
-    let estimated: number;
-    if (powerRatio >= 0.85) estimated = 0.22;
-    else if (powerRatio <= 0.45) estimated = 0.70;
-    else {
-      // 0.45-0.85: interpolation linéaire inverse (ratio haut = VLamax basse)
-      estimated = 0.70 - (powerRatio - 0.45) * 1.20;
-    }
-    
-    estimates.push({ value: estimated, weight: 0.25, source: "Ratio Puissance" });
-    sources.push("Ratio P");
-    details += `Ratio P: ${(powerRatio * 100).toFixed(1)}% → ${estimated.toFixed(3)}. `;
-  }
-
-  // =============================================
   // SOURCE 4: Ratio Pace Seuil / VMA (CLASSIQUE)
   // =============================================
   if (vma !== null && vma > 0 && paceThresholdSecPerKm !== null && paceThresholdSecPerKm > 0) {
@@ -225,12 +136,7 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
       estimated = 0.72 - (ratio - 0.70) * 2.0;
     }
     
-    // Pace ratio = signal physiologique le plus fiable en l'absence de labo/puissance.
-    // En l'absence de labo et de puissance running, on lui donne le poids dominant.
-    const hasPowerData =
-      (validRunningPowerMax != null && validRunningPowerMax > 0) ||
-      (validRunningPowerThreshold != null && validRunningPowerThreshold > 0);
-    const weight = hasMeasured ? 0.15 : (hasPowerData ? 0.30 : 0.65);
+    const weight = hasMeasured ? 0.15 : 0.65;
     estimates.push({ value: estimated, weight, source: "Ratio Seuil/VMA" });
     sources.push("Seuil/VMA");
     details += `Ratio: ${(ratio * 100).toFixed(1)}% → ${estimated.toFixed(3)}. `;
@@ -400,8 +306,6 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
   // Confiance basée sur les sources disponibles
   let confidence = 0.30; // Base
   if (sources.includes("Sprint 15s")) confidence += 0.20;
-  if (sources.includes("Puissance CAP")) confidence += 0.15;
-  if (sources.includes("Ratio P")) confidence += 0.10;
   if (sources.includes("Seuil/VMA")) confidence += 0.10;
   if (sources.includes("TTE")) confidence += 0.05;
   if (sources.includes("Modèle C")) confidence += 0.15;
@@ -422,8 +326,6 @@ export function estimateVLamaxCap(input: VLamaxCapEstimateInput): VLamaxCapEstim
   let method = "combined";
   if (sources.length === 1) {
     method = sources[0].toLowerCase().replace(/\s+/g, '_');
-  } else if (sources.includes("Sprint 15s") && sources.includes("Puissance CAP")) {
-    method = "sprint_power";
   } else if (sources.includes("Seuil/VMA")) {
     method = "ratio_based";
   } else if (sources.includes("Économie CAP")) {
@@ -454,11 +356,8 @@ export function formatVLamaxCapEstimate(estimate: VLamaxCapEstimate): string {
  * Vérifie si suffisamment de données sont disponibles pour une estimation
  */
 export function canEstimateVLamaxCap(input: VLamaxCapEstimateInput): boolean {
-  const { vma, paceThresholdSecPerKm, sprint15sDistance, runningPowerMax } = input;
-  return (vma !== null && vma > 0) || 
-         (paceThresholdSecPerKm !== null && paceThresholdSecPerKm > 0) ||
-         (sprint15sDistance !== null && sprint15sDistance > 0) ||
-         (runningPowerMax !== null && runningPowerMax > 0);
+  return [input.vma, input.sprint15sDistance, input.vlamaxRunMeasured]
+    .some(value => value != null && Number.isFinite(value) && value > 0);
 }
 
 /**
@@ -466,14 +365,8 @@ export function canEstimateVLamaxCap(input: VLamaxCapEstimateInput): boolean {
  */
 export function getEstimationSourcesDescription(estimate: VLamaxCapEstimate): string {
   if (estimate.sources.length === 0) return "Aucune source";
-  if (estimate.sources.includes("Sprint 15s") && estimate.sources.includes("Puissance CAP")) {
-    return "Tests terrain + puissance (haute fiabilité)";
-  }
   if (estimate.sources.includes("Sprint 15s")) {
     return "Test sprint 15s terrain";
-  }
-  if (estimate.sources.includes("Puissance CAP")) {
-    return "Données puissance course";
   }
   if (estimate.sources.includes("Seuil/VMA")) {
     return "Ratio pace seuil / VMA";
