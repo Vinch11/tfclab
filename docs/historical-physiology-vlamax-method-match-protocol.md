@@ -1,0 +1,9 @@
+# Transport VLamax vélo 15 s : concordance de la définition de référence
+
+Étape 12, 18 décembre 2026. Revue méthodologique prévue dans le [protocole de transport](historical-physiology-vlamax-transport-protocol.md). Avant l’extraction comparative, les résultats Harnish A1, la dépendance de sa référence au temps alactique et les incohérences de colonnes Porter sont connus. Le CSV Porter reste indispensable au calcul prédictif gelé. Cette revue documentaire peut avancer indépendamment du fichier.
+
+**Question.** Les deux articles définissent-ils la même mesure opérationnelle pour le sprint cycliste de 15 s ? Consulter les publications originales (Harnish 2023 ; Porter et Langley 2025). Suivre les références à l’étude mère seulement pour une procédure explicitement déléguée et signaler le recouvrement des populations.
+
+**Règle de lecture fixée.** Documenter pour chacun le sport et la durée, le numérateur et l’ordre des prélèvements, la définition du temps retranché au dénominateur, le calendrier d’échantillonnage post-effort, la puissance relative, le dispositif et la population. Toute différence documentée de formule, de détermination du temps alactique ou de fenêtre d’échantillonnage classe le transfert au plus comme stress test inter-protocoles. Une méthode non documentée reste inconnue. Aucune équivalence déduite d’un nom de variable, d’un accord arithmétique ou de l’absence de différence rapportée. Une concordance écrite signifie seulement que les procédures décrites sont comparables sur l’axe concerné.
+
+**Critère de livraison.** Fournir des références vérifiables aux méthodes et une disposition pour chaque axe, signaler si l’on peut comparer les erreurs au seuil exploratoire du protocole de transport et ce que cette comparaison pourrait établir. Aucun coefficient, aucune conversion post hoc, aucun changement des cibles ou du modèle gelé. Aucune admission quantitative ni décision de plan issue de cette revue.
