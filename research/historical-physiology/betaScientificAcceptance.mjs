@@ -52,12 +52,18 @@ function metricFailure(row, core) {
     return "estimate_uncertainty_not_validated";
   return null;
 }
+// This entry point inspects declarations only. Scientific acceptance belongs
+// to the independent review of the underlying dated evidence.
+function reviewResult(failures) {
+  return {manifestComplete: failures.length === 0, candidate: false, failures, activationAllowed: false};
+}
+
 export function assessScientificBetaCandidate(manifest) {
   const failures = [];
-  if (!manifest || typeof manifest !== "object") return {candidate:false,failures:["missing_manifest"],activationAllowed:false};
+  if (!manifest || typeof manifest !== "object") return reviewResult(["missing_manifest"]);
   const scope = manifest.scope;
   if (!Array.isArray(scope) || !scope.length || new Set(scope).size !== scope.length ||
-      scope.some(x=>!own(CATALOG,x))) return {candidate:false,failures:["invalid_scope"],activationAllowed:false};
+      scope.some(x=>typeof x !== "string" || !own(CATALOG,x))) return reviewResult(["invalid_scope"]);
   if (!hash(manifest.candidateRevisionHash) || !nonempty(manifest.evidenceRegisterRef))
     failures.push("missing_frozen_candidate_or_evidence_register");
   for (const sport of scope) {
@@ -80,8 +86,6 @@ export function assessScientificBetaCandidate(manifest) {
   }
   if (manifest.coachBetaOnly !== true || manifest.noAutomaticProductionRelease !== true)
     failures.push("release_scope_not_restricted");
-  // A candidate can be presented for owner decision. Nothing here activates
-  // the beta. Deployed isolation and owner authorization are separate gates.
-  return {candidate:failures.length===0,failures,activationAllowed:false};
+  return reviewResult(failures);
 }
 export {CATALOG,CORE,COMMON};
