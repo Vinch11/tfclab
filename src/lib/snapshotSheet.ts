@@ -2,6 +2,7 @@
  * Fiche athlète en lecture : un résumé par bloc (Contexte, Vélo, Course, Natation, Durabilité, Labo, Notes),
  * chaque valeur avec sa source quand elle est connue. Aucun calcul de modèle : seulement ce qui est enregistré.
  */
+import { runLabels, decimal } from './runningReserves';
 import { readSavedTerrainDraft, terrainFieldLabel, terrainRecoveryDisplay } from "@/lib/nolioTerrainProfile";
 import { criticalEnvelope, parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
@@ -119,8 +120,10 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
   const track = criticalEnvelope(s.critical_metrics).trackDay as { csMs?: unknown; dPrimeM?: unknown } | undefined;
   const trackCs = !cs && track && ok(track.csMs) ? { ms: track.csMs, d: ok(track.dPrimeM) ? track.dPrimeM : null } : null;
   push("run", "Course", [
+    ...(terrain?.runningReferences ?? []).map(r => ({label:runLabels[r.key],value:decimal(r.value)+' '+r.unit,source:'Déclaré dans Nolio · '+dateFr(r.date)})),
     cs ? { label: "Vitesse critique (CS)", value: `${mmss(1000 / cs.critical)}/km · D′ ${Math.round(cs.reserve)} m`, source: criticalLabel(cs) }
       : trackCs ? { label: "Vitesse critique (CS)", value: `${mmss(1000 / trackCs.ms)}/km${trackCs.d ? ` · D′ ${Math.round(trackCs.d)} m` : ""}`, source: "Track Day 1 500 / 3 000 m, à valider" } : null,
+    critical.runningPower ? {label:'Puissance critique / W′ course', value:Math.round(critical.runningPower.critical)+' W · '+fr(critical.runningPower.reserve/1000,1)+' kJ', source:criticalLabel(critical.runningPower)} : null,
     ok(s.pace_threshold_sec_per_km) ? { label: "Allure seuil", value: `${mmss(s.pace_threshold_sec_per_km)}/km`, source: terrainSource("pace_threshold_sec_per_km") ?? (paceOrigin ? ORIGIN_LABEL[paceOrigin] : undefined) } : null,
     ok(s.vma) ? { label: "VMA", value: `${fr(s.vma, 1)} km/h`, source: terrainSource("vma") ?? (vmaOrigin ? ORIGIN_LABEL[vmaOrigin] : undefined) } : null,
     ok(s.sprint_15s_distance) ? { label: "Sprint 15 s", value: `${fr(s.sprint_15s_distance)} m` } : null,
