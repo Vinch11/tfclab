@@ -21,6 +21,8 @@ test("rejects duplicated freezes, ambiguous reviews, duplicate outcomes and unve
   assert.equal(auditDecisions([f, f], [r], [o]).invalid, 2);
   assert.equal(auditDecisions([f], [r,r], [o]).rankComparable, 0);
   assert.equal(auditDecisions([f], [r], [o,o]).outcomeComparable, 0);
+  assert.equal(auditDecisions([f], [r], [o,o]).rankComparable, 0);
+  assert.equal(auditDecisions([f], [r], [{ ...o, evidenceRef: r.evidenceRef }]).rankComparable, 0);
   for (const invalid of ["2026-01-03", "2026-02-31T12:00:00Z", null]) {
     assert.equal(auditDecisions([{ ...f, sealedAt: invalid }], [r], [o]).invalid, 1);
   }
