@@ -43,7 +43,7 @@ describe('Display-only compass references', () => {
     const compass = { presentation: { sport: 'triathlon', disciplineAxes: { bike: [axis('ftpkg', 3, 4)], run: [axis('vma', 14.2, null)] } } } as TFCLCoachingCompassResult;
     const before = structuredClone({ input, compass });
     const result = buildProfileComparisons(input, compass);
-    expect(result[1].metrics.map(m => m.key)).toEqual(['vma', 'threshold']);
+    expect(result[1].metrics.map(m => m.key)).toEqual(['vma', 'threshold', 'csvma']);
     expect(result[1].metrics[1].value).toBe(330);
     expect({ input, compass }).toEqual(before);
   });

@@ -17,6 +17,7 @@ import { fieldIntensity } from '@/lib/diagnostic/fieldHold';
 import { getObjectifLabel, type ObjectifType } from '@/types/athlete';
 
 const descriptions: Record<string, string> = {
+  csvma: 'Vitesse critique de course divisée par la VMA du bilan, exprimée en pourcentage.',
   raceSpeed: 'Vitesse moyenne sur la distance officielle, comparée à celle demandée par le chrono visé.',
   vo2max: 'Capacité maximale à utiliser l’oxygène. Elle ne suffit pas à prédire la performance ; une valeur commune au bilan ne vaut pas deux tests spécifiques.',
   vma: 'Vitesse à forte sollicitation aérobie, dépendante du protocole. Ce n’est pas une allure soutenable pendant toute la course.',

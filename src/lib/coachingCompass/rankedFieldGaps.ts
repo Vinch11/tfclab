@@ -29,6 +29,7 @@ export function rankedFieldGaps(
 type FieldGap = ReturnType<typeof rankedFieldGaps>[number];
 
 export const fieldUnits: Record<string, string> = {
+  "Vitesse critique": "%",
   VMA: "km/h",
   "FTP/kg": "W/kg",
   VO2max: "ml/kg/min",

@@ -15,6 +15,7 @@ type Factor = { title: string; status: string; facts: string; metric: string; im
   comparison?: { value: number; target: number; unit: string; range?: { min: number; max: number } };
 };
 const names: Record<string, string> = {
+  "Vitesse critique": "Vitesse critique en % de la VMA",
   VLamax: "Profil glycolytique (VLamax)", VMA: "Vitesse maximale aérobie (VMA)",
   TTE: "Tenue au seuil (TTE)", "FTP/kg": "Puissance au seuil (FTP/kg)",
   VO2max: "Capacité aérobie (VO₂max)", FatMax: "Utilisation des graisses (FatMax)",

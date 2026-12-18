@@ -52,7 +52,7 @@ describe("vitesse critique en % de la VMA", () => {
     const r = row(build(16, null, running(13.9, { status: "estimate", latestEffortDate: "2026-09-01" })))!;
     expect(r.reliability!.level).toBe("review");
     const notes = r.reliability!.notes.join(" ");
-    expect(notes).toMatch(/non validée/);
+    expect(notes).toMatch(/Validation du coach requise/);
     expect(notes).toMatch(/plus de 42 jours/);
     expect(notes).toMatch(/deux états de forme/);
   });
@@ -65,8 +65,17 @@ describe("vitesse critique en % de la VMA", () => {
   });
 
   it("sans VC, ou VC écartée par le coach : pas de rapport", () => {
-    expect(row(build(16, null, undefined))).toBeUndefined();
-    expect(row(build(16, null, running(13.9, { coachReview: { verdict: "reject", text: "", date: TODAY } })))).toBeUndefined();
+    for (const [critical, reason] of [[undefined, "à renseigner"], [running(13.9, { coachReview: { verdict: "reject" } }), "écartée"]] as const) {
+      const states = build(16, null, critical);
+      expect(row(states)).toMatchObject({ value: null, state: "missing", caption: expect.stringContaining(reason) });
+      expect(states.ranked.some(x => x.r.key === "csvma")).toBe(false);
+    }
+  });
+
+  it("affiche le rapport seul quand le repère ne s’applique pas au profil", () => {
+    const s = build(16, 15, running(12.8), { athleteAge: 15 });
+    expect(row(s)).toMatchObject({ value: 80, state: "none", zone: null });
+    expect(s.ranked.some(x => x.r.key === "csvma")).toBe(false);
   });
 
   it("jamais côté vélo", () => {

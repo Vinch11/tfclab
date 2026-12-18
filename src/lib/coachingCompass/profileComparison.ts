@@ -4,6 +4,7 @@ import type { AmbitionLevel } from '@/types/ambitionLevel';
 import type { CoachingCompassInput, RadarAxis, TFCLCoachingCompassResult } from './types';
 import { comparePerformance, goalDistance, publishedRunningGroup, readPerformanceGoal } from './performanceComparison';
 import { publishedRaceStatistics } from './raceStatistics';
+import { criticalSpeedFractionRow } from "./criticalSpeedFraction";
 import { getVmaReference } from './vmaReference';
 import { compassDisplaySport } from './sportPresentation';
 import { contextualTriathlonCohort } from './referenceRegistry';
@@ -15,6 +16,7 @@ const VLAMAX_ZONE_HALF_WIDTH = 0.05;
 export interface ProfileComparison {
   key: string; label: string; value: number | null; unit: string; source: string;
   observationLabel?: string;
+  detail?: string;
   reference: { low: number; high: number; kind: 'coaching' | 'cohort' | 'goal' | 'ideal'; evidence: 'extrapolation' | 'observed_mean' | 'race_speed' | 'ideal_reference'; note?: string } | null;
   /** Cible interne du moteur de plans (repère TFCL). */
   engineTarget?: number | null;
@@ -73,7 +75,7 @@ export function compareProfileAxis(axis: RadarAxis, sport: 'run' | 'bike', input
   };
 }
 
-export function buildProfileComparisons(input: CoachingCompassInput, compass: TFCLCoachingCompassResult) {
+export function buildProfileComparisons(input: CoachingCompassInput, compass: TFCLCoachingCompassResult, today = new Date().toISOString().slice(0, 10)) {
   const view = compass.presentation;
   if (!view) return [];
   const sports: Array<'run' | 'bike'> = view.sport === 'triathlon' ? ['bike', 'run'] : [view.sport];
@@ -133,7 +135,19 @@ export function buildProfileComparisons(input: CoachingCompassInput, compass: TF
     // Keep the stored running threshold visible, without inferring a triathlon race pace or target.
     const pace = positive(input.paceThresholdSecPerKm);
     if (sport === 'run' && pace) metrics.push(compareProfileAxis({ key: 'threshold', label: '', shortLabel: '', value: pace, target: null, score: 0, unit: 's/km', source: 'snapshot', icon: '', color: '' }, sport, input));
-    return { sport, metrics };
+    let csFraction = sport === 'run' ? criticalSpeedFractionRow(input, metrics.some(m => m.key === 'vma' && m.status === 'below'), today) : null;
+    if (csFraction) {
+      const { key, unit, value, zone, caption, reliability } = csFraction;
+      const comparison = compareProfileAxis({ key, shortLabel: 'CS / VMA', label: csFraction.label, value, unit,
+        target: null, score: 0, icon: '', color: '', source: csFraction.source }, sport, input,
+        zone ? { low: zone.low, high: zone.high, kind: 'coaching', evidence: 'extrapolation',
+          note: 'Plage de lecture TFCL issue d’une cohorte de coureurs de fond. La borne basse sert au classement.' } : undefined);
+      if (zone && !comparison.reference) {
+        csFraction = { ...csFraction, zone: null, state: 'none', engineNote: 'Repère de comparaison non établi pour ce profil.' };
+      }
+      metrics.push({ ...comparison, detail: [caption, ...(reliability?.notes ?? []), csFraction.engineNote].filter(Boolean).join(' ') });
+    }
+    return { sport, metrics, csFraction };
   });
 }
 

@@ -15,6 +15,7 @@ import { analyzeCriticalPower } from "@/lib/v2/criticalPowerModel";
 import { estimateProfileFatMaxPctFTP } from "@/lib/v2/fatmaxTFCL";
 import type { RaceRecordsInput } from "@/lib/v2/vlamaxRunV2Enhanced";
 import { computeVLamaxEffectif, latestSportVlamaxTest, type VLamaxEffectif } from "@/lib/vlamaxEffectif";
+import { criticalSpeedDiagnosticFields } from "@/lib/criticalSpeedVma";
 import { referencePace } from "@/lib/criticalMetrics";
 import { originDisplaySource, readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { getAthleteAmbition } from "@/types/ambitionLevel";
@@ -117,6 +118,7 @@ export function buildDashboardAnalysis({
     p60sW: snapshot.p60s_w ?? null,
     map5minW: snapshot.map5min_w ?? null,
     vma: snapshot.vma ?? null,
+    ...criticalSpeedDiagnosticFields(snapshot, effectiveRefs.vma),
     css: snapshot.css ?? null,
     vlamax: snapshot.vlamax ?? null,
     vlamaxRun: snapshot.vlamax_run ?? null,

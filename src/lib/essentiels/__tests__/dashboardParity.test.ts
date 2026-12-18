@@ -33,6 +33,20 @@ function project(data: DashboardSources) {
 }
 
 describe("Essentiels et PDF · mêmes données que la section Analyse", () => {
+  it.each([
+    ["confirmed", "vma_test", 80], ["estimate", "vma_test", null], ["confirmed", "estimated_1500", null],
+    ["confirmed", "watch", null], ["confirmed", "calculator", null],
+  ] as const)("transmet la CS / VMA au classement du dashboard selon les deux tests (%s, %s)", (status, origin, expected) => {
+    const data = sources();
+    const today = new Date().toISOString().slice(0, 10);
+    Object.assign(data.snapshots[0], { date: today, vma: 16, field_sources: { vma: { source: origin, testDate: today } },
+      critical_metrics: { running: { critical: 12.8 / 3.6, reserve: 200, latestEffortDate: today, status } } });
+    const diagnostic = buildDashboardAnalysis(data).dashDiagnostic!;
+    const gap = diagnostic.limiter.gapAnalysis.find(g => g.metric === "Vitesse critique");
+    expect(gap?.value ?? null).toBe(expected);
+    if (expected) expect(diagnostic.limiter.categoryRanking.flatMap(g => g.metrics.map(m => m.metric))).toContain("Vitesse critique");
+  });
+
   it("semi avec un ancien TTE vélo, sans seuil course et avec une économie sur 100", () => {
     const { analysis, bundle, metric, html } = project(sources());
     const diagnostic = analysis.dashDiagnostic!;

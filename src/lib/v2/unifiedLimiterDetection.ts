@@ -776,7 +776,8 @@ export function detectUnifiedLimiter(rawInput: UnifiedLimiterInput): UnifiedLimi
   // du domaine sévère. Classée seulement sous la zone de lecture (Billat 1998) : une fraction
   // élevée n'est pas un déficit (la VMA, si elle est basse, est classée par sa propre ligne).
   const csPct = input.criticalSpeedVmaPct;
-  if (input.criticalSpeedStatus !== "estimate" && csPct != null && Number.isFinite(csPct) && csPct > 0) {
+  const includesRunning = isRunningMode || ["IM", "703", "Sprint", "Olympic"].includes(normalized);
+  if (!unsupportedContext && includesRunning && input.criticalSpeedStatus !== "estimate" && csPct != null && Number.isFinite(csPct) && csPct > 0) {
     const csTarget = CS_VMA_ZONE.low;
     const csGap = (csPct - csTarget) / csTarget;
     gapAnalysis.push({
