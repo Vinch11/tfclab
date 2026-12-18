@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 import numpy as np
-from coach_session_console import Segment, longest, verified_archive, render, demo_sessions
+from coach_session_console import Segment, inspect_period, longest, verified_archive, render, demo_sessions
 from coach_session_console_audit import scalar_reference
 from goldencheetah_field_pilot import Session
 
@@ -42,4 +42,14 @@ class ConsoleTests(unittest.TestCase):
         with TemporaryDirectory() as td:
             p=Path(td)/"manifest";p.write_text('{"data":[]}')
             with self.assertRaises(ValueError):verified_archive(p,Path(td),1)
-        self.assertIn("Aucun passage",render("plan",self.start,self.end,190,210,(None,0,0),True))
+        self.assertIn("Absence indéterminée",render("plan",self.start,self.end,190,210,(None,0,0),True))
+
+    def test_partial_coverage_preserves_positive_only(self):
+        for w, expected in [([180]*60,True),([180]*20,False),([180]*30+[np.nan],False)]:
+            (hit,_,_),complete=inspect_period([self.session(w)],self.start,self.end,190,210)
+            self.assertIsNone(hit)
+            self.assertEqual(complete,expected)
+        result,complete=inspect_period([self.session([200]*32+[np.nan])],self.start,self.end,190,210)
+        self.assertEqual(result[0].seconds,32)
+        self.assertFalse(complete)
+        self.assertIn("Couverture partielle",render("effort",self.start,self.end,190,210,result,True,complete))
