@@ -17,6 +17,7 @@ import photo_shoulder_end from "@/assets/fms/shoulder_end.webp";
 import photo_shoulder_clearing from "@/assets/fms/shoulder_clearing.webp";
 import photo_aslr_start from "@/assets/fms/aslr_start.webp";
 import photo_aslr_end from "@/assets/fms/aslr_end.webp";
+import photo_trunk_pushup_0 from "@/assets/fms/trunk_pushup-0.webp";
 import photo_trunk_pushup_1 from "@/assets/fms/trunk_pushup-1.webp";
 import photo_trunk_pushup_2 from "@/assets/fms/trunk_pushup-2.webp";
 import photo_rotary_stability_0 from "@/assets/fms/rotary_stability-0.webp";
@@ -30,7 +31,7 @@ const photos: Record<keyof typeof FIGURES, readonly (string | null)[]> = {
   ankle: [photo_ankle_0, photo_ankle_1],
   shoulder_mobility: [photo_shoulder_mobility_0, photo_shoulder_end, photo_shoulder_clearing],
   aslr: [photo_aslr_start, photo_aslr_end],
-  trunk_pushup: [null, photo_trunk_pushup_1, photo_trunk_pushup_2],
+  trunk_pushup: [photo_trunk_pushup_0, photo_trunk_pushup_1, photo_trunk_pushup_2],
   rotary_stability: [photo_rotary_stability_0, photo_rotary_stability_1, photo_rotary_stability_2, photo_rotary_stability_3],
 };
 const byFigure = new Map<Figure, string>();
