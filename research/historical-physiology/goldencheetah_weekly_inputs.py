@@ -1,14 +1,14 @@
 """Research-only availability of observed 30/60/300 s power in the first week."""
 from collections import Counter
 from datetime import timedelta
+import argparse
 import hashlib
 import json
 from pathlib import Path
-import sys
 
 import numpy as np
 
-from goldencheetah_field_pilot import mmp
+from goldencheetah_field_pilot import mmp, mmp_windows
 from goldencheetah_mirror_audit import audit
 from goldencheetah_zip_loader import load_archive
 
@@ -24,7 +24,24 @@ def check_selection(rows):
         raise ValueError("Unexpected archive selection or order")
 
 
-def week_counts(sessions):
+def overlap_counts(best):
+    """Compare half-open sample intervals within a single recording only."""
+    counts = Counter()
+    nested = True
+    reused = False
+    for shorter, longer in ((30, 60), (30, 300), (60, 300)):
+        _, recording_a, a = best[shorter]
+        _, recording_b, b = best[longer]
+        same = recording_a == recording_b
+        overlap = same and max(a, b) < min(a + shorter, b + longer)
+        counts[f"overlap_{shorter}_{longer}"] = int(overlap)
+        reused |= overlap
+        nested &= same and b <= a and a + shorter <= b + longer
+    counts.update(reused=int(reused), disjoint=int(not reused), nested=int(nested))
+    return counts
+
+
+def week_counts(sessions, *, include_overlap=False):
     counts = Counter(archives=1)
     if sessions is None:
         return counts
@@ -44,17 +61,19 @@ def week_counts(sessions):
         t = session.elapsed_s
         if not len(t) or not np.isfinite(t[-1]) or t[-1] + 1 > (cutoff - session.start).total_seconds():
             continue
-        for duration, power in mmp(t, session.watts, POWER_DURATIONS).items():
+        for duration, (power, offset) in mmp_windows(t, session.watts, POWER_DURATIONS).items():
             if duration not in best or power > best[duration][0]:
-                best[duration] = power, session.start
+                best[duration] = power, session.start, offset
     counts.update({f"available_{d}s": 1 for d in best})
     if len(best) == len(POWER_DURATIONS):
         counts["complete"] = 1
-        counts["three_distinct_sessions"] = int(len({start for _, start in best.values()}) == 3)
+        counts["three_distinct_sessions"] = int(len({start for _, start, _ in best.values()}) == 3)
+        if include_overlap:
+            counts.update(overlap_counts(best))
     return counts
 
 
-def run(osf_page, mirror_path, directory):
+def run(osf_page, mirror_path, directory, *, include_overlap=False):
     import pyarrow.parquet as pq
 
     with mirror_path.open("rb") as stream:
@@ -72,9 +91,14 @@ def run(osf_page, mirror_path, directory):
         sessions, status = load_archive(directory / f"archive{i}.zip")
         if sessions is None:
             raise ValueError(f"Unable to read a verified archive: {sorted(status)}")
-        counts.update(week_counts(sessions))
+        counts.update(week_counts(sessions, include_overlap=include_overlap))
     return dict(provenance=provenance, availability=dict(counts))
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(*map(Path, sys.argv[1:])), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("osf_page", type=Path)
+    parser.add_argument("mirror_path", type=Path)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--include-overlap", action="store_true")
+    print(json.dumps(run(**vars(parser.parse_args())), indent=2))
