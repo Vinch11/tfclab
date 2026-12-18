@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.1"
-  }
   public: {
     Tables: {
       athlete_race_goals: {
@@ -751,6 +746,56 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      functional_assessments: {
+        Row: {
+          assessment_date: string
+          athlete_id: string
+          coach_id: string
+          coach_notes: string | null
+          created_at: string
+          id: string
+          protocol_version: string
+          resting: Json | null
+          results: Json
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assessment_date: string
+          athlete_id: string
+          coach_id?: string
+          coach_notes?: string | null
+          created_at?: string
+          id?: string
+          protocol_version: string
+          resting?: Json | null
+          results?: Json
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assessment_date?: string
+          athlete_id?: string
+          coach_id?: string
+          coach_notes?: string | null
+          created_at?: string
+          id?: string
+          protocol_version?: string
+          resting?: Json | null
+          results?: Json
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "functional_assessments_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       literature_cohort_profiles: {
         Row: {
@@ -2207,3 +2252,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

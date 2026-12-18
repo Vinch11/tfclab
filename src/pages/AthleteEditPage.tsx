@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, ArrowRight, User, Calendar, Info, Target, FlaskConical } from "lucide-react";
+import { Save, ArrowRight, User, Calendar, Info, Target, FlaskConical, PersonStanding } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAthletes } from "@/contexts/AthleteContext";
 import { Athlete, ObjectifType, SexeType, AmbitionLevel } from "@/types/athlete";
@@ -368,6 +368,15 @@ export default function AthleteEditPage() {
             </div>
           </CardContent>
         </Card>
+
+        {!isNew && editingAthlete?.id && (
+          <Link to={"/diagnostic/bilan-fonctionnel?athlete=" + editingAthlete.id}
+            className="flex min-h-12 items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-medium transition hover:border-primary/40">
+            <PersonStanding className="h-5 w-5 shrink-0 text-primary" />
+            <span className="flex-1">Bilan fonctionnel <span className="font-normal text-muted-foreground">· mouvements FMS et mesures au repos</span></span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        )}
 
         {/* Barre d'actions compacte */}
         <div className="sticky bottom-0 z-10 -mx-2 px-2 py-3 bg-background/85 backdrop-blur border-t flex flex-col sm:flex-row gap-2">

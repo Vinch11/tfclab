@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, PersonStanding, Users } from "lucide-react";
 import { QuickObjectiveSelector } from "@/components/QuickObjectiveSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -202,6 +202,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
             <Link to={'/athlete/' + athlete.id} className={actionClass}><FolderOpen className="size-5 shrink-0 text-primary" /> Fiche athlète {arrow}</Link>
             {snapshot && !express && <Link to={linkTo("analyses")} className={actionClass}><ChartNoAxesColumnIncreasing className="size-5 shrink-0 text-primary" /> Analyses complémentaires {arrow}</Link>}
             <Link to="/race?step=3" className={actionClass}><Flag className="size-5 shrink-0 text-primary" /> Stratégie de course {arrow}</Link>
+            <Link to={'/diagnostic/bilan-fonctionnel?athlete=' + athlete.id} className={actionClass + " sm:col-span-full"}><PersonStanding className="size-5 shrink-0 text-primary" /> Bilan fonctionnel {arrow}</Link>
           </div>
         </nav>
       </>}

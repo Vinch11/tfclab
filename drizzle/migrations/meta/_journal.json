@@ -29,6 +29,13 @@
       "when": 1794315593401,
       "tag": "0003_snapshot_critical_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797603991203,
+      "tag": "0004_functional_assessments",
+      "breakpoints": true
     }
   ]
 }

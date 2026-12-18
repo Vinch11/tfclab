@@ -50,7 +50,7 @@ import { getEffectiveRefs } from "@/lib/effectiveRefs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FolderDown, Send, Loader2, ClipboardCheck } from "lucide-react";
+import { FolderDown, Send, Loader2, ClipboardCheck, PersonStanding } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -163,6 +163,17 @@ const sections = [
     route: "/diagnostic/tri-test-day",
     color: "text-red-500",
     bgColor: "bg-red-500/10",
+  },
+  {
+    id: "bilan-fonctionnel",
+    tier: "court" as SectionTier,
+    title: "Bilan fonctionnel",
+    description: "Sept mouvements FMS, mobilité de cheville et mesures au repos — passation guidée au studio, bilan imprimable",
+    objectif: "Observer la qualité de mouvement et les asymétries d'un athlète, avec un historique daté. Séparé du Compass : ne change ni limiteur ni plan.",
+    icon: PersonStanding,
+    route: "/diagnostic/bilan-fonctionnel",
+    color: "text-primary",
+    bgColor: "bg-primary/10",
   },
   // --- Outils ---
   {

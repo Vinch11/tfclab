@@ -35,6 +35,7 @@ const NolioPlanPage = lazy(() => import("./pages/NolioPlanPage"));
 const TemplatesPage = lazy(() => import("./pages/TemplatesPage"));
 const RaceSimulationPage = lazy(() => import("./pages/RaceSimulationPage"));
 const DurabilityDayPage = lazy(() => import("./pages/DurabilityDayPage"));
+const FunctionalAssessmentPage = lazy(() => import("./pages/FunctionalAssessmentPage"));
 const RunningProfilePage = lazy(() => import("./pages/RunningProfilePage"));
 const CriticalMetricsPage = lazy(() => import("./pages/CriticalMetricsPage"));
 const AthleteEditPage = lazy(() => import("./pages/AthleteEditPage"));
@@ -164,6 +165,7 @@ export default function App() {
                   <Route path="/diagnostic/swim-pool-day" element={<ProtectedRoute><SwimPoolDayPage /></ProtectedRoute>} />
                   <Route path="/diagnostic/tri-test-day" element={<ProtectedRoute><TriTestDayPage /></ProtectedRoute>} />
                   <Route path="/diagnostic/durability-day" element={<ProtectedRoute><DurabilityDayPage /></ProtectedRoute>} />
+                  <Route path="/diagnostic/bilan-fonctionnel" element={<ProtectedRoute><FunctionalAssessmentPage /></ProtectedRoute>} />
 
                   {/* ═══════════════════════════════════════════ */}
                   {/* SECTION 4 — PLANIFICATION                  */}
