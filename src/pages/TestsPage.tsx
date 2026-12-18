@@ -4,7 +4,7 @@
  */
 
 import { useState, useMemo, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { 
   ChevronLeft,
@@ -361,6 +361,11 @@ export default function TestsPage() {
       
       {/* Content */}
       <main className="container mx-auto px-4 py-6 pb-24 max-w-5xl space-y-6">
+        <Link to={"/diagnostic/bilan-fonctionnel" + (selectedAthleteId ? "?athlete=" + selectedAthleteId : "")}
+          className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-semibold text-primary hover:border-primary/40">
+          <PersonStanding className="size-5 shrink-0" />
+          <span>Bilan fonctionnel <span className="font-normal text-muted-foreground">· FMS et mesures au repos</span></span>
+        </Link>
         {/* Athlete Selector */}
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
           <div className="flex-1 max-w-xs">

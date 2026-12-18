@@ -93,7 +93,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
         if (mounted.current) {
           setSavedAt(saved.updatedAt);
           if (status) setDraft((d) => ({ ...d, status }));
-          if (draftRef.current === snapshot || status) setDirty(false);
+          if (draftRef.current === snapshot || (status && JSON.stringify({ ...draftRef.current, status }) === JSON.stringify(snapshot))) setDirty(false);
         }
         return true;
       } catch (e) {
@@ -105,6 +105,26 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
     });
     return chain.current;
   }, [athlete.id]);
+
+  const replaying = useRef(false);
+  useEffect(() => {
+    const guardNavigation = (event: MouseEvent) => {
+      if (!dirtyRef.current || replaying.current) return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>("button,a") : null;
+      if (!target || target.closest('[data-testid="fa-wizard"]') || !target.closest("nav,aside")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!window.confirm("Des modifications ne sont pas enregistrées. Enregistrer le bilan avant de quitter ?")) return;
+      void persist().then((ok) => {
+        if (!ok) return;
+        replaying.current = true;
+        target.click();
+        replaying.current = false;
+      });
+    };
+    document.addEventListener("click", guardNavigation, true);
+    return () => document.removeEventListener("click", guardNavigation, true);
+  }, [persist]);
 
   // Avertit avant de fermer l'onglet, et enregistre en quittant la page par le menu.
   useEffect(() => {
@@ -163,19 +183,19 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
   const leave = () => (dirty ? setConfirmLeave(true) : onClose());
 
   return (
-    <div className="space-y-4" data-testid="fa-wizard">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1">
+    <div className="relative space-y-4" data-testid="fa-wizard">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex sm:flex-wrap sm:gap-x-3">
+        <div className="col-span-2 min-w-0 flex-1 sm:col-span-1">
           <p className="truncate text-base font-semibold sm:text-lg">{athlete.name}</p>
           <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
             {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `Enregistré · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
           </p>
         </div>
-        <Input type="date" aria-label="Date du bilan" className="h-11 w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
+        <Input type="date" aria-label="Date du bilan" className="h-11 w-full min-w-0 sm:w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
         <Button type="button" variant="outline" className="h-11 gap-2" disabled={saving || (!dirty && !!savedAt)} onClick={() => persist()}>
           <Save className="size-4" /> Enregistrer
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="absolute right-3 top-3 size-11 sm:static" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
       </div>
 
       <div className="space-y-2">
@@ -211,7 +231,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
           onChange={(p) => change({ results: { ...draft.results, tests: { ...draft.results.tests, [current.key]: { ...draft.results.tests[current.key as TestId], ...p } } } })} />
       )}
 
-      <div className="sticky bottom-16 z-30 -mx-1 flex items-center gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur md:bottom-2">
+      <div className={cn("sticky bottom-16 z-30 -mx-1 items-center gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur md:bottom-2", current.key === "summary" ? "grid grid-cols-2 sm:flex" : "flex")}>
         <Button type="button" variant="outline" className="h-12 flex-1 gap-2 sm:flex-none sm:px-6" disabled={index === 0} onClick={() => go(index - 1)}>
           <ArrowLeft className="size-4" /> Précédent
         </Button>
@@ -220,7 +240,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
           <>
             <Button type="button" variant="outline" className="h-12 flex-1 gap-2 sm:flex-none" onClick={print}><Printer className="size-4" /> Imprimer / PDF</Button>
             {draft.status !== "completed" && (
-              <Button type="button" className="h-12 flex-1 gap-2 sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) toast.success(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
+              <Button type="button" className="col-span-2 h-12 flex-1 gap-2 sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) toast.success(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
                 <Check className="size-4" /> Terminer
               </Button>
             )}

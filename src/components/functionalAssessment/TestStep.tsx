@@ -69,6 +69,7 @@ export function TestStep({ id, results, onChange }: { id: TestId; results: Resul
           </ul>
         </section>
 
+        {id === "rotary_stability" && <p className="text-xs text-muted-foreground">Version 2021 : le score 2 reste homolatéral. La variante diagonale et le contact coude-genou de l'ancien protocole ne sont pas utilisés.</p>}
         {id === "shoulder_mobility" && (
           <section className="grid grid-cols-3 gap-2 rounded-2xl border bg-card p-3" aria-label="Mesures facultatives">
             {([["handLengthCm", "Main (cm)"], ["gapLeftCm", "Écart G (cm)"], ["gapRightCm", "Écart D (cm)"]] as const).map(([key, label]) => (

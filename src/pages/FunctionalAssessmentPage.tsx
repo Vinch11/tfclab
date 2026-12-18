@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CircleAlert, Loader2, PersonStanding, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { FunctionalCoachGate } from "@/components/functionalAssessment/FunctionalCoachGate";
 import { SidebarLayout } from "@/components/SidebarLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +26,7 @@ import { deleteAssessment, getAssessment, listAssessments, type Assessment } fro
 const NEW = "nouveau";
 const today = () => new Date().toLocaleDateString("sv-SE");
 
-export default function FunctionalAssessmentPage() {
+function FunctionalAssessmentWorkspace() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -78,7 +79,7 @@ export default function FunctionalAssessmentPage() {
     setToDelete(null);
   };
 
-  const inWizard = !!athlete && !!bilan && (bilan === NEW || opened.data);
+  const inWizard = !!athlete && !!bilan && (bilan === NEW || opened.data?.athleteId === athleteId);
 
   return (
     <SidebarLayout activeTab={activeTab} onTabChange={setActiveTab} staffMode={staffMode} onStaffModeChange={setStaffMode}>
@@ -96,7 +97,7 @@ export default function FunctionalAssessmentPage() {
 
         {inWizard && athlete ? (
           <AssessmentWizard
-            key={bilan === NEW ? NEW : opened.data!.id}
+            key={athlete.id}
             athlete={{ id: athlete.id, name: athlete.nom }}
             initial={bilan === NEW ? null : opened.data!}
             initialDate={date}
@@ -199,4 +200,8 @@ export default function FunctionalAssessmentPage() {
       </AlertDialog>
     </SidebarLayout>
   );
+}
+
+export default function FunctionalAssessmentPage() {
+  return <FunctionalCoachGate><FunctionalAssessmentWorkspace /></FunctionalCoachGate>;
 }

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Bilan fonctionnel — brouillon isolé
+- [x] Protocole FMS V2.9 vérifié, cotation déterministe, schémas originaux, wizard et liens Tests/fiche athlète.
+- [x] Accès coach propriétaire, refus cross-coach/non-coach/public et validations du stockage vérifiés via HTTP local.
+- [x] Persistance après reload, historique, comparaison, douleur 0, avertissement et liens vérifiés ; rendus 375 px et A4 relus.
+- [x] 45 tests ciblés passent ; build OK ; déclaration et deux générateurs locaux alignés (HTTP 200). Compte rendu : docs/functionalAssessment/verification.md ; aucune publication ni déploiement réel.
+
 ## Retrait Compass — 18 novembre 21:09
 - [x] Dernier ajout annulé : Compass restauré exactement à la version précédente ; section FRIEND/Assis et comparaisons ajoutées retirées. Emanuela connectée vérifiée ordinateur/téléphone sans erreur ni débordement, 48 tests réussis, compilation OK. Deux générateurs déployés avec succès et versions relues par GET ?release=1 (200, même release ID) ; les GET sans ce paramètre ont retourné 500, sans génération. Aucun bilan, plan ou calendrier Nolio modifié ; site non publié.
 

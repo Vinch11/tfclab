@@ -67,13 +67,13 @@ export function buildAssessmentReportHTML(input: ReportInput): string {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bilan fonctionnel — ${esc(input.athleteName)}</title>
 <style>
   @page { size: A4; margin: 14mm; }
-  body { margin: 0 auto; max-width: 780px; padding: 16px; font-size: 13px; color: #152E47; }
+  body { box-sizing: border-box; margin: 0 auto; max-width: 780px; padding: 16px; font-size: 13px; color: #152E47; }
   h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 20px 0 8px; }
   .meta { color: #5C5966; margin: 4px 0 0; }
   .total { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 4px; }
   .total b { font-size: 34px; letter-spacing: -0.03em; } .total span { color: #5C5966; }
-  table { width: 100%; border-collapse: collapse; } td, th { padding: 6px 4px; border-bottom: 1px solid #D1DEE9; text-align: left; vertical-align: middle; }
-  .name { width: 34%; font-weight: 600; } .sides { width: 16%; color: #5C5966; white-space: nowrap; } .score { width: 16%; text-align: right; font-weight: 600; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; } td, th { padding: 6px 4px; border-bottom: 1px solid #D1DEE9; text-align: left; vertical-align: middle; }
+  .name { width: 34%; font-weight: 600; } .sides { width: 16%; color: #5C5966; white-space: nowrap; } .score { width: 20%; text-align: right; font-weight: 600; white-space: nowrap; }
   .score.pain { color: #D0433A; } .score.incomplete { color: #5C5966; font-weight: 400; }
   .track { height: 10px; border-radius: 6px; background: #EAF1F7; overflow: hidden; } .fill { height: 100%; background: #2269AD; } .fill.pain { background: #D0433A; }
   .chip { display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid #D1DEE9; margin: 0 6px 6px 0; }
@@ -83,6 +83,7 @@ export function buildAssessmentReportHTML(input: ReportInput): string {
   .box { border: 1px solid #D1DEE9; border-radius: 12px; padding: 10px 12px; white-space: pre-wrap; break-inside: avoid; }
   .small { font-size: 11px; color: #5C5966; } .small a { color: #2269AD; }
   section { break-inside: avoid; }
+  @media print { body { max-width: none !important; width: auto !important; padding: 0 !important; } td { overflow-wrap: anywhere; } }
 </style></head><body>
 <h1>Bilan fonctionnel</h1>
 <p class="meta">${esc(input.athleteName)} · ${esc(frDate(input.date))} · ${input.status === "completed" ? "Bilan terminé" : "Brouillon"}</p>

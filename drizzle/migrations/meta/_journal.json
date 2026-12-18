@@ -36,6 +36,20 @@
       "when": 1797603991203,
       "tag": "0004_functional_assessments",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797609750421,
+      "tag": "0005_functional_assessment_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797609854548,
+      "tag": "0006_functional_assessment_coach_only",
+      "breakpoints": true
     }
   ]
 }

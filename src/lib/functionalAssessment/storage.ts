@@ -83,7 +83,8 @@ export async function getAssessment(id: string): Promise<Assessment | null> {
 }
 
 export async function createAssessment(input: AssessmentInput): Promise<Assessment> {
-  const { data, error } = await supabase.from("functional_assessments").insert(toRow(input)).select(COLUMNS).single();
+  const row = toRow(input);
+  const { data, error } = await supabase.from("functional_assessments").insert(row).select(COLUMNS).single();
   if (error || !data) throw new Error("Le bilan n'a pas été enregistré.");
   return fromRow(data as Row);
 }
