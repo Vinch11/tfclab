@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, ArrowRight, User, Calendar, Info, Target, FlaskConical, PersonStanding } from "lucide-react";
+import { Save, ArrowRight, User, Calendar, Info, Target, FlaskConical, PersonStanding, Sparkles } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAthletes } from "@/contexts/AthleteContext";
 import { Athlete, ObjectifType, SexeType, AmbitionLevel } from "@/types/athlete";
@@ -152,6 +152,13 @@ export default function AthleteEditPage() {
   return (
     <AppLayout title={isNew ? "Nouvel Athlète" : "Profil Athlète"} showBack>
       <div className="space-y-4 animate-fade-in max-w-3xl mx-auto pb-24">
+        {!isNew && editingAthlete?.id === id && (
+          <Button asChild variant="outline" className="min-h-11 h-auto w-full justify-start whitespace-normal text-left">
+            <Link to="/?vue=bilans&fiche=terrain" onClick={() => setSelectedAthleteId(editingAthlete.id)}>
+              <Sparkles className="shrink-0 text-primary" /> Profil de départ Nolio / Garmin <ArrowRight className="ml-auto shrink-0" />
+            </Link>
+          </Button>
+        )}
         <Card>
           <CardHeader className="py-3">
             <CardTitle className="flex items-center gap-2 text-base">
