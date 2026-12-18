@@ -94,7 +94,7 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
     ok(s.weight_kg) ? { label: "Poids", value: `${fr(s.weight_kg, 1)} kg`, source: terrainSource("weight_kg") } : null,
     ok(s.fc_max) ? { label: "FC max", value: `${s.fc_max} bpm`, source: terrainSource("fc_max") } : null,
     ok(s.fc_repos) ? { label: "FC repos", value: `${s.fc_repos} bpm`, source: terrainSource("fc_repos") } : null,
-    ...(terrain?.recovery ?? []).map(m=>({label:`Garmin · ${m.label}`,value:`${terrainRecoveryDisplay(m,m.median)} (médiane) · dernier ${terrainRecoveryDisplay(m,m.latest)}`,source:`${m.count} relevés sur les 30 jours précédant le ${dateFr(terrain!.to)} · information`})),
+    ...(terrain?.recovery ?? []).map(m=>({label:`Garmin · ${m.label}`,value:`${terrainRecoveryDisplay(m,m.median)} (médiane) · dernier ${terrainRecoveryDisplay(m,m.latest)}`,source:`${m.count} relevés sur les 30 jours précédant le ${dateFr(m.periodTo ?? terrain!.recoveryTo ?? terrain!.to)} · information`})),
     who ? (ok(who.carbToleranceGH) ? { label: "Glucides tolérés", value: `${who.carbToleranceGH} g/h` } : { label: "Glucides tolérés", value: "non testés", source: "plafond général dans la simulation" }) : null,
     who ? { label: "Sueur", value: [ok(who.sweatRateMlH) ? `${who.sweatRateMlH} ml/h` : "non testée", who.saltySweater ? "salée" : who.saltySweater === false ? "peu salée" : ""].filter(Boolean).join(" · "), source: ok(who.sweatRateMlH) ? undefined : "estimée dans la simulation" } : null,
     who ? { label: "Produits de course", value: who.products?.length ? who.products.join(" · ") : "produits types", source: who.products?.length ? undefined : "gel 25 g, barre 40 g, iso 30 g / 500 ml" } : null,

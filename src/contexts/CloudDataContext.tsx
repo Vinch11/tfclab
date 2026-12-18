@@ -40,7 +40,7 @@ interface CloudDataContextType {
   getTestsForAthlete: (athleteId: string) => DbTest[];
   getSnapshotsForAthlete: (athleteId: string) => DbSnapshot[];
   addSnapshot: (snapshot: Omit<DbSnapshot, "id" | "created_at" | "updated_at">) => Promise<DbSnapshot | null>;
-  updateSnapshot: (id: string, updates: Partial<DbSnapshot>) => Promise<boolean>;
+  updateSnapshot: (id: string, updates: Partial<DbSnapshot>, expectedUpdatedAt?: string) => Promise<boolean>;
   deleteSnapshot: (id: string) => Promise<boolean>;
   setActiveSnapshot: (athleteId: string, snapshotId: string | null) => Promise<boolean>;
   getCheckinsForAthlete: (athleteId: string) => DbCheckin[];

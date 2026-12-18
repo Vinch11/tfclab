@@ -43,7 +43,7 @@ import { SnapshotTestDays } from "@/components/SnapshotTestDays";
 import { checkSnapshotForm, readLabExtras, withLabExtras, readTte, writeTte, readVo2max, snapshotConfidence, snapshotProtocolQuality, VO2MAX_ORIGIN_OPTIONS, writeVo2max, type Vo2maxOrigin } from "@/lib/snapshotTestDays";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { NolioTerrainProfile } from "@/components/NolioTerrainProfile";
-import { applyTerrainSelection, withTerrainSources, readSavedTerrainDraft, type TerrainEvidence, type TerrainResult } from "@/lib/nolioTerrainProfile";
+import { existingTerrainSupplement, applyTerrainSelection, withTerrainSources, readSavedTerrainDraft, type TerrainEvidence, type TerrainResult } from "@/lib/nolioTerrainProfile";
 import { NolioFillAssistant } from "@/components/NolioFillAssistant";
 import { SnapshotFillMenu } from "@/components/SnapshotFillMenu";
 import { SnapshotSheet } from "@/components/SnapshotSheet";
@@ -140,7 +140,7 @@ const FATIGUE_STATES = [
 
 export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSnapshotId, staffMode = false }: SnapshotManagerProps) {
   const navigate = useNavigate();
-  const { getSnapshotsForAthlete, addSnapshot, updateSnapshot, deleteSnapshot, setActiveSnapshot, tests, athletes, updateAthlete } = useCloudData();
+  const { loading, getSnapshotsForAthlete, addSnapshot, updateSnapshot, deleteSnapshot, setActiveSnapshot, tests, athletes, updateAthlete } = useCloudData();
   /** Sexe et date de naissance : propres à l'athlète (communs à tous les bilans), ils ajustent les repères de l'objectif. */
   const athleteRecord = athletes.find(a => a.id === athleteId) ?? null;
   const [identity, setIdentity] = useState<{ sex: string; birthDate: string; carbTolerance: string; sweat: string; salty: string; products: Record<ProductKind, ProductDraft> }>({ sex: "", birthDate: "", carbTolerance: "", sweat: "", salty: "", products: emptyProductDrafts() });
@@ -617,6 +617,21 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     toast.success("Profil de terrain prérempli. Vérifie puis enregistre le bilan.");
   };
 
+  const supplementTerrain = async (data:TerrainEvidence, result:TerrainResult, selected:Set<string>, includeRecovery:boolean) => {
+    if(!editingSnapshot || !editingSnapshot.updated_at) throw new Error('Rouvre le bilan pour vérifier sa version.');
+    const patch=existingTerrainSupplement(editingSnapshot as unknown as Record<string,unknown>,formData,data,result,selected,includeRecovery);
+    if(!Object.keys(patch).length) throw new Error('Ces données sont déjà renseignées dans le bilan.');
+    const before = snapshotFormValues(editingSnapshot);
+    const after = snapshotFormValues({...editingSnapshot,...patch} as DbSnapshot);
+    const previousErrors = checkSnapshotForm(before).errors;
+    const newError = checkSnapshotForm(after).errors.find(error => !previousErrors.includes(error));
+    if (newError) throw new Error(newError);
+    const ok=await updateSnapshot(editingSnapshot.id,patch as Partial<DbSnapshot>,editingSnapshot.updated_at);
+    if(!ok) throw new Error('Ajout non confirmé. Rouvre le bilan avant de réessayer.');
+    // Preserve independent manual edits in the open form when showing the saved additions.
+    setFormData(prev=>({...prev,...Object.fromEntries(Object.entries(after).filter(([k,v])=>v!==before[k as keyof typeof before] && prev[k as keyof typeof prev]===before[k as keyof typeof before]))}));
+  };
+
   /**
    * Ancien Profil (athlete.refs + VO₂max de l'athlète) : utilisé en secours quand le bilan est vide.
    * Une reprise unique le range dans le bilan actif (provenance « saisie coach ») puis le vide :
@@ -671,7 +686,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     const target = searchParams.get("fiche");
-    if (!target) return;
+    if (!target || loading) return;
     const block = target as SheetBlockId;
     const next = new URLSearchParams(searchParams); next.delete("fiche"); setSearchParams(next, { replace: true });
     const ref = pickReferenceSnapshot(snapshots, athleteId, activeSnapshotId);
@@ -686,11 +701,11 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     } else if (ref) openEdit(ref, block);
     else { resetForm(); setEditBlock(block); setIsCreateOpen(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, loading]);
 
   const renderForm = () => (
     <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain pr-2">
-      <NolioTerrainProfile key={athleteId + (openTerrainOnEntry ? ":terrain-direct" : ":terrain-manual")} athleteName={athleteName} current={formData} onApply={applyTerrain} initialOpen={openTerrainOnEntry} />
+      <NolioTerrainProfile key={athleteId + (openTerrainOnEntry ? ":terrain-direct" : ":terrain-manual")} athleteName={athleteName} current={formData} onApply={applyTerrain} onSupplement={isEditOpen && editingSnapshot ? supplementTerrain : undefined} snapshotDate={editingSnapshot?.date} initialOpen={openTerrainOnEntry} />
       {(() => {
         const ref = pickReferenceSnapshot(snapshots, athleteId, activeSnapshotId);
         const editingRef = !!ref && editingSnapshot?.id === ref.id;

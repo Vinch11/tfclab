@@ -277,6 +277,7 @@ export interface CoachingCompassInput {
   wprimeKj: number | null;
   /** Read-only, sport-separated snapshot references; never used to rank limiters. */
   criticalMetrics?: unknown;
+  declaredRunCs?: { value: number; date: string };
   
   // Contexte
   objectif: string;
