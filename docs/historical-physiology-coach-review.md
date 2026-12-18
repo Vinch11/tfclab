@@ -1,0 +1,38 @@
+# Point de revue coach du 19 décembre à 8 h (Bruxelles)
+
+État établi le 18 décembre après l’étape 36. **Le lecteur d’historique vélo fonctionne hors ligne. La candidature à une bêta qui guide l’entraînement reste ouverte.** Le coach peut retrouver un effort enregistré et sa durée dans les séances examinées. Si le signal comporte des trous, la conduite prévue consiste à rechercher l’enregistrement existant avant d’envisager un test. [Ouvrir la démonstration fictive après téléchargement](../research/historical-physiology/coach_session_demo.html) · [Critères de candidature](historical-physiology-beta-candidate-criteria.md) · [Registre par cible](historical-physiology-evidence-register.md)
+
+## Ce que le coach peut vérifier
+
+| Question | Ce que permet le dossier actuel |
+|---|---|
+| Le fichier vélo contient-il un passage d’au moins 30 s à 190–210 W ? | Le lecteur affiche le passage constaté, la séance et le décalage. Un résultat négatif ne porte que sur les fichiers vélo avec puissance admis et dont le signal est suffisamment complet. Une semaine réelle peut comporter d’autres activités. |
+| Peut-on utiliser l’historique Nolio sans nouveau test ? | Pour une observation documentée, oui, dans la limite de la courbe effectivement lue. Dans l’audit figé, un seul préfixe home trainer sur les 28 couples compte–discipline examinés était exploitable. L’écran de démonstration ne se connecte pas à Nolio. [Étape 33](historical-physiology-offline-coach-view-results.md) |
+| Peut-on reporter une ancienne VLamax à aujourd’hui ? | Chez cinq cyclistes d’une équipe suivie six mois, la persistance du premier bilan surestime la moyenne finale de 0,070 à 0,090 mmol/L/s. La couverture individuelle exacte et l’erreur du modèle publié sur historique libre restent inconnues. [Étape 35](historical-physiology-season-lactate-results.md) |
+| Peut-on prescrire des minutes au seuil à partir de la FTP ? | Sur le protocole de maintien à FTP20 étudié chez 23 cyclistes, l’erreur quadratique moyenne sous racine du modèle stable est d’au moins 18,41 min. Le plafond exploratoire fixé à 10 min est dépassé. La bande de puissance du lecteur est une observation distincte. [Étape 26](historical-physiology-tte-and-coach-pairs-results.md) |
+| Peut-on classer un limiteur ou en déduire un plan ? | Aucune décision antérieure réunissant priorité, référence indépendante et suivi comparable dans les quatre comptes réservés à l’étape 27. Accord de coaching indéterminé. Le lecteur garde le classement, le plan et les zones verrouillés. [Étape 27](historical-physiology-tte-and-coach-pairs-results.md) |
+
+## Étape 36 — Vérifier les conclusions négatives
+
+Avant de changer le lecteur, le [protocole 2759f2dc](historical-physiology-power-coverage-protocol.md) a fixé la règle de couverture et les perturbations. Les cinq archives réservées et leurs deux semaines avaient déjà servi à l’étape 32. Il s’agit d’un réexamen des mêmes dix cas avec une règle plus stricte. Les deux calculs partagent les mêmes fichiers et le même rattachement aux séances.
+
+| État du lecteur | Périodes |
+|---|---:|
+| Passage documenté avec source et décalage, signal complet selon le protocole | 2 |
+| Aucun passage dans les enregistrements retenus, signal complet selon le protocole | 4 |
+| Signal insuffisant pour conclure à l’absence | 2 |
+| Rattachement de la source indisponible | 2 |
+
+Les deux observations positives de l’étape 32 sont conservées. Deux des six anciens résultats sans segment sont reclassés « absence indéterminée ». Sur les huit périodes lisibles, masquer tous les watts en gardant les dates et les horodatages a déclenché huit abstentions et zéro conclusion négative. Le contrôle séquentiel distinct concorde sur le résultat et la couverture des huit périodes lisibles. Dans Chromium, les dix états attendus ont été affichés aux deux largeurs testées, les quatre rubriques ont été ouvertes 80 fois au clavier, avec zéro requête HTTP(S) du lecteur. Cinq tests unitaires ont réussi, dont un cas fictif avec un effort positif suivi d’une lacune. Le HTML de démonstration a été régénéré et comparé octet par octet. [Audit de couverture](../research/historical-physiology/power_coverage_audit.py) · [Contrôle navigateur](../research/historical-physiology/coach_session_browser_audit.mjs)
+
+Depuis `research/historical-physiology`, avec Python, NumPy et, pour le dernier contrôle, Playwright et Chromium :
+
+```sh
+python -B -m unittest -v test_coach_session_console
+python -B coach_session_view.py --demo > /tmp/tfcl-demo.html
+cmp /tmp/tfcl-demo.html coach_session_demo.html
+python -B power_coverage_audit.py /chemin/osf.json /chemin/archives
+node coach_session_browser_audit.mjs /chemin/osf.json /chemin/archives
+```
+
+**Avant une candidature.** Tester la lecture et les conséquences de ses états sur d’autres dossiers datés, avec une référence de décision indépendante fixée avant de montrer la sortie au réviseur. Mesurer en particulier les tests demandés à tort lorsqu’une pièce existante suffit, les conclusions tirées malgré un signal lacunaire et les décisions qui auraient changé un plan. Les contrôles hors ligne ci-dessus ne couvrent ni la parité réelle Compass, 100 % Lab, Brief IA, IA et DET, ni les autorisations et l’isolation serveur d’une bêta. Une mise en service nécessitera une validation explicite de Vince. [Brouillon de recherche #595](https://github.com/Vinch11/tfclab/pull/595)
