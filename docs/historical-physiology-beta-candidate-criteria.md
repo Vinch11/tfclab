@@ -1,5 +1,8 @@
 # TFCL — critères de candidature à une bêta coach utilisable (18/12/2026)
 
+**Actualisation du 18 décembre, étape 7.** Dix ZIP vérifiés et analysés, une paire temporelle admissible sur les cinq requises, zéro séance admissible pour le découplage strict. Le dossier ci-dessous conserve l’état de l’étape antérieure. [Résultats d’acquisition et d’analyse](historical-physiology-official-mirror-results.md) · [Registre de preuves et blocages](historical-physiology-evidence-register.md)
+
+
 **Statut actuel : NON CANDIDAT.** Pas de nouvelle version déployée ni de modification de l'application stable. Le présent document formalise un jalon de revue, pas une autorisation de mise en service. Les critères ci-dessous sont une proposition de politique TFCL à confirmer avec Vince et une expertise de physiologie; ce ne sont pas des seuils publiés universels.
 
 ## Objectif de la bêta
