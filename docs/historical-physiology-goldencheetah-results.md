@@ -1,4 +1,7 @@
 # Étape 6 — pilote terrain GoldenCheetah : faisabilité d'accès et code
+
+**Actualisation du 18 décembre, étape 7.** Dix ZIP vérifiés et analysés, une paire temporelle admissible sur les cinq requises, zéro séance admissible pour le découplage strict. Le dossier ci-dessous conserve l’état de l’étape antérieure. [Résultats d’acquisition et d’analyse](historical-physiology-official-mirror-results.md) · [Registre de preuves et blocages](historical-physiology-evidence-register.md)
+
 18 décembre 2026. **NO-GO. Recherche uniquement, aucune activation beta ou stable.**
 
 Protocole préalable : [historical-physiology-goldencheetah-protocol.md](historical-physiology-goldencheetah-protocol.md), commit 8be3432e15c1bf9c0c87169c3ab4b8792afd816f (avant tentative d'acquisition). GoldenCheetah OpenData, DOI 10.17605/OSF.IO/6HFPZ, CC0. Les dix archives sélectionnées ont chacune été ouvertes sur leur fiche OSF et le téléchargement a été tenté. Les dix événements de téléchargement ont expiré dans le navigateur; aucun ZIP n'est parvenu à l'environnement d'analyse. Il n'y a pas de preuve de blocage permanent du site, seulement échec de cette voie d'acquisition. Pas de remplacement post hoc. 
