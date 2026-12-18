@@ -29,13 +29,15 @@ export function auditDecisions(frozen, reviews, outcomes) {
     if (!present(f.firstPriority)) { result.invalid++; continue; }
     const r = unique(reviews, f);
     const o = unique(outcomes, f);
+    const hasLinkedOutcome = outcomes.some(item => item.baselineId === f.id);
     // Reference reviewers have the same information cutoff. Both the decision
     // and independent reference precede disclosure and observed follow-up.
     const refSealed = instant(r?.sealedAt);
     const disclosure = instant(r?.disclosedAt);
     if (r && present(r.reviewer) && r.reviewer !== f.developer && present(r.firstPriority) &&
         instant(r.cutoff) === cutoff && cutoff <= refSealed && refSealed < disclosure &&
-        sealed < disclosure && (!o || refSealed < instant(o.performedAt))) {
+        sealed < disclosure && (!hasLinkedOutcome || (o && r.evidenceRef !== o.evidenceRef &&
+          refSealed < instant(o.performedAt) && sealed < instant(o.performedAt)))) {
       result.rankComparable++;
       if (r.firstPriority === f.firstPriority) result.rankAgree++;
     } else result.pendingReview++;
