@@ -2,6 +2,7 @@
  * Fiche athlète en lecture : un résumé par bloc (Contexte, Vélo, Course, Natation, Durabilité, Labo, Notes),
  * chaque valeur avec sa source quand elle est connue. Aucun calcul de modèle : seulement ce qui est enregistré.
  */
+import { readSavedTerrainDraft, terrainFieldLabel, terrainRecoveryDisplay } from "@/lib/nolioTerrainProfile";
 import { criticalEnvelope, parseStoredCriticalMetrics, type StoredCriticalSport } from "@/lib/criticalMetrics";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 import { readThresholdOrigin, type ThresholdOrigin } from "@/lib/zones/thresholdOrigin";
@@ -57,6 +58,8 @@ function chronoRows(s: SheetSnapshot): SheetRow[] {
 }
 
 export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?: SheetDurabilityPair[]; athlete?: SheetAthlete } = {}): SheetBlock[] {
+  const terrain = readSavedTerrainDraft(s.field_sources);
+  const terrainSource = (field: string) => terrainFieldLabel(s.field_sources, field);
   const critical = parseStoredCriticalMetrics(s.critical_metrics);
   const durability = parseStoredDurability(s.critical_metrics);
   const ftpOrigin = readThresholdOrigin(s.field_sources, "ftp");
@@ -87,9 +90,10 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
     : { label: "Sexe et âge", value: [sexText, age != null ? `${age} ans` : ""].filter(Boolean).join(" · ") || "non renseignés", source: "à compléter : repères non ajustés" }) : null;
   push("ctx", "Contexte", [
     identityRow,
-    ok(s.weight_kg) ? { label: "Poids", value: `${fr(s.weight_kg, 1)} kg` } : null,
-    ok(s.fc_max) ? { label: "FC max", value: `${s.fc_max} bpm` } : null,
-    ok(s.fc_repos) ? { label: "FC repos", value: `${s.fc_repos} bpm` } : null,
+    ok(s.weight_kg) ? { label: "Poids", value: `${fr(s.weight_kg, 1)} kg`, source: terrainSource("weight_kg") } : null,
+    ok(s.fc_max) ? { label: "FC max", value: `${s.fc_max} bpm`, source: terrainSource("fc_max") } : null,
+    ok(s.fc_repos) ? { label: "FC repos", value: `${s.fc_repos} bpm`, source: terrainSource("fc_repos") } : null,
+    ...(terrain?.recovery ?? []).map(m=>({label:`Garmin · ${m.label}`,value:`${terrainRecoveryDisplay(m,m.median)} (médiane) · dernier ${terrainRecoveryDisplay(m,m.latest)}`,source:`${m.count} relevés sur les 30 jours précédant le ${dateFr(terrain!.to)} · information`})),
     who ? (ok(who.carbToleranceGH) ? { label: "Glucides tolérés", value: `${who.carbToleranceGH} g/h` } : { label: "Glucides tolérés", value: "non testés", source: "plafond général dans la simulation" }) : null,
     who ? { label: "Sueur", value: [ok(who.sweatRateMlH) ? `${who.sweatRateMlH} ml/h` : "non testée", who.saltySweater ? "salée" : who.saltySweater === false ? "peu salée" : ""].filter(Boolean).join(" · "), source: ok(who.sweatRateMlH) ? undefined : "estimée dans la simulation" } : null,
     who ? { label: "Produits de course", value: who.products?.length ? who.products.join(" · ") : "produits types", source: who.products?.length ? undefined : "gel 25 g, barre 40 g, iso 30 g / 500 ml" } : null,
@@ -99,11 +103,11 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
   const cp = critical.cycling;
   push("bike", "Vélo", [
     cp ? { label: "Puissance critique (CP)", value: `${Math.round(cp.critical)} W · W′ ${fr(cp.reserve / 1000, 1)} kJ`, source: criticalLabel(cp) } : null,
-    ok(s.ftp) ? { label: "FTP / seuil", value: `${s.ftp} W`, source: ftpOrigin ? ORIGIN_LABEL[ftpOrigin] : undefined } : null,
-    ok(s.pmax_5s) ? { label: "Sprint 5 s", value: `${s.pmax_5s} W` } : null,
-    ok(s.p30s_w) ? { label: "30 s", value: `${s.p30s_w} W` } : null,
-    ok(s.p60s_w) ? { label: "60 s", value: `${s.p60s_w} W` } : null,
-    ok(s.map5min_w) ? { label: "Puissance 5 min", value: `${s.map5min_w} W` } : null,
+    ok(s.ftp) ? { label: "FTP / seuil", value: `${s.ftp} W`, source: terrainSource("ftp") ?? (ftpOrigin ? ORIGIN_LABEL[ftpOrigin] : undefined) } : null,
+    ok(s.pmax_5s) ? { label: "Sprint 5 s", value: `${s.pmax_5s} W`, source: terrainSource("pmax_5s") } : null,
+    ok(s.p30s_w) ? { label: "30 s", value: `${s.p30s_w} W`, source: terrainSource("p30s_w") } : null,
+    ok(s.p60s_w) ? { label: "60 s", value: `${s.p60s_w} W`, source: terrainSource("p60s_w") } : null,
+    ok(s.map5min_w) ? { label: "Puissance 5 min", value: `${s.map5min_w} W`, source: terrainSource("map5min_w") } : null,
     tteRow("bike"),
   ].filter(Boolean) as SheetRow[], [
     cp ? `CP ${Math.round(cp.critical)} W (${criticalLabel(cp)})` : ok(s.ftp) ? `FTP ${s.ftp} W${ftpOrigin ? ` (${ORIGIN_LABEL[ftpOrigin]})` : ""}` : "",
@@ -117,8 +121,8 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
   push("run", "Course", [
     cs ? { label: "Vitesse critique (CS)", value: `${mmss(1000 / cs.critical)}/km · D′ ${Math.round(cs.reserve)} m`, source: criticalLabel(cs) }
       : trackCs ? { label: "Vitesse critique (CS)", value: `${mmss(1000 / trackCs.ms)}/km${trackCs.d ? ` · D′ ${Math.round(trackCs.d)} m` : ""}`, source: "Track Day 1 500 / 3 000 m, à valider" } : null,
-    ok(s.pace_threshold_sec_per_km) ? { label: "Allure seuil", value: `${mmss(s.pace_threshold_sec_per_km)}/km`, source: paceOrigin ? ORIGIN_LABEL[paceOrigin] : undefined } : null,
-    ok(s.vma) ? { label: "VMA", value: `${fr(s.vma, 1)} km/h`, source: vmaOrigin ? ORIGIN_LABEL[vmaOrigin] : undefined } : null,
+    ok(s.pace_threshold_sec_per_km) ? { label: "Allure seuil", value: `${mmss(s.pace_threshold_sec_per_km)}/km`, source: terrainSource("pace_threshold_sec_per_km") ?? (paceOrigin ? ORIGIN_LABEL[paceOrigin] : undefined) } : null,
+    ok(s.vma) ? { label: "VMA", value: `${fr(s.vma, 1)} km/h`, source: terrainSource("vma") ?? (vmaOrigin ? ORIGIN_LABEL[vmaOrigin] : undefined) } : null,
     ok(s.sprint_15s_distance) ? { label: "Sprint 15 s", value: `${fr(s.sprint_15s_distance)} m` } : null,
     tteRow("run"),
     ...chronoRows(s),
@@ -130,7 +134,7 @@ export function buildSnapshotSheet(s: SheetSnapshot, extras: { durabilityPairs?:
   ]);
 
   // Natation
-  push("swim", "Natation", ok(s.css) ? [{ label: "CSS", value: `${mmss(s.css)}/100 m` }] : [], [ok(s.css) ? `CSS ${mmss(s.css)}/100 m` : ""]);
+  push("swim", "Natation", ok(s.css) ? [{ label: "CSS", value: `${mmss(s.css)}/100 m`, source: terrainSource("css") }] : [], [ok(s.css) ? `CSS ${mmss(s.css)}/100 m` : ""]);
 
   // Durabilité
   const dur: SheetRow[] = [];
