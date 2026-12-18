@@ -8,6 +8,7 @@ import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
 import { knownTrainingIds, readTemplateDetails, structuredTrainingIds, templateContent, templateSummaries } from "./planTemplate.ts";
+import { readTerrainProfile } from "./terrainProfile.ts";
 import { athleteTargetKeys, latestMetricValue, metricItemFor } from "./athleteTargets.ts";
 
 const AUTHORIZE_URL = "https://www.nolio.io/api/authorize/";
@@ -144,7 +145,7 @@ Deno.serve(async (req) => {
       return json({ connected: false });
     }
 
-    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history" || action === "plan_templates" || action === "plan_template" || action === "athlete_targets") {
+    if (action === "cycles" || action === "probe" || action === "records" || action === "catalogues" || action === "test_session" || action === "test_sessions" || action === "protocol_session" || action === "training_history" || action === "plan_templates" || action === "plan_template" || action === "athlete_targets" || action === "terrain_profile") {
       if (!conn && !personalKey) return json({ error: "not_connected" }, 400);
       let token = conn ? String(conn.access_token) : personalKey;
       if (!token) return json({ error: "not_connected" }, 403);
@@ -289,6 +290,14 @@ Deno.serve(async (req) => {
         });
         return json({ complete: sports.complete, updatedAt, reused: reuse ? known.size : 0, stepsMissing: read.missing, rateLimited: read.rateLimited,
           template: templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>, read.details) });
+      }
+      if (action === 'terrain_profile') {
+        if (!validPeriod(body.from, body.to) || Date.parse(body.to)-Date.parse(body.from)>180*864e5 || body.to>new Date().toISOString().slice(0,10) ||
+          typeof body.athlete !== 'string' || !/^usr_[A-Za-z0-9_-]+$/.test(body.athlete)) return json({error:'invalid_terrain_request'},400);
+        const athletes = await readableAthletes();
+        if (!athletes.complete || !athletes.items.some(a=>a.id===body.athlete&&a.has_api_access===true)) return json({error:'athlete_not_accessible'},403);
+        try { return json(await readTerrainProfile(get,collection,body.athlete,body.from,body.to)); }
+        catch { return json({error:'terrain_read_incomplete'},502); }
       }
       if (action === 'athlete_targets') {
         // Valeurs Nolio de l'athlète sur lesquelles les cibles en % d'un plan se calculent (FTP, VMA…).
