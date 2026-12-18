@@ -112,3 +112,7 @@ Après les étapes 32–34, le lecteur de recherche est exécutable et présente
 Après les étapes 35 et 36, la revue du lecteur porte en priorité sur la distinction entre absence vérifiable et historique incomplet. Prochaine validation ouverte : décisions coach datées et indépendantes sur ce parcours. L’appariement du modèle VLamax publié à des historiques libres antérieurs et au sprint/lactate comparable reste ouvert. [Point de revue du 19 décembre](historical-physiology-coach-review.md)
 
 Après les étapes 37 et 38, rechercher des décisions coach d’intensité antérieures et datées avec suivi séparé et revue de pertinence. Les 9 absences documentées après lecture du fichier entier n’autorisent aucune prescription. Reprendre en parallèle l’appariement VLamax sur historique antérieur et sprint/lactate comparable.
+
+## 19/12 — TTE et durabilité selon l'objectif (décision Vince)
+
+[Protocole](historical-physiology-tte-durability-protocol.md) gelé avant développement, [résultat](historical-physiology-tte-durability-results.md) : 13/13 tests synthétiques du contrat descriptif isolé. TTE et durabilité séparés par sport, contexte CAP après vélo distinct, borne de tenue et proxy découplage non prescriptifs, recouvrement de provenance signalé. Aucun score ni poids attribué ; aucun usage de classement ou plan. La reproductibilité individuelle, l'utilité incrémentale des deux cibles selon l'objectif et l'accord décisionnel indépendant restent ouverts. La validation VLamax et les priorités précédentes restent inchangées.
