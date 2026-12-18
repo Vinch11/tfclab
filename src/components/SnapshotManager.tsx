@@ -42,6 +42,8 @@ import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
 import { SnapshotTestDays } from "@/components/SnapshotTestDays";
 import { checkSnapshotForm, readLabExtras, withLabExtras, readTte, writeTte, readVo2max, snapshotConfidence, snapshotProtocolQuality, VO2MAX_ORIGIN_OPTIONS, writeVo2max, type Vo2maxOrigin } from "@/lib/snapshotTestDays";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
+import { NolioTerrainProfile } from "@/components/NolioTerrainProfile";
+import { applyTerrainSelection, withTerrainSources, readSavedTerrainDraft, type TerrainEvidence, type TerrainResult } from "@/lib/nolioTerrainProfile";
 import { NolioFillAssistant } from "@/components/NolioFillAssistant";
 import { SnapshotFillMenu } from "@/components/SnapshotFillMenu";
 import { SnapshotSheet } from "@/components/SnapshotSheet";
@@ -124,6 +126,7 @@ const INITIAL_FORM_STATE = {
   run_power_60s: "",
   run_power_5min: "",
   coach_notes: "",
+  terrain_import: "",
 };
 
 // Fatigue state options
@@ -299,6 +302,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       run_power_5min: (s as any).running_power_5min != null ? String((s as any).running_power_5min) : "",
 
       coach_notes: s.coach_notes || "",
+      terrain_import: JSON.stringify(readSavedTerrainDraft(s.field_sources) ?? ""),
     };
   };
 
@@ -403,7 +407,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
       // 🏃 VLamax CAP (données pour estimation)
       pace_threshold_sec_per_km: paceThresholdSec ? Math.round(paceThresholdSec) : null,
-      field_sources: tte.field_sources as DbSnapshot["field_sources"],
+      field_sources: withTerrainSources(tte.field_sources, formData) as DbSnapshot["field_sources"],
       sprint_15s_distance: parseNum(formData.sprint_15s),
       running_power_max: parseNum(formData.run_power_max) ? Math.round(parseNum(formData.run_power_max)!) : null,
       running_power_threshold: parseNum(formData.run_power_threshold) ? Math.round(parseNum(formData.run_power_threshold)!) : null,
@@ -508,7 +512,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
       // 🏃 VLamax CAP (données pour estimation)
       pace_threshold_sec_per_km: paceThresholdSec ? Math.round(paceThresholdSec) : null,
-      field_sources: tte.field_sources as DbSnapshot["field_sources"],
+      field_sources: withTerrainSources(tte.field_sources, formData) as DbSnapshot["field_sources"],
       sprint_15s_distance: parseNum(formData.sprint_15s),
       running_power_max: parseNum(formData.run_power_max) ? Math.round(parseNum(formData.run_power_max)!) : null,
       running_power_threshold: parseNum(formData.run_power_threshold) ? Math.round(parseNum(formData.run_power_threshold)!) : null,
@@ -600,6 +604,13 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       ...mergeEmptyFields(prev, fields),
       coach_notes: prev.coach_notes ? `${prev.coach_notes}\n${notes}` : notes,
     }));
+  };
+
+  const applyTerrain = (data: TerrainEvidence, result: TerrainResult, selected: Set<string>, includeRecovery: boolean) => {
+    const { filled } = applyTerrainSelection(formData, data, result, selected, includeRecovery);
+    setFormData(prev => applyTerrainSelection(prev, data, result, selected, includeRecovery).form);
+    markFilled(filled.filter(k => !["cycling", "running", "runningPower"].includes(k)), "Nolio");
+    toast.success("Profil de terrain prérempli. Vérifie puis enregistre le bilan.");
   };
 
   /**
@@ -698,6 +709,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
             )}
             nolio={(
               <div className="space-y-4">
+                <NolioTerrainProfile athleteName={athleteName} current={formData} onApply={applyTerrain} />
                 <NolioFillAssistant
                   athleteName={athleteName}
                   current={formData as unknown as Record<string, unknown>}

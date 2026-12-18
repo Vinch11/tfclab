@@ -3,6 +3,7 @@
  * (création ET modification). Aucune valeur n'est déduite ici :
  * on vérifie seulement la cohérence de ce que le coach a saisi ou importé.
  */
+import { terrainUnconfirmed } from "./nolioTerrainProfile";
 import { parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 export type TestDayFieldKey =
@@ -186,7 +187,7 @@ function documentedAnchors(f: Form): number {
   return [
     critical.cycling?.status === "confirmed" || (positive("ftp") && MEASURED_ORIGINS.has(f.ftp_origin ?? "")),
     critical.running?.status === "confirmed" || (!!paceToSec(f.pace_threshold) && MEASURED_ORIGINS.has(f.pace_threshold_origin ?? "")),
-    positive("vma"), positive("map5min_w"), positive("css"),
+    positive("vma") && !terrainUnconfirmed(f, "vma"), positive("map5min_w") && !terrainUnconfirmed(f, "map5min_w"), positive("css") && !terrainUnconfirmed(f, "css"),
     positive("vo2max") && f.vo2max_origin === "lab",
   ].filter(Boolean).length;
 }

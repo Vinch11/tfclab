@@ -17,6 +17,7 @@ export const THRESHOLD_ORIGIN_OPTIONS: Record<ThresholdField, { value: Threshold
     { value: 'cp_test', label: 'Bike Day : puissance critique 12/5/3 min (FTP = CP × 0,965)' },
     { value: 'test_20min', label: 'Test 20 min réalisé (× 0,95)' },
     { value: 'watch', label: 'Montre ou plateforme (Garmin, Zwift…)' },
+    { value: 'calculator', label: 'Estimation de terrain (historique, non testée)' },
     { value: 'entered', label: 'Autre / saisie libre' },
   ],
   pace_threshold_sec_per_km: [
