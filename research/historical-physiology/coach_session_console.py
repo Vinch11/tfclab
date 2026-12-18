@@ -33,7 +33,7 @@ def allowed_band(low, high):
         raise ValueError("La bande doit respecter 0 < minimum < maximum ≤ 2500 W.")
 
 
-def longest(sessions, start, end, low, high):
+def inspect_period(sessions, start, end, low, high):
     allowed_band(low, high)
     if start >= end:
         raise ValueError("La fin exclusive doit suivre le début de la période.")
@@ -44,6 +44,8 @@ def longest(sessions, start, end, low, high):
     best = None
     reviewed = 0
     excluded = 0
+    intact = True
+    long_enough = False
     for s in candidates:
         t, w = np.asarray(s.elapsed_s), np.asarray(s.watts)
         if (t.ndim != 1 or t.shape != w.shape or not len(t) or
@@ -52,6 +54,10 @@ def longest(sessions, start, end, low, high):
             excluded += 1
             continue
         reviewed += 1
+        long_enough |= len(t) >= 30
+        intact &= bool(min(abs(t[0]), abs(t[0]-1)) <= 1e-6 and
+                       np.all(np.abs(np.diff(t)-1) <= 1e-6) and
+                       np.all(np.isfinite(w) & (w>=0) & (w<=2500)))
         idx = np.flatnonzero(np.isfinite(w) & (w>=low) & (w<=high))
         if not len(idx):
             continue
@@ -65,7 +71,12 @@ def longest(sessions, start, end, low, high):
             if best is None or (-item.seconds, item.session + timedelta(seconds=item.offset), item.session) < (
                     -best.seconds, best.session + timedelta(seconds=best.offset), best.session):
                 best = item
-    return best, reviewed, excluded
+    return (best, reviewed, excluded), bool(intact and long_enough and excluded==0)
+
+
+def longest(sessions, start, end, low, high):
+    """Segment-only interface used by the earlier numerical replay."""
+    return inspect_period(sessions,start,end,low,high)[0]
 
 
 def verified_archive(manifest, directory, position):
@@ -90,7 +101,7 @@ def demo_sessions():
     return [Session(datetime(2000,1,1,9),True,t,w)]
 
 
-def render(question, start, end, low, high, result, demo):
+def render(question, start, end, low, high, result, demo, complete=False):
     best, reviewed, excluded = result
     lines=["TFCLab · Console coach de recherche · " + ("Exemple fictif" if demo else "Archive publique GoldenCheetah"),
            f"Vélo · du {start.date()} au {end.date()} (fin exclue) · horloge du fichier source",
@@ -101,8 +112,12 @@ def render(question, start, end, low, high, result, demo):
         lines.extend([f"Plus long passage observé : {best.seconds//60} min {best.seconds%60:02d} s.",
                       f"Source : séance {best.session.isoformat()}, début du passage {begin.isoformat()}, "
                       f"décalage {best.offset:g} s."])
-    else:
+        if not complete:
+            lines.append("Couverture partielle. Un passage plus long a pu échapper à l’enregistrement.")
+    elif complete:
         lines.append("Aucun passage continu d’au moins 30 s documenté dans les séances retenues.")
+    else:
+        lines.append("Absence indéterminée. Vérifier les fichiers vélo existants et la continuité du signal.")
     lines.append("Ce relevé décrit une exposition à une puissance absolue. La maximalité, le seuil et l’épuisement restent inconnus.")
     if question!="effort":
         lines.append(QUESTIONS[question])
@@ -132,11 +147,11 @@ def main(argv=None):
     start,end=(datetime.combine(d,time.min) for d in (begin,finish))
     try:
         sessions=demo_sessions() if args.demo else verified_archive(args.manifest,args.directory,args.archive)
-        result=longest(sessions,start,end,*args.band)
+        result,complete=inspect_period(sessions,start,end,*args.band)
     except (OSError,ValueError,TypeError,KeyError,IndexError) as exc:
         print(f"Lecture indisponible. Vérifier la source et les paramètres. ({type(exc).__name__})",file=sys.stderr)
         return 2
-    print(render(args.question,start,end,*args.band,result,args.demo))
+    print(render(args.question,start,end,*args.band,result,args.demo,complete))
     return 0
 
 
