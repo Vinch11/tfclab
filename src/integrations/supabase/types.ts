@@ -751,39 +751,48 @@ export type Database = {
         Row: {
           assessment_date: string
           athlete_id: string
+          athlete_note: string | null
           coach_id: string
           coach_notes: string | null
           created_at: string
           id: string
+          next_review_date: string | null
           protocol_version: string
           resting: Json | null
           results: Json
+          shared_resting: string[]
           status: string
           updated_at: string
         }
         Insert: {
           assessment_date: string
           athlete_id: string
+          athlete_note?: string | null
           coach_id?: string
           coach_notes?: string | null
           created_at?: string
           id?: string
+          next_review_date?: string | null
           protocol_version: string
           resting?: Json | null
           results?: Json
+          shared_resting?: string[]
           status?: string
           updated_at?: string
         }
         Update: {
           assessment_date?: string
           athlete_id?: string
+          athlete_note?: string | null
           coach_id?: string
           coach_notes?: string | null
           created_at?: string
           id?: string
+          next_review_date?: string | null
           protocol_version?: string
           resting?: Json | null
           results?: Json
+          shared_resting?: string[]
           status?: string
           updated_at?: string
         }

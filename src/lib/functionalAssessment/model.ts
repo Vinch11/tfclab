@@ -167,3 +167,22 @@ export function hrvText(r: Resting): string | null {
   const unit = m.unit || r.hrvUnit.trim();
   return `${r.hrvValue} ${unit} (${m.unit ? m.label : m.label.toLowerCase()})`.replace(/\s+/g, " ");
 }
+
+// ───────── Partage avec l'athlète ─────────
+
+/** Mesures au repos que le coach peut choisir de montrer dans le rapport de l'athlète. Les notes n'en font jamais partie. */
+export const SHARED_RESTING = { hr: "Fréquence cardiaque", hrv: "Variabilité cardiaque", spo2: "Saturation (SpO₂)", bp: "Tension artérielle" } as const;
+export type SharedResting = keyof typeof SHARED_RESTING;
+
+export function readShared(raw: unknown): SharedResting[] {
+  const keys = Object.keys(SHARED_RESTING) as SharedResting[];
+  return Array.isArray(raw) ? keys.filter((k) => raw.includes(k)) : [];
+}
+
+/** Valeur d'une mesure partageable, ou null si elle n'a pas été relevée. */
+export function sharedRestingValue(r: Resting, key: SharedResting): string | null {
+  if (key === "hr") return r.hr != null ? `${r.hr} bpm` : null;
+  if (key === "hrv") return hrvText(r);
+  if (key === "spo2") return r.spo2 != null ? `${r.spo2} %` : null;
+  return r.systolic != null && r.diastolic != null ? `${r.systolic}/${r.diastolic} mmHg` : null;
+}

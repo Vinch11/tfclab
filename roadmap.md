@@ -6,6 +6,11 @@
 - [x] Persistance après reload, historique, comparaison, douleur 0, avertissement et liens vérifiés ; rendus 375 px et A4 relus.
 - [x] 45 tests ciblés passent ; build OK ; déclaration et deux générateurs locaux alignés (HTTP 200). Compte rendu : docs/functionalAssessment/verification.md ; aucune publication ni déploiement réel.
 
+## Bilan fonctionnel dans le rapport athlète — 18 décembre
+- [x] Chapitre « Comment ton corps bouge » dans le rapport athlète existant (dernier bilan terminé et complet), annexe dans le rapport coach, partage explicite des mesures au repos, mot pour l'athlète, date de réévaluation ; schémas corrigés.
+- [x] Tests, export réel dans le navigateur (1280 px, 375 px, PDF A4), cas d'erreur de lecture et droits d'accès vérifiés dans ce brouillon.
+- [ ] En attente du coach : relecture du chapitre et des schémas avant intégration dans l'application principale ; impression Safari/iPhone et édition Express non couvertes.
+
 ## Retrait Compass — 18 novembre 21:09
 - [x] Dernier ajout annulé : Compass restauré exactement à la version précédente ; section FRIEND/Assis et comparaisons ajoutées retirées. Emanuela connectée vérifiée ordinateur/téléphone sans erreur ni débordement, 48 tests réussis, compilation OK. Deux générateurs déployés avec succès et versions relues par GET ?release=1 (200, même release ID) ; les GET sans ce paramètre ont retourné 500, sans génération. Aucun bilan, plan ou calendrier Nolio modifié ; site non publié.
 

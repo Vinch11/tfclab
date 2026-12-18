@@ -50,6 +50,13 @@
       "when": 1797609854548,
       "tag": "0006_functional_assessment_coach_only",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797610412447,
+      "tag": "0007_functional_assessment_athlete_sharing",
+      "breakpoints": true
     }
   ]
 }

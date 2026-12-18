@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { readResting, readResults, resultsSchema, restingSchema, hasRestingData, type Resting, type Results } from "./model";
+import { readResting, readResults, readShared, resultsSchema, restingSchema, hasRestingData, type Resting, type Results, type SharedResting } from "./model";
 
 export type AssessmentStatus = "draft" | "completed";
 
@@ -13,6 +13,11 @@ export interface Assessment {
   results: Results;
   resting: Resting;
   coachNotes: string;
+  /** Mot du coach destiné au rapport de l'athlète ; distinct du commentaire interne. */
+  athleteNote: string;
+  /** Mesures au repos que le coach a choisi de montrer à l'athlète ; vide = rien n'est partagé. */
+  sharedResting: SharedResting[];
+  nextReviewDate: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,13 +30,17 @@ export interface AssessmentInput {
   results: Results;
   resting: Resting;
   coachNotes: string;
+  athleteNote?: string;
+  sharedResting?: SharedResting[];
+  nextReviewDate?: string | null;
 }
 
-const COLUMNS = "id,athlete_id,assessment_date,status,protocol_version,results,resting,coach_notes,created_at,updated_at";
+const COLUMNS = "id,athlete_id,assessment_date,status,protocol_version,results,resting,coach_notes,athlete_note,shared_resting,next_review_date,created_at,updated_at";
 
 type Row = {
   id: string; athlete_id: string; assessment_date: string; status: string; protocol_version: string;
-  results: Json; resting: Json | null; coach_notes: string | null; created_at: string; updated_at: string;
+  results: Json; resting: Json | null; coach_notes: string | null;
+  athlete_note: string | null; shared_resting: string[] | null; next_review_date: string | null; created_at: string; updated_at: string;
 };
 
 const fromRow = (r: Row): Assessment => ({
@@ -43,6 +52,9 @@ const fromRow = (r: Row): Assessment => ({
   results: readResults(r.results),
   resting: readResting(r.resting),
   coachNotes: r.coach_notes ?? "",
+  athleteNote: r.athlete_note ?? "",
+  sharedResting: readShared(r.shared_resting),
+  nextReviewDate: r.next_review_date ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -52,6 +64,8 @@ function toRow(input: AssessmentInput) {
   const results = resultsSchema.parse(input.results);
   const resting = restingSchema.parse(input.resting);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Date du bilan invalide.");
+  const review = input.nextReviewDate || null;
+  if (review && !/^\d{4}-\d{2}-\d{2}$/.test(review)) throw new Error("Date de réévaluation invalide.");
   return {
     athlete_id: input.athleteId,
     assessment_date: input.date,
@@ -60,6 +74,9 @@ function toRow(input: AssessmentInput) {
     results: results as unknown as Json,
     resting: hasRestingData(resting) ? (resting as unknown as Json) : null,
     coach_notes: input.coachNotes.trim() ? input.coachNotes.slice(0, 4000) : null,
+    athlete_note: input.athleteNote?.trim() ? input.athleteNote.slice(0, 1500) : null,
+    shared_resting: readShared(input.sharedResting),
+    next_review_date: review,
   };
 }
 
@@ -74,6 +91,15 @@ export async function listAssessments(athleteId: string): Promise<Assessment[]> 
     .limit(200);
   if (error) throw new Error("Impossible de lire les bilans de cet athlète.");
   return (data as Row[]).map(fromRow);
+}
+
+/**
+ * Bilans d'un athlète pour les rapports. Les règles d'accès de la base ne rendent que les bilans du coach
+ * propriétaire ; toute ligne qui ne serait pas celle de l'athlète demandé est écartée ici aussi.
+ */
+export async function listReportAssessments(athleteId: string): Promise<Assessment[]> {
+  if (!athleteId) return [];
+  return (await listAssessments(athleteId)).filter((a) => a.athleteId === athleteId);
 }
 
 export async function getAssessment(id: string): Promise<Assessment | null> {

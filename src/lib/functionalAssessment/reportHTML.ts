@@ -2,7 +2,7 @@ import { ANKLE, PROTOCOL_LABEL, PROTOCOL_RULES, PROTOCOL_SOURCES, PROTOCOL_VERSI
 import { POSTURES, SIDES, SIDE_LABEL, hrvText, type Resting, type Results } from "./model";
 import { priorities, summarize, type Comparison, type TestOutcome } from "./scoring";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 export const frDate = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split("-");
   return d && m && y ? `${d}/${m}/${y}` : iso;

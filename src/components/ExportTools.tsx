@@ -124,6 +124,9 @@ import { computeLongDistanceEnvelope, LONG_DISTANCE_THRESHOLD_HOURS, type LongDi
 
 // ✅ Rapport Profil Athlète (design Bevel, pédagogique)
 import { buildAthleteProfileReportHTML } from "@/lib/athleteProfileReport/buildAthleteProfileReportHTML";
+import { listReportAssessments, type Assessment } from "@/lib/functionalAssessment/storage";
+import { functionalCoachSectionHTML, pickAthleteAssessment, toAthleteFunctional } from "@/lib/functionalAssessment/athleteReport";
+import { frDate as functionalDate } from "@/lib/functionalAssessment/reportHTML";
 import { reportRoadmap, mapExportPayloadToProfileReport } from "@/lib/athleteProfileReport/mapPayloadToReport";
 import { computePerformanceReport } from "@/lib/performanceReport/computePerformanceReport";
 import { buildPerformanceReportHTML } from "@/lib/performanceReport/buildPerformanceReportHTML";
@@ -4239,7 +4242,7 @@ function buildExecutiveSummaryHTML(payload: ExportPayload): string {
 /** Annexes autorisées dans le rapport coach : faits enregistrés uniquement, aucun calcul de modèle. */
 export const COACH_FACTUAL_APPENDICES: ReadonlySet<keyof ReportSections> = new Set<keyof ReportSections>(['historique', 'tests', 'fitImports', 'checkins']);
 
-function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = []): string {
+function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = [], functionalAssessments: Assessment[] = []): string {
   const { 
     athlete, effectiveSnapshot, effectiveRefs, 
     vlamax, tte, potentielPhysiologique,
@@ -8315,6 +8318,9 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
   nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
+  // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
+  const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
+  if (functionalSection) nav.push(['bilan-fonctionnel', 'Bilan fonctionnel']);
   if (included.length) nav.push(['analyses', 'Analyses complémentaires']);
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
@@ -8328,6 +8334,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}
     ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}
     ${buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences)}
+    ${functionalSection}
     ${toc}${appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
 
 }
@@ -9696,6 +9703,9 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
   const calendar = useQuery({queryKey: ['report-calendar', athlete.id, format(new Date(), "yyyy-MM-dd")],
     queryFn: () => readReportCalendar(athlete.id), staleTime: 0, gcTime: 0, retry: false});
   const logo = useQuery({queryKey: ['report-logo', logoUrl], queryFn: () => imageToBase64(logoUrl), staleTime: Infinity});
+  // Bilans fonctionnels de l'athlète exporté, relus à chaque ouverture ; les règles d'accès ne rendent que ceux du coach.
+  const functional = useQuery({queryKey: ['functional-assessments', athlete.id], queryFn: () => listReportAssessments(athlete.id), staleTime: 0, retry: false});
+  const functionalPick = pickAthleteAssessment(functional.data ?? [], athlete.id);
   // Charger les sections depuis le localStorage via la fonction utilitaire
   const [sections, setSections] = useState<ReportSections>(getSectionVisibility);
   
@@ -9763,11 +9773,11 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       } else {
         const performance = computePerformanceReport(payload, opts);
         if (kind === "coach") {
-          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences);
+          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? []);
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras });
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick) });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }
@@ -9895,7 +9905,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
               { kind: "athlete", title: "Rapport athlète", description: "Un récit illustré de son profil, des étapes de sa préparation et du prochain bilan.", Icon: User },
             ] as const).map(({kind, title, description, Icon}) => (
               <button key={kind} type="button" onClick={() => exportReport(kind)}
-                disabled={isExporting || preparing || calendar.isLoading || (kind === "coach" && calibration.loading)}
+                disabled={isExporting || preparing || calendar.isLoading || functional.isLoading || (kind === "coach" && calibration.loading)}
                 className="group flex w-full items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary focus-visible:outline-primary disabled:opacity-60">
                 <span className="rounded-xl bg-primary/10 p-2.5 text-primary"><Icon aria-hidden className="size-5" /></span>
                 <span className="min-w-0 flex-1"><strong className="block text-lg">{title}</strong>
@@ -9903,7 +9913,20 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
                 <ChevronRight aria-hidden className="my-auto size-4 shrink-0 text-primary" />
               </button>
             ))}
-            {(preparing || calendar.isLoading || calibration.loading) && <p role="status" className="text-sm text-muted-foreground">Lecture du bilan et du calendrier…</p>}
+            {(preparing || calendar.isLoading || calibration.loading || functional.isLoading) && <p role="status" className="text-sm text-muted-foreground">Lecture du bilan et du calendrier…</p>}
+            {functional.isError ? (
+              <div role="alert" data-testid="functional-report-status" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                <p className="font-medium text-destructive">Le bilan fonctionnel n’a pas pu être lu.</p>
+                <p className="mt-1 text-muted-foreground">Les rapports restent disponibles, sans le chapitre « Comment ton corps bouge » ni l’annexe du rapport coach.</p>
+                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => functional.refetch()} disabled={functional.isFetching}>Réessayer</Button>
+              </div>
+            ) : functionalPick.assessment && payload.effectiveSnapshot?.source !== "finisher-express" ? (
+              <p data-testid="functional-report-status" className="text-sm text-muted-foreground">
+                {functionalPick.status === "ok"
+                  ? `Bilan fonctionnel du ${functionalDate(functionalPick.assessment.date)} : chapitre « Comment ton corps bouge » inclus dans le rapport athlète.`
+                  : `Bilan fonctionnel du ${functionalDate(functionalPick.assessment.date)} : terminé sans total, il n’est pas publié dans le rapport athlète.`}
+              </p>
+            ) : null}
             {payload.effectiveSnapshot?.source !== "finisher-express" && <Button variant="ghost" className="h-auto min-h-11 w-full justify-start gap-2 whitespace-normal" disabled={isExporting || preparing} onClick={() => exportReport("performance")}>
               <Activity aria-hidden className="size-4" /> Ouvrir l’analyse de performance détaillée
             </Button>}

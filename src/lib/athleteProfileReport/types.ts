@@ -192,6 +192,8 @@ export interface AthleteProfileReportInput {
   nextBilan?: { toDo: { label: string; blocks: { n: number | null; what: string; tests: string[] }[] }[]; toRedo: { label: string; since: string }[]; toCheck: { label: string; reason: string }[] } | null;
   /** Récapitulatif « Intensité et glucides en course » : même carte de course que la page /race. */
   raceIntensity?: import('../raceSimulation/raceCardData').ReportRaceIntensity | null;
+  /** Dernier bilan fonctionnel terminé et complet, déjà débarrassé des notes internes ; absent ⇒ pas de chapitre. */
+  functional?: import('../functionalAssessment/athleteReport').AthleteFunctionalInput | null;
   glossary: Array<{ term: string; definition: string }>;
   logoBase64?: string | null;
 }

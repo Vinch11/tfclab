@@ -51,3 +51,20 @@ Python Playwright, Chromium installé, `http://localhost:8080` :
 - Déclaration de version vérifiée : `9359b2da48d84ca45ea6244d803a9c6aeca75dbced372b5965e7e2567c4f8d7a`.
 - Les deux générateurs locaux répondent GET `?release=1` HTTP 200 avec cet identifiant, sans génération. Aucun générateur hébergé déployé.
 - `/plan-release.json` sur le serveur local de développement répond 404 ; la déclaration est contrôlée par le script officiel et la compilation, pas présentée comme une attestation de frontend publié.
+
+## Rapport athlète et rapport coach — 18/12/2026 (suite)
+
+Destination : application principale TFCLab v2.1 (pas la beta scientifique du Compass). Ce brouillon reste une préparation isolée.
+
+- Rapport athlète existant (`buildAthleteProfileReportHTML`) : chapitre « Comment ton corps bouge » et entrée de sommaire « Ton corps en mouvement », avant « Ton prochain bilan ». Aucun second rapport ; le bilan imprimable autonome reste disponible.
+- Bilan retenu : dernier bilan terminé par date de test, puis création, puis identifiant, indépendamment de l'écran ouvert. Brouillon jamais retenu ; dernier bilan terminé sans total non publié, sans repli sur un bilan plus ancien ; aucun bilan → chapitre absent.
+- Erreur de lecture : message dans la fenêtre des rapports avant génération, rapport ouvert sans chapitre, aucun détail technique affiché.
+- Contenu : date, protocole, source, total /21 et légende 0–3, sept mouvements avec scores gauche/droite, asymétries, cheville à part, points forts, une à trois priorités (toutes les douleurs restent affichées), trois explications par priorité, prochaine réévaluation. Douleur : orientation vers un professionnel de santé, aucun exercice.
+- Partage : mesures au repos (fréquence cardiaque, variabilité, saturation, tension) seulement si cochées ; mot pour l'athlète distinct du commentaire interne ; notes de passation, commentaire interne et pistes de travail retirés avant le rapport athlète.
+- Rapport coach : annexe « Bilan fonctionnel » (résultats bruts, points relevés, commentaire interne, comparaison datée de même protocole, historique complet avec brouillons).
+- Migration `0007_functional_assessment_athlete_sharing` (colonnes additives), appliquée au seul backend du brouillon.
+- Schémas corrigés : libellés qui chevauchaient le pied (squat, cheville), libellé coupé (épaules), flèche sur la tête (dégagement d'épaule). Stabilité rotatoire inchangée : geste homolatéral du manuel 2021, score 2 sans variante diagonale.
+
+Vérifié dans Chromium avec le compte d'exemple, sans donnée de production : huit étapes de schémas relues ; mot, mesure cochée et date conservés après rechargement ; export réel « Rapport athlète » depuis le tableau de bord → `/print-preview` (14 / 21, 58 bpm, date de réévaluation, commentaire interne absent), sans débordement à 1280 px et 375 px, PDF A4 de 9 pages relu en image ; « Rapport coach » avec l'annexe ; lecture en erreur simulée. Droits d'accès rejoués après la migration (12 contrôles).
+
+Non couvert : édition Express (profil « finisher-express ») sans chapitre ; impression interactive Safari/iPhone ; rendu d'un cas de douleur vérifié par tests, pas en capture.

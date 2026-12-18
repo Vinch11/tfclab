@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ANKLE, PROTOCOL_LABEL, PROTOCOL_RULES, PROTOCOL_SOURCES, PROTOCOL_VERSION, TESTS } from "@/lib/functionalAssessment/protocol";
-import { SIDES, SIDE_LABEL, type Resting, type Results } from "@/lib/functionalAssessment/model";
+import { SHARED_RESTING, SIDES, SIDE_LABEL, sharedRestingValue, type Resting, type Results, type SharedResting } from "@/lib/functionalAssessment/model";
 import { compareAssessments, genericIdeas, priorities, summarize, type PriorityKind, type TestOutcome } from "@/lib/functionalAssessment/scoring";
 import { frDate, restingLines, stateText } from "@/lib/functionalAssessment/reportHTML";
 import type { Assessment } from "@/lib/functionalAssessment/storage";
@@ -79,9 +81,13 @@ interface Props {
   onCompare: (id: string) => void;
   onNotes: (v: string) => void;
   onIdeas: (v: string) => void;
+  athleteNote: string;
+  sharedResting: SharedResting[];
+  nextReviewDate: string | null;
+  onShare: (patch: { athleteNote?: string; sharedResting?: SharedResting[]; nextReviewDate?: string | null }) => void;
 }
 
-export function SummaryView({ date, protocolVersion, results, resting, coachNotes, others, compareId, onCompare, onNotes, onIdeas }: Props) {
+export function SummaryView({ date, protocolVersion, results, resting, coachNotes, others, compareId, onCompare, onNotes, onIdeas, athleteNote, sharedResting, nextReviewDate, onShare }: Props) {
   const s = summarize(results);
   const list = priorities(results);
   const rest = restingLines(resting);
@@ -90,6 +96,7 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
   const cmp = other ? compareAssessments({ protocolVersion: other.protocolVersion, results: other.results }, { protocolVersion, results }) : null;
   const sign = (n: number | null) => (n === null ? "–" : n > 0 ? "+" + n : String(n));
   const suggestion = genericIdeas(results);
+  const shareable = (Object.keys(SHARED_RESTING) as SharedResting[]).map((key) => ({ key, value: sharedRestingValue(resting, key) })).filter((x) => x.value);
 
   return (
     <div className="space-y-5">
@@ -146,7 +153,7 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="fa-notes">Commentaire du coach</Label>
+          <Label htmlFor="fa-notes">Commentaire du coach <span className="font-normal text-muted-foreground">· interne, jamais montré à l'athlète</span></Label>
           <Textarea id="fa-notes" rows={5} maxLength={4000} value={coachNotes} onChange={(e) => onNotes(e.target.value)} placeholder="Ce que vous retenez de la passation" />
         </div>
         <div className="space-y-1.5">
@@ -158,6 +165,35 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
           </div>
           <Textarea id="fa-ideas" rows={5} maxLength={3000} value={results.ideas ?? ""} onChange={(e) => onIdeas(e.target.value)} placeholder="Idées d'exercices, non prescriptives" />
           <p className="text-xs text-muted-foreground">Jamais pour un mouvement douloureux : la douleur s'oriente vers un professionnel de santé.</p>
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border bg-card p-4" aria-label="Rapport de l'athlète" data-testid="fa-share">
+        <div>
+          <h3 className="text-sm font-semibold">Dans le rapport de l'athlète</h3>
+          <p className="text-xs text-muted-foreground">
+            {s.complete ? "Une fois terminé, ce bilan apparaît dans le chapitre « Comment ton corps bouge » du rapport athlète." : "Un bilan sans total n'est pas publié dans le rapport athlète."} Le commentaire interne, les notes de passation et les pistes de travail n'y figurent jamais.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="fa-athlete-note">Mot pour l'athlète <span className="font-normal text-muted-foreground">· facultatif</span></Label>
+          <Textarea id="fa-athlete-note" rows={3} maxLength={1500} value={athleteNote} onChange={(e) => onShare({ athleteNote: e.target.value })} placeholder="Ce que l'athlète doit retenir, avec vos mots" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Mesures au repos à partager</legend>
+            {shareable.length ? shareable.map(({ key, value }) => (
+              <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 text-sm">
+                <Checkbox checked={sharedResting.includes(key)} onCheckedChange={(on) => onShare({ sharedResting: on ? [...sharedResting.filter((k) => k !== key), key] : sharedResting.filter((k) => k !== key) })} />
+                <span className="flex-1">{SHARED_RESTING[key]}</span><span className="font-medium tabular-nums">{value}</span>
+              </label>
+            )) : <p className="text-xs text-muted-foreground">Aucune mesure au repos relevée.</p>}
+            <p className="text-xs text-muted-foreground">Rien n'est partagé sans être coché. Les notes ne sont jamais partagées.</p>
+          </fieldset>
+          <div className="space-y-1.5">
+            <Label htmlFor="fa-review">Prochaine réévaluation</Label>
+            <Input id="fa-review" type="date" className="h-11" value={nextReviewDate ?? ""} min={date} max="2100-12-31" onChange={(e) => onShare({ nextReviewDate: e.target.value || null })} />
+          </div>
         </div>
       </section>
 

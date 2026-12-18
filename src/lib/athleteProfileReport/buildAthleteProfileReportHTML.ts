@@ -12,6 +12,7 @@ import type { AthleteProfileReportInput } from './types';
 import { carbsExample, objectiveFamily } from '../reportKit/athletePedagogy';
 import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceIntensityCarbsHTML';
 import { COACH_LABEL, FORECAST_LABEL } from '../raceSimulation/raceIntensityCarbs';
+import { FUNCTIONAL_CSS, FUNCTIONAL_NAV, functionalChapterHTML } from '../functionalAssessment/athleteReport';
 
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
@@ -152,7 +153,10 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   nav.push(['preparation','Ta préparation']);
   if (swim) nav.push(['reperes-swim','Natation']);
   nav.push(...sports.map((sp):[string,string]=>['reperes-'+sp,sportName[sp]]));
+  // Bilan fonctionnel : dernier bilan terminé de l'athlète ; sans lui, ni chapitre ni entrée de sommaire.
+  const movement = functionalChapterHTML(d.functional, d.athleteName);
+  if (movement) nav.push(FUNCTIONAL_NAV);
   nav.push(['suivi','Ton prochain bilan']);
-  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS,
-    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
+  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
+    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
 }

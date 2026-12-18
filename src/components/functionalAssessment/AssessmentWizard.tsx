@@ -10,7 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { openPrintableHTML } from "@/lib/openPrintableHTML";
 import { ANKLE, PROTOCOL_VERSION, TESTS, type TestId } from "@/lib/functionalAssessment/protocol";
-import { emptyResting, emptyResults, hasRestingData, restingErrors, type Resting, type Results } from "@/lib/functionalAssessment/model";
+import { emptyResting, emptyResults, hasRestingData, restingErrors, type Resting, type Results, type SharedResting } from "@/lib/functionalAssessment/model";
 import { compareAssessments, scoreTest, summarize } from "@/lib/functionalAssessment/scoring";
 import { buildAssessmentReportHTML, frDate } from "@/lib/functionalAssessment/reportHTML";
 import { createAssessment, updateAssessment, type Assessment, type AssessmentStatus } from "@/lib/functionalAssessment/storage";
@@ -35,6 +35,9 @@ interface Draft {
   results: Results;
   resting: Resting;
   coachNotes: string;
+  athleteNote: string;
+  sharedResting: SharedResting[];
+  nextReviewDate: string | null;
 }
 
 interface Props {
@@ -51,8 +54,8 @@ interface Props {
 export function AssessmentWizard({ athlete, initial, initialDate, others, step, onStep, onSaved, onClose }: Props) {
   const [draft, setDraft] = useState<Draft>(() =>
     initial
-      ? { date: initial.date, status: initial.status, protocolVersion: initial.protocolVersion, results: initial.results, resting: initial.resting, coachNotes: initial.coachNotes }
-      : { date: initialDate, status: "draft", protocolVersion: PROTOCOL_VERSION, results: emptyResults(), resting: emptyResting(), coachNotes: "" },
+      ? { date: initial.date, status: initial.status, protocolVersion: initial.protocolVersion, results: initial.results, resting: initial.resting, coachNotes: initial.coachNotes, athleteNote: initial.athleteNote, sharedResting: initial.sharedResting, nextReviewDate: initial.nextReviewDate }
+      : { date: initialDate, status: "draft", protocolVersion: PROTOCOL_VERSION, results: emptyResults(), resting: emptyResting(), coachNotes: "", athleteNote: "", sharedResting: [], nextReviewDate: null },
   );
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -224,6 +227,8 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
       {current.key === "summary" && (
         <SummaryView date={draft.date} protocolVersion={draft.protocolVersion} results={draft.results} resting={draft.resting} coachNotes={draft.coachNotes}
           others={others} compareId={compareId} onCompare={setCompareId}
+          athleteNote={draft.athleteNote} sharedResting={draft.sharedResting} nextReviewDate={draft.nextReviewDate}
+          onShare={(p) => change(p)}
           onNotes={(coachNotes) => change({ coachNotes })} onIdeas={(ideas) => change({ results: { ...draft.results, ideas } })} />
       )}
       {current.key !== "rest" && current.key !== "ankle" && current.key !== "summary" && (
