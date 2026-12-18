@@ -3,6 +3,7 @@
  * Mêmes tracés que l'écran de passation (`figures.ts`).
  */
 import type { Figure, Shape } from "./figures";
+import { getFigureThumbnail } from "./figurePhotoThumbs";
 
 const NEAR = "#135caa";
 const FAR = "#a9c6e3";
@@ -63,5 +64,7 @@ function bounds(figure: Figure): string {
 /** Silhouette seule (sans texte) : la légende est portée par le document autour. */
 export function figureSVG(figure: Figure, opts: { zones?: boolean; fit?: boolean } = {}): string {
   const label = `${figure.title} : ${figure.caption}`.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+  const photo = opts.fit && !opts.zones ? getFigureThumbnail(figure) : undefined;
+  if (photo) return `<svg viewBox="0 0 120 90" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg"><image href="${photo}" x="0" y="0" width="120" height="90" preserveAspectRatio="xMidYMid meet"/></svg>`;
   return `<svg viewBox="${opts.fit ? bounds(figure) : "0 -12 200 166"}" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg"><line x1="-40" y1="140" x2="240" y2="140" stroke="#cbddea" stroke-width="1.5"/>${figure.shapes.map((s) => shape(s, !!opts.zones)).join("")}</svg>`;
 }

@@ -233,7 +233,7 @@ export function functionalChapterHTML(f: AthleteFunctionalInput | null | undefin
       <ul class="fms-legend">${LEGEND.map(([n, t]) => `<li><i class="s${n}">${n}</i><span>${esc(t)}</span></li>`).join("")}</ul></div>
     <p>Chaque mouvement est coté de 0 à 3. Quand il se fait des deux côtés, on retient le côté le plus bas. Ton total additionne les sept mouvements${s.hasPain ? " ; un mouvement arrêté pour une douleur y compte pour 0" : ""}. Il décrit ce que ton coach a observé ce jour-là : il ne prédit ni une blessure ni une performance.</p>
     <figure class="fms-chart"><figcaption>Tes sept mouvements</figcaption>${s.outcomes.map(chartRow).join("")}
-      <p class="edition-caption">Chaque case vaut 1 point. G = gauche, D = droite. Le chiffre de droite est le score retenu pour le total.</p></figure>
+      <p class="edition-caption">Les vignettes illustrent les mouvements, pas ta propre exécution. Chaque case vaut 1 point. G = gauche, D = droite. Le chiffre de droite est le score retenu pour le total.</p></figure>
     ${anyAnkle ? `<div class="keep-together"><h3>Mobilité de tes chevilles</h3><div class="fms-ankles">${ankle}</div>
       <p class="edition-caption">Repère à part, qui ne compte pas dans le total sur 21. Vert : le genou dépasse la malléole ; orange : il s’arrête à sa hauteur ; rouge : il ne l’atteint pas.</p></div>` : ""}
     ${strengths.length ? `<div class="keep-together"><h3>Tes points forts</h3><ul>${strengths.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}

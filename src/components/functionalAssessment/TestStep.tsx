@@ -18,8 +18,11 @@ const numberOrNull = (v: string) => {
 export function ProtocolCard({ id }: { id: TestId | "ankle" }) {
   const figures = FIGURES[id];
   return (
-    <div className={"grid gap-2 " + (figures.length > 2 ? "grid-cols-2 lg:grid-cols-2" : "grid-cols-2")}>
-      {figures.map((f) => <FmsFigure key={f.title} figure={f} />)}
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3">
+        {figures.map((f) => <FmsFigure key={f.title} figure={f} />)}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">Photos de démonstration générées. Appuyer pour agrandir et voir le schéma précis du protocole ; celui-ci et les critères écrits restent les repères de cotation.</p>
     </div>
   );
 }
