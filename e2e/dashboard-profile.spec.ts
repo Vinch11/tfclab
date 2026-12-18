@@ -37,3 +37,16 @@ test('the dashboard shows the profile, every factor against its ideal and the ra
   await expect(page.getByTestId('exporter')).toHaveText('Exporteur Nolio : plan-all');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('the terrain profile shortcut stays accessible from the athlete sheet on desktop and phone', async ({ page }) => {
+  await page.goto('/__e2e/dashboard-profile');
+  const shortcut = page.getByRole('link', { name: 'Profil de départ Nolio / Garmin' });
+  await expect(shortcut).toBeVisible();
+  await shortcut.click();
+  await expect(page.getByRole('heading', { name: 'Fiche athlète' })).toBeVisible();
+  await expect(shortcut).toBeVisible();
+  await expect(shortcut).toHaveAttribute('href', /vue=bilans&fiche=terrain/);
+  const bounds = await shortcut.boundingBox();
+  expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

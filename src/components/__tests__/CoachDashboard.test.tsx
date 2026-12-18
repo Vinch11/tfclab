@@ -39,6 +39,21 @@ describe("Accueil coach", () => {
     expect(screen.getByRole("link", { name: "Plan d’entraînement" })).toHaveAttribute("href", "/planning/ai-plan");
   });
 
+  it("rend le profil Nolio / Garmin directement accessible, avec ou sans bilan", () => {
+    openDashboard({}, "/?athlete=athlete-a");
+    const direct = screen.getByRole("link", { name: "Profil de départ Nolio / Garmin" });
+    expect(direct).toBeVisible();
+    expect(direct).toHaveAttribute("href", "/?athlete=athlete-a&vue=bilans&fiche=terrain");
+    fireEvent.click(direct);
+    expect(screen.getByText("Gestion des bilans")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Profil de départ Nolio / Garmin" })).toBeVisible();
+  });
+
+  it("garde le raccourci visible en tête de la fiche existante", () => {
+    openDashboard({ snapshot }, "/?vue=bilans");
+    expect(screen.getByRole("link", { name: "Profil de départ Nolio / Garmin" })).toHaveAttribute("href", "/?vue=bilans&fiche=terrain");
+  });
+
   it("ouvre le bilan Express et garde ses estimations distinctes des priorités du Compass", () => {
     openDashboard({
       snapshot: { id: "s1", athlete_id: athlete.id, coach_id: "c1", date: "2026-11-17", source: "finisher-express", created_at: "", updated_at: "" },

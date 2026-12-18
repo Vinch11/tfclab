@@ -187,6 +187,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const criticalRef = useRef<HTMLDetailsElement>(null);
   /** Bloc de la fiche à ouvrir dans le formulaire (« Modifier ce bloc »). */
   const [editBlock, setEditBlock] = useState<SheetBlockId | null>(null);
+  const [openTerrainOnEntry, setOpenTerrainOnEntry] = useState(false);
 
   // Persist the editing snapshot ID to restore state after page navigation
   const [editingSnapshotId, setEditingSnapshotId] = usePersistedFormState<{ id: string | null }>(
@@ -221,6 +222,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     clearFormData();
     setFilledFrom({});
     setEditBlock(null);
+    setOpenTerrainOnEntry(false);
     setEditingSnapshotId({ id: null });
   };
 
@@ -535,6 +537,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     if (!updated) return;
     await saveIdentity();
     setEditBlock(null);
+    setOpenTerrainOnEntry(false);
     setIsEditOpen(false);
     setEditingSnapshotId({ id: null });
   };
@@ -559,6 +562,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   };
 
   const openEdit = (s: DbSnapshot, block?: SheetBlockId) => {
+    setOpenTerrainOnEntry(false);
     setEditBlock(block ?? null);
     setEditingSnapshotId({ id: s.id });
     loadSnapshotToForm(s);
@@ -666,17 +670,27 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   // Lien profond « ?fiche=<bloc> » (Checklist coach, Profil) : ouvre le bilan actif sur le bon bloc.
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
-    const block = searchParams.get("fiche") as SheetBlockId | null;
-    if (!block) return;
+    const target = searchParams.get("fiche");
+    if (!target) return;
+    const block = target as SheetBlockId;
     const next = new URLSearchParams(searchParams); next.delete("fiche"); setSearchParams(next, { replace: true });
     const ref = pickReferenceSnapshot(snapshots, athleteId, activeSnapshotId);
-    if (ref) openEdit(ref, block);
+    if (target === "terrain") {
+      // Un raccourci explicite ouvre le bilan de référence, ou crée le premier.
+      // Si un formulaire est déjà restauré (ex. PWA), ne pas effacer son brouillon.
+      if (!isEditOpen && !isCreateOpen) {
+        if (ref) openEdit(ref);
+        else { resetForm(); setIsCreateOpen(true); }
+      }
+      setOpenTerrainOnEntry(true);
+    } else if (ref) openEdit(ref, block);
     else { resetForm(); setEditBlock(block); setIsCreateOpen(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const renderForm = () => (
     <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain pr-2">
+      <NolioTerrainProfile key={openTerrainOnEntry ? "terrain-direct" : "terrain-manual"} athleteName={athleteName} current={formData} onApply={applyTerrain} initialOpen={openTerrainOnEntry} />
       {(() => {
         const ref = pickReferenceSnapshot(snapshots, athleteId, activeSnapshotId);
         const editingRef = !!ref && editingSnapshot?.id === ref.id;
@@ -709,7 +723,6 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
             )}
             nolio={(
               <div className="space-y-4">
-                <NolioTerrainProfile athleteName={athleteName} current={formData} onApply={applyTerrain} />
                 <NolioFillAssistant
                   athleteName={athleteName}
                   current={formData as unknown as Record<string, unknown>}
@@ -1250,7 +1263,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
               </Dialog>
             )}
 
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <Dialog open={isCreateOpen} onOpenChange={open => { setIsCreateOpen(open); if (!open) setOpenTerrainOnEntry(false); }}>
               <DialogTrigger asChild>
                 <Button size="sm" onClick={resetForm}>
                   <Plus className="h-4 w-4 mr-2" />
@@ -1300,7 +1313,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       </CardContent>
 
       {/* Edit Dialog */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+      <Dialog open={isEditOpen} onOpenChange={open => { setIsEditOpen(open); if (!open) setOpenTerrainOnEntry(false); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-3xl max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
           <DialogHeader>
             <DialogTitle>{PROFILE_TERMINOLOGY.actions.edit}</DialogTitle>
