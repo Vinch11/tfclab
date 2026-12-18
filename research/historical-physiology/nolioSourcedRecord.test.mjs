@@ -36,13 +36,15 @@ test("reserved case must link to the same realised activity", () => {
 });
 
 test("testing is targeted to an explicit question after existing references are searched", () => {
-  assert.equal(routeHistory("empty", "describe_20min", true), "search_existing_activity");
+  assert.equal(routeHistory("empty", "describe_20min", "reviewed_no_matching_reference"), "search_existing_activity");
   assert.equal(routeHistory("sourced", "cycling_sprint_lactate"), "search_existing_reference");
-  assert.equal(routeHistory("empty", "cycling_sprint_lactate", true), "review_targeted_sprint_lactate_test");
+  assert.equal(routeHistory("empty", "cycling_sprint_lactate", "reviewed_no_matching_reference"), "review_targeted_sprint_lactate_test");
+  assert.equal(routeHistory("sourced", "cycling_sprint_lactate", "documented_matching_protocol"), "review_existing_reference");
+  assert.equal(routeHistory("sourced", "cycling_sprint_lactate", true), "search_existing_reference");
   for (const state of ["unavailable", "conflict", "incomplete"]) {
-    assert.equal(routeHistory(state, "cycling_sprint_lactate", true), "verify_source");
+    assert.equal(routeHistory(state, "cycling_sprint_lactate", "reviewed_no_matching_reference"), "verify_source");
   }
   for (const request of ["plan", "quantitative_vlamax", "tte", "rank_limiters"]) {
-    assert.equal(routeHistory("sourced", request, true), "locked");
+    assert.equal(routeHistory("sourced", request, "reviewed_no_matching_reference"), "locked");
   }
 });
