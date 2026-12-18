@@ -2,14 +2,14 @@
 export const CHECKED_IN_PLAN_RELEASE_INFO = {
   "manifestVersion": 2,
   "components": {
-    "frontend": "32df079a65b586843c6d215e55b4b5520a9ff5a1cbb45ea1c1d362a386dd5b01",
+    "frontend": "9ee57ff9ddaa3e759b86d17deeb24b508d0b08e8a114738e415e3b57e04702ad",
     "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
     "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
   },
   "contractHash": "bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392",
   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
-  "releaseId": "3ca75ae28da9d9b14402bea64b1a1d9811a8bfea1aa408a31b2631948247e00b",
+  "releaseId": "345cdfc11ddf7d05a9b75a5caa679b4bb97499176d6a397a8a2622027e7b8310",
   "attested": false,
   "deploymentAttested": false,
   "provenance": "declared-source",

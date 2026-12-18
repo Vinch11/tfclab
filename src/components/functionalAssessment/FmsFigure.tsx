@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { ZoomIn } from "lucide-react";
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { getFigurePhoto } from "@/lib/functionalAssessment/figurePhotos";
 import type { Figure, Shape } from "@/lib/functionalAssessment/figures";
 
@@ -58,31 +59,31 @@ function ProtocolDiagram({ figure }: { figure: Figure }) {
   );
 }
 
-export function FmsFigure({ figure }: { figure: Figure }) {
+export function FmsFigure({ figure, large = false, showTitle = true }: { figure: Figure; large?: boolean; showTitle?: boolean }) {
   const photo = getFigurePhoto(figure);
   return (
     <figure className="min-w-0 overflow-hidden rounded-xl border bg-card" data-testid="fms-figure">
       <Dialog>
         <DialogTrigger asChild>
-          <button type="button" aria-label={`Agrandir : ${figure.title}`} className="group relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <button type="button" aria-label={`Agrandir : ${figure.title}`} className={cn("group relative flex w-full items-center justify-center overflow-hidden bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", large ? "h-[clamp(170px,29dvh,250px)]" : "aspect-[5/4]")}>
             {photo ? (
               <img src={photo} alt={figure.title} className="h-full w-full object-contain" loading="lazy" decoding="async" />
             ) : <ProtocolDiagram figure={figure} />}
-            <span className="absolute bottom-2 right-2 rounded-full bg-background/90 p-2 text-foreground shadow-sm"><ZoomIn className="h-4 w-4" aria-hidden="true" /></span>
+            <span className="absolute bottom-2 right-2 flex size-11 items-center justify-center rounded-full bg-background/95 text-foreground shadow-sm"><ZoomIn className="size-5" aria-hidden="true" /></span>
           </button>
         </DialogTrigger>
-        <DialogContent className="max-h-[90dvh] w-[94vw] max-w-3xl overflow-y-auto rounded-xl p-4 sm:p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100vw-1rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-xl p-4 sm:w-[94vw] sm:p-6 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center">
           <DialogTitle className="pr-10">{figure.title}</DialogTitle>
           <DialogDescription>{figure.caption}</DialogDescription>
-          {photo && <img src={photo} alt={figure.title} className="max-h-[52dvh] w-full rounded-lg bg-muted/50 object-contain" />}
+          {photo && <img src={photo} alt={figure.title} className="max-h-[56dvh] w-full rounded-lg bg-muted/50 object-contain" />}
           <div className="rounded-lg border bg-card p-3">
             <p className="mb-1 text-xs font-medium text-muted-foreground">Schéma du protocole · placement et repères</p>
             <ProtocolDiagram figure={figure} />
           </div>
         </DialogContent>
       </Dialog>
-      <figcaption className="space-y-1 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        <p className="font-semibold text-foreground">{figure.title}</p>
+      <figcaption className={cn("space-y-1 px-3 py-2 leading-relaxed text-muted-foreground", large ? "text-sm" : "text-xs")}>
+        {showTitle && <p className="font-semibold text-foreground">{figure.title}</p>}
         <p>{figure.caption}</p>
       </figcaption>
     </figure>

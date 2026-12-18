@@ -11,6 +11,7 @@ import photo_hurdle_step_1 from "@/assets/fms/hurdle_step-1.webp";
 import photo_lunge_start from "@/assets/fms/lunge_start.webp";
 import photo_lunge_end from "@/assets/fms/lunge_end.webp";
 import photo_ankle_0 from "@/assets/fms/ankle-0.webp";
+import photo_ankle_1 from "@/assets/fms/ankle-1.webp";
 import photo_shoulder_mobility_0 from "@/assets/fms/shoulder_mobility-0.webp";
 import photo_shoulder_end from "@/assets/fms/shoulder_end.webp";
 import photo_shoulder_clearing from "@/assets/fms/shoulder_clearing.webp";
@@ -26,7 +27,7 @@ const photos: Record<keyof typeof FIGURES, readonly (string | null)[]> = {
   deep_squat: [photo_squat_start, photo_squat_end],
   hurdle_step: [photo_hurdle_step_0, photo_hurdle_step_1],
   inline_lunge: [photo_lunge_start, photo_lunge_end],
-  ankle: [photo_ankle_0, null],
+  ankle: [photo_ankle_0, photo_ankle_1],
   shoulder_mobility: [photo_shoulder_mobility_0, photo_shoulder_end, photo_shoulder_clearing],
   aslr: [photo_aslr_start, photo_aslr_end],
   trunk_pushup: [null, photo_trunk_pushup_1, photo_trunk_pushup_2],

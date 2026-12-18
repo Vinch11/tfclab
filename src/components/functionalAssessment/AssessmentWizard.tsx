@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Printer, Save, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Printer, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,8 +156,11 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
       return;
     }
     if (dirty) void persist();
-    onStep(n);
-    document.querySelector("main")?.scrollTo({ top: 0 });
+    onStep(Math.min(Math.max(n, 0), WIZARD_STEPS.length - 1));
+    requestAnimationFrame(() => {
+      document.querySelector("main")?.scrollTo({ top: 0, behavior: "auto" });
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
   };
 
   const stepDone = (key: StepKey) => {
@@ -186,24 +189,39 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
   const leave = () => (dirty ? setConfirmLeave(true) : onClose());
 
   return (
-    <div className="relative space-y-4" data-testid="fa-wizard">
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:flex sm:flex-wrap sm:gap-x-3">
-        <div className="col-span-2 min-w-0 flex-1 sm:col-span-1">
-          <p className="truncate text-base font-semibold sm:text-lg">{athlete.name}</p>
-          <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
+    <div className="relative min-w-0 space-y-4" data-testid="fa-wizard">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 md:flex md:flex-wrap md:gap-x-3">
+        <div className="min-w-0 md:flex-1">
+          <p className="break-words text-base font-semibold md:text-lg">{athlete.name}</p>
+          <p className="text-xs leading-snug text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
             {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `Enregistré · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
           </p>
         </div>
-        <Input type="date" aria-label="Date du bilan" className="h-11 w-full min-w-0 sm:w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
-        <Button type="button" variant="outline" className="h-11 gap-2" disabled={saving || (!dirty && !!savedAt)} onClick={() => persist()}>
-          <Save className="size-4" /> Enregistrer
+        <Button type="button" variant="ghost" size="icon" className="size-12 shrink-0 self-start md:order-last" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
+        <Input type="date" aria-label="Date du bilan" className="h-12 w-full min-w-0 max-w-full px-2 text-base md:w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
+        <Button type="button" variant="outline" className="h-12 min-w-0 gap-1.5 px-3 text-sm" disabled={saving || (!dirty && !!savedAt)} onClick={() => persist()}>
+          <Save className="size-4 shrink-0" /> Enregistrer
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="absolute right-3 top-3 size-11 sm:static" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
       </div>
 
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <p className="text-xs font-medium tabular-nums text-muted-foreground">Étape {index + 1} sur {WIZARD_STEPS.length}</p>
+          <p className="break-words text-xs font-medium text-muted-foreground md:text-sm" data-testid="fa-running-total">
+            {summary.complete ? `Total ${summary.total} / 21` : `${summary.finalized} / 7 mouvements · ${summary.partial} pt${summary.partial > 1 ? "s" : ""}`}
+          </p>
+        </div>
         <Progress value={((index + 1) / WIZARD_STEPS.length) * 100} aria-label={`Étape ${index + 1} sur ${WIZARD_STEPS.length}`} className="h-2" />
-        <nav aria-label="Étapes du bilan" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="relative min-w-0 md:hidden">
+          <select aria-label="Étape du bilan" value={index} onChange={(event) => go(Number(event.target.value))}
+            className="ui-field block min-h-12 w-full min-w-0 appearance-none truncate rounded-xl border border-input bg-card py-3 pl-3 pr-10 text-base font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            {WIZARD_STEPS.map((s, i) => <option key={s.key} value={i}>
+              {i + 1}. {s.title}{stepPain(s.key) ? " · douleur" : stepDone(s.key) ? " · fait" : ""}
+            </option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        </div>
+        <nav aria-label="Étapes du bilan" className="hidden min-w-0 gap-1.5 overflow-x-auto pb-1 md:flex">
           {WIZARD_STEPS.map((s, i) => (
             <button key={s.key} type="button" onClick={() => go(i)} aria-current={i === index ? "step" : undefined}
               className={cn("flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition",
@@ -214,13 +232,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
           ))}
         </nav>
       </div>
-
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{current.title}</h2>
-        <p className="shrink-0 text-sm text-muted-foreground" data-testid="fa-running-total">
-          {summary.complete ? `Total ${summary.total} / 21` : `${summary.finalized} / 7 mouvements · ${summary.partial} pt${summary.partial > 1 ? "s" : ""}`}
-        </p>
-      </div>
+      <h2 className="sr-only text-xl font-bold tracking-tight md:not-sr-only md:text-2xl">{current.title}</h2>
 
       {current.key === "rest" && <RestingStep value={draft.resting} onChange={(p) => change({ resting: { ...draft.resting, ...p } })} />}
       {current.key === "ankle" && <AnkleStep results={draft.results} onChange={(ankle) => change({ results: { ...draft.results, ankle } })} />}
@@ -232,26 +244,26 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
           onNotes={(coachNotes) => change({ coachNotes })} onIdeas={(ideas) => change({ results: { ...draft.results, ideas } })} />
       )}
       {current.key !== "rest" && current.key !== "ankle" && current.key !== "summary" && (
-        <TestStep id={current.key} results={draft.results}
+        <TestStep key={current.key} id={current.key} results={draft.results}
           onChange={(p) => change({ results: { ...draft.results, tests: { ...draft.results.tests, [current.key]: { ...draft.results.tests[current.key as TestId], ...p } } } })} />
       )}
 
-      <div className={cn("sticky bottom-16 z-30 -mx-1 items-center gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur md:bottom-2", current.key === "summary" ? "grid grid-cols-2 sm:flex" : "flex")}>
-        <Button type="button" variant="outline" className="h-12 flex-1 gap-2 sm:flex-none sm:px-6" disabled={index === 0} onClick={() => go(index - 1)}>
+      <div data-testid="fa-step-actions" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 grid min-w-0 grid-cols-2 items-center gap-2 rounded-2xl border bg-background/95 p-2 shadow-lg backdrop-blur md:bottom-2 md:flex">
+        <Button type="button" variant="outline" className="min-h-12 min-w-0 flex-1 gap-1.5 whitespace-normal px-2 py-2 text-sm sm:flex-none sm:px-6" disabled={index === 0} onClick={() => go(index - 1)}>
           <ArrowLeft className="size-4" /> Précédent
         </Button>
-        <span className="hidden flex-1 text-center text-sm text-muted-foreground sm:block">{index + 1} / {WIZARD_STEPS.length}</span>
+        <span className="hidden flex-1 text-center text-sm text-muted-foreground md:block">{index + 1} / {WIZARD_STEPS.length}</span>
         {current.key === "summary" ? (
           <>
-            <Button type="button" variant="outline" className="h-12 flex-1 gap-2 sm:flex-none" onClick={print}><Printer className="size-4" /> Imprimer / PDF</Button>
+            <Button type="button" variant="outline" className="min-h-12 min-w-0 flex-1 gap-1.5 whitespace-normal px-2 py-2 text-sm sm:flex-none" onClick={print}><Printer className="size-4" /> Imprimer / PDF</Button>
             {draft.status !== "completed" && (
-              <Button type="button" className="col-span-2 h-12 flex-1 gap-2 sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) toast.success(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
+              <Button type="button" className="col-span-2 min-h-12 min-w-0 flex-1 gap-2 text-base sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) toast.success(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
                 <Check className="size-4" /> Terminer
               </Button>
             )}
           </>
         ) : (
-          <Button type="button" className="h-12 flex-1 gap-2 sm:flex-none sm:px-6" onClick={() => go(index + 1)}>
+          <Button type="button" className="min-h-12 min-w-0 flex-1 gap-1.5 whitespace-normal px-2 py-2 text-sm sm:flex-none sm:px-6" onClick={() => go(index + 1)}>
             {index === WIZARD_STEPS.length - 2 ? "Voir le bilan" : "Suivant"} <ArrowRight className="size-4" />
           </Button>
         )}

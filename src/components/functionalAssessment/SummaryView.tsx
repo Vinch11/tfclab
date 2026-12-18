@@ -37,7 +37,7 @@ function ScoreChart({ outcomes }: { outcomes: TestOutcome[] }) {
       {outcomes.map((o) => {
         const def = TESTS[o.id];
         return (
-          <div key={o.id} data-testid={"chart-row-" + o.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[11rem_1fr_6.5rem]">
+          <div key={o.id} data-testid={"chart-row-" + o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[11rem_1fr_6.5rem]">
             <p className="text-sm font-medium leading-tight">{def.name}</p>
             <p className={cn("text-right text-sm font-semibold tabular-nums sm:order-3", o.state === "pain" && "text-destructive", o.state === "incomplete" && "font-normal text-muted-foreground")}>
               {stateText(o)}
@@ -154,16 +154,16 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="fa-notes">Commentaire du coach <span className="font-normal text-muted-foreground">· interne, jamais montré à l'athlète</span></Label>
-          <Textarea id="fa-notes" rows={5} maxLength={4000} value={coachNotes} onChange={(e) => onNotes(e.target.value)} placeholder="Ce que vous retenez de la passation" />
+          <Textarea className="text-base" id="fa-notes" rows={5} maxLength={4000} value={coachNotes} onChange={(e) => onNotes(e.target.value)} placeholder="Ce que vous retenez de la passation" />
         </div>
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor="fa-ideas">Pistes de travail <span className="font-normal text-muted-foreground">· génériques, à adapter</span></Label>
             {suggestion && (
-              <Button type="button" variant="outline" size="sm" onClick={() => onIdeas([results.ideas?.trim(), suggestion].filter(Boolean).join("\n"))}>Proposer</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => onIdeas([results.ideas?.trim(), suggestion].filter(Boolean).join("\n"))}>Proposer</Button>
             )}
           </div>
-          <Textarea id="fa-ideas" rows={5} maxLength={3000} value={results.ideas ?? ""} onChange={(e) => onIdeas(e.target.value)} placeholder="Idées d'exercices, non prescriptives" />
+          <Textarea className="text-base" id="fa-ideas" rows={5} maxLength={3000} value={results.ideas ?? ""} onChange={(e) => onIdeas(e.target.value)} placeholder="Idées d'exercices, non prescriptives" />
           <p className="text-xs text-muted-foreground">Jamais pour un mouvement douloureux : la douleur s'oriente vers un professionnel de santé.</p>
         </div>
       </section>
@@ -177,7 +177,7 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="fa-athlete-note">Mot pour l'athlète <span className="font-normal text-muted-foreground">· facultatif</span></Label>
-          <Textarea id="fa-athlete-note" rows={3} maxLength={1500} value={athleteNote} onChange={(e) => onShare({ athleteNote: e.target.value })} placeholder="Ce que l'athlète doit retenir, avec vos mots" />
+          <Textarea className="text-base" id="fa-athlete-note" rows={3} maxLength={1500} value={athleteNote} onChange={(e) => onShare({ athleteNote: e.target.value })} placeholder="Ce que l'athlète doit retenir, avec vos mots" />
         </div>
         <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
           <fieldset className="space-y-2">
@@ -192,7 +192,7 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
           </fieldset>
           <div className="space-y-1.5">
             <Label htmlFor="fa-review">Prochaine réévaluation</Label>
-            <Input id="fa-review" type="date" className="h-11" value={nextReviewDate ?? ""} min={date} max="2100-12-31" onChange={(e) => onShare({ nextReviewDate: e.target.value || null })} />
+            <Input id="fa-review" type="date" className="h-12 min-w-0 text-base" value={nextReviewDate ?? ""} min={date} max="2100-12-31" onChange={(e) => onShare({ nextReviewDate: e.target.value || null })} />
           </div>
         </div>
       </section>
@@ -213,7 +213,7 @@ export function SummaryView({ date, protocolVersion, results, resting, coachNote
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="text-sm font-semibold">Comparer avec un autre bilan</h3>
           <Select value={compareId || "none"} onValueChange={(v) => onCompare(v === "none" ? "" : v)}>
-            <SelectTrigger className="h-11 w-full sm:w-64" aria-label="Bilan à comparer"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-12 w-full min-w-0 text-base sm:w-64" aria-label="Bilan à comparer"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">{others.length ? "Aucun" : "Aucun autre bilan"}</SelectItem>
               {others.map((o) => <SelectItem key={o.id} value={o.id}>{frDate(o.date)} · {o.status === "completed" ? "terminé" : "brouillon"}</SelectItem>)}

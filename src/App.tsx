@@ -74,6 +74,7 @@ const CompassPerformanceHarness = lazy(() => import("./pages/__e2e/CompassPerfor
 const PlanContractHarness = lazy(() => import("./pages/__e2e/PlanContractHarness"));
 const DashboardProfileHarness = lazy(() => import("./pages/__e2e/DashboardProfileHarness"));
 const RaceCardHarness = lazy(() => import("./pages/__e2e/RaceCardHarness"));
+const FunctionalAssessmentHarness = lazy(() => import("./pages/__e2e/FunctionalAssessmentHarness"));
 
 const queryClient = new QueryClient();
 
@@ -132,6 +133,7 @@ export default function App() {
                   {import.meta.env.DEV && <Route path="/__e2e/plan-contract" element={<PlanContractHarness />} />}
                   {import.meta.env.DEV && <Route path="/__e2e/race-card" element={<RaceCardHarness />} />}
                   {import.meta.env.DEV && <Route path="/__e2e/dashboard-profile" element={<DashboardProfileHarness />} />}
+                  {import.meta.env.DEV && <Route path="/__e2e/functional-assessment" element={<FunctionalAssessmentHarness />} />}
 
                   {/* ═══════════════════════════════════════════ */}
 
