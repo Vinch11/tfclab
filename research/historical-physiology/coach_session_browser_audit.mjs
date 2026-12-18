@@ -19,7 +19,7 @@ const demo=python("coach_session_view.py",["--demo"]);
 assert.equal(demo.status,0);
 assert.equal(demo.stdout,readFileSync(cwd+"/coach_session_demo.html","utf8"));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined});
-const counts={weeks:0, observed:0,no_segment:0,no_period:0,unavailable:0,viewportChecks:0,
+const counts={weeks:0, observed:0,no_segment:0,insufficient_signal:0,no_period:0,unavailable:0,viewportChecks:0,
               keyboardChecks:0,httpRequests:0,unexpectedControls:0};
 try {
   const context=await browser.newContext({javaScriptEnabled:false,offline:true});
@@ -37,6 +37,7 @@ try {
         await page.setContent(result.stdout);
         const output=page.locator("output");
         assert.equal(await output.getAttribute("data-state"),row.state);
+        assert.equal(await output.getAttribute("data-coverage"),row.coverage??"unknown");
         if (row.state==="observed") {
           assert.equal(await output.textContent(),row.headline);
           assert.equal(await page.locator("#session").textContent(),row.session);
