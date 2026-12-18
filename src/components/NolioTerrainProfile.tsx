@@ -13,10 +13,10 @@ type Athlete = {id:string;name:string;has_api_access:boolean};
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const kindLabel={observed:'Observé',watch:'Montre',estimate:'Estimation'};
-type Props={athleteName:string;current:Record<string,unknown>;onApply:(data:TerrainEvidence,result:TerrainResult,selected:Set<string>,includeRecovery:boolean)=>void};
+type Props={athleteName:string;current:Record<string,unknown>;initialOpen?:boolean;onApply:(data:TerrainEvidence,result:TerrainResult,selected:Set<string>,includeRecovery:boolean)=>void};
 
-export function NolioTerrainProfile({athleteName,current,onApply}:Props){
-  const [open,setOpen]=useState(false),[athletes,setAthletes]=useState<Athlete[]|null>(null),[athlete,setAthlete]=useState('');
+export function NolioTerrainProfile({athleteName,current,onApply,initialOpen=false}:Props){
+  const [open,setOpen]=useState(initialOpen),[athletes,setAthletes]=useState<Athlete[]|null>(null),[athlete,setAthlete]=useState('');
   const [from,setFrom]=useState(iso(new Date(Date.now()-119*864e5))),[to,setTo]=useState(iso(new Date()));
   const [identity,setIdentity]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [preview,setPreview]=useState<{data:TerrainEvidence;result:TerrainResult}|null>(null),[selected,setSelected]=useState<Set<string>>(new Set()),[recovery,setRecovery]=useState(false);

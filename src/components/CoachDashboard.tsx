@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, PersonStanding, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, PersonStanding, Sparkles, Users } from "lucide-react";
 import { QuickObjectiveSelector } from "@/components/QuickObjectiveSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -81,6 +81,17 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
     query.set("courses", "1");
     return { search: query.toString() };
   };
+  const terrainLink = () => {
+    const query = new URLSearchParams(search);
+    query.set("vue", "bilans");
+    query.set("fiche", "terrain");
+    return { search: query.toString() };
+  };
+  const nolioProfileLink = (
+    <Button asChild variant="outline" className="min-h-11 h-auto w-full justify-start whitespace-normal text-left">
+      <Link to={terrainLink()}><Sparkles className="shrink-0 text-primary" /> Profil de départ Nolio / Garmin <ArrowRight className="ml-auto shrink-0" /></Link>
+    </Button>
+  );
   const title = express ? "Premiers repères physiologiques" : flow?.title ?? "Renseigner le premier bilan";
   const detail = express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
     flow?.detail ?? "Ajoute les résultats de terrain pour comparer le profil de cet athlète à son objectif.";
@@ -100,6 +111,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
           className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
       </div>}
       {snapshot && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary" to={linkTo("bilans")}>Ouvrir la fiche athlète <ArrowRight className="size-4" /></Link>}
+      {nolioProfileLink}
       <div className="mt-auto w-full border-t pt-1">
         {nextRace && <Link to={coursesLink()} className="my-2 block text-sm leading-relaxed hover:opacity-80" aria-label={"Prochaine course : " + nextRace.name + ", voir et modifier les courses"}><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong> <span className="text-xs font-medium text-primary underline">Modifier</span></Link>}
         {onOpenEditions && <button type="button" onClick={onOpenEditions} className={actionClass + " w-full"}><FolderOpen aria-hidden className="size-5 shrink-0 text-primary" /> Rapports coach et athlète {arrow}</button>}
@@ -158,6 +170,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
       {activePanel ? <section className="min-w-0 space-y-3">
         <Link to={linkTo()} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="size-4" /> Retour au tableau de bord</Link>
         <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">{panels[activePanel]}</h2>
+        {activePanel === "bilans" && nolioProfileLink}
         {activePanel === "compass" ? compass : activePanel === "bilans" ? bilans : analyses}
       </section> : <>
         {alert}
