@@ -773,7 +773,7 @@ export function detectUnifiedLimiter(rawInput: UnifiedLimiterInput): UnifiedLimi
   });
 
   // 3b. Vitesse critique en % de la VMA (course) — fraction de la VMA exploitée à la frontière
-  // du domaine sévère. Classée seulement sous la zone de lecture (Billat 1998) : une fraction
+  // du domaine sévère. Classée seulement sous la borne TFCL (85,4 %, inchangée) : une fraction
   // élevée n'est pas un déficit (la VMA, si elle est basse, est classée par sa propre ligne).
   const csPct = input.criticalSpeedVmaPct;
   const includesRunning = isRunningMode || ["IM", "703", "Sprint", "Olympic"].includes(normalized);

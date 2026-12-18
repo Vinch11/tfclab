@@ -17,7 +17,7 @@ describe("vitesse critique en % de la VMA", () => {
   it("VC 13,9 / VMA 16 = 86,9 % : dans la zone de lecture, non classé, VC et VMA affichées", () => {
     const r = row(build(16, null, running(13.9)))!;
     expect(r.value).toBe(86.9);
-    expect(r).toMatchObject({ unit: "%", tier: "cohort", state: "inside", zone: { low: 85.4, high: 86.9 } });
+    expect(r).toMatchObject({ unit: "%", tier: "coaching", state: "inside", zone: { low: 85.4, high: 91 } });
     expect(r.caption).toContain("VC 13,9 km/h");
     expect(r.caption).toContain("VMA 16,0 km/h");
     expect(r.evidence.every(id => compassEvidence.some(e => e.id === id))).toBe(true);
@@ -42,7 +42,7 @@ describe("vitesse critique en % de la VMA", () => {
   it("fraction élevée mais VMA sous son repère : VMA à examiner en priorité, rapport non classé", () => {
     const s = build(14, 16, running(12.4)); // 88,6 %
     const r = row(s)!;
-    expect(r.state).toBe("above");
+    expect(r.state).toBe("inside");
     expect(r.engineNote).toMatch(/VMA est sous son repère/);
     expect(s.ranked.some(x => x.r.key === "csvma")).toBe(false);
     expect(s.ranked.some(x => x.r.key === "vma")).toBe(true);
@@ -84,4 +84,17 @@ describe("vitesse critique en % de la VMA", () => {
     expect(s.sections.find(x => x.sport === "bike")!.rows.some(r => r.key === "csvma")).toBe(false);
     expect(s.sections.find(x => x.sport === "run")!.rows.some(r => r.key === "csvma")).toBe(true);
   });
+});
+
+it("une estimation plausible, même basse, donne une lecture indicative sans classement ni conversion", () => {
+  const s = build(16, 15, running(12.8, { status: "estimate" }), { vmaSource: "estimated_garmin" });
+  expect(row(s)).toMatchObject({ value: 80, state: "none", zone: null, provisionalComparison: true, conversions: undefined });
+  expect(row(s)?.engineNote).toMatch(/Lecture indicative/);
+  expect(s.ranked.some(x => x.r.key === "csvma")).toBe(false);
+});
+
+it.each(["track_day_cs", "track_day_1500", "estimated_1500"])("une VMA dérivée du même test (%s) ne produit pas de comparaison individuelle indicative", source => {
+  const s = build(16, 15, running(13.9), { vmaSource: source });
+  expect(row(s)).toMatchObject({ state: "none", zone: null, provisionalComparison: false });
+  expect(s.ranked.some(x => x.r.key === "csvma")).toBe(false);
 });
