@@ -1,15 +1,17 @@
+import { canImportReference, runningKeys, runningReferences, type RunningReference } from './runningReserves';
+import type { TargetStatus } from './nolioPlan/athleteTargets';
 import { criticalEffortsFromRecords, fitCriticalEfforts } from './criticalEfforts';
 import { criticalEnvelope, toStoredCritical, type CriticalMetricKey, type StoredCriticalSport } from './criticalMetrics';
 import { speedMetresPerSecond, type ReviewedRecord } from './nolioV2Records';
 
 export interface TerrainValue { value: number; date: string; source: string }
 export interface TerrainMetric { key: string; unit: string; values: TerrainValue[]; restricted: boolean }
-export interface TerrainEvidence { complete: boolean; athlete: string; from: string; to: string; metrics: TerrainMetric[]; records: ReviewedRecord[] }
+export interface TerrainEvidence { runningTargets?: TargetStatus[]; complete: boolean; athlete: string; from: string; to: string; metrics: TerrainMetric[]; records: ReviewedRecord[] }
 export type TerrainField = 'weight_kg'|'fc_repos'|'fc_max'|'vo2max'|'ftp'|'vma'|'pace_threshold'|'css'|'pmax_5s'|'p30s_w'|'p60s_w'|'map5min_w'|'run_power_max'|'run_power_1s'|'run_power_5s'|'run_power_30s'|'run_power_60s'|'run_power_5min'|'run_power_threshold';
 export interface TerrainProposal { field: TerrainField; label: string; value: string; unit: string; kind: 'observed'|'watch'|'estimate'; detail: string; date: string; origin?: 'calculator'|'watch'|'entered'; range?: string }
 export interface RecoveryMetric { key:string; label:string; unit:string; latest:number; median:number; min:number; max:number; count:number; date:string }
-export interface TerrainDraft { version:1; athlete:string; from:string; to:string; proposals:TerrainProposal[]; recovery:RecoveryMetric[] }
-export interface TerrainResult { proposals:TerrainProposal[]; critical:Partial<Record<CriticalMetricKey,StoredCriticalSport>>; recovery:RecoveryMetric[]; restricted:string[] }
+export interface TerrainDraft { runningReferences?: RunningReference[]; version:1; athlete:string; from:string; to:string; proposals:TerrainProposal[]; recovery:RecoveryMetric[] }
+export interface TerrainResult { runningReferences?: RunningReference[]; proposals:TerrainProposal[]; critical:Partial<Record<CriticalMetricKey,StoredCriticalSport>>; recovery:RecoveryMetric[]; restricted:string[] }
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const rounded = (n:number,d=0) => Math.round(n*10**d)/10**d;
 const pace = (n:number) => {const t=Math.round(n);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;};
@@ -20,6 +22,7 @@ const ranges:Record<string,[number,number]> = {weight_kg:[30,150],fc_repos:[25,1
 export function buildTerrainProfile(data:TerrainEvidence):TerrainResult {
   const result:TerrainResult={proposals:[],critical:{},recovery:[],restricted:[]};
   if (!data.complete) return result;
+  result.runningReferences = runningReferences(data.runningTargets ?? [],data.from,data.to);
   const metric = (key:string, units:string[]) => data.metrics.find(m=>m.key===key&&units.includes(m.unit));
   const add = (field:TerrainField,label:string,value:number,unit:string,kind:TerrainProposal['kind'],detail:string,date:string,origin?:TerrainProposal['origin'],range?:string) => {
     const bounds=ranges[field]; if (!finite(value)||(bounds&&(value<bounds[0]||value>bounds[1])))return;
@@ -94,7 +97,12 @@ const ORIGIN:Partial<Record<TerrainField,string>>={ftp:'ftp_origin',vma:'vma_ori
 export function readTerrainDraft(raw:unknown):TerrainDraft|null{
   let v=raw; if(typeof v==='string'){try{v=JSON.parse(v);}catch{return null;}}
   if(!v||typeof v!=='object')return null;
-  const d=v as TerrainDraft; return d.version===1&&Array.isArray(d.proposals)&&Array.isArray(d.recovery)?d:null;
+  const d=v as TerrainDraft;
+  if (d.version!==1 || !Array.isArray(d.proposals) || !Array.isArray(d.recovery)) return null;
+  const refs = Array.isArray(d.runningReferences) ? d.runningReferences.filter(r =>
+    r && runningKeys.includes(r.key) && finite(r.value) && typeof r.date==='string' &&
+    r.unit===({VITESSECRITIQUERUNNING:'km/h',RESERVED:'m',PUISSANCECRITIQUERUNNING:'W',RESERVEWRUNNING:'kJ'} as const)[r.key]) : [];
+  return {...d,runningReferences:refs};
 }
 export function readSavedTerrainDraft(fieldSources:unknown):TerrainDraft|null{
   const sources=fieldSources && typeof fieldSources==='object' ? fieldSources as Record<string,unknown> : {};
@@ -120,6 +128,10 @@ export function applyTerrainSelection<T extends Record<string,unknown>>(current:
   if(!data.complete)return {form:current,filled:[]};
   const form:Record<string,unknown>={...current},filled:string[]=[];
   const old=readTerrainDraft(form.terrain_import);
+  if (old && old.athlete !== data.athlete) return { form: current, filled: [] };
+  const existing = old?.runningReferences ?? [];
+  const retained = (result.runningReferences ?? []).filter(r => selected.has(r.key) && canImportReference(r, existing));
+  filled.push(...retained.map(r => r.key));
   const applied:TerrainProposal[]=[];
   for(const p of result.proposals) {
     if(!selected.has(p.field)||!empty(form[p.field]))continue;
@@ -129,8 +141,8 @@ export function applyTerrainSelection<T extends Record<string,unknown>>(current:
   const critical=criticalEnvelope(form.critical_metrics);
   for(const [key,value] of Object.entries(result.critical))if(selected.has(key)&&!(key in critical)&&value){critical[key]=value;filled.push(key);}
   if(filled.some(k=>['cycling','running','runningPower'].includes(k)))form.critical_metrics=JSON.stringify(critical);
-  if(applied.length||includeRecovery){
-    const draft:TerrainDraft={version:1,athlete:data.athlete,from:data.from,to:data.to,proposals:[...(old?.proposals??[]).filter(p=>!applied.some(a=>a.field===p.field)),...applied],recovery:includeRecovery?result.recovery:old?.recovery??[]};
+  if(applied.length||includeRecovery||retained.length){
+    const draft:TerrainDraft={version:1,runningReferences:[...existing.filter(r=>!retained.some(n=>n.key===r.key)),...retained],athlete:data.athlete,from:data.from,to:data.to,proposals:[...(old?.proposals??[]).filter(p=>!applied.some(a=>a.field===p.field)),...applied],recovery:includeRecovery?result.recovery:old?.recovery??[]};
     form.terrain_import=JSON.stringify(draft);
     if(applied.length && empty(current.ftp_origin)&&empty(current.pace_threshold_origin)&&Number(current.protocol_quality??3)<=3)form.protocol_quality='2';
   }

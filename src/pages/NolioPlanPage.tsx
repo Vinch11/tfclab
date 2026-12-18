@@ -225,6 +225,7 @@ export default function NolioPlanPage() {
                   <Stat label="Course A" value={race?.name ?? "—"} detail={raceDay ? frDate(raceDay) : race ? `S${race.week}` : ""} />
                 </div>
 
+                {content?.sessions.some(s => s.sport === 'run') && <Button asChild variant="outline"><Link to="/critical-metrics#reserves-course">Simuler des intervalles de course · D′ / W′</Link></Button>}
                 {overview && <NolioPlanOverview overview={overview} start={start} gridNote={grid.note} limitersMissing={limiters.length === 0} />}
 
                 {content?.description && <Card><CardContent className="p-4 space-y-1"><p className="text-xs font-medium">Description du modèle (Nolio)</p><p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">{content.description}</p></CardContent></Card>}

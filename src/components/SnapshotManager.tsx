@@ -690,7 +690,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
   const renderForm = () => (
     <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain pr-2">
-      <NolioTerrainProfile key={openTerrainOnEntry ? "terrain-direct" : "terrain-manual"} athleteName={athleteName} current={formData} onApply={applyTerrain} initialOpen={openTerrainOnEntry} />
+      <NolioTerrainProfile key={athleteId + (openTerrainOnEntry ? ":terrain-direct" : ":terrain-manual")} athleteName={athleteName} current={formData} onApply={applyTerrain} initialOpen={openTerrainOnEntry} />
       {(() => {
         const ref = pickReferenceSnapshot(snapshots, athleteId, activeSnapshotId);
         const editingRef = !!ref && editingSnapshot?.id === ref.id;

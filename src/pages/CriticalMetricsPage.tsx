@@ -1,3 +1,5 @@
+import { RunReserveWorkbench } from '@/components/RunReserveWorkbench';
+import { readSavedTerrainDraft } from '@/lib/nolioTerrainProfile';
 import { RunQualitySummary } from '@/components/RunQualitySummary';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -63,6 +65,9 @@ export default function CriticalMetricsPage() {
   const { snapshots, updateSnapshot } = useCloudDataContext();
   const snap = pickReferenceSnapshot(snapshots, currentAthlete?.id, (currentAthlete as { active_snapshot_id?: string | null } | null)?.active_snapshot_id ?? null);
   const metrics = parseStoredCriticalMetrics((snap as { critical_metrics?: unknown } | null)?.critical_metrics);
+  const terrain=readSavedTerrainDraft(snap?.field_sources);
+  const linked=terrain?.athlete ?? currentAthlete?.refs?.aiBrief?.nolio?.athlete;
+  const nolioAthlete=typeof linked==='string' && /^usr_[a-zA-Z0-9_-]+$/.test(linked)?linked:'';
   const pending = parseStoredCriticalMetrics({ running: criticalEnvelope(snap?.critical_metrics).runningCandidate }).running;
   const save = async (sport: CriticalSport, review: StoredCriticalSport['coachReview']) => {
     const value = metrics[sport];
@@ -76,6 +81,7 @@ export default function CriticalMetricsPage() {
       <p className="text-sm text-muted-foreground">{currentAthlete ? `${currentAthlete.nom} · bilan de référence ${snap?.date ?? 'absent'}` : 'Choisis un athlète.'}</p>
       <p className="text-xs text-muted-foreground">Repères complémentaires à LT1/MLSS : utiles pour les intervalles de 2 à 15 min au-dessus du seuil critique, sans mesurer la durabilité.</p>
     </header>
+    <RunReserveWorkbench key={currentAthlete?.id+':'+snap?.id} metrics={metrics} references={terrain?.runningReferences??[]} athlete={nolioAthlete}/>
     {!snap ? <p className="text-sm">Données insuffisantes : aucun bilan pour cet athlète.</p> : <div className="grid gap-6 lg:grid-cols-2">
       <SportCard sport="cycling" m={metrics.cycling} onReview={r => save('cycling', r)} />
       <SportCard sport="running" m={metrics.running} onReview={r => save('running', r)} />
