@@ -5,7 +5,6 @@ import { reserveUsable, parseStoredCriticalMetrics } from "@/lib/criticalMetrics
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { parseStoredDurability } from "@/lib/durability/longSessionDurability";
 import { normalizeObjective } from "@/lib/physiologicalTargets";
-import { criticalSpeedFractionRow } from "./criticalSpeedFraction";
 import { CS_LIMITER_METRIC } from "@/lib/criticalSpeedVma";
 
 /**
@@ -227,7 +226,7 @@ export interface FactorStates {
 }
 
 export function buildFactorStates(input: CoachingCompassInput, compass: TFCLCoachingCompassResult, today: string = todayIso()): FactorStates {
-  const sections = buildProfileComparisons(input, compass).map(g => {
+  const sections = buildProfileComparisons(input, compass, today).map(g => {
     const rows = g.metrics.filter(m => SHOWN.has(m.key)).map(m => row(m, IDEAL_FACTORS.has(m.key)
       ? m.ideal ?? idealReference(m.key as IdealFactor, { objective: input.objectif, ambition: input.ambition, sport: g.sport, age: input.athleteAge, sex: input.athleteSex }) : null));
     const bilanAge = input.snapshotDate ? ageDays(input.snapshotDate, today) : null;
@@ -242,7 +241,7 @@ export function buildFactorStates(input: CoachingCompassInput, compass: TFCLCoac
     if (isLongObjective(input.objectif)) for (const r of rows) {
       if (r.key === "vlamax") r.stateText = { ...r.stateText, below: "Sous le repère : économique sur épreuve longue" };
     }
-    const csFraction = sport === "run" ? criticalSpeedFractionRow(input, rows.find(r => r.key === "vma"), today) : null;
+    const csFraction = g.csFraction;
     return { sport, rows: [...rows, ...(demand ? [demand] : []), ...(csDemand ? [csDemand] : []), ...observedRows(input, sport, today), ...(csFraction ? [csFraction] : [])] };
   }).filter(s => s.rows.length > 0);
   const all = sections.flatMap(s => s.rows.map(r => ({ r, sport: s.sport })));

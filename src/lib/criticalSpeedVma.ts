@@ -1,4 +1,6 @@
 import { parseStoredCriticalMetrics, recentRunningSpeed } from "@/lib/criticalMetrics";
+import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
+import { readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 
 /**
@@ -64,6 +66,17 @@ export function readRunningCriticalSpeed(criticalMetrics: unknown, vmaKmh: numbe
   if (vmaDate && latest && daysApart(vmaDate, latest) > CRITICAL_POLICY.maxAgeDays)
     blocking.push(`VMA (${dayLabel(vmaDate)}) et VC (${dayLabel(latest)}) mesurées à plus de ${CRITICAL_POLICY.maxAgeDays} jours d'écart : le rapport mélange deux états de forme.`);
   return { csKmh, vmaKmh, ratioPct, status: c.status, coachReserve: c.coachReview?.verdict === "reserve", latestEffortDate: latest, usable: blocking.length === 0, blocking };
+}
+
+/** The dashboard and plan diagnostics must rank the same eligible running test. */
+export function criticalSpeedDiagnosticFields(snapshot: { critical_metrics?: unknown; field_sources?: unknown; date?: string | null }, vma: number | null | undefined) {
+  const sources = snapshot.field_sources as { vma?: { source?: string } } | null;
+  const source = readThresholdOrigin(snapshot.field_sources, "vma") ?? sources?.vma?.source;
+  const speed = readRunningCriticalSpeed(snapshot.critical_metrics, vma, fieldTestDates(snapshot).vma ?? snapshot.date, undefined, source);
+  return {
+    criticalSpeedVmaPct: speed?.usable ? speed.ratioPct : null,
+    criticalSpeedStatus: speed?.usable ? speed.status : null,
+  };
 }
 
 /** Une séance écrite à `pctVma` % de VMA, exprimée en % de la vitesse critique de l'athlète. */

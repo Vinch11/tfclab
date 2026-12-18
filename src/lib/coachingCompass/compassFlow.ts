@@ -6,6 +6,7 @@ import type { CoachingCompassInput, TFCLCoachingCompassResult } from './types';
 
 const actions: Record<string, [string, string]> = {
   tte: ['Tenue au seuil', 'Comparer la durée continue tenue au seuil avec le repère de l’épreuve. Vérifier le seuil de référence et le motif de l’arrêt.'],
+  "vitesse critique": ["Soutien de la vitesse critique", "Suivre la vitesse critique sur des efforts chronométrés et comparer sa progression à VMA comparable."],
   vma: ['Vitesse aérobie', 'Confronter la VMA et l’allure au seuil à une performance récente sur la distance visée.'],
   ftpkg: ['Puissance soutenable à vélo', 'Comparer la puissance tenue sur un effort régulier à la puissance prévue sur le parcours.'],
   vo2max: ['Capacité aérobie', 'Vérifier la discipline et le protocole du test avant de choisir le bloc aérobie.'],
@@ -23,10 +24,10 @@ export function compassFlow(input: CoachingCompassInput, compass: TFCLCoachingCo
   const sport = lead?.sport ?? (compass.presentation?.sport === 'run' ? 'run' : 'bike');
   const check = nextFieldCheck(input, shared || selected === 'vlamax' || (!lead && !!overlap));
   const module = selected === 'tte' ? 'hold-' + sport : selected === 'durabilité (découplage)' ? 'durability-' + sport : null;
-  const mappedLink = selected === 'vma' ? '/diagnostic/track-day' : selected === 'ftpkg' ? '/diagnostic/bike-track-day' : undefined;
+  const mappedLink = (selected === 'vma' || selected === 'vitesse critique') ? '/diagnostic/track-day' : selected === 'ftpkg' ? '/diagnostic/bike-track-day' : undefined;
   const link = module ? '/diagnostic/tests?module=' + module : mappedLink ?? fieldCheckLink(check);
   const active = compass.limiter.type !== 'unknown';
-  const useBlock = active && !tied && !shared && !lead?.sport && !lead?.hypothesis && !overlap?.contested &&
+  const useBlock = active && selected !== 'vitesse critique' && !tied && !shared && !lead?.sport && !lead?.hypothesis && !overlap?.contested &&
     (!lead || input.limiterResult?.categoryRanking?.[0]?.metrics.some(m => m.metric === lead.metric));
   const gap = lead?.observation;
   const named = lead?.title ?? (overlap ? 'Profil glycolytique (VLamax)' : undefined);

@@ -32,7 +32,7 @@ const rangeStatus = { below: 'Sous la plage', inside: 'Dans la plage', above: 'A
 /** Relative geometry is a display comparison, never a diagnostic score. */
 export function CompassProfileRadar({ metrics, athleteName }: { metrics: ProfileComparison[]; athleteName?: string }) {
   const id = useId();
-  const axes = metrics.filter(m => ['tte', 'vo2max', 'vma', 'vlamax', 'ftpkg', 'raceSpeed'].includes(m.key));
+  const axes = metrics.filter(m => ['tte', 'vo2max', 'vma', 'vlamax', 'ftpkg', 'raceSpeed', 'csvma'].includes(m.key));
   const [selected, setSelected] = useState<string | null>(null);
   const active = axes.find(m => m.key === selected);
   const complete = axes.length >= 3 && axes.every(m => m.reference && m.value != null);
@@ -67,7 +67,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
             {p && <><circle cx={p.x} cy={p.y} r="7" className="compass-radar-dot-halo" /><circle cx={p.x} cy={p.y} r="3.5" className="compass-radar-dot" /></>}
             <text x={label.x} y={label.y - 9} textAnchor="middle" className="compass-radar-label">{m.label}{m.reference?.kind === 'cohort' ? ' · cohorte' : ''}</text>
             <text x={label.x} y={label.y + 13} textAnchor="middle" className="compass-radar-value">{formatValue(m)}</text>
-            {m.reference && <text x={label.x} y={label.y + 31} textAnchor="middle" className="compass-radar-label">{m.reference.kind === 'cohort' ? 'Moy.' : m.reference.kind === 'goal' ? 'Visé' : m.reference.kind === 'ideal' ? 'Idéal' : 'TFCL'} {m.key === 'raceSpeed' ? display(m, m.reference.low) : format(m.reference.low)}{(band || (m.reference.kind === 'ideal' && m.reference.high !== m.reference.low)) && '–' + format(m.reference.high)}</text>}
+            {m.reference && <text x={label.x} y={label.y + 31} textAnchor="middle" className="compass-radar-label">{m.reference.kind === 'cohort' ? 'Moy.' : m.reference.kind === 'goal' ? 'Visé' : m.reference.kind === 'ideal' ? 'Idéal' : 'TFCL'} {m.key === 'raceSpeed' ? display(m, m.reference.low) : format(m.reference.low)}{(band || m.key === 'csvma' || (m.reference.kind === 'ideal' && m.reference.high !== m.reference.low)) && '–' + format(m.reference.high)}</text>}
             {band && m.value != null && <text x={label.x} y={label.y + 47} textAnchor="middle" className="compass-radar-label">{rangeStatus[m.status]}</text>}
           </g>;
         })}
@@ -81,6 +81,8 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
         {axes.map(m => <Button key={m.key} variant={selected === m.key ? 'secondary' : 'ghost'} className="min-h-11 text-xs" onClick={() => setSelected(selected === m.key ? null : m.key)} aria-pressed={selected === m.key}>{m.label}</Button>)}
       </div>
       {active && <div className="mt-3 border-l-2 border-primary pl-4 text-sm" aria-live="polite"><span className="font-semibold">{active.label} · {formatValue(active)}</span><span className="block text-muted-foreground">{active.reference ? `${referenceLabel(active)}` : 'Référence non établie · valeur personnelle uniquement'}{active.observationLabel ? ' · Résultat du protocole de tenue' : active.value == null ? ' · Mesure manquante' : (radius(active, active.value) ?? 0) > maxRadius ? ' · Valeur au-delà du cadre graphique' : ''}</span></div>}
+      {active?.detail && <p className="mt-1 text-sm text-muted-foreground">{active.detail}</p>}
+      {active?.key === 'csvma' && !active.reference && <a className="inline-block py-2 text-sm underline" href="/diagnostic/track-day">Ouvrir le Track Day</a>}
       {active?.key === 'vlamax' && <p className="mt-1 text-xs text-muted-foreground">La plage TFCL dépend de la discipline et de la distance. Les publications disponibles ne la valident pas par niveau d’ambition. {active.value != null && active.reference && rangeStatus[active.status] + ' TFCL.'}</p>}
       {active?.key === 'tte' && <p className="mt-1 text-xs text-muted-foreground">Temps tenu en continu au seuil de la discipline. Un arrêt volontaire donne une durée minimale. Les minutes du repère sont une estimation de coaching.</p>}
       {active?.reference?.kind === 'cohort' && active.value != null && <p className="text-sm">Écart à la moyenne publiée · {active.value > active.reference.low ? '+' : ''}{format(active.value - active.reference.low)} {active.unit}</p>}

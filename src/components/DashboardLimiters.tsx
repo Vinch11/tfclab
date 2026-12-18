@@ -48,7 +48,7 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
                     <div className="min-w-0 space-y-1">
                       <p className="font-semibold leading-snug"><span className="sr-only">Limiteur {i + 1} : </span>{x.r.label}<span className="priority-detail font-normal"> · {SPORT[x.sport]}</span></p>
                       <p className="priority-detail text-sm tabular-nums">
-                        {x.r.value != null ? fmt(x.r.value) : "—"} {x.r.unit} · {x.r.tier === "coaching" ? "repère de coaching" : "idéal"} {x.r.zone ? (x.r.zone.low === x.r.zone.high ? fmt(x.r.zone.low) : fmt(x.r.zone.low) + "–" + fmt(x.r.zone.high)) : "—"} {x.r.unit}
+                        {x.r.value != null ? fmt(x.r.value) : "—"} {x.r.unit} · {x.r.tier === "coaching" ? "repère de coaching" : x.r.tier === "cohort" ? "repère de lecture" : "idéal"} {x.r.zone ? (x.r.zone.low === x.r.zone.high ? fmt(x.r.zone.low) : fmt(x.r.zone.low) + "–" + fmt(x.r.zone.high)) : "—"} {x.r.unit}
                       </p>
                       {x.verify && (
                         <p className="rounded-lg bg-white/10 px-3 py-2 text-xs leading-relaxed">

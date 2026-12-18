@@ -41,7 +41,7 @@ function FactorTile({ r }: { r: FactorRow }) {
           {r.observation ?? (r.value != null ? fmt(r.value) : "non renseigné")}
           {!missing && <span className="ml-1 text-sm font-medium tracking-normal text-muted-foreground">{r.unit}</span>}
         </p>
-        {zoneText && <p className="text-sm tabular-nums text-muted-foreground">{r.tier === "coaching" ? "Repère TFCL" : "Idéal"} <strong className="font-semibold text-foreground">{zoneText} {r.unit}</strong></p>}
+        {zoneText && <p className="text-sm tabular-nums text-muted-foreground">{r.tier === "coaching" ? "Repère TFCL" : r.tier === "cohort" ? "Repère de lecture" : "Idéal"} <strong className="font-semibold text-foreground">{zoneText} {r.unit}</strong></p>}
       </div>
       {r.value != null && r.zone && r.zone.low > 0 && (
         <ReferenceGauge value={r.value} target={r.zone.point ?? (r.zone.low + r.zone.high) / 2} range={range} unit={r.unit} name={r.label} showLabels={false} />
