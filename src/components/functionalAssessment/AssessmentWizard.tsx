@@ -191,13 +191,15 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
   return (
     <div className="relative min-w-0 space-y-4" data-testid="fa-wizard">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 md:flex md:flex-wrap md:gap-x-3">
-        <div className="min-w-0 md:flex-1">
-          <p className="break-words text-base font-semibold md:text-lg">{athlete.name}</p>
-          <p className="text-xs leading-snug text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
-            {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `Enregistré · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
-          </p>
+        <div className="col-span-2 flex min-w-0 items-start gap-2 md:contents">
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-base font-semibold md:text-lg">{athlete.name}</p>
+            <p className="text-xs leading-snug text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
+              {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `Enregistré · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
+            </p>
+          </div>
+          <Button type="button" variant="ghost" size="icon" className="size-12 shrink-0 self-start md:order-last" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
         </div>
-        <Button type="button" variant="ghost" size="icon" className="size-12 shrink-0 self-start md:order-last" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
         <Input type="date" aria-label="Date du bilan" className="h-12 w-full min-w-0 max-w-full px-2 text-base md:w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
         <Button type="button" variant="outline" className="h-12 min-w-0 gap-1.5 px-3 text-sm" disabled={saving || (!dirty && !!savedAt)} onClick={() => persist()}>
           <Save className="size-4 shrink-0" /> Enregistrer
