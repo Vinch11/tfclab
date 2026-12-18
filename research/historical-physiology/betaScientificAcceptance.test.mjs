@@ -20,8 +20,13 @@ function fixture(scope=["run","bike","swim"]){
     systemChecks:Object.fromEntries(COMMON.map(x=>[x,{passed:true,reportRef:"fixture only"}])),
     coachBetaOnly:true,noAutomaticProductionRelease:true};
 }
-test("even ideal reviewed fixture never authorizes activation",()=>{
-  assert.deepEqual(assessScientificBetaCandidate(fixture()),{candidate:true,failures:[],activationAllowed:false});
+test("complete declarations only qualify for independent review in each scope",()=>{
+  for (const scope of [["run"], ["bike"], ["swim"], ["run","bike"], ["run","swim"],
+                       ["bike","swim"], ["run","bike","swim"]]) {
+    const m = fixture(scope);
+    assert.deepEqual(assessScientificBetaCandidate(m),
+      {manifestComplete:true,candidate:false,failures:[],activationAllowed:false});
+  }
 });
 test("missing VLamax cannot be hidden",()=>{
   const m=fixture();delete m.metrics.bike.vlamax;
@@ -49,7 +54,8 @@ test("long-distance scope needs independently accepted durability method",()=>{
   const m=fixture();m.longDistance=true;
   assert.ok(assessScientificBetaCandidate(m).failures.includes("bike:durability:long_distance_scope_not_supported"));
   m.metrics.run.durability={...validated};m.metrics.bike.durability={...validated};
-  assert.equal(assessScientificBetaCandidate(m).candidate,true);
+  assert.equal(assessScientificBetaCandidate(m).manifestComplete,true);
+  assert.equal(assessScientificBetaCandidate(m).candidate,false);
 });
 test("thresholds must be fixed in advance",()=>{
   const m=fixture();m.metrics.bike.pma.thresholdsPreregistered=false;
@@ -60,12 +66,28 @@ test("coach agreement not replaced by software success",()=>{
   assert.ok(assessScientificBetaCandidate(m).failures.includes("system:reference_based_plan_decision_agreement"));
 });
 test("malformed and unknown scopes fail closed",()=>{
-  for(const m of [null,{}, {scope:["toString"]},{scope:["run","run"]}])
-    assert.equal(assessScientificBetaCandidate(m).candidate,false);
+  for(const m of [null,{}, {scope:["toString"]},{scope:["run","run"]},{scope:[["bike"]]}])
+    assert.equal(assessScientificBetaCandidate(m).manifestComplete,false);
 });
 test("scope and population must match and external review ref required",()=>{
   const m=fixture();m.metrics.swim.css.scopeMatched=false;m.metrics.bike.critical_power.independentReviewRef="";
   const r=assessScientificBetaCandidate(m);
   assert.ok(r.failures.includes("swim:css:incomplete_validation"));
   assert.ok(r.failures.includes("bike:critical_power:incomplete_validation"));
+});
+
+test("missing anchors, unsafe use and missing independent reviews prevent handoff",()=>{
+  const m = fixture(["bike"]);
+  delete m.metrics.bike.critical_power;
+  m.metrics.bike.tte.usedForLimiter = true;
+  m.metrics.bike.vlamax.usedForPlan = true;
+  delete m.systemChecks.reference_based_plan_decision_agreement;
+  const result = assessScientificBetaCandidate(m);
+  assert.equal(result.manifestComplete,false);
+  assert.equal(result.candidate,false);
+  assert.equal(result.activationAllowed,false);
+  assert.deepEqual(new Set(result.failures),new Set([
+    "bike:critical_power:missing","bike:tte:unsafe_abstention","bike:vlamax:unsafe_abstention",
+    "system:reference_based_plan_decision_agreement"
+  ]));
 });
