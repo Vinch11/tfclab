@@ -3,22 +3,9 @@ import { fieldTestDates } from "@/lib/diagnostic/daySnapshot";
 import { readThresholdOrigin } from "@/lib/zones/thresholdOrigin";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 
-/**
- * Vitesse critique course (VC/CS) rapportée à la VMA. Source unique partagée par le Compass
- * (affichage), le moteur de limiteurs (plans IA, Brief IA) et la vue du plan Nolio.
- *
- * Repère : 86,1 ± 1,5 % de vVO₂max chez 14 coureurs de fond de haut niveau (Billat et al., 1998,
- * VC tirée de courses à épuisement à 90, 100 et 105 % de vVO₂max sur tapis). Zone de lecture =
- * moyenne ± ½ écart-type ; sous sa borne basse, la VC est « en retrait » de la VMA.
- */
-export const CS_VMA_COHORT = { mean: 86.1, sd: 1.5 } as const;
-export const CS_VMA_ZONE = {
-  low: Math.round((CS_VMA_COHORT.mean - CS_VMA_COHORT.sd / 2) * 10) / 10,
-  high: Math.round((CS_VMA_COHORT.mean + CS_VMA_COHORT.sd / 2) * 10) / 10,
-  point: CS_VMA_COHORT.mean,
-} as const;
-/** Hors de cette plage, VMA ou VC est très probablement mal mesurée : rien n'est lu. */
-export const CS_VMA_PLAUSIBLE = { low: 70, high: 98 } as const;
+// Repère partagé ; la borne basse de classement est conservée.
+import { CS_VMA_PLAUSIBLE } from "./criticalSpeedVmaReference";
+export { CS_VMA_COHORT, CS_VMA_ZONE, CS_VMA_PLAUSIBLE } from "./criticalSpeedVmaReference";
 /** % VMA usuels des séances écrites avant le TFCL Day. */
 export const VMA_PERCENT_STEPS = [70, 75, 80, 85, 90, 95, 100] as const;
 /** Nom de la métrique dans le moteur de limiteurs (plans IA, Brief IA, plan Nolio). */

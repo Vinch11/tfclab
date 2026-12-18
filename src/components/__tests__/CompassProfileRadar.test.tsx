@@ -33,6 +33,9 @@ it.each([
   const axis = within(screen.getByRole('img')).getByText('CS / VMA').parentElement!;
   expect(axis).toHaveTextContent(display);
   expect(Boolean(axis.querySelector('.compass-radar-dot'))).toBe(point);
+  expect(Boolean(axis.querySelector('[data-testid=cs-vma-provisional-point]'))).toBe(status === 'estimate');
   fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
   expect(screen.getByText(status ? /VC 13,9 km\/h/ : /vitesse critique à renseigner/)).toBeVisible();
+  expect(screen.getByText('Grille de référence CS / VMA')).toBeVisible();
+  if (status === 'estimate') expect(screen.getByText('Lecture indicative · Dans le repère TFCL · à confirmer')).toBeVisible();
 });

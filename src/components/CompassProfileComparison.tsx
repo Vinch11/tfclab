@@ -31,7 +31,7 @@ const fmt = (n: number) => n.toLocaleString('fr-BE', { maximumFractionDigits: n 
 const valueLabel = (m: ProfileComparison) => m.observationLabel ?? (m.value == null ? '—' : m.key === 'threshold'
   ? `${Math.floor(Math.round(m.value) / 60)}:${String(Math.round(m.value) % 60).padStart(2, '0')}` : fmt(m.value));
 const sourceLabel = (s: string) => s === 'test_labo' ? 'Labo' : s === 'observed' ? 'Terrain déclaré' : s === 'records' ? 'Estimation par chronos' : s === 'shared' ? 'Bilan commun' : s === 'snapshot' || s === 'unknown' ? 'Origine non documentée' : s === 'test' || s === 'test_terrain' ? 'Terrain à confirmer' : 'Estimation';
-const statusLabel = (m: ProfileComparison) => ({ below: 'Sous la cible', inside: 'Dans la cible', above: m.reference?.low === m.reference?.high ? 'Au-dessus de la cible' : 'Au-dessus de la plage', unavailable: 'Référence non établie', missing: 'Données insuffisantes' })[m.status];
+const statusLabel = (m: ProfileComparison) => m.provisionalComparison ? 'Lecture indicative · à confirmer' : m.csVmaReading ?? ({ below: 'Sous la cible', inside: 'Dans la cible', above: m.reference?.low === m.reference?.high ? 'Au-dessus de la cible' : 'Au-dessus de la plage', unavailable: 'Référence non établie', missing: 'Données insuffisantes' })[m.status];
 
 function RaceStatisticsSummary({ input }: { input: CoachingCompassInput }) {
   const stats = publishedRaceStatistics(input);

@@ -4,6 +4,7 @@ import type { AmbitionLevel } from '@/types/ambitionLevel';
 import type { CoachingCompassInput, RadarAxis, TFCLCoachingCompassResult } from './types';
 import { comparePerformance, goalDistance, publishedRunningGroup, readPerformanceGoal } from './performanceComparison';
 import { publishedRaceStatistics } from './raceStatistics';
+import { CS_VMA_ZONE, CS_VMA_REFERENCE_NOTE, csVmaReferenceBand } from "@/lib/criticalSpeedVmaReference";
 import { criticalSpeedFractionRow } from "./criticalSpeedFraction";
 import { getVmaReference } from './vmaReference';
 import { compassDisplaySport } from './sportPresentation';
@@ -17,6 +18,8 @@ export interface ProfileComparison {
   key: string; label: string; value: number | null; unit: string; source: string;
   observationLabel?: string;
   detail?: string;
+  provisionalComparison?: boolean;
+  csVmaReading?: string;
   reference: { low: number; high: number; kind: 'coaching' | 'cohort' | 'goal' | 'ideal'; evidence: 'extrapolation' | 'observed_mean' | 'race_speed' | 'ideal_reference'; note?: string } | null;
   /** Cible interne du moteur de plans (repère TFCL). */
   engineTarget?: number | null;
@@ -138,14 +141,15 @@ export function buildProfileComparisons(input: CoachingCompassInput, compass: TF
     let csFraction = sport === 'run' ? criticalSpeedFractionRow(input, metrics.some(m => m.key === 'vma' && m.status === 'below'), today) : null;
     if (csFraction) {
       const { key, unit, value, zone, caption, reliability } = csFraction;
+      const displayZone = zone ?? (csFraction.provisionalComparison ? CS_VMA_ZONE : null);
       const comparison = compareProfileAxis({ key, shortLabel: 'CS / VMA', label: csFraction.label, value, unit,
         target: null, score: 0, icon: '', color: '', source: csFraction.source }, sport, input,
-        zone ? { low: zone.low, high: zone.high, kind: 'coaching', evidence: 'extrapolation',
-          note: 'Plage de lecture TFCL issue d’une cohorte de coureurs de fond. La borne basse sert au classement.' } : undefined);
-      if (zone && !comparison.reference) {
+        displayZone ? { low: displayZone.low, high: displayZone.high, kind: 'coaching', evidence: 'extrapolation',
+          note: CS_VMA_REFERENCE_NOTE } : undefined);
+      if (displayZone && !comparison.reference) {
         csFraction = { ...csFraction, zone: null, state: 'none', engineNote: 'Repère de comparaison non établi pour ce profil.' };
       }
-      metrics.push({ ...comparison, detail: [caption, ...(reliability?.notes ?? []), csFraction.engineNote].filter(Boolean).join(' ') });
+      metrics.push({ ...comparison, provisionalComparison: Boolean(comparison.reference && csFraction.provisionalComparison), csVmaReading: comparison.reference && value != null ? csVmaReferenceBand(value).label : undefined, detail: [caption, ...(reliability?.notes ?? []), csFraction.engineNote].filter(Boolean).join(' ') });
     }
     return { sport, metrics, csFraction };
   });
