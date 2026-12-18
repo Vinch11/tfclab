@@ -6,7 +6,7 @@ const percent = (n: number) => (n - CS_VMA_PLAUSIBLE.low) / (CS_VMA_PLAUSIBLE.hi
 const points = (n: number) => format(n) + (Math.round(n * 10) === 10 ? ' point' : ' pts');
 
 /** Direct, fixed-scale reading of the same reference as the radar. Never a limiter score. */
-export function CompassCsVmaPosition({ metric, expanded, onDetails }: { metric: ProfileComparison; expanded: boolean; onDetails: () => void }) {
+export function CompassCsVmaPosition({ metric }: { metric: ProfileComparison }) {
   const { value, reference, provisionalComparison } = metric;
   const comparable = Boolean(reference) && value != null && Number.isFinite(value) &&
     value >= CS_VMA_PLAUSIBLE.low && value <= CS_VMA_PLAUSIBLE.high;
@@ -27,7 +27,6 @@ export function CompassCsVmaPosition({ metric, expanded, onDetails }: { metric: 
   return <section className="compass-csvma-position" aria-label="Comparaison CS/VMA au repère TFCL" data-testid="compass-csvma-position">
     <div className="compass-csvma-heading">
       <h4>CS / VMA</h4>
-      <button type="button" className="compass-csvma-details" onClick={onDetails} aria-expanded={expanded}>{expanded ? 'Masquer le détail' : 'Voir le détail'}</button>
     </div>
     <div className="compass-csvma-values">
       <div>
@@ -58,6 +57,6 @@ export function CompassCsVmaPosition({ metric, expanded, onDetails }: { metric: 
       <div className="compass-csvma-band-label"> <span /> Plage de référence TFCL</div>
     </div>
     {gap && <p className="compass-csvma-gap">{gap}{provisionalComparison ? ' · position indicative' : ''}</p>}
-    {!comparable && (!expanded || !metric.detail) && <p className="compass-csvma-gap">{value == null ? (metric.detail || 'Renseigner la vitesse critique et la VMA pour situer l’athlète.') : 'Vérifier la validité des données avant de situer l’athlète.'}</p>}
+    {!comparable && <p className="compass-csvma-gap">{value == null ? (metric.detail || 'Renseigner la vitesse critique et la VMA pour situer l’athlète.') : 'Vérifier la validité des données avant de situer l’athlète.'}</p>}
   </section>;
 }

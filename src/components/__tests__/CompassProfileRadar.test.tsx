@@ -34,11 +34,27 @@ it.each([
   expect(axis).toHaveTextContent(display);
   expect(Boolean(axis.querySelector('.compass-radar-dot'))).toBe(point);
   expect(Boolean(axis.querySelector('[data-testid=cs-vma-provisional-point]'))).toBe(status === 'estimate');
+  expect(screen.queryByTestId('compass-csvma-position')).not.toBeInTheDocument();
+  if (status) {
+    const interval = screen.getByTestId('radar-reference-range-csvma');
+    expect(interval.querySelectorAll('.compass-radar-range-cap')).toHaveLength(2);
+    const line = interval.querySelector('line.compass-radar-band')!;
+    const distance = (x:string,y:string) => Math.hypot(Number(x)-240,Number(y)-220);
+    expect(distance(line.getAttribute('x1')!,line.getAttribute('y1')!)).toBeCloseTo(108);
+    expect(distance(line.getAttribute('x2')!,line.getAttribute('y2')!)).toBeCloseTo(108 * 91 / 85.4);
+    expect(axis).toHaveTextContent('Dans le repère');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
   const gauge = within(screen.getByTestId('compass-csvma-position'));
   expect(gauge.getByText('85,4–91 %')).toBeVisible();
   expect(Boolean(gauge.queryByTestId('cs-vma-gauge-marker'))).toBe(status != null);
-  fireEvent.click(gauge.getByRole('button', { name: 'Voir le détail' }));
   expect(screen.getByText(status ? /VC 13,9 km\/h/ : /vitesse critique à renseigner/)).toBeVisible();
   expect(screen.getByText('Grille de référence CS / VMA')).toBeVisible();
   if (status === 'estimate') expect(screen.getByText('Lecture indicative · Dans le repère TFCL · à confirmer')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'VMA' }));
+  expect(screen.queryByTestId('compass-csvma-position')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
+  expect(screen.getByTestId('compass-csvma-position')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
+  expect(screen.queryByTestId('compass-csvma-position')).not.toBeInTheDocument();
 });
