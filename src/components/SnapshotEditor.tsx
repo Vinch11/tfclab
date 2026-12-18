@@ -641,7 +641,7 @@ export function SnapshotEditor({ snapshot, trigger, staffMode = false }: Snapsho
             <div className="grid grid-cols-4 items-center gap-4">
               <LabelWithHelp 
                 label="Puissance Max (W)" 
-                help="Puissance maximale mesurée par un capteur de running power (Stryd, Garmin, etc.) lors d'un sprint ou effort très court (5-10s)."
+                help="Pic observé sur le capteur de course. Cette valeur est conservée dans le bilan et exclue du calcul de VLamax course."
                 example="400-500W pour amateur, 600-800W pour élite"
               />
               <Input 

@@ -49,7 +49,7 @@ export function buildTerrainProfile(data:TerrainEvidence):TerrainResult {
   const power = (sport:string,d:number,field:TerrainField,label:string) => {const r=best(sport,'ppr',d,'W');if(r) add(field,label,r.value!,'W','observed',`Record glissant ${d} s · ${r.sport_name??sport} ; maximalité non confirmée.`,r.date!);};
   for (const [d,field,label] of [[5,'pmax_5s','Vélo 5 s'],[30,'p30s_w','Vélo 30 s'],[60,'p60s_w','Vélo 60 s'],[300,'map5min_w','Vélo 5 min (observé)']] as const) power('cycling',d,field,label);
   for (const [d,field] of [[1,'run_power_1s'],[5,'run_power_5s'],[30,'run_power_30s'],[60,'run_power_60s'],[300,'run_power_5min']] as const) power('running',d,field,`CAP puissance ${d} s`);
-  power('running',1,'run_power_max','CAP puissance maximale observée');
+  power('running',1,'run_power_max','CAP · pic sur 1 s (hors calcul VLamax)');
   const p20=best('cycling','ppr',1200,'W'),p60=best('cycling','ppr',3600,'W'),p5=best('cycling','ppr',300,'W');
   if(p20?.value&&p60?.value&&p20.value>=p60.value&&(!p5?.value||p5.value>=p20.value)){
     const v=Math.max(p60.value,.95*p20.value);

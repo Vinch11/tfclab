@@ -131,7 +131,7 @@ const protocols: TestProtocol[] = [
       "Sprint explosif avec bonne technique de course",
       "Évitez les sprints en côte (fausse les données)",
     ],
-    interpretation: "Reflète votre capacité de production de force maximale en course. Utile pour estimer la VLamax CAP via le ratio avec la puissance seuil.",
+    interpretation: "Ce pic décrit votre accélération. Comparez vos sprints avec le même capteur.",
     exampleValues: [
       { level: "Débutant", value: "350-450 W" },
       { level: "Intermédiaire", value: "450-550 W" },
@@ -160,7 +160,7 @@ const protocols: TestProtocol[] = [
       "Le terrain doit être plat et constant",
       "Calibrez votre capteur avant le test",
     ],
-    interpretation: "Le ratio Pmax/rFTP aide à estimer la VLamax CAP. Un ratio élevé (>1.8) suggère une VLamax haute.",
+    interpretation: "La rFTP sert de repère pour suivre vos efforts soutenus avec le même capteur.",
     exampleValues: [
       { level: "Débutant", value: "200-250 W" },
       { level: "Intermédiaire", value: "250-300 W" },

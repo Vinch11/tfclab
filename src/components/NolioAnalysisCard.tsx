@@ -20,7 +20,7 @@ import {
   Tooltip as RechartsTooltip, CartesianGrid, ReferenceLine, Legend
 } from "recharts";
 import { computeVLamaxBikeV2Enhanced, VLamaxBikeV2EnhancedResult, getVLamaxV2EnhancedCategory } from "@/lib/v2/vlamaxBikeV2Enhanced";
-import { computeVLamaxRunV2Enhanced, VLamaxRunV2EnhancedResult, getRunVLamaxCategory, getRunGlycolyticCategoryColor } from "@/lib/v2/vlamaxRunV2Enhanced";
+import { computeVLamaxRunV2Enhanced, VLamaxRunV2EnhancedResult, getRunVLamaxCategory } from "@/lib/v2/vlamaxRunV2Enhanced";
 import { generateMaderPowerDurationCurve, buildOverlayData } from "@/lib/v2/maderPowerDurationCurve";
 import { analyzeCriticalPower } from "@/lib/v2/criticalPowerModel";
 import type { MaderProfile } from "@/lib/v2/maderMetabolicModel";
@@ -390,10 +390,7 @@ export function NolioAnalysisCard({ snapshot, staffMode, objectif = "IM", onSnap
                     {runV2Result.runGlycolyticProfile && (
                       <div className="flex items-center gap-2 flex-wrap text-xs">
                         <Zap className="w-3.5 h-3.5 text-destructive" />
-                        <span className="text-muted-foreground">Profil glycolytique :</span>
-                        <Badge variant="outline" className={`text-[10px] capitalize ${getRunGlycolyticCategoryColor(runV2Result.runGlycolyticProfile.category)}`}>
-                          {runV2Result.runGlycolyticProfile.category}
-                        </Badge>
+                        <span className="text-muted-foreground">Profil de puissance CAP</span>
                         {runV2Result.runGlycolyticProfile.glycolyticIndex != null && (
                           <span className="text-muted-foreground font-mono">GI={runV2Result.runGlycolyticProfile.glycolyticIndex.toFixed(2)}</span>
                         )}

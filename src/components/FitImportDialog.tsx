@@ -520,14 +520,13 @@ export function FitImportDialog({
             });
             if (r?.value) computedVlamaxBike = r.value;
           }
-        } else {
+        } else if (selectedTestType === "SPRINT_15S" && analysis.runBestEfforts?.speed15s && analysis.runBestEfforts.speed15s > 0) {
           // Sprint course → utilise VMA/allure seuil DÉJÀ validées (snapshot),
           // jamais une valeur fraîchement estimée dans cette même séance.
           const r = estimateVLamaxCap({
             vma: currentSnapshot?.vma ?? null,
             paceThresholdSecPerKm: currentSnapshot?.pace_threshold_sec_per_km ?? null,
-            runningPowerMax: analysis.bestEfforts.p5s ?? analysis.bestEfforts.p15s ?? null,
-            runningPowerThreshold: analysis.bestEfforts.p20min ?? null,
+            sprint15sDistance: analysis.runBestEfforts.speed15s * 15,
           });
           if (r?.value) computedVlamaxRun = r.value;
         }

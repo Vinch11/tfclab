@@ -89,6 +89,8 @@ function findBestSpeedForDuration(
   let bestSpeed = 0;
   let bestResult: RunEffortResult | null = null;
 
+  const isSprint = durationSec === 15;
+  const minimumDuration = isSprint ? 15 : durationSec * 0.9;
   let windowStart = 0;
   let windowSpeedSum = 0;
   let windowHrSum = 0;
@@ -97,6 +99,14 @@ function findBestSpeedForDuration(
 
   for (let windowEnd = 0; windowEnd < records.length; windowEnd++) {
     const currentRecord = records[windowEnd];
+    if (isSprint && windowEnd > 0 && currentRecord.timestamp.getTime() - records[windowEnd - 1].timestamp.getTime() > 2000) {
+      // A pause or missing speed stream cannot supply a continuous 15 s sprint.
+      windowStart = windowEnd;
+      windowSpeedSum = 0;
+      windowHrSum = 0;
+      windowHrCount = 0;
+      windowCount = 0;
+    }
     windowSpeedSum += currentRecord.speed ?? 0;
     windowCount++;
     if (currentRecord.heartRate) {
@@ -104,12 +114,7 @@ function findBestSpeedForDuration(
       windowHrCount++;
     }
 
-    const windowDuration =
-      (currentRecord.timestamp.getTime() -
-        records[windowStart].timestamp.getTime()) /
-      1000;
-
-    while (windowStart < windowEnd && windowDuration > durationSec) {
+    while (windowStart < windowEnd && currentRecord.timestamp.getTime() - records[windowStart].timestamp.getTime() > durationSec * 1000) {
       const startRecord = records[windowStart];
       windowSpeedSum -= startRecord.speed ?? 0;
       windowCount--;
@@ -128,7 +133,7 @@ function findBestSpeedForDuration(
         : 0;
 
     if (
-      actualDuration >= durationSec * 0.9 &&
+      actualDuration >= minimumDuration &&
       actualDuration <= durationSec * 1.1 &&
       windowCount > 0
     ) {

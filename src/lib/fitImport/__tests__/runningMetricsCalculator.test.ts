@@ -158,3 +158,11 @@ describe("evaluateRunProtocolQuality", () => {
     expect(quality.score).toBeGreaterThanOrEqual(3);
   });
 });
+
+it("requires a complete running sprint window before using its 15 s distance", () => {
+  const samples = (seconds: number[]) => seconds.map(s => ({ timestamp: new Date(1000 * s), speed: 7 }));
+  const time = Array.from({ length: 16 }, (_, i) => i);
+  expect(calculateRunBestEfforts(samples(time)).speed15s).toBe(7);
+  expect(calculateRunBestEfforts(samples(time.slice(1))).speed15s).toBeUndefined();
+  expect(calculateRunBestEfforts(samples([0, 1, 2, 13, 14, 15])).speed15s).toBeUndefined();
+});

@@ -62,6 +62,12 @@ describe("buildAnchorEntry", () => {
     ).toBeNull();
   });
 
+  it("conserve un ancien pic seul en observation sans prédiction ni écart", () => {
+    const entry = buildAnchorEntry({ ...baseRow, raw_values: { vlamaxRunMeasured: 0.6, runningPowerMax: 815 } });
+    expect(entry).toMatchObject({ runningPowerMax: 815, predictedVLamax: null, deltaVLamax: null });
+    expect(buildAnchorReport([entry!]).byTier.combined.n).toBe(0);
+  });
+
   it("prédit SANS utiliser la mesure labo (test réel de l'estimateur, pas une tautologie)", () => {
     const entry = buildAnchorEntry({
       ...baseRow,

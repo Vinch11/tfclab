@@ -28,7 +28,7 @@
  *
  * M2 (POWER-BASED, heuristique interne — voir avertissement ci-dessus) :
  *                   Score G normalisé (puissance running)
- *                   Indices P1s, P5s, P30s, P60s, P5min, TTE
+ *                   Indices P30s, P60s, P5min, TTE
  *
  * FUSION           : VMA/seuil (50%) + Score G (50%) si les deux disponibles
  *                   (+ M3 à poids réduit si records de course disponibles)
@@ -37,7 +37,7 @@
  *
  * FORMULE Score G CAP (voir le code pour les coefficients exacts — ce docblock
  * ne les duplique plus pour éviter la dérive doc/code déjà constatée par l'audit) :
- * Normalisations S1 (neuromuscular), S5 (anaerobic peak), S30 (glycolytic capacity),
+ * Normalisations S30 (glycolytic capacity),
  * S60 (glycolytic endurance), E (aerobic efficiency gap), D (durability).
  * VLamax_raw = 0.20 + 0.70 * G, clampé [0.20, 0.90].
  *
@@ -285,8 +285,8 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
   let scoreGValue: number | null = null;
   let vlamaxFromScoreG: number | null = null;
   let scoreGComponents: {
-    r1: number | null; r5: number | null; r30: number | null; r60: number | null; rfm: number | null;
-    S1: number | null; S5: number | null; S30: number | null; S60: number | null; E: number | null; D: number | null;
+    r30: number | null; r60: number | null; rfm: number | null;
+    S30: number | null; S60: number | null; E: number | null; D: number | null;
     scoreG: number;
   } | null = null;
   
@@ -295,18 +295,14 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
     sources.push("RPT");
     const RPT = runPowerThreshold;
     
-    const hasP1 = runPower1s != null && runPower1s > 0;
-    const hasP5 = runPower5s != null && runPower5s > 0;
     const hasP30 = runPower30s != null && runPower30s > 0;
     const hasP60 = runPower60s != null && runPower60s > 0;
     const hasP5min = runPower5min != null && runPower5min > 0;
     const hasTTE = tteMin != null && tteMin > 0;
     
-    const fullDataCount = [hasP1, hasP5, hasP30, hasP60, hasP5min, hasTTE].filter(Boolean).length;
+    const fullDataCount = [hasP30, hasP60, hasP5min, hasTTE].filter(Boolean).length;
     
-    if (fullDataCount >= 2 && (hasP5 || hasP30)) {
-      const r1 = hasP1 ? runPower1s! / RPT : null;
-      const r5 = hasP5 ? runPower5s! / RPT : null;
+    if (fullDataCount >= 2 && (hasP30 || hasP60)) {
       const r30 = hasP30 ? runPower30s! / RPT : null;
       const r60 = hasP60 ? runPower60s! / RPT : null;
       const rfm = hasP5min ? RPT / runPower5min! : null;
@@ -319,8 +315,6 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
       // formule calibrée. Un RMSE calculé sur des données simulées ne mesure
       // rien de réel et a été retiré pour ne plus laisser croire à une
       // validation empirique qui n'existe pas.
-      const S1 = r1 !== null ? clamp((r1 - 2.0) / 1.5, 0, 1) : null;
-      const S5 = r5 !== null ? clamp((r5 - 1.6) / 1.0, 0, 1) : null;
       const S30 = r30 !== null ? clamp((r30 - 1.30) / 0.65, 0, 1) : null;
       const S60 = r60 !== null ? clamp((r60 - 0.95) / 0.45, 0, 1) : null;
       const E = rfm !== null ? clamp((0.92 - rfm) / 0.18, 0, 1) : null;
@@ -334,9 +328,7 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
         if (s !== null) { scoreG += w * s; totalWeight += w; sources.push(label); }
       };
       
-      // S1: 0.08, S5: 0.22, S30: 0.28, S60: 0.15, E: 0.15, D: 0.12
-      addScore(S1, 0.08, "P1s");
-      addScore(S5, 0.22, "P5s");
+      // Renormalise the retained inputs. Raw 1 s and 5 s peaks describe the sprint only.
       addScore(S30, 0.28, "P30s");
       addScore(S60, 0.15, "P60s");
       addScore(E, 0.15, "P5min");
@@ -351,10 +343,9 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
       
       scoreGValue = Number(scoreG.toFixed(3));
       vlamaxFromScoreG = Number(vlamaxRaw.toFixed(3));
-      scoreGComponents = { r1, r5, r30, r60, rfm, S1, S5, S30, S60, E, D, scoreG: Number(scoreG.toFixed(3)) };
+      scoreGComponents = { r30, r60, rfm, S30, S60, E, D, scoreG: Number(scoreG.toFixed(3)) };
       
       // Warnings
-      if (!hasP5) warnings.push("P5s manquant : donnée clé du profil glycolytique");
       if (!hasP30) warnings.push("P30s manquant : donnée clé de la capacité glycolytique");
       if (!hasP5min) warnings.push("P5min manquant : référence aérobie");
     }
@@ -493,13 +484,13 @@ export function computeVLamaxRunV2Enhanced(input: VLamaxRunV2EnhancedInput): VLa
   const components: VLamaxRunV2Components = {
     vma_seuil_ratio: vmaSeuratio,
     vlamax_from_pace: vlamaxFromPace,
-    r1: scoreGComponents?.r1 ?? null,
-    r5: scoreGComponents?.r5 ?? null,
+    r1: null,
+    r5: null,
     r30: scoreGComponents?.r30 ?? null,
     r60: scoreGComponents?.r60 ?? null,
     rfm: scoreGComponents?.rfm ?? null,
-    S1: scoreGComponents?.S1 ?? null,
-    S5: scoreGComponents?.S5 ?? null,
+    S1: null,
+    S5: null,
     S30: scoreGComponents?.S30 ?? null,
     S60: scoreGComponents?.S60 ?? null,
     E: scoreGComponents?.E ?? null,
@@ -554,39 +545,9 @@ function buildRunGlycolyticProfile(
   const thresholdWkg = weightKg && weightKg > 0 ? rpt / weightKg : null;
   const p5sWkg = p5s && weightKg && weightKg > 0 ? p5s / weightKg : null;
 
-  let category: RunGlycolyticProfile["category"] = "unknown";
-  let interpretation = "";
-
-  if (glycolyticIndex !== null) {
-    if (glycolyticIndex >= 3.0) {
-      category = "explosive";
-      interpretation = "Profil explosif. Capacité neuromusculaire dominante. VLamax CAP probablement élevée (> 0.55).";
-    } else if (glycolyticIndex >= 2.5) {
-      category = "puissant";
-      interpretation = "Profil puissant. Bon potentiel anaérobie. VLamax modérée à haute (0.45-0.55).";
-    } else if (glycolyticIndex >= 2.0) {
-      category = "equilibre";
-      interpretation = "Profil équilibré. Compromis puissance/endurance optimal pour demi-fond. VLamax modérée (0.35-0.48).";
-    } else if (glycolyticIndex >= 1.6) {
-      category = "endurant";
-      interpretation = "Profil endurant. Excellente économie de course. VLamax basse (0.28-0.38).";
-    } else {
-      category = "diesel";
-      interpretation = "Profil diesel. Ratio anaérobie/aérobie très faible. VLamax très basse (< 0.30).";
-    }
-  }
-
-  if (decayRate5to30 !== null) {
-    if (decayRate5to30 < 20) {
-      interpretation += " Faible décroissance 5s→30s = bonne capacité glycolytique soutenue en course.";
-    } else if (decayRate5to30 > 40) {
-      interpretation += " Forte décroissance 5s→30s = capacité anaérobie limitée en durée.";
-    }
-  }
-
-  if (thresholdWkg !== null) {
-    interpretation += ` RPT: ${thresholdWkg.toFixed(1)} W/kg.`;
-  }
+  // These short-duration records remain descriptive and cannot classify glycolytic capacity.
+  const category = "unknown";
+  const interpretation = "Les puissances sur 1 et 5 secondes décrivent les accélérations. La VLamax course est estimée séparément.";
 
   return {
     glycolyticIndex: glycolyticIndex ? Number(glycolyticIndex.toFixed(2)) : null,

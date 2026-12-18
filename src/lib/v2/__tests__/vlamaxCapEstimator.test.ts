@@ -112,3 +112,19 @@ describe("vlamaxCapEstimator (estimateVLamaxCap)", () => {
     });
   });
 });
+
+describe("puissance instantanée de course", () => {
+  const peak = { runningPowerMax: 815, weightKg: 90 };
+  it("n’ouvre pas d’estimation, même avec une puissance seuil", () => {
+    const input = { vma: null, paceThresholdSecPerKm: null, ...peak, runningPowerThreshold: 375 };
+    expect(canEstimateVLamaxCap(input)).toBe(false);
+    expect(estimateVLamaxCap(input)).toMatchObject({ method: "insufficient", confidence: 0 });
+  });
+  it.each([
+    { vma: 16, paceThresholdSecPerKm: null },
+    { vma: 16, paceThresholdSecPerKm: 263, sprint15sDistance: 100 },
+    { vma: null, paceThresholdSecPerKm: null, vlamaxRunMeasured: 0.62 },
+  ])("conserve la valeur, la fiabilité et les sources indépendantes du pic", input => {
+    expect(estimateVLamaxCap({ ...input, ...peak, runningPowerThreshold: 375 })).toEqual(estimateVLamaxCap(input));
+  });
+});
