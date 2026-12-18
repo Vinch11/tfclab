@@ -34,7 +34,10 @@ it.each([
   expect(axis).toHaveTextContent(display);
   expect(Boolean(axis.querySelector('.compass-radar-dot'))).toBe(point);
   expect(Boolean(axis.querySelector('[data-testid=cs-vma-provisional-point]'))).toBe(status === 'estimate');
-  fireEvent.click(screen.getByRole('button', { name: 'CS / VMA' }));
+  const gauge = within(screen.getByTestId('compass-csvma-position'));
+  expect(gauge.getByText('85,4–91 %')).toBeVisible();
+  expect(Boolean(gauge.queryByTestId('cs-vma-gauge-marker'))).toBe(status != null);
+  fireEvent.click(gauge.getByRole('button', { name: 'Voir le détail' }));
   expect(screen.getByText(status ? /VC 13,9 km\/h/ : /vitesse critique à renseigner/)).toBeVisible();
   expect(screen.getByText('Grille de référence CS / VMA')).toBeVisible();
   if (status === 'estimate') expect(screen.getByText('Lecture indicative · Dans le repère TFCL · à confirmer')).toBeVisible();

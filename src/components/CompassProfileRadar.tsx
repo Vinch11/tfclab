@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { fieldIntensity } from '@/lib/diagnostic/fieldHold';
+import { CompassCsVmaPosition } from './CompassCsVmaPosition';
 import { CompassCsVmaReference } from './CompassCsVmaReference';
 import { Button } from '@/components/ui/button';
 import type { ProfileComparison } from '@/lib/coachingCompass/profileComparison';
@@ -36,6 +37,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
   const axes = metrics.filter(m => ['tte', 'vo2max', 'vma', 'vlamax', 'ftpkg', 'raceSpeed', 'csvma'].includes(m.key));
   const [selected, setSelected] = useState<string | null>(null);
   const active = axes.find(m => m.key === selected);
+  const csVma = axes.find(m => m.key === 'csvma');
   const complete = axes.length >= 3 && axes.every(m => m.reference && m.value != null && !m.provisionalComparison);
   const targetPoints = axes.map((m, i) => m.reference ? point(i, axes.length, targetRadius) : null);
   const athletePoints = axes.map((m, i) => {
@@ -44,7 +46,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
   });
   return <div className="compass-radar-stage">
     {axes.length >= 3 ? <>
-      <svg viewBox="0 0 480 440" className="compass-radar-plot" role="img" aria-labelledby={`${id}-title ${id}-description`}>
+      <svg viewBox="0 0 480 460" className="compass-radar-plot" role="img" aria-labelledby={`${id}-title ${id}-description`}>
         <title id={`${id}-title`}>Profil physiologique de {athleteName || 'l’athlète'}</title>
         <desc id={`${id}-description`}>Profil comparé aux repères de l’objectif. Chaque axe a sa propre unité. Les valeurs absentes ne sont pas reliées. {axes.map(m => `${m.label} : ${formatValue(m)}, repère ${referenceLabel(m)}`).join('; ')}</desc>
         {[36, 72, 108, 144].map(r => <polygon key={r} points={coordinates(axes.map((_, i) => point(i, axes.length, r)))} className="compass-radar-grid" />)}
@@ -65,12 +67,12 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
             ? { low: rangePoint(m.reference.low), high: rangePoint(m.reference.high) } : null;
           return <g key={m.key}>
             {band && <line x1={band.low.x} y1={band.low.y} x2={band.high.x} y2={band.high.y} className="compass-radar-band"><title>{referenceLabel(m)}</title></line>}
-            {p && m.provisionalComparison && <circle cx={p.x} cy={p.y} r="5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="2 2" data-testid="cs-vma-provisional-point"><title>Estimation · à confirmer</title></circle>}
+            {p && m.provisionalComparison && <circle cx={p.x} cy={p.y} r="7" className="compass-radar-provisional-dot" strokeWidth="2.5" strokeDasharray="3 2" data-testid="cs-vma-provisional-point"><title>Estimation · à confirmer</title></circle>}
             {p && !m.provisionalComparison && <><circle cx={p.x} cy={p.y} r="7" className="compass-radar-dot-halo" /><circle cx={p.x} cy={p.y} r="3.5" className="compass-radar-dot" /></>}
             <text x={label.x} y={label.y - 9} textAnchor="middle" className="compass-radar-label">{m.label}{m.reference?.kind === 'cohort' ? ' · cohorte' : ''}</text>
             <text x={label.x} y={label.y + 13} textAnchor="middle" className="compass-radar-value">{formatValue(m)}</text>
             {m.reference && <text x={label.x} y={label.y + 31} textAnchor="middle" className="compass-radar-label">{m.reference.kind === 'cohort' ? 'Moy.' : m.reference.kind === 'goal' ? 'Visé' : m.reference.kind === 'ideal' ? 'Idéal' : 'TFCL'} {m.key === 'raceSpeed' ? display(m, m.reference.low) : format(m.reference.low)}{(band || m.key === 'csvma' || (m.reference.kind === 'ideal' && m.reference.high !== m.reference.low)) && '–' + format(m.reference.high)}</text>}
-            {band && m.value != null && <text x={label.x} y={label.y + 47} textAnchor="middle" className="compass-radar-label">{m.provisionalComparison ? 'À confirmer' : rangeStatus[m.status]}</text>}
+            {band && m.value != null && <text x={label.x} y={label.y + 47} textAnchor="middle" className="compass-radar-label">{m.key === 'csvma' ? (m.status === 'inside' ? 'Dans le repère' : m.status === 'below' ? 'Sous le repère' : m.status === 'above' ? 'Fraction élevée' : '') + (m.provisionalComparison ? '*' : '') : rangeStatus[m.status]}</text>}
           </g>;
         })}
       </svg>
@@ -79,8 +81,9 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
         <span className="inline-flex items-center gap-2"><span className="compass-legend-target" />Repères de comparaison</span>
         {axes.some(m => m.key === 'vlamax' && m.reference) && <span className="inline-flex items-center gap-2"><span className="compass-legend-band" />Plages TFCL</span>}
         {axes.some(m => m.key === 'csvma' && m.reference) && !axes.some(m => m.key === 'vlamax' && m.reference) && <span className="inline-flex items-center gap-2"><span className="compass-legend-band" />Plage CS/VMA TFCL</span>}
-        {axes.some(m => m.provisionalComparison) && <span>Pointillé : estimation à confirmer</span>}
+        {axes.some(m => m.provisionalComparison) && <span>* Pointillé : estimation à confirmer</span>}
       </div>
+      {csVma && <CompassCsVmaPosition metric={csVma} expanded={selected === csVma.key} onDetails={() => setSelected(selected === csVma.key ? null : csVma.key)} />}
       <div className="mt-4 flex flex-wrap justify-center gap-1" aria-label="Repères du graphique">
         {axes.map(m => <Button key={m.key} variant={selected === m.key ? 'secondary' : 'ghost'} className="min-h-11 text-xs" onClick={() => setSelected(selected === m.key ? null : m.key)} aria-pressed={selected === m.key}>{m.label}</Button>)}
       </div>
@@ -95,6 +98,6 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
       {active?.reference?.kind === 'coaching' && active.ideal && <p className="text-xs text-muted-foreground">Pour comparaison, idéal des études · {format(active.ideal.low)}{active.ideal.high !== active.ideal.low ? '–' + format(active.ideal.high) : ''} {active.ideal.unit}</p>}
       {!complete && <p className="mt-3 text-center text-xs text-muted-foreground">Un point apparaît quand la mesure et son repère sont disponibles.</p>}
       {axes.some(m => !m.reference && m.key !== 'csvma') && <p className="mt-2 text-center text-xs text-muted-foreground">{axes.filter(m => !m.reference && m.key !== 'csvma').map(m => m.label).join(' · ')} : référence non établie, valeur personnelle uniquement.</p>}
-    </> : <div className="py-16 text-center"><p className="text-lg font-semibold">Profil à compléter</p><p className="mt-2 text-sm text-muted-foreground">Données insuffisantes pour un profil comparé.</p></div>}
+    </> : <div className="py-16 text-center"><p className="text-lg font-semibold">Profil à compléter</p><p className="mt-2 text-sm text-muted-foreground">Données insuffisantes pour un profil comparé.</p>{csVma && <CompassCsVmaPosition metric={csVma} expanded={selected === csVma.key} onDetails={() => setSelected(selected === csVma.key ? null : csVma.key)} />}{active?.key === 'csvma' && <CompassCsVmaReference metric={active} />}</div>}
   </div>;
 }
