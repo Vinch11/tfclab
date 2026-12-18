@@ -261,7 +261,7 @@ export const FIGURES: Record<TestId | "ankle", Figure[]> = {
   trunk_pushup: [
     {
       title: "Départ",
-      caption: "À plat ventre, orteils en appui, coudes décollés. Pouces au repère : haut du front (homme) ou menton (femme).",
+      caption: "À plat ventre, jambes jointes et tendues, orteils en appui, coudes légèrement décollés et regard au sol. Placer les pouces selon les repères de cotation ci-dessous.",
       shapes: [
         limb([[34, 133], [30, 140]]),
         limb([[34, 133], [64, 134], [94, 134], [142, 133]]),
@@ -275,7 +275,7 @@ export const FIGURES: Record<TestId | "ankle", Figure[]> = {
     },
     {
       title: "Arrivée",
-      caption: "Une pompe d'un seul bloc : poitrine et ventre décollent ensemble, sans creux dans le dos.",
+      caption: "Pousser sans déplacer les mains. Poitrine et bassin montent ensemble, coudes tendus à l’arrivée, sans creuser le dos.",
       shapes: [
         { t: "ref", a: [40, 124], b: [150, 88] },
         limb([[36, 133], [32, 140]]),
@@ -300,7 +300,7 @@ export const FIGURES: Record<TestId | "ankle", Figure[]> = {
   rotary_stability: [
     {
       title: "Départ",
-      caption: "À quatre pattes, planche entre mains et genoux ; pouces, genoux et pieds au contact, orteils vers l'arrière.",
+      caption: "À quatre pattes : mains sous les épaules, genoux sous les hanches. Pouces, genoux et pieds touchent les côtés de la planche ; orteils vers l’arrière.",
       shapes: [
         { t: "board", x1: 30, x2: 170 },
         limb([[124, 96], [126, 139]]),
@@ -310,7 +310,7 @@ export const FIGURES: Record<TestId | "ankle", Figure[]> = {
     },
     {
       title: "1 · Toucher la cheville",
-      caption: "Main et genou du même côté décollent ensemble ; les doigts touchent l'extérieur de la cheville.",
+      caption: "Décoller la main et le genou du même côté. En appui sur la main et le genou opposés, toucher avec les doigts la malléole externe de la cheville du côté levé.",
       shapes: [
         { t: "board", x1: 30, x2: 170 },
         limb([[124, 96], [126, 139]], true),
@@ -324,7 +324,7 @@ export const FIGURES: Record<TestId | "ankle", Figure[]> = {
     },
     {
       title: "2 · Extension",
-      caption: "Bras devant et jambe derrière, coude et genou tendus, dans l'axe de la planche. Puis retoucher la cheville et revenir.",
+      caption: "Tendre le bras et la jambe levés du même côté, parallèlement à l’axe de la planche. Coude et genou tendus ; sans reposer, retoucher la cheville puis revenir.",
       shapes: [
         { t: "board", x1: 30, x2: 170 },
         { t: "ref", a: [8, 90], b: [180, 86] },

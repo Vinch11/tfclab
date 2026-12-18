@@ -67,3 +67,34 @@ test("desktop: both ankle poses remain visible side by side", async ({ page, isM
   await expect(poses).toHaveCount(2);
   await expect(poses.nth(1).getByRole("img", { name: "Arrivée" })).toBeVisible();
 });
+
+test("mobile: precise trunk and rotary photos with placement references", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Mobile-only photo sequence");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selector = page.getByRole("combobox", { name: "Étape du bilan" });
+  const wizard = page.getByTestId("fa-wizard");
+  const next = wizard.getByRole("button", { name: "Illustration suivante" });
+  const loaded = async (name: string) => {
+    const photo = wizard.getByRole("img", { name, exact: true });
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  };
+  await selector.selectOption("7");
+  await loaded("Départ");
+  await expect(wizard.getByRole("table").getByText("Clavicules")).toBeVisible();
+  await wizard.getByRole("button", { name: "Agrandir : Départ" }).tap();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("img", { name: "Repères anatomiques de profil : haut du front, menton et clavicules" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+  await next.tap();
+  await loaded("Arrivée");
+  await next.tap();
+  await loaded("Dégagement");
+  await selector.selectOption("8");
+  await loaded("Départ");
+  for (const pose of ["1 · Toucher la cheville", "2 · Extension", "Dégagement"]) {
+    await next.tap();
+    await loaded(pose);
+  }
+  await expect.poll(() => wizard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});

@@ -11,7 +11,9 @@ describe("Functional assessment illustration media", () => {
     }
     expect(getFigurePhoto(FIGURES.ankle[0])).toBeTruthy();
     expect(getFigurePhoto(FIGURES.ankle[1])).toBeTruthy();
-    expect(getFigurePhoto(FIGURES.trunk_pushup[0])).toBeUndefined();
+    for (const pose of [...FIGURES.trunk_pushup, ...FIGURES.rotary_stability]) {
+      expect(getFigurePhoto(pose)).toBeTruthy();
+    }
   });
 
   it("embeds all seven movement thumbnails in the printable SVG without network requests", () => {

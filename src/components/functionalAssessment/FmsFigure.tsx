@@ -3,7 +3,7 @@ import { ZoomIn } from "lucide-react";
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { getFigurePhoto } from "@/lib/functionalAssessment/figurePhotos";
-import type { Figure, Shape } from "@/lib/functionalAssessment/figures";
+import { FIGURES, type Figure, type Shape } from "@/lib/functionalAssessment/figures";
 
 const NEAR = "hsl(var(--primary))";
 const FAR = "hsl(var(--primary) / 0.32)";
@@ -59,13 +59,46 @@ function ProtocolDiagram({ figure }: { figure: Figure }) {
   );
 }
 
+/** Exact anatomical reference, independent of the demonstration photograph. */
+function PushupHandPlacement({ diagram = false }: { diagram?: boolean }) {
+  return (
+    <div className="space-y-2 rounded-lg border bg-background p-3 text-sm text-foreground" aria-label="Repères de placement des pouces">
+      <p className="font-semibold">Placement des pouces</p>
+      {diagram && (
+        <svg viewBox="0 0 300 154" role="img" aria-label="Repères anatomiques de profil : haut du front, menton et clavicules" className="mx-auto block h-auto w-full max-w-sm">
+          {/* Upright anatomical profile, not a demonstration of the test position. */}
+          <path d="M22 150V136Q25 124 48 118L65 111 66 91Q45 80 46 52 47 20 79 15 110 9 125 35L128 58 140 76 129 82 129 91 123 94 124 100Q120 108 108 107L103 122 129 135 137 150Z" fill="hsl(var(--muted))" stroke={NEAR} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M47 54Q40 21 73 13 106 5 124 35L115 38Q96 29 81 31L65 49 58 66Z" fill="hsl(var(--muted-foreground) / 0.42)" />
+          <path d="M113 56h9M120 91l8 1M63 120q16-4 40 2" stroke={NEAR} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          {([{ x: 122, y: 38, label: "Haut du front" }, { x: 111, y: 106, label: "Menton" }, { x: 82, y: 130, label: "Clavicules" }] as const).map(({ x, y, label }) => (
+            <g key={label}>
+              <line x1={x} y1={y} x2="165" y2={y} stroke={NEAR} strokeWidth="1.5" strokeDasharray="4 3" />
+              <circle cx={x} cy={y} r="4" fill="hsl(var(--background))" stroke={NEAR} strokeWidth="2" />
+              <text x="171" y={y + 4} fontSize="12" fontWeight="600" fill="hsl(var(--foreground))">{label}</text>
+            </g>
+          ))}
+        </svg>
+      )}
+      <table className="w-full table-fixed text-left text-xs leading-snug sm:text-sm">
+        <thead className="text-muted-foreground"><tr><th scope="col" className="w-12 pb-1">Score</th><th scope="col" className="pb-1 pr-1">Homme</th><th scope="col" className="pb-1">Femme</th></tr></thead>
+        <tbody>
+          <tr className="border-t"><th scope="row" className="py-2 font-semibold text-primary">3</th><td className="py-2 pr-1">Haut du front</td><td className="py-2">Menton</td></tr>
+          <tr className="border-t"><th scope="row" className="py-2 font-semibold text-primary">2</th><td className="py-2 pr-1">Menton</td><td className="py-2">Clavicules</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function FmsFigure({ figure, large = false, showTitle = true }: { figure: Figure; large?: boolean; showTitle?: boolean }) {
   const photo = getFigurePhoto(figure);
+  const pushupStart = figure === FIGURES.trunk_pushup[0];
+  const widePhoto = FIGURES.trunk_pushup.includes(figure);
   return (
     <figure className="min-w-0 overflow-hidden rounded-xl border bg-card" data-testid="fms-figure">
       <Dialog>
         <DialogTrigger asChild>
-          <button type="button" aria-label={`Agrandir : ${figure.title}`} className={cn("group relative flex w-full items-center justify-center overflow-hidden bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", large ? "h-[clamp(170px,29dvh,250px)]" : "aspect-[5/4]")}>
+          <button type="button" aria-label={`Agrandir : ${figure.title}`} className={cn("group relative flex w-full items-center justify-center overflow-hidden bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", widePhoto ? "aspect-[2/1] min-h-32" : large ? "h-[clamp(170px,29dvh,250px)]" : "aspect-[5/4]")}>
             {photo ? (
               <img src={photo} alt={figure.title} className="h-full w-full object-contain" loading="lazy" decoding="async" />
             ) : <ProtocolDiagram figure={figure} />}
@@ -76,15 +109,18 @@ export function FmsFigure({ figure, large = false, showTitle = true }: { figure:
           <DialogTitle className="pr-10">{figure.title}</DialogTitle>
           <DialogDescription>{figure.caption}</DialogDescription>
           {photo && <img src={photo} alt={figure.title} className="max-h-[56dvh] w-full rounded-lg bg-muted/50 object-contain" />}
-          <div className="rounded-lg border bg-card p-3">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Schéma du protocole · placement et repères</p>
-            <ProtocolDiagram figure={figure} />
-          </div>
+          {pushupStart ? <PushupHandPlacement diagram /> : (
+            <div className="rounded-lg border bg-card p-3">
+              <p className="mb-1 text-xs font-medium text-muted-foreground">Schéma du protocole · placement et repères</p>
+              <ProtocolDiagram figure={figure} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
       <figcaption className={cn("space-y-1 px-3 py-2 leading-relaxed text-muted-foreground", large ? "text-sm" : "text-xs")}>
         {showTitle && <p className="font-semibold text-foreground">{figure.title}</p>}
         <p>{figure.caption}</p>
+        {pushupStart && <PushupHandPlacement />}
       </figcaption>
     </figure>
   );
