@@ -34,3 +34,8 @@ node --test shortFatigabilityTransfer.test.mjs
 node shortFatigabilityTransfer.mjs
 ```
 6/6 tests logiciels réussis le 19/12, calcul isolé à partir de moments agrégés ; aucune fixture n'est une preuve physiologique. Données individuelles : 0 paire effectivement lue. Prochaine validation : retrouver une cohorte sprint/lactate avec historiques libres antérieurs appariés et convention exacte, ou un jeu de décisions de coaching datées avec jugement indépendant ; pour cette étude, obtenir les paires par voie autorisée et vérifier les modèles et les intervalles LOAO avant toute éventuelle validation externe.
+
+### Repérage avant la prochaine passe VLamax (sans analyse de données)
+- Wang et al., Shanghai, 14/12/2026, [10.1186/s13102-026-02316-1](https://doi.org/10.1186/s13102-026-02316-1), version acceptée anticipée, 18 étudiants masculins, sprint 15 s et 10/30/75 s séparés. Licence article CC BY-NC-ND 4.0 ; la licence propre au complément n'est pas établie. Ne pas importer/adapter ces données dans le projet sans droit compatible ; aucun téléchargement du complément. Pas d'historique libre attesté dans le résumé.
+- Sablain et al. 2025, [10.1007/s00421-025-05751-z](https://doi.org/10.1007/s00421-025-05751-z), quatre sprints de référence et seuil expert, catalogue [UGent](https://biblio.ugent.be/publication/01K5BYQ94J4STJ4TQBQNF0QD3A) réservé à UGent ; pas d'accès au fichier restreint. Aucun historique libre attesté.
+- Ne pas réouvrir les mêmes sources sans nouvelle voie légitime. Priorité à un accès réellement exploitable et à une comparaison prospective, non à une nouvelle approximation de la même cohorte.
