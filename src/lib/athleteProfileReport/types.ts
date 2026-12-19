@@ -101,6 +101,8 @@ export interface ReportZoneLandmark {
 }
 
 export interface ReportPhase {
+  fromDate?: string;
+  toDate?: string;
   id: number;
   name: string;
   subtitle: string;
@@ -113,6 +115,7 @@ export interface ReportPhase {
 }
 
 export interface ReportRoadmap {
+  source?: "nolio";
   title: string;
   totalWeeks: number;
   phases: ReportPhase[];
@@ -151,6 +154,8 @@ export interface AthleteProfileReportInput {
   athleteName: string;
   visuals?: import('../reportKit/visualProfile').VisualProfile;
   nextRace?: string;
+  mainRace?: string;
+  milestones?: import("../reportKit/linkedPlanRoadmap").ReportRaceMilestone[];
   objectifLabel: string;
   ambitionLabel: string;
   age: number | null;

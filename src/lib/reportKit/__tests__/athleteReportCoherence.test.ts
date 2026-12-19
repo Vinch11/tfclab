@@ -109,7 +109,7 @@ describe('rapport athlète — cohérence', () => {
     const gaps = gapFigure([{ r: { key: 'tte', label: 'TTE', unit: 'min', value: 40, zone: { low: 52, high: 52, point: 52 }, tier: 'coaching',
       state: 'below', basis: null, evidence: [], engineNote: null }, sport: 'run', gap: 23 }], false,
       { flow: { lead: { metric: 'tte', sport: 'run' }, others: [] } } as never);
-    expect(gaps).toContain('C’est la priorité de ton plan');
+    expect(gaps).toContain('C’est l’orientation proposée, à valider avec ton coach');
     expect(gaps).not.toMatch(/moteur|Repère interne TFCL/);
   });
 });

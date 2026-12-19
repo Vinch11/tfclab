@@ -20,7 +20,7 @@ export function gaugeSentence(key: string, sport: Sport | 'swim', athlete: boole
   const s: Record<string, string> = {
     vo2max: t('Ton plafond d’oxygène : plus il est haut, plus ton moteur aérobie a de la marge pour tenir une allure soutenue.', 'Plafond d’utilisation de l’oxygène : la marge du moteur aérobie.'),
     vlamax: t('La vitesse à laquelle ton corps fabrique du lactate. Plus elle est basse, plus tu économises tes sucres sur une longue distance.', 'Débit glycolytique : bas = économie de glucides sur épreuve longue, haut = explosivité.'),
-    tte: t('Combien de minutes tu tiens à ton seuil. Plus c’est long, plus tu peux répéter et prolonger des efforts soutenus.', 'Durée tenue au seuil : capacité à prolonger les efforts soutenus.'),
+    tte: t('Combien de minutes tu tiens à ton seuil. Ce repère est distinct de ta résistance à la fatigue après un effort prolongé.', 'Durée tenue au seuil : capacité à prolonger les efforts soutenus.'),
     ftpkg: t('Ta puissance au seuil divisée par ton poids. C’est le meilleur repère pour la partie vélo, surtout quand ça monte.', 'Puissance au seuil rapportée au poids : premier prédicteur de la partie vélo.'),
     vma: t('La vitesse que tu tiens environ 5 à 7 minutes à fond : c’est le plafond de ta course.', 'Vitesse maximale aérobie : plafond de vitesse en course.'),
     fatmax: t('L’intensité où tu brûles le plus de graisses : utile pour régler les longues sorties et ta nutrition.', 'Intensité d’oxydation lipidique maximale (modèle).'),
@@ -31,7 +31,7 @@ export function gaugeSentence(key: string, sport: Sport | 'swim', athlete: boole
     thresholdSpeed: t('La vitesse que tu peux tenir longtemps sans exploser. C’est elle qui règle tes allures de course.', 'Vitesse critique (ou seuil) : base des zones et des allures de course.'),
     csvma: t('La part de ta VMA que tu tiens à ta vitesse critique. Plus elle est haute, plus tu exploites ta vitesse maximale sur les efforts longs.', 'Vitesse critique en % de la VMA : fraction de la VMA exploitée à la frontière du domaine sévère (repère : coureurs de fond de haut niveau).'),
     thresholdPctVma: t('La part de ta VMA que tu tiens longtemps. Plus elle est haute, plus ton endurance tire parti de ton moteur.', 'Seuil en % de la VMA : fraction utilisable du moteur aérobie.'),
-    css: t('Ton allure de nage tenable longtemps, mesurée au Pool Day : elle règle tes séries et ton allure de course.', 'Vitesse critique de nage (CSS) : base des allures natation.'),
+    css: t('Ton allure critique de nage, à confirmer au Pool Day lorsqu’elle est estimée.', 'Vitesse critique de nage (CSS) : base des allures natation.'),
   };
   return s[key] ?? '';
 }

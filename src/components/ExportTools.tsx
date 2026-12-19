@@ -1,3 +1,6 @@
+import { linkedPlanRoadmap, raceMilestones, milestoneHTML, type ReportRaceMilestone } from '@/lib/reportKit/linkedPlanRoadmap';
+import { readExternalPlanRef } from '@/lib/nolioPlan/templateToPlan';
+import { nolioPlanCall } from '@/lib/nolioPlan/readPlanTemplate';
 import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
 import { buildProfileCompleteness } from "@/lib/diagnostic/profileCompleteness";
 import { reportRaceIntensity } from "@/lib/raceSimulation/raceCardData";
@@ -205,6 +208,9 @@ interface ExportPayload {
   reportBrief?: ReportBrief;
   raceProjection?: CoachingCompassInput['targetRacePrediction'];
   nextRace?: string;
+  mainRace?: string;
+  milestones?: ReportRaceMilestone[];
+  reportRoadmapOverride?: import("@/lib/athleteProfileReport/types").ReportRoadmap | null;
   calendar?: CalendarEntry[] | null;
   athlete: {
     id: string;
@@ -4542,7 +4548,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     label: "Rapport coach", name: athlete.name, title: "Bilan de performance", sport: performance.sports?.[0],
     intro: "Les écarts qui comptent pour cet objectif, les faits qui les étayent et les décisions à prendre au prochain bloc.",
     meta: [["Objectif", getObjectifLabel(athlete.goal)], ["Ambition", ambition.label],
-      ["Prochaine course", payload.nextRace ?? ""], ["Bilan de référence", snapshotDate], ["Édition du", coverDate]], logo: logoBase64,
+      ["Objectif principal", payload.mainRace ?? ""], ["Prochaine course", payload.nextRace ?? ""], ["Bilan de référence", snapshotDate], ["Édition du", coverDate]], logo: logoBase64,
   });
   // 2. SYNTHÈSE EXÉCUTIVE — LECTURE NUANCÉE (max 1 page)
   // =============================================
@@ -8312,7 +8318,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ['metabolisme','Métabolisme selon l’intensité','Lecture des courbes calculées à partir du profil vélo. Les mesures nécessaires pour une confrontation directe sont les puissances et les prélèvements par palier.',visuals.metabolism],
     ['evolution','Évolution individuelle','Même indicateur, même discipline. Les dates, les résultats et leur provenance permettent de discuter la comparabilité de deux bilans.',visuals.evolution],
   ].filter(([, , , content])=>content);
-  const strategy = reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
+  const strategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
   const nav: [string, string][] = [];
   if (payload.reportBrief) nav.push(['lecture-coach', 'Décision']);
   if (strategy || payload.calendar !== undefined) nav.push(['planification', 'Ligne du temps']);
@@ -8329,7 +8335,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
     ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}
-    ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.nextRace].filter(Boolean).join(' · '), false)}${calendarPreview(payload.calendar)}</section>` : ''}
+    ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
     ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
     ${gridPreview}
 
@@ -9742,18 +9748,32 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
   // au plus tôt à la date du rapport (sinon le cycle d'une course déjà courue occupe toute la frise).
   const today = format(new Date(), "yyyy-MM-dd");
   const upcomingRaceGoals = exportRaceGoals.filter(race => race.race_date > today);
-  const roadmapRaceGoals = mapDbRaceGoalsForRoadmap(upcomingRaceGoals);
+  const milestones = raceMilestones(upcomingRaceGoals, athlete.refs, athlete.goal);
+  payload.milestones = milestones;
+  const mainRace = milestones.find(m => m.priority === "A");
+  if (mainRace) payload.mainRace = mainRace.name + " · " + dateLabel(mainRace.date);
+  // A B/C race is not a full peak: use only explicitly classified A races in the theoretical fallback.
+  const aGoals = upcomingRaceGoals.filter(r => milestones.some(m => m.priority === "A" && m.date === r.race_date && m.name === (r.race_name || r.race_type)));
+  const roadmapRaceGoals = mapDbRaceGoalsForRoadmap(aGoals.length ? aGoals : upcomingRaceGoals.filter(r => r.race_type === athlete.goal));
   payload.raceGoals = roadmapRaceGoals.raceGoals;
   const nextRace = exportRaceGoals.filter(race => race.race_date >= today)
     .sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
   if (nextRace) payload.nextRace = (nextRace.race_name || getObjectifLabel(nextRace.race_type)) + " · " + dateLabel(nextRace.race_date);
   const planStart = mapDbRaceGoalsForRoadmap(exportRaceGoals).planStartDate;
   payload.planStartDate = planStart && planStart < today ? today : planStart;
+  const linked = readExternalPlanRef(athlete.refs);
+  const externalRoadmap = useQuery({queryKey:["report-nolio-roadmap", athlete.id, linked?.template, linked?.startDate], enabled:!!linked, staleTime:60_000,retry:false,
+    queryFn:async () => {
+      if (!linked) return null;
+      const data = await nolioPlanCall({ action:"plan_template", template:linked.template, overview_only:true });
+      return data?.template?.id === linked.template ? linkedPlanRoadmap(data.template, linked.startDate) : null;
+    }});
+  payload.reportRoadmapOverride = externalRoadmap.data;
   const exportCheck = canExport(payload);
 
   const [isExporting, setIsExporting] = useState(false);
 
-  const preparing = logo.isLoading || goalsLoading;
+  const preparing = logo.isLoading || goalsLoading || externalRoadmap.isLoading;
   function exportReport(kind: "coach" | "athlete" | "performance") {
     if (!exportCheck.ok || isExporting) return;
     setIsExporting(true);
@@ -9769,6 +9789,8 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       if (snapshot?.source === "finisher-express") {
         html = buildExpressEdition({ coach: kind === "coach", name: athlete.name, goal: getObjectifLabel(athlete.goal), ambition: opts.ambitionLabel,
             date: snapshot.date, logo: logoBase64, snapshot, calendar: payload.calendar,
+            functional: kind === "athlete" ? toAthleteFunctional(functionalPick) : null,
+            coachFunctionalHTML: kind === "coach" ? functionalCoachSectionHTML(functional.data ?? [], athlete.id) : "",
             sport: payload.coachingCompass.presentation?.sport === "run" ? "run" : "bike",
             race: reportRaceIntensity(athlete, snapshots, tests, exportRaceGoals, { lcwManual }),
             evidence: kind === "coach" ? buildStaffEvidenceHTML(athlete.id, snapshot, tests, calibrationEvidences ?? calibration.evidences) : "" });
@@ -9922,7 +9944,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
                 <p className="mt-1 text-muted-foreground">Les rapports restent disponibles, sans le chapitre « Comment ton corps bouge » ni l’annexe du rapport coach.</p>
                 <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => functional.refetch()} disabled={functional.isFetching}>Réessayer</Button>
               </div>
-            ) : functionalPick.assessment && payload.effectiveSnapshot?.source !== "finisher-express" ? (
+            ) : functionalPick.assessment ? (
               <p data-testid="functional-report-status" className="text-sm text-muted-foreground">
                 {functionalPick.status === "ok"
                   ? `Bilan fonctionnel du ${functionalDate(functionalPick.assessment.date)} : chapitre « Comment ton corps bouge » inclus dans le rapport athlète.`

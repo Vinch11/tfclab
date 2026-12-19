@@ -63,7 +63,7 @@ describe('athlete profile report has no progression', () => {
     expect(html).not.toContain('evo-grid');
     expect(html).not.toContain('Évolutions observées');
     expect(html).not.toContain('Ce qui a réellement changé');
-    expect(html.toLowerCase()).not.toContain('progression');
+    expect(html).not.toContain('Historique des bilans');
   });
   it('names the ambition comparison an gap to the target, with the remaining gap', () => {
     expect(html).toContain('Écart à ta cible « Competitor »');

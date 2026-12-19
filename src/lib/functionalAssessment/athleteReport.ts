@@ -307,9 +307,9 @@ function rawRow(results: Results, o: TestOutcome): string {
  * de même protocole et historique complet. Chaîne vide sans bilan.
  */
 export function functionalCoachSectionHTML(list: Assessment[], athleteId: string): string {
-  const all = list.filter((a) => a.athleteId === athleteId).sort(newestFirst);
+  const all = completedNewestFirst(list, athleteId);
   if (!all.length) return "";
-  const done = completedNewestFirst(all, athleteId);
+  const done = all;
   const last = done[0];
   const previous = last ? done.slice(1).find((a) => a.protocolVersion === last.protocolVersion) : undefined;
   const sign = (n: number | null) => (n === null ? "–" : n > 0 ? "+" + n : String(n));

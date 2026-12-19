@@ -26,7 +26,8 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
     await expect(report.locator('main.edition')).toBeVisible();
     await expect(report).toHaveURL(/\/print-preview\?d=/);
     await expect(report.locator('main')).toContainText('Camille');
-    await expect(report.locator('main')).toContainText('Enchaînement spécifique');
+    if (audience === 'coach') await expect(report.locator('main')).toContainText('Enchaînement spécifique');
+    else await expect(report.locator('main')).not.toContainText('Enchaînement spécifique');
     await expect(report.locator('#empreinte .lab-gauge').first()).toBeVisible();
     await expect(report.locator('#terrain')).toContainText('Puissance pendant le test');
     await expect(report.locator('[data-critical-sport="bike"]')).toContainText('232 W');
@@ -75,7 +76,8 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
           const pageText = await (await pdf.getPage(i)).getTextContent();
           pages.push(pageText.items.map(item => 'str' in item ? item.str : '').join(' '));
         }
-        expect(pages.join(' ')).toContain('Enchaînement spécifique');
+        if (audience === 'coach') expect(pages.join(' ')).toContain('Enchaînement spécifique');
+        else expect(pages.join(' ')).not.toContain('Enchaînement spécifique');
         expect(pages.join(' ')).toContain(audience === 'coach' ? 'Note réservée au coach' : 'Ce que tu observeras avec ton coach');
       } finally {
         await pdf.destroy();

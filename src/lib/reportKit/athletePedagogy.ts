@@ -100,6 +100,23 @@ export function priorityTeaching(key: string, state: string, family: ObjectiveFa
   }
 }
 
+// Projection pédagogique : aucun dosage, type de séance, fréquence ou progression de charge.
+export function athletePriorityTeaching(key: string, state: string, family: ObjectiveFamily, sport?: string): Teaching | null {
+  const t = priorityTeaching(key, state, family, sport);
+  if (!t) return null;
+  if (key === 'tte') return {
+    why: sport === 'run' ? 'Le TTE décrit le temps pendant lequel tu peux maintenir ton allure de seuil.' : 'Le TTE décrit le temps pendant lequel tu peux maintenir ta puissance de seuil.',
+    action: 'Ton coach suivra ta capacité à soutenir cet effort. La résistance à la fatigue après un effort prolongé est un autre repère.',
+    feel: 'On comparera ton aisance et ta stabilité lors de tests comparables.',
+  };
+  if (key === 'vlamax') return {
+    why: 'Ce repère estime la capacité de production rapide d’énergie par la glycolyse. Il aide à comprendre le compromis entre relances et endurance.',
+    action: 'Ton coach confrontera cette estimation aux observations de terrain avant de choisir une orientation.',
+    feel: 'On suivra ton ressenti, la régularité des efforts et la capacité à les soutenir.',
+  };
+  return {...t, action: 'Ton coach choisira le travail adapté à ton profil, le fera évoluer et vérifiera ta progression.', feel: 'On vérifiera ensemble si tes efforts deviennent mieux maîtrisés.'};
+}
+
 const pct = (v: number) => Math.round(v * 100);
 const watt = (v: number) => `${Math.round(v)} W`;
 const paceTxt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}/km`;
@@ -145,7 +162,7 @@ export type ZoneLookup = (sport: string, zone: string) => string | null;
 
 /** Une image simple pour chaque notion clé. */
 export const IMAGE: Record<string, string> = {
-  tte: 'Imagine une voiture poussée à son régime maximal : le TTE, c’est le temps qu’elle tient avant de chauffer.',
+  tte: 'Le TTE indique combien de temps tu peux tenir un effort de référence au seuil, pas combien de temps tu peux rouler ou courir en endurance.',
   vma: 'C’est ta vitesse de pointe tenable quelques minutes, comme le régime maximal d’une voiture.',
   vo2max: 'C’est comme la cylindrée d’une voiture : la quantité d’oxygène que ton corps peut utiliser.',
   vlamax: 'C’est la vitesse à laquelle tu vides ton réservoir de sucre quand tu accélères.',

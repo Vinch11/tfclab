@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import type { CalendarEntry } from './reportBrief';
 
-/** Read every scheduled phase. Only the first three session titles appear in the reports. */
+/** Read every scheduled phase. Only the coach report renders the first three session titles. */
 export async function readReportCalendar(athleteId: string): Promise<CalendarEntry[] | null> {
   const rows: (CalendarEntry & { workoutId: string | null })[] = [];
   const today = format(new Date(), 'yyyy-MM-dd');

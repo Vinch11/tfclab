@@ -1,5 +1,5 @@
 import { compassEvidence } from '../coachingCompass/referenceRegistry';
-import { IMAGE, priorityExample, priorityTeaching, type ObjectiveFamily, type Teaching, type ZoneLookup } from './athletePedagogy';
+import { IMAGE, athletePriorityTeaching, type ObjectiveFamily, type Teaching, type ZoneLookup } from './athletePedagogy';
 import { esc, rich } from './index';
 import { sportPhoto } from './story';
 import { fmt, planFactorIndex, type FactorRow, type RankedGap } from '../coachingCompass/factorStates';
@@ -42,9 +42,9 @@ export function referenceRange(r: FactorRow): string {
 }
 
 /** Rapport athlète : pourquoi la priorité compte, ce qu'on va faire, comment l'athlète le sentira. */
-const teachHTML = (t: Teaching | null, image?: string | null, example?: string | null) => t ? `${image ? `<p><b>En image :</b> ${esc(image)}</p>` : ''}<p><b>Pour ta course :</b> ${esc(t.why)}</p><p><b>Ce qu’on va faire :</b> ${esc(t.action)}</p><p><b>Comment tu le sentiras :</b> ${esc(t.feel)}</p>${example ? `<div class="note example"><b>Concrètement pour toi</b><p>${esc(example)}</p></div>` : ''}` : '';
+const teachHTML = (t: Teaching | null, image?: string | null) => t ? `${image ? `<p><b>En image :</b> ${esc(image)}</p>` : ''}<p><b>Pour ta course :</b> ${esc(t.why)}</p><p><b>Ce qu’on va faire :</b> ${esc(t.action)}</p><p><b>Comment tu le sentiras :</b> ${esc(t.feel)}</p>` : '';
 
-export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other', zone?: ZoneLookup): string {
+export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other', _zone?: ZoneLookup): string {
   // Une image par notion : le TTE vélo et le TTE course ne la répètent pas.
   const imaged = new Set<string>();
   if (!gaps.length) return '<p>Les comparaisons disponibles ne font ressortir aucun écart classé.</p>';
@@ -62,12 +62,12 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
       if (index >= 0) labelled.add(index);
       const citations = r.evidence.map(id => compassEvidence.find(e => e.id === id)).filter(Boolean);
       const tier = detailed ? tierName[r.tier] : 'Repère de ton objectif';
-      const engineLabel = detailed ? (lead ? 'Bloc ciblé par le moteur' : 'Également retenu par le moteur') : (lead ? 'C’est la priorité de ton plan' : 'Aussi travaillé dans ton plan');
+      const engineLabel = detailed ? (lead ? 'Bloc ciblé par le moteur' : 'Également retenu par le moteur') : (lead ? 'C’est l’orientation proposée, à valider avec ton coach' : 'Autre orientation proposée');
       return `<div class="gap-row"><div class="gap-caption"><div><small>${sportName[sport]} · ${tier}</small><b>${rank + 1}. ${esc(r.label)}</b></div><strong>${gap > 0 && gap < 0.5 ? '< 1' : fmt(Math.round(gap))} %</strong></div>
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
     ${detailed && r.engineNote ? `<p>${esc(r.engineNote)}</p>` : ''}
-    ${!detailed ? teachHTML(priorityTeaching(r.key, r.state, family, sport), imaged.has(r.key) ? null : (imaged.add(r.key), IMAGE[r.key] ?? null), zone ? priorityExample(r.key, r.state, sport, r.value, r.zone?.low ?? null, zone) : null) : ''}
+    ${!detailed ? teachHTML(athletePriorityTeaching(r.key, r.state, family, sport), imaged.has(r.key) ? null : (imaged.add(r.key), IMAGE[r.key] ?? null)) : ''}
     ${verify ? `<p class="estimate">À vérifier. Le modèle monte jusqu’à ${fmt(verify.modelHigh)} mmol/L/s${verify.observed != null ? `, avec une estimation de terrain à ${fmt(verify.observed)} mmol/L/s${verify.observedDate ? ' le ' + esc(dateLabel(verify.observedDate)) : ''}` : ''}. L’écart affiché peut refléter cette incertitude.</p>` : ''}
     ${index >= 0 ? `<p><b>${engineLabel}</b>${detailed && engine[index].facts ? ' · ' + esc(engine[index].facts) : ''}</p>` : ''}
     ${detailed && r.basis ? `<p>${esc(r.basis)} ${esc(r.adjustment ?? '')}</p>` : ''}${detailed && citations.length ? `<small>${citations.map(e => `<a href="${esc(e.url)}">${esc(e.title)}</a>`).join(' · ')}</small>` : ''}</div>`;
@@ -87,6 +87,16 @@ export function coachDecision(brief: ReportBrief): string {
     ${unmeasured.length ? `<p class="edition-caption">Comparaisons encore ouvertes · ${unmeasured.map(x => esc(x.r.label) + ' (' + sportName[x.sport] + ')').join(', ')}.</p>` : ''}</section>`;
 }
 
+const safeNolioPhase = (name: string): string => {
+  if (/affût|affut|fraîcheur|taper/i.test(name)) return 'Assimiler le travail et arriver en forme';
+  if (/spécifi|specifi|ironman|race.pace/i.test(name)) return 'Se préparer aux exigences de la course';
+  if (/reprise|étalonnage|calibr|base/i.test(name)) return 'Reprendre et confirmer les repères';
+  if (/récup|recup/i.test(name)) return 'Récupérer et consolider les capacités';
+  if (/durabilité|durabilite/i.test(name)) return 'Développer la résistance à la fatigue';
+  if (/route|transf/i.test(name)) return 'Transférer les acquis sur le terrain';
+  if (/puissance|vo2|vitesse|dévelop/i.test(name)) return 'Développer les qualités ciblées';
+  return 'Poursuivre la préparation';
+};
 const phasePurposes: [RegExp, string][] = [
   [/vlamax/i, 'Le travail régulier en endurance prépare à maintenir le rythme sans multiplier les accélérations coûteuses.'],
   [/vo2/i, 'Les efforts soutenus visent à développer la quantité d’oxygène que le corps peut utiliser à haute intensité.'],
@@ -99,7 +109,8 @@ const phasePurposes: [RegExp, string][] = [
   [/affût|affut|taper/i, 'Cette période laisse davantage de place à la récupération à l’approche de la course.'],
   [/base|fonci|endurance/i, 'Cette période installe la régularité et l’aisance nécessaires aux efforts plus longs.'],
   [/build|développement|construction/i, 'Ce bloc développe la qualité ciblée par le plan. Reprendre une séance comparable en fin de bloc aide à voir si le même effort devient plus facile.'],
-  [/durabilité|tenue|tte/i, 'L’enjeu est de conserver un effort régulier quand la fatigue monte. Comparer le début et la fin des efforts longs permet de suivre cette capacité.'],
+  [/tte/i, 'Mieux soutenir un effort au seuil. Ce repère est distinct de la résistance à la fatigue après plusieurs heures.'],
+  [/durabilité|tenue/i, 'L’enjeu est de conserver un effort régulier quand la fatigue monte. Comparer le début et la fin des efforts longs permet de suivre cette capacité.'],
   [/récup|recup/i, 'Cette période laisse le temps de retrouver de la fraîcheur avant la suite.'],
 ];
 
@@ -164,7 +175,7 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const weekEnd = weekDate(start, phase.endWeek, true);
     const to = race && weekEnd && from && race < weekEnd && race >= from ? race : weekEnd;
     const weeks = phase.startWeek === phase.endWeek ? 'Semaine ' + phase.startWeek : 'Semaines ' + phase.startWeek + ' à ' + phase.endWeek;
-    const dates = from && to ? `Du ${shortDate(from)} au ${shortDate(to)}` : null;
+    const dates = phase.fromDate && phase.toDate ? `Du ${shortDate(phase.fromDate)} au ${shortDate(phase.toDate)}` : from && to ? `Du ${shortDate(from)} au ${shortDate(to)}` : null;
     return athlete ? (dates ?? weeks) : [weeks, dates].filter(Boolean).join(' · ');
   };
   let shown = -1;
@@ -173,13 +184,13 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const cycleIndex = multi ? cycles.findIndex(c => phase.startWeek >= c.startWeek && phase.startWeek <= c.endWeek) : -1;
     const header = cycleIndex >= 0 && cycleIndex !== shown
       ? (shown = cycleIndex, `<li class="journey-cycle"><div></div><div><small>Course ${cycleIndex + 1} sur ${cycles.length}</small><h4>${esc(cycleRaceLabel(cycles[cycleIndex]))}</h4></div></li>`) : '';
-    const action = phaseActions[base] || base;
-    const explanation = phasePurposes.find(([re]) => re.test(base))?.[1] || phase.focus;
+    const action = athlete && roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || (athlete ? safeNolioPhase(base) : base);
+    const explanation = athlete && roadmap.source === 'nolio' ? 'Ton coach adapte cette étape selon les observations du suivi.' : phasePurposes.find(([re]) => re.test(base))?.[1] || (athlete ? 'Ton coach ajuste cette étape en fonction de ta progression et de ta récupération.' : phase.focus);
     return `${header}<li><span class="journey-pin" aria-hidden="true">${athlete ? '' : index + 1}</span><div><small>${esc(span(phase))}</small><h4>${esc(action)}</h4>
         <p>${esc(explanation)}</p>${!athlete && phase.focus !== explanation ? `<p class="journey-detail"><b>Travail prévu</b> · ${esc(phase.focus)}</p>` : ''}
-        ${phase.targets.length ? `<p class="journey-detail"><b>${athlete ? 'Repère à observer' : 'Repère de fin de bloc'}</b> · ${phase.targets.map(rich).join(' · ')}</p>` : ''}</div></li>`;
+        ${!athlete && phase.targets.length ? `<p class="journey-detail"><b>${athlete ? 'Repère à observer' : 'Repère de fin de bloc'}</b> · ${phase.targets.map(rich).join(' · ')}</p>` : ''}</div></li>`;
   }).join('');
-  return `<section class="journey-map${athlete ? ' athlete-journey' : ''}"><p class="journey-kicker">Trajectoire proposée</p>
+  return `<section class="journey-map${athlete ? ' athlete-journey' : ''}"><p class="journey-kicker">${roadmap.source === 'nolio' ? 'Modèle Nolio lié · aperçu des grandes étapes' : athlete ? 'Trajectoire théorique · à adapter avec ton coach' : 'Trajectoire théorique proposée (hors modèle Nolio)'}</p>
     <h3>${esc(heading)}</h3>
     <ol>${items}</ol>
     <div class="journey-goal"><small>${multi ? 'Dernière course de la trajectoire' : 'Objectif'}</small><strong>${esc(finalGoal)}</strong></div></section>`;
@@ -190,6 +201,8 @@ export function calendarPreview(rows: CalendarEntry[] | null | undefined, athlet
   // Rapport athlète complet : un calendrier vide ou illisible n'apporte rien à l'athlète.
   if (!rows?.length && hideEmpty) return '';
   if (!rows?.length) return `<p class="edition-caption">${rows === null ? 'Le calendrier enregistré n’a pas pu être lu.' : 'Aucune séance à venir dans le calendrier TFCLab.'}</p>`;
+  // L'édition publique ne sérialise aucun intitulé, nombre de séances ou prescription.
+  if (athlete) return '<section class="calendar-panel"><h3>Ce qui est déjà dans ton calendrier</h3><p>Ta préparation est organisée avec ton coach. Les séances seront communiquées et ajustées dans Nolio au fil du suivi.</p></section>';
   rows = [...rows].sort((a,b) => a.date.localeCompare(b.date));
   const phases: {label: string; start: string; end: string; count: number}[] = [];
   for (const row of rows) {

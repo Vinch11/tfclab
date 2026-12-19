@@ -98,7 +98,7 @@ export function mapExportPayloadToProfileReport(
     calendar: payload.calendar,
     swimming: !/duathlon/i.test(goal ?? '') && (compass?.presentation?.sport === 'triathlon' || /^(IM|703|Olympic|Sprint|Ironman)$/i.test(goal ?? ''))
       ? { css: refs?.css > 0 ? Math.round(refs.css) : null, gauge: swimGauge(payload, true) } : undefined,
-    nextRace: payload.nextRace,
+    nextRace: payload.nextRace, mainRace: payload.mainRace, milestones: payload.milestones,
     objectifLabel: goal ? getObjectifLabel(goal) : "ton prochain objectif",
     ambitionLabel: opts.ambitionLabel,
     age: payload.ageAdjustment?.age ?? null,
@@ -159,7 +159,7 @@ export function mapExportPayloadToProfileReport(
         }
       : null,
     zoneSets,
-    roadmap: goal && payload.effectiveSnapshot?.source !== "finisher-express" ? reportRoadmap({ objectif: goal, limiterResult, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate }) : null,
+    roadmap: payload.reportRoadmapOverride ?? (goal && payload.effectiveSnapshot?.source !== "finisher-express" ? reportRoadmap({ objectif: goal, limiterResult, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate }) : null),
     nextSteps,
     glossary: [
       { term: "VO₂max", definition: "Quantité maximale d'oxygène utilisable par minute : la cylindrée de ton moteur." },

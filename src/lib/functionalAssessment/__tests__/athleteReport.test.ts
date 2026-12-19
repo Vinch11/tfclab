@@ -240,7 +240,7 @@ describe("Rapport athlète — chapitre « Comment ton corps bouge »", () => {
 });
 
 describe("Rapport coach — annexe du bilan fonctionnel", () => {
-  it("résultats bruts, commentaire interne, historique complet avec brouillons et comparaison datée", () => {
+  it("résultats bruts, commentaire interne, historique terminé sans brouillons et comparaison datée", () => {
     const before = bilan({ date: "2026-09-01", results: results([3, 2, 2, 2, 1, 2, 3]) });
     const r = results();
     r.tests.deep_squat.note = "NOTE-PASSATION";
@@ -254,7 +254,8 @@ describe("Rapport coach — annexe du bilan fonctionnel", () => {
     expect(html).toContain("Comparaison avec le bilan du 01/09/2026");
     expect(html).toMatch(/Squat profond<\/td><td>3<\/td><td>2<\/td><td>-1<\/td>/);
     expect(html).toMatch(/<b>Total<\/b><\/td><td>15<\/td><td>14<\/td><td>-1<\/td>/);
-    expect(html).toMatch(/16\/12\/2026<\/td><td>Brouillon<\/td><td>incomplet \(0 \/ 7\)/);
+    expect(html).not.toContain("16/12/2026");
+    expect(functionalCoachSectionHTML([draft], ATHLETE)).toBe("");
     expect(html.match(/<td>Terminé<\/td>/g)).toHaveLength(2);
   });
 
