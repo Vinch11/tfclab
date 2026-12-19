@@ -49,6 +49,8 @@
 | Résolution de la variation sanguine individuelle entre deux sprints vélo | Röhrs et al. 2026 ; 50 adultes sans entraînement cycliste spécifique, trois 15 s isocinétiques à 48 h, temps alactique au pic de puissance ; gel 255a11a6 | Après familiarisation, limites d’accord T3–T2 ≈ −0,208 à +0,182 mmol/L/s. MDC95 globale 0,20 (17 Lode) et 0,19 (33 SRM) ; MDC95 spécifique à T3–T2 non publiée. | [Étape 39](historical-physiology-reference-resolution-results.md). Aucune entrée historique complète appariée, aucun décompte individuel déduit de la figure. Une variation de 0,02 ne suffit pas à motiver un changement de plan. |
 | Résolution de la VLamax dans la grille vélo publiée | Stable 0a680766 ; 76 profils de calcul, 75 kg, VO₂ 60 ; quatre puis neuf durées, gel 058d4821 | 3/76 plages à 2 % traversent strictement 0,38 dans chaque scénario ; aucune ambiguïté par égalité exacte des watts. 0 désaccord de recomptage. | [Étape 40](historical-physiology-grid-resolution-results.md). Contre-exemple numérique, fréquence en population et effets des décisions inconnus. |
 | Appariement de sprints sur piste et historique antérieur admissible | Dunst et Meixner 2026 ; 17 sprinteurs élite, 12 s puis 60 s ; version stable 0a680766, gel cdcee43c | 0/17 dossier historique complet vérifiable. Le 60 s utilisé pour la reconstruction est postérieur au sprint de référence. | [Étape 41](historical-physiology-grid-resolution-results.md). Comparaison physiologique interméthodes distincte de l’erreur individuelle TFCL. |
+| Durabilité CAP à frais puis après 90 min à sLT ; TTE CAP au seuil | Hunter 2025, marathon Londres 2024, 18/23 coureurs ; mesures laboratoire, gel 9fce78e1 | sLT 12,8 → 12,1 km/h. 15 bilans antérieurs, 3 postérieurs. 0/18 TTE continu avec arrêt pour incapacité ; aucun dossier complet pour les quatre comparaisons. | [Étape 42](historical-physiology-running-durability-pair-results.md). Reproductibilité et prescription ouvertes. |
+| Gain de la durabilité CAP au-delà de la vitesse à frais, même cohorte et objectif | Corrélations Hunter, deux lectures de la source ; analyse en échantillon gelée 69cc5008 | Une matrice de gain nul est compatible avec chacune des lectures. Aucun gain positif garanti, aucune évaluation hors échantillon. | [Étape 43](historical-physiology-incremental-bounds-results.md). Aucun poids de limiteur, pas de double comptage. |
 
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
@@ -98,6 +100,8 @@
 | reference-resolution | db5ee1286503c6b5c2357da7d37322e760274bd58a6e05a89c6a6d53db60be59 |
 | grid-resolution | 46756c9428bdd15569b64b85c828cb8738b078bc0d387cad5c4225976da34f8a |
 | elite-sprint-source | f9fda7e14462f75ba740c1e815361e719f111e031fc4433e025baf08151c496b |
+| running-durability-pair | b8efc1778a139cc7dd40ada107b89777e91259b5aa040921f19c5dce617a9b27 |
+| incremental-bounds | a637cec852848a2da29fe12a3630eb5533c21acb32cc4d94b22dfbbeabe60ddc |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Priorité scientifique suivante : reprendre le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue et rechercher séparément une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
