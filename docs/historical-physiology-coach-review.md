@@ -1,6 +1,6 @@
 # Point de revue coach du 19 décembre à 8 h (Bruxelles)
 
-État établi le 19 décembre après l’étape 49. **Le lecteur d’historique vélo fonctionne hors ligne. La candidature à une bêta qui guide l’entraînement reste ouverte.** Le coach peut retrouver un effort enregistré et sa durée dans les séances examinées. Si le signal comporte des trous, la conduite prévue consiste à rechercher l’enregistrement existant avant d’envisager un test. [Ouvrir la démonstration fictive après téléchargement](../research/historical-physiology/coach_session_demo.html) · [Critères de candidature](historical-physiology-beta-candidate-criteria.md) · [Registre par cible](historical-physiology-evidence-register.md)
+État établi le 19 décembre après l’étape 50. **Le lecteur d’historique vélo fonctionne hors ligne. La candidature à une bêta qui guide l’entraînement reste ouverte.** Le coach peut retrouver un effort enregistré et sa durée dans les séances examinées. Si le signal comporte des trous, la conduite prévue consiste à rechercher l’enregistrement existant avant d’envisager un test. [Ouvrir la démonstration fictive après téléchargement](../research/historical-physiology/coach_session_demo.html) · [Critères de candidature](historical-physiology-beta-candidate-criteria.md) · [Registre par cible](historical-physiology-evidence-register.md)
 
 **Vérifications supplémentaires.** Sur 17 séances vélo de deux nouvelles semaines réservées, le préfixe permettait de trancher la question d’existence d’un passage dans 5 cas. Le fichier entier permettait de trancher dans 14 cas. Les neuf cas résolus étaient des absences dans les fichiers ; aucun passage positif supplémentaire. Deux études en natation et en cross-country ont fourni une chronologie vérifiée de l’intention du coach et du ressenti ultérieur. Les pièces publiques ne permettent pas de rejouer les décisions TFCL individuellement. [Étape 37 : récupération du fichier](historical-physiology-retrieve-suffix-results.md) · [Étape 38 : références de décision](historical-physiology-coach-intensity-reference-results.md)
 
@@ -19,6 +19,8 @@
 **Apport du chrono au bilan lactate.** Chez les 16 coureurs évalués à 48 h, ajouter la vitesse sur 100 m au bilan antérieur n’a pas réduit l’erreur moyenne du modèle primaire. Le report exact du bilan a donné la plus faible erreur des trois méthodes. L’intérêt d’un historique libre sans lactate reste à vérifier dans une cohorte distincte. [Étape 48](historical-physiology-running-conditional-speed-results.md)
 
 **Ancienneté du bilan cycliste.** Dans un groupe de dix hommes ayant suivi un bloc de sprints, reprendre le bilan de départ à six semaines aurait donné une erreur absolue moyenne d’au moins 0,12 mmol/L/s. Les moyennes des autres bras ne suffisent pas à juger la précision individuelle. Ce résultat ne fixe pas de date de péremption universelle. [Étape 49](historical-physiology-training-lactate-followup-results.md)
+
+**Transfert vers les triathlètes.** Attribuer à chacun des 18 triathlètes la moyenne sanguine des 16 coureurs de développement donne une RMSE de 0,163 mmol/L/s au second sprint CAP. La comparaison individuelle avec les prédictions du chrono reste ouverte faute de paires réutilisables. [Étape 50](historical-physiology-running-transport-results.md)
 
 ## Ce que le coach peut vérifier
 
