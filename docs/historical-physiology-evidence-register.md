@@ -60,6 +60,8 @@
 | Transport CAP, référence sanguine à 3,5 % de baisse de puissance | Développement Quittmann V1 (16 coureurs), cible Quittmann 2021 (18 triathlètes, deuxième 100 m à 7 jours), gel a2d24f91 | Constante figée 0,75967 ; biais externe +0,04967 et RMSE 0,16323 d’après les moments publiés. | [Étape 50](historical-physiology-running-transport-results.md). Zéro paire admise pour tester la pente ; couverture, gain du chrono, transfert intercentre et décision ouverts. |
 | Transport individuel vélo Porter → Harnish | Porter 2025, 13 hommes, sprint 15 s, Harnish 2023, 30 sujets, V1 → V2, protocole gelé étape 8b, empreintes vérifiées | MAE 0,19597 vs 0,19147 moyenne et 0,16153 report lactate ; RMSE 0,25088 ; couverture 28/30 à 90 %, largeur médiane 0,77822 ; 17/30 hors plage. | [Étape 51](historical-physiology-priority-acquisition-results.md). Acquisition résolue, critère descriptif de MAE échoué. Différences de méthode, historique libre et décision TFCL non validés. |
 
+| Revue coach visible Compass (vélo / CAP, huit objectifs) | Étape 52, exemples fictifs, composant de projection inchangé, Chromium 158, 390/1280 px | 100/100 états, 16/16 tests Node ; 0 débordement horizontal / erreur JS / requête HTTP(S). VLamax indéterminée et plans verrouillés pour tous les états. | [Étape 52](historical-physiology-visible-coach-review-results.md). Contrôle logiciel uniquement ; ni cohorte nouvelle ni parité production. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -118,6 +120,7 @@
 | training-lactate-followup | 3fc6f02ce9161c88761c6942ace831ffe9a2578f364858f7e23e97cab8b4e9f1 |
 | running-transport | 41a75beb3221295c2795595f12f869b9a94fe86bb2664437e49c3366287f45a0 |
 | priority-acquisition | 71e237cf3e899b1bfcda193e7867d53ea181a1c927d5fdda57f3c2f3926a8d8a |
+| visible-coach-review | c97548aea3428f28b092ed522be9ad039f4efe7a553b127b5d51a15201ab7d51 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
