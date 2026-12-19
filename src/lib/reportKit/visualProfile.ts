@@ -1,4 +1,4 @@
-import { terrainSourceLabel, terrainContextHTML } from './terrainProvenance';
+import { terrainSourceLabel, terrainContextHTML, reportMetricSourceLabel } from './terrainProvenance';
 import type { DbSnapshot, DbTest } from '@/hooks/useCloudData';
 import { bikeProfileExample, bikeProfileReading, objectiveFamily, runLandmarkReading, runSessionExamples, type ObjectiveFamily } from './athletePedagogy';
 import {
@@ -7,7 +7,6 @@ import {
   type ProfileCurveMetric,
 } from '../coachingCompass/profileCurves';
 import { storedTestCurves, TEST_CHANNELS } from '../coachingCompass/testCurves';
-import { metricSourceLabel } from '../coachingCompass/presentation';
 import { fmt, type FactorRow } from '../coachingCompass/factorStates';
 import { criticalFigure, pairedFigure } from './fieldFigures';
 import { latestPairs } from '../diagnostic/durabilityDay';
@@ -335,7 +334,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
             (r.key === 'tte' ? p.sportTte?.find((t) => t.sport === sport) : undefined);
           return rangeGauge(
             r,
-            terrainSourceLabel(d.effectiveSnapshot?.field_sources, r.key) ?? (axis?.value === r.value && axis.source ? metricSourceLabel(axis.source, r.key) : undefined),
+            terrainSourceLabel(d.effectiveSnapshot?.field_sources, r.key) ?? (axis?.value === r.value && axis.source ? reportMetricSourceLabel(axis.source, r.key) : undefined),
             !coach,
             // Édition coach : l'idéal des études est rappelé à côté du repère TFCL, comme sur le tableau de bord.
             { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? gaugeNote(r) : undefined },

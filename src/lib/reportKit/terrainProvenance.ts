@@ -1,5 +1,6 @@
 import { esc } from './index';
 import { dateLabel } from './editions';
+import { metricSourceLabel } from '../coachingCompass/presentation';
 
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const numeric = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -10,9 +11,9 @@ const fields: Record<string, string> = {ftpkg:'ftp', vma:'vma', vo2max:'vo2max',
 export function terrainSourceLabel(sourceData: unknown, key: string): string | undefined {
   const sources = object(sourceData);
   const f = object(sources[fields[key] ?? key]);
+  if (f.source === 'garmin' || f.source === 'watch') return 'Estimation montre Garmin · à confirmer';
   if (f.estimate === true || f.source === 'estimated' || f.source === 'estimate') return 'Estimation provisoire · à confirmer par un test';
   if (f.nonMaximal === true) return 'Effort observé · non maximal';
-  if (f.source === 'garmin' || f.source === 'watch') return 'Estimation montre Garmin';
   if (f.source === 'nolio') return 'Observation Nolio · protocole non confirmé';
   return undefined;
 }
@@ -38,8 +39,15 @@ export function terrainContextHTML(sourceData: unknown): string {
   for(const [key,label,stat] of [['FCREPOS','FC au repos','median'],['RMSSD','Variabilité (RMSSD)','median'],['SOMMEIL','Sommeil','mean']]){
     const m=object(metrics[key]), value=m[stat]; if(!numeric(value))continue;
     const unit=typeof m.unit==='string'?m.unit:'';
-    const display=key==='SOMMEIL'&&unit==='s'?Math.floor(value/3600)+' h '+Math.round(value%3600/60)+' min':n(value)+' '+unit;
+    const display=key==='SOMMEIL'&&['s','hh:mm:ss'].includes(unit)?Math.floor(Math.round(value/60)/60)+' h '+Math.round(value/60)%60+' min':n(value)+' '+unit;
     add(label,display,(stat==='median'?'Médiane':'Moyenne')+(numeric(m.n)?' · '+m.n+' relevés':'')+' · montre Garmin');
   }
   return rows.length? '<figure class="lab-figure"><figcaption><h3>Qualité et contexte des données</h3><small>Provenance déclarée dans le bilan · Nolio / Garmin</small></figcaption><table class="lab-data"><thead><tr><th>Repère</th><th>Valeur</th><th>Statut</th></tr></thead><tbody>'+rows.join('')+'</tbody></table><p class="figure-reading">Un record d’entraînement n’est pas nécessairement un maximum et une montre n’est pas un laboratoire. Les estimations restent des points de départ à confirmer. Les observations de fatigue dépendent notamment du terrain, de l’intention et des conditions.</p></figure>':'';
+}
+
+/** Dans les rapports, la VLamax est une estimation sauf protocole effectivement déclaré. */
+export function reportMetricSourceLabel(source: string, key?: string): string {
+  if (key && /^vlamax/.test(key) && !['test_labo','test','test_terrain','observed'].includes(source))
+    return source === 'unknown' ? 'Données insuffisantes' : 'Estimation du modèle · non mesurée';
+  return metricSourceLabel(source, key);
 }

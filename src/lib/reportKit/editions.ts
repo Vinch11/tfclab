@@ -62,7 +62,7 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
       if (index >= 0) labelled.add(index);
       const citations = r.evidence.map(id => compassEvidence.find(e => e.id === id)).filter(Boolean);
       const tier = detailed ? tierName[r.tier] : 'Repère de ton objectif';
-      const engineLabel = detailed ? (lead ? 'Bloc ciblé par le moteur' : 'Également retenu par le moteur') : (lead ? 'C’est la priorité de ton plan' : 'Aussi travaillé dans ton plan');
+      const engineLabel = detailed ? (lead ? 'Bloc ciblé par le moteur' : 'Également retenu par le moteur') : (lead ? 'C’est l’orientation proposée, à valider avec ton coach' : 'Autre orientation proposée');
       return `<div class="gap-row"><div class="gap-caption"><div><small>${sportName[sport]} · ${tier}</small><b>${rank + 1}. ${esc(r.label)}</b></div><strong>${gap > 0 && gap < 0.5 ? '< 1' : fmt(Math.round(gap))} %</strong></div>
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
@@ -87,6 +87,16 @@ export function coachDecision(brief: ReportBrief): string {
     ${unmeasured.length ? `<p class="edition-caption">Comparaisons encore ouvertes · ${unmeasured.map(x => esc(x.r.label) + ' (' + sportName[x.sport] + ')').join(', ')}.</p>` : ''}</section>`;
 }
 
+const safeNolioPhase = (name: string): string => {
+  if (/affût|affut|fraîcheur|taper/i.test(name)) return 'Assimiler le travail et arriver en forme';
+  if (/spécifi|specifi|ironman|race.pace/i.test(name)) return 'Se préparer aux exigences de la course';
+  if (/reprise|étalonnage|calibr|base/i.test(name)) return 'Reprendre et confirmer les repères';
+  if (/récup|recup/i.test(name)) return 'Récupérer et consolider les capacités';
+  if (/durabilité|durabilite/i.test(name)) return 'Développer la résistance à la fatigue';
+  if (/route|transf/i.test(name)) return 'Transférer les acquis sur le terrain';
+  if (/puissance|vo2|vitesse|dévelop/i.test(name)) return 'Développer les qualités ciblées';
+  return 'Poursuivre la préparation';
+};
 const phasePurposes: [RegExp, string][] = [
   [/vlamax/i, 'Le travail régulier en endurance prépare à maintenir le rythme sans multiplier les accélérations coûteuses.'],
   [/vo2/i, 'Les efforts soutenus visent à développer la quantité d’oxygène que le corps peut utiliser à haute intensité.'],
@@ -165,7 +175,7 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const weekEnd = weekDate(start, phase.endWeek, true);
     const to = race && weekEnd && from && race < weekEnd && race >= from ? race : weekEnd;
     const weeks = phase.startWeek === phase.endWeek ? 'Semaine ' + phase.startWeek : 'Semaines ' + phase.startWeek + ' à ' + phase.endWeek;
-    const dates = from && to ? `Du ${shortDate(from)} au ${shortDate(to)}` : null;
+    const dates = phase.fromDate && phase.toDate ? `Du ${shortDate(phase.fromDate)} au ${shortDate(phase.toDate)}` : from && to ? `Du ${shortDate(from)} au ${shortDate(to)}` : null;
     return athlete ? (dates ?? weeks) : [weeks, dates].filter(Boolean).join(' · ');
   };
   let shown = -1;
@@ -174,13 +184,13 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const cycleIndex = multi ? cycles.findIndex(c => phase.startWeek >= c.startWeek && phase.startWeek <= c.endWeek) : -1;
     const header = cycleIndex >= 0 && cycleIndex !== shown
       ? (shown = cycleIndex, `<li class="journey-cycle"><div></div><div><small>Course ${cycleIndex + 1} sur ${cycles.length}</small><h4>${esc(cycleRaceLabel(cycles[cycleIndex]))}</h4></div></li>`) : '';
-    const action = phaseActions[base] || (athlete ? 'Poursuivre la préparation' : base);
-    const explanation = phasePurposes.find(([re]) => re.test(base))?.[1] || (athlete ? 'Ton coach ajuste cette étape en fonction de ta progression et de ta récupération.' : phase.focus);
+    const action = athlete && roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || (athlete ? safeNolioPhase(base) : base);
+    const explanation = athlete && roadmap.source === 'nolio' ? 'Ton coach adapte cette étape selon les observations du suivi.' : phasePurposes.find(([re]) => re.test(base))?.[1] || (athlete ? 'Ton coach ajuste cette étape en fonction de ta progression et de ta récupération.' : phase.focus);
     return `${header}<li><span class="journey-pin" aria-hidden="true">${athlete ? '' : index + 1}</span><div><small>${esc(span(phase))}</small><h4>${esc(action)}</h4>
         <p>${esc(explanation)}</p>${!athlete && phase.focus !== explanation ? `<p class="journey-detail"><b>Travail prévu</b> · ${esc(phase.focus)}</p>` : ''}
         ${!athlete && phase.targets.length ? `<p class="journey-detail"><b>${athlete ? 'Repère à observer' : 'Repère de fin de bloc'}</b> · ${phase.targets.map(rich).join(' · ')}</p>` : ''}</div></li>`;
   }).join('');
-  return `<section class="journey-map${athlete ? ' athlete-journey' : ''}"><p class="journey-kicker">${athlete ? 'Aperçu de la préparation · indicatif et adaptable' : 'Trajectoire proposée'}</p>
+  return `<section class="journey-map${athlete ? ' athlete-journey' : ''}"><p class="journey-kicker">${roadmap.source === 'nolio' ? 'Modèle Nolio lié · aperçu des grandes étapes' : athlete ? 'Trajectoire théorique · à adapter avec ton coach' : 'Trajectoire théorique proposée (hors modèle Nolio)'}</p>
     <h3>${esc(heading)}</h3>
     <ol>${items}</ol>
     <div class="journey-goal"><small>${multi ? 'Dernière course de la trajectoire' : 'Objectif'}</small><strong>${esc(finalGoal)}</strong></div></section>`;

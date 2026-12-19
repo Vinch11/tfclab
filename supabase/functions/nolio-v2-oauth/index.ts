@@ -281,6 +281,10 @@ Deno.serve(async (req) => {
         const updatedAt = typeof (header.data as Record<string, unknown>)?.updated_at === 'string' ? String((header.data as Record<string, unknown>).updated_at) : null;
         const reuse = updatedAt != null && body.cached_updated_at === updatedAt;
         const known = reuse ? new Set(knownTrainingIds(body.known)) : new Set<string>();
+        if (body.overview_only === true) {
+          const t = templateContent(content.data as Record<string, unknown>, sports.items, header.data as Record<string, unknown>, new Map());
+          return json({ complete: sports.complete, updatedAt, template: {id:t.id,name:t.name,nbWeeks:t.nbWeeks,cycles:t.cycles} });
+        }
         const ids = structuredTrainingIds(content.data as Record<string, unknown>).filter(id => !known.has(id));
         const read = await readTemplateDetails(ids, async id => {
           const r = await fetch(API + `library/plan_frames/${body.template}/trainings/${id}/`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });

@@ -27,3 +27,23 @@ describe('Rapports : séparation confidentielle de la planification', () => {
     expect(gap).not.toContain('400 m');
   });
 });
+
+import { reportMetricSourceLabel, terrainSourceLabel, terrainContextHTML } from '../terrainProvenance';
+it('distingue la montre Garmin, la VLamax modélisée et les mesures de terrain, et convertit le sommeil',()=>{
+  expect(reportMetricSourceLabel('estimated','vlamax')).toContain('non mesurée');
+  expect(terrainSourceLabel({vo2max:{source:'watch',estimate:true}},'vo2max')).toContain('Garmin');
+  expect(terrainContextHTML({garminDailyBaseline:{metrics:{SOMMEIL:{unit:'hh:mm:ss',mean:26053.5,n:30}}}})).toContain('7 h 14 min');
+});
+
+import { linkedPlanRoadmap, raceMilestones } from '../linkedPlanRoadmap';
+it('lit les dates exactes des cycles Nolio et sépare course A et B',()=>{
+  const r=linkedPlanRoadmap({name:'Modèle fictif',nbWeeks:4,cycles:[{name:'Reprise SECRET-NOM',description:'SECRET-FOCUS',week:1,day:5,endWeek:4,endDay:7}]},'2026-12-28');
+  expect(r?.phases[0]).toMatchObject({fromDate:'2027-01-01',toDate:'2027-01-24'});
+  const athlete=preparationTimeline(r,'Course A',true);
+  expect(athlete).toContain('01/01/2027');
+  expect(athlete).toContain('Modèle Nolio lié');
+  expect(athlete).not.toContain('SECRET-');
+  expect(preparationTimeline(r,'Course A',false)).toContain('SECRET-FOCUS');
+  const ms=raceMilestones([{id:'b',race_type:'703',race_name:'Intermédiaire',race_date:'2027-05-01'},{id:'a',race_type:'IM',race_name:'Objectif',race_date:'2027-06-01'}],{racePriorities:{a:'A',b:'B'}},'IM');
+  expect(ms.map(m=>m.priority)).toEqual(['B','A']);
+});

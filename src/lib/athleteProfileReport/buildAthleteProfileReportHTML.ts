@@ -1,3 +1,4 @@
+import { milestoneHTML } from '../reportKit/linkedPlanRoadmap';
 import { esc, num, reportDocument, rich } from '../reportKit';
 import { ATHLETE_VISUAL_CSS, sportPhoto } from '../reportKit/story';
 import { PEDAGOGY_CSS, sportDiagramHTML } from '../reportKit/pedagogy';
@@ -74,15 +75,16 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     `<section class="edition-section" id="${id}"><h2>${esc(heading)}</h2>${content}</section>`;
   const cover = editionCover({ label: 'Rapport athlète', name: d.athleteName, title: 'Ton chemin vers la course',
     intro: `${firstName}, voici ce que tes efforts racontent déjà. On part de tes repères pour comprendre ce qui te rapproche de ton objectif et choisir la suite de ton entraînement.`,
-    meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
+    meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Objectif principal', d.mainRace ?? ''], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
     sport: sports[0], logo: d.logoBase64 });
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
-    ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Tu peux déjà t’appuyer sur ta VO₂max, commune à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, tu peux déjà t’appuyer sur ton résultat de ${esc(support.r.label)}.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}).</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : 'Ton coach confrontera tes repères aux prochains tests pour identifier les axes de progression.'}</p>`}
+    ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Ta VO₂max est un repère commun à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, le repère de ${esc(support.r.label)} aide à lire ton profil.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}). Sa portée dépend de la qualité des données : vérifie la provenance indiquée dans les jauges.</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : 'Ton coach confrontera tes repères aux prochains tests pour identifier les axes de progression.'}</p>`}
     ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel))}${swimGapNote(d.swimming?.gauge)}` : ''}
-    ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
+    ${flow ? `<div class="note"><b>Orientation de travail à confirmer avec ton coach</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
-    ${preparationTimeline(d.roadmap, [d.objectifLabel, d.nextRace].filter(Boolean).join(' · '), true)}
+    ${preparationTimeline(d.roadmap, [d.objectifLabel, d.mainRace].filter(Boolean).join(' · '), true)}
     <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>Cette trajectoire présente les grandes étapes, pas un programme de séances. Ton coach adapte la planification à tes tests, tes retours et ta récupération. Les séances détaillées sont communiquées progressivement dans Nolio.</p></div>
+    ${milestoneHTML(d.milestones)}
     ${calendarPreview(d.calendar, true, true)}`);
   const disciplines = sports.map(sp => {
     const tte = (d.sportTte ?? []).filter(r => sp === 'run' ? /course/i.test(r.label) : /vélo/i.test(r.label));
