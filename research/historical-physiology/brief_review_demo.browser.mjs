@@ -29,6 +29,9 @@ try{
        assert.equal(await page.locator('#'+id+'Sources').textContent(),o.hypotheses[a].sources.length?o.hypotheses[a].sources.map(y=>y.ref+' ('+y.date+')').join(' · '):'Aucune pièce admissible dans cet exemple.');
       }
       assert.equal(await page.locator('#external').textContent(),EXTERNAL_PREVIEW);
+      const evidence=await page.locator('#realContract').textContent();
+      assert.match(evidence,/5\/5 chemins transmettent le texte/);
+      assert.match(evidence,/100\/100 cas séparés.*100\/100 avec un ordre fourni non vide/);
       assert.equal(await page.locator('body').getAttribute('data-locked'),'true');
       assert.match(await page.locator('#reviewState').textContent(),v==='noted'?/Rien n’est autorisé/:/aucune autorisation/);
       assert.equal(await page.locator('#context').textContent(),p.context==='post_bike'?'CAP après vélo':'même discipline');
