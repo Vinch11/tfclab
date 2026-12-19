@@ -1,3 +1,4 @@
+import { terrainSourceLabel, terrainContextHTML } from './terrainProvenance';
 import type { DbSnapshot, DbTest } from '@/hooks/useCloudData';
 import { bikeProfileExample, bikeProfileReading, objectiveFamily, runLandmarkReading, runSessionExamples, type ObjectiveFamily } from './athletePedagogy';
 import {
@@ -122,7 +123,7 @@ function runningLandmarks(s: DbSnapshot, tu = false): string {
     'De la vitesse maximale à l’allure soutenue',
     diagram,
     // Lecture pédagogique (rapport du 04/12/2026) : ce que montre l'écart VMA / seuil et l'usage de chaque allure.
-    [runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, tu), runSessionExamples(s.vma, s.pace_threshold_sec_per_km)].filter(Boolean).join(' ') || 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
+    [tu ? 'Ces deux vitesses sont des repères de comparaison à confirmer avec ton coach. Elles ne constituent pas une prescription.' : runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, false), tu ? null : runSessionExamples(s.vma, s.pace_threshold_sec_per_km)].filter(Boolean).join(' ') || 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
     'Repères enregistrés · course à pied',
   );
 }
@@ -147,7 +148,7 @@ function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = fa
     source: 'Valeurs enregistrées · vélo',
     guides: valid(s.ftp) ? [{ value: s.ftp, label: 'FTP du bilan' }] : [],
     // Lecture du profil (endurant / polyvalent / explosif) depuis la puissance 5 min et le seuil.
-    reading: [bikeProfileReading(s.map5min_w, s.ftp, family, tu), bikeProfileExample(s.map5min_w, s.ftp, family, tu)].filter(Boolean).join(' ') || (points.length
+    reading: [tu ? 'La puissance sur différentes durées aide à comprendre ton profil. Ton coach vérifiera la qualité et la comparabilité des efforts avant de conclure.' : bikeProfileReading(s.map5min_w, s.ftp, family, false), tu ? null : bikeProfileExample(s.map5min_w, s.ftp, family, false)].filter(Boolean).join(' ') || (points.length
       ? 'De ' +
         pace(points[0].x) +
         ' à ' +
@@ -334,7 +335,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
             (r.key === 'tte' ? p.sportTte?.find((t) => t.sport === sport) : undefined);
           return rangeGauge(
             r,
-            axis?.value === r.value && axis.source ? metricSourceLabel(axis.source, r.key) : undefined,
+            terrainSourceLabel(d.effectiveSnapshot?.field_sources, r.key) ?? (axis?.value === r.value && axis.source ? metricSourceLabel(axis.source, r.key) : undefined),
             !coach,
             // Édition coach : l'idéal des études est rappelé à côté du repère TFCL, comme sur le tableau de bord.
             { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? gaugeNote(r) : undefined },
@@ -344,7 +345,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
       // Cadrans complémentaires (mesures des Days) puis repères encore à mesurer, avec le test qui les donne.
       const extra = extraGauges(d, sport, rows, !coach);
       const shown = new Set(rows.filter(r => r.value != null).map(r => r.key));
-      cards.push(...extra.gauges.filter(g => !shown.has(g.row.key)).map(g => rangeGauge(g.row, coach ? g.basis : undefined, !coach, { display: g.display, sentence: g.sentence })).filter(Boolean));
+      cards.push(...extra.gauges.filter(g => !shown.has(g.row.key)).map(g => rangeGauge(g.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, g.row.key) ?? (coach ? g.basis : undefined), !coach, { display: g.display, sentence: g.sentence })).filter(Boolean));
       cards.push(...extra.pending.map(pg => pendingGauge(pg.label, pg.need, pg.sentence)));
       return cards.length
         ? `<div class="gauge-sport"><h3>${sportName[sport]}</h3><div class="lab-gauges">${cards.join('')}</div></div>`
@@ -352,7 +353,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
     })
     .join('') + (() => {
       const swim = swimGauge(d, !coach);
-      return swim ? `<div class="gauge-sport"><h3>Natation</h3><div class="lab-gauges">${rangeGauge(swim.row, coach ? swim.basis : undefined, !coach, { display: swim.display, sentence: swim.sentence })}</div></div>` : '';
+      return swim ? `<div class="gauge-sport"><h3>Natation</h3><div class="lab-gauges">${rangeGauge(swim.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, 'css') ?? (coach ? swim.basis : undefined), !coach, { display: swim.display, sentence: swim.sentence })}</div></div>` : '';
     })();
   const snapshot = d.effectiveSnapshot?.athlete_id === d.athlete.id ? d.effectiveSnapshot : null;
   const { critical } = reportFieldEvidence(snapshot);
@@ -373,7 +374,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
       return metric && metric.coachReview?.verdict !== 'reject';
     }),
     portrait: gauges + (coach && snapshot ? bodyComposition(snapshot) : ''),
-    terrain,
+    terrain: terrain + terrainContextHTML(snapshot?.field_sources),
     evolution: sports.map((sp, i) => historyFigures(d, sp, coach, i === 0)).join(''),
     metabolism: metabolicFigures(p, coach, !!o.raceTableBelow),
   };

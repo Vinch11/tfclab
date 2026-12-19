@@ -48,8 +48,8 @@ describe('textes pédagogiques du rapport athlète (04/12/2026)', () => {
     expect(athlete).toContain('plus il y a de marge de progrès');
     expect(gapFigure([{ r: row, sport: 'bike', gap: 17.3 }] as never, true)).not.toContain('Pour ta course');
     const both = gapFigure([{ r: row, sport: 'bike', gap: 17.3 }, { r: { ...row, value: 48 }, sport: 'run', gap: 7.7 }] as never, false, undefined, 'long-tri');
-    expect(both.match(/sans le payer ensuite à pied/g)).toHaveLength(1);
-    expect(both).toContain('tenir ton allure à pied jusqu’à la ligne');
+    expect(both.match(/maintenir ta puissance de seuil/g)).toHaveLength(1);
+    expect(both).toContain('maintenir ton allure de seuil');
   });
 });
 

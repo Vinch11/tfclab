@@ -104,7 +104,7 @@ describe("Fiche coach", () => {
     expect(s.peak.volume).toBe(45);
     expect(s.targets[0].targets).toEqual(["Z2"]);
     const doc = coachPdf(s);
-    expect(doc.getNumberOfPages()).toBe(3);
+    expect(doc.getNumberOfPages()).toBe(4);
     expect(doc.output("arraybuffer").byteLength).toBeGreaterThan(3000);
   });
   it("does not reassign conflicting archived days or hide review warnings", () => {
@@ -128,7 +128,7 @@ describe("Fiche coach", () => {
       options,
     );
     expect(s.highlights.at(-1)?.title).toBe("Séance 34");
-    expect(coachPdf(s).getNumberOfPages()).toBe(7);
+    expect(coachPdf(s).getNumberOfPages()).toBe(8);
     expect(() => coachPdf(makeSheet(read(template([])), options))).toThrow(/Aucune séance/);
   });
 });

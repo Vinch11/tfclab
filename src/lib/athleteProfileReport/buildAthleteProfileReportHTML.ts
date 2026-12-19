@@ -69,7 +69,6 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const first = brief?.ranked[0];
   const support = brief?.supports[0];
   const flow = brief?.flow;
-  const decision = flow && !flow.useBlock ? null : d.decision;
   const firstName = d.athleteName.trim().split(/\s+/)[0];
   const chapter = (id: string, heading: string, content: string) =>
     `<section class="edition-section" id="${id}"><h2>${esc(heading)}</h2>${content}</section>`;
@@ -77,21 +76,13 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     intro: `${firstName}, voici ce que tes efforts racontent déjà. On part de tes repères pour comprendre ce qui te rapproche de ton objectif et choisir la suite de ton entraînement.`,
     meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
     sport: sports[0], logo: d.logoBase64 });
-  // Plages de zones du plan, pour les exemples « Concrètement pour toi » (mêmes chiffres que les séances).
-  const zoneLookup = (sport: string, id: string) => {
-    const set = d.zoneSets.find(z => sport === 'run' ? /course/i.test(z.sportLabel) : /vélo/i.test(z.sportLabel));
-    const abs = set?.zones.find(z => z.id === id)?.absolute;
-    return abs && abs !== '—' ? abs : null;
-  };
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
-    ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Tu peux déjà t’appuyer sur ta VO₂max, commune à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, tu peux déjà t’appuyer sur ton résultat de ${esc(support.r.label)}.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}).</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : rich(d.profileNarrative)}</p>`}
-    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel), zoneLookup)}${swimGapNote(d.swimming?.gauge)}` : ''}
-    ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${esc(flow.title)}</p></div>` : ''}`);
+    ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Tu peux déjà t’appuyer sur ta VO₂max, commune à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, tu peux déjà t’appuyer sur ton résultat de ${esc(support.r.label)}.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}).</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : 'Ton coach confrontera tes repères aux prochains tests pour identifier les axes de progression.'}</p>`}
+    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel))}${swimGapNote(d.swimming?.gauge)}` : ''}
+    ${flow ? `<div class="note"><b>La priorité retenue pour ton entraînement</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.nextRace].filter(Boolean).join(' · '), true)}
-    ${decision ? `${decision.athleteMessage ? `<p class="edition-deck">${rich(decision.athleteMessage)}</p>` : `<p class="edition-deck">Ton premier chantier : ${esc(plainBlock(decision.block))}${decision.durationWeeks > 0 && !d.roadmap ? `, sur ${decision.durationWeeks} semaines` : ''}.</p>`}
-      ${decision.workouts.length ? `<div class="keep-together"><h3>À quoi cela ressemble à l’entraînement</h3><ul>${decision.workouts.slice(0, 3).map(w => `<li>${rich(w)}</li>`).join('')}</ul></div>` : ''}` :
-      `<div class="note next-step"><b>Prochaine étape avec ton coach</b><p>${esc(athleteNextStep(flow?.decision))}</p></div>`}
+    <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>Cette trajectoire présente les grandes étapes, pas un programme de séances. Ton coach adapte la planification à tes tests, tes retours et ta récupération. Les séances détaillées sont communiquées progressivement dans Nolio.</p></div>
     ${calendarPreview(d.calendar, true, true)}`);
   const disciplines = sports.map(sp => {
     const tte = (d.sportTte ?? []).filter(r => sp === 'run' ? /course/i.test(r.label) : /vélo/i.test(r.label));
@@ -122,14 +113,13 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const swim = d.swimming ? chapter('reperes-swim', 'Tes repères en natation', swimFigure(d.swimming.css)) : '';
   const targets = d.targetProgress.filter(t => t.current != null && t.current > 0 && t.target != null && t.target > 0 && t.progress != null);
   const review = chapter('suivi', 'Ce que tu observeras avec ton coach', `
-    <p class="edition-deck">${esc(flow?.instruction ?? 'Reprends un effort de référence dans des conditions comparables et note ton ressenti.')} </p>
+    <p class="edition-deck">${esc('Lors du suivi, ton coach comparera tes efforts de référence dans des conditions similaires.')} </p>
     <p>Garde ensemble le résultat, la durée, le terrain et ton ressenti sur 10. Au prochain bilan, ton coach pourra voir si le même effort te coûte moins ou si tu tiens plus longtemps.</p>
     ${nextBilanHTML(d.nextBilan)}
-    ${!flow && d.nextSteps.length ? `<ul>${d.nextSteps.map(s => `<li>${rich(s)}</li>`).join('')}</ul>` : ''}
     ${!brief && targets.length ? `<h3>Écart à ta cible « ${esc(d.ambitionLabel)} »</h3>${targets.map(t => `<p>${esc(t.label)} · ${num(t.current, t.decimals)} / ${num(t.target, t.decimals)} ${esc(t.unit)} · écart restant ${Math.max(0, Math.round(100 - t.progress!))} %</p>`).join('')}` : ''}`);
   const illustrations = d.visuals;
   const portrait = visualChapter('empreinte','Ton profil en un regard','L’aiguille bleue représente ton bilan. Le vert situe le repère utilisé pour ton objectif. Chaque cadran se lit dans sa propre unité.', illustrations?.portrait ?? '');
-  const terrain = visualChapter('terrain','De tes tests à tes séances','Ces repères viennent de tes efforts enregistrés. Ils donnent un sens concret aux sensations et aux chiffres de ta montre.', illustrations?.terrain ?? '');
+  const terrain = visualChapter('terrain','Tes repères de terrain','Ces repères viennent de tes efforts enregistrés. Ils donnent un sens concret aux sensations et aux chiffres de ta montre.', illustrations?.terrain ?? '');
   // Un seul récapitulatif par discipline (intensité visée, dépense estimée, apport conseillé), lu sur la
   // carte de course de la page /race ; les exemples chiffrés suivent, sans second tableau (15/12/2026).
   const race = d.raceIntensity?.summary ?? null;

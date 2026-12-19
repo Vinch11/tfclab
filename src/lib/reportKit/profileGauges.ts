@@ -20,7 +20,7 @@ export function gaugeSentence(key: string, sport: Sport | 'swim', athlete: boole
   const s: Record<string, string> = {
     vo2max: t('Ton plafond d’oxygène : plus il est haut, plus ton moteur aérobie a de la marge pour tenir une allure soutenue.', 'Plafond d’utilisation de l’oxygène : la marge du moteur aérobie.'),
     vlamax: t('La vitesse à laquelle ton corps fabrique du lactate. Plus elle est basse, plus tu économises tes sucres sur une longue distance.', 'Débit glycolytique : bas = économie de glucides sur épreuve longue, haut = explosivité.'),
-    tte: t('Combien de minutes tu tiens à ton seuil. Plus c’est long, plus tu peux répéter et prolonger des efforts soutenus.', 'Durée tenue au seuil : capacité à prolonger les efforts soutenus.'),
+    tte: t('Combien de minutes tu tiens à ton seuil. Ce repère est distinct de ta résistance à la fatigue après un effort prolongé.', 'Durée tenue au seuil : capacité à prolonger les efforts soutenus.'),
     ftpkg: t('Ta puissance au seuil divisée par ton poids. C’est le meilleur repère pour la partie vélo, surtout quand ça monte.', 'Puissance au seuil rapportée au poids : premier prédicteur de la partie vélo.'),
     vma: t('La vitesse que tu tiens environ 5 à 7 minutes à fond : c’est le plafond de ta course.', 'Vitesse maximale aérobie : plafond de vitesse en course.'),
     fatmax: t('L’intensité où tu brûles le plus de graisses : utile pour régler les longues sorties et ta nutrition.', 'Intensité d’oxydation lipidique maximale (modèle).'),

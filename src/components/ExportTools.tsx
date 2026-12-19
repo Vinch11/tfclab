@@ -9769,6 +9769,8 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       if (snapshot?.source === "finisher-express") {
         html = buildExpressEdition({ coach: kind === "coach", name: athlete.name, goal: getObjectifLabel(athlete.goal), ambition: opts.ambitionLabel,
             date: snapshot.date, logo: logoBase64, snapshot, calendar: payload.calendar,
+            functional: kind === "athlete" ? toAthleteFunctional(functionalPick) : null,
+            coachFunctionalHTML: kind === "coach" ? functionalCoachSectionHTML(functional.data ?? [], athlete.id) : "",
             sport: payload.coachingCompass.presentation?.sport === "run" ? "run" : "bike",
             race: reportRaceIntensity(athlete, snapshots, tests, exportRaceGoals, { lcwManual }),
             evidence: kind === "coach" ? buildStaffEvidenceHTML(athlete.id, snapshot, tests, calibrationEvidences ?? calibration.evidences) : "" });
@@ -9922,7 +9924,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
                 <p className="mt-1 text-muted-foreground">Les rapports restent disponibles, sans le chapitre « Comment ton corps bouge » ni l’annexe du rapport coach.</p>
                 <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => functional.refetch()} disabled={functional.isFetching}>Réessayer</Button>
               </div>
-            ) : functionalPick.assessment && payload.effectiveSnapshot?.source !== "finisher-express" ? (
+            ) : functionalPick.assessment ? (
               <p data-testid="functional-report-status" className="text-sm text-muted-foreground">
                 {functionalPick.status === "ok"
                   ? `Bilan fonctionnel du ${functionalDate(functionalPick.assessment.date)} : chapitre « Comment ton corps bouge » inclus dans le rapport athlète.`

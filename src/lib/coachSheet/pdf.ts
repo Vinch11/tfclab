@@ -50,7 +50,7 @@ export function coachPdf(s: CoachSheet) {
     U = R - L;
   const byWeek = chunks(s.weeks, 18),
     bySession = chunks(s.highlights, 11);
-  const pages = byWeek.length + bySession.length + 1;
+  const pages = byWeek.length + bySession.length + 2;
   const focus = sportName(s.focus);
   const period = s.start ? fr(s.weeks[0].start) + " – " + fr(s.last) : "Semaines " + s.from + " à " + s.to;
   let page = 0;
@@ -150,7 +150,7 @@ export function coachPdf(s: CoachSheet) {
     text(
       L,
       821,
-      "TFC LAB    /    FICHE COACH     •     " + s.origin.toUpperCase() + "    /    " + period,
+      "TFC LAB    /    CONFIDENTIEL COACH     •     " + s.origin.toUpperCase() + "    /    " + period,
       8,
       true,
       muted,
@@ -185,6 +185,39 @@ export function coachPdf(s: CoachSheet) {
     .join(" ");
   const others = s.disciplines.filter((k) => k !== s.focus && s.training.some((e) => e.sport === k)).slice(0, 2);
   const top = s.peak;
+  // Overview across every discipline; the focus-specific weekly tables remain unchanged.
+  header("Vue globale multisport", s.title || "Planification", "Document confidentiel réservé au coach · " + s.origin);
+  const disciplines = s.disciplines.filter(k => s.training.some(e => e.sport === k));
+  const palette = ["#1462A1", "#006F72", "#DE7842", "#785BA8", "#649B58", "#64748B"];
+  const total = s.training.reduce((n, e) => n + (e.min ?? 0), 0);
+  text(L, 155, "Volume total connu : " + minutes(total) + " · " + s.training.length + " séances", 15, true);
+  text(L, 174, "Compétitions exclues du volume d’entraînement · " + s.races.length + " courses", 9.5, false, muted);
+  const columns = Math.min(3, Math.max(1, disciplines.length));
+  disciplines.forEach((k,i) => {
+    const group = s.training.filter(e => e.sport === k);
+    const volume = group.reduce((n,e) => n + (e.min ?? 0),0);
+    const x = L + (i % columns) * (U / columns), y = 198 + Math.floor(i / columns) * 29;
+    box(x,y-9,9,9,palette[i % palette.length]);
+    text(x+13,y,sportName(k) + " · " + minutes(volume) + " · " + group.length,9.3,true,ink,U/columns-15);
+  });
+  const chartTop = 218 + Math.ceil(disciplines.length / columns) * 29;
+  const chartWidth = U - 96;
+  const max = Math.max(1,...s.weeks.map(w => w.total));
+  const displayed = s.weeks.length > 32 ? s.weeks.filter((_,i) => i % Math.ceil(s.weeks.length / 32) === 0 || i === s.weeks.length - 1) : s.weeks;
+  const row = Math.min(16, (735 - chartTop) / Math.max(1,displayed.length));
+  if (displayed.length !== s.weeks.length) text(L,chartTop-7,"Semaines échantillonnées · détail complet dans les pages suivantes",8,false,muted);
+  displayed.forEach((w,i) => {
+    const y = chartTop + i * row;
+    text(L,y + row*.68,"S"+w.n,8,false,muted,28);
+    let offset = 0;
+    for (const [j,k] of disciplines.entries()) {
+      const amount = w.training.filter(e => e.sport === k).reduce((n,e) => n+(e.min??0),0);
+      if (amount > 0) box(L+34+offset,y,amount/max*chartWidth,Math.max(1,row-3),palette[j%palette.length]);
+      offset += amount/max*chartWidth;
+    }
+    text(R,y+row*.68,minutes(w.total),8,false,ink,60,true);
+  });
+  if (warnings) paragraph(L, 769, warnings, U, 2, 8.7, false, muted, 11);
   for (const rows of byWeek) {
     header(
       "Charge d'entraînement",
