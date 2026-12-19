@@ -77,6 +77,8 @@
 
 | Variation de travail et taux sanguin vélo 15 s, placebo→intervention | Meixner 2025, 25 cyclistes/triathlètes 20 H/5 F, essai séquentiel ; même numéro éthique EV2024/1-1004, indépendance non établie ; gel a5a4e217 et 30588134, version agrégats 59 | Pmean +28 W, ΔLa −0,05 mmol/L, taux fixe reconstruit −0,00435 mmol/L/s ; proxy proportionnel simultané MAE ≥0,02771, RMSE 0,0483–0,3570 vs constante 0,1973–0,1982. Un cas de sens contraire rapporté, condition A/B ambiguë. | [Étape 59](historical-physiology-creatine-sprint-decoupling-results.md). VLamax corrigée calculée, d_z conditionnel, zéro paire historique admissible ; ne pas compter 25 indépendants du projet précédent, aucune décision coach. |
 
+| Référence humaine de pertinence, plans CAP novice sur six semaines | Düking et al. 2024, 10 évaluateurs, 3 plans fictifs datés 23/05/2023, 22 critères, version ChatGPT rapportée 3.0.1 ; gel 29ee13ac et 39b7c876, version agrégats 60 | TP3 : 70–161/220 notes favorables, 0/22 unanimité favorable possible, ≥6/22 critères opposant au moins un avis favorable à un défavorable, ≥31/990 paires opposées ; borne gain sur TP1 +25 notes favorables (+23 sensibilité). | [Étape 60](historical-physiology-expert-plan-review-results.md). Bornes conditionnelles médiane/étendue, 0 non applicable distinct ; aucun jugement individuel accessible ni résultat sportif, aucune décision TFCL validée. Revue indépendante et adjudication requises. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -144,6 +146,7 @@
 | cycling-coach-execution | 64965783cc05faede8f64a60880c593ccfeee67a134084a30d700bd5533cb5c7 |
 | cycle-reference-convention | 3934b2364cc25d21bc358b176a03888c2ebd5cc26023077b2798857db4f32605 |
 | creatine-sprint-decoupling | 0c5ebd94f4738fa435ab51fa22456c95c0d49ca024dc297b3f1cb3716a933516 |
+| expert-plan-review | 0b91ff8ab2b4c1eeedeed9f4c74d27096b1308eff7e67f1797cfd28d6d4de93d |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
