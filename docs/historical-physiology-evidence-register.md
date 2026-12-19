@@ -65,6 +65,8 @@
 | Inversion linéaire LT1 ou LT2 → marqueur sanguin vélo | Röhrs et al. 24/09/2026, 182 cyclistes/triathlètes, 15 s, seuils et VO2max après sprint, rendement dépendant du palier LT1 ; gel 6bbefdd7 et complément d87a8619 | VLamax corrigée : R² partiel 15,54/17,07 %, RMSE apparent reconstruit 0,127/0,126 mmol/L/s (comparateur 0,139/0,138) ; vLapeak distincte ; 4/4 cohérences. | [Étape 53](historical-physiology-inverse-threshold-tte-repeat-results.md). Calcul OLS apparent sur agrégats, zéro paire historique admissible, erreur/couverture externe et décision inconnues ; aucun poids. |
 | Répétition TTE vélo à MLSS mesurée | Faude 2017, 21 hommes, 2 tests ouverts même intensité à MLSS, gel 6bbefdd7 | Report V1 RMSE conditionnel 11,45 min (IC t 95 %) ou 13,73 (90 % sensibilité) vs constante 16,50 ; CV publié 24,6 %. | [Étape 53](historical-physiology-inverse-threshold-tte-repeat-results.md). Ambiguïté niveau IC/méthode ; pas de paires lues, pas de TTE actuel, durabilité ni plan autorisés. |
 
+| Brief IA coach lecture locale, vélo/CAP par 8 objectifs | Étape 54, 50 cas fictifs × 2 états de revue × 2 écrans, projection TTE/durabilité inchangée, gel 21f024ab | 50/50 parité descriptive, 12/12 tests, 200/200 états navigateur ; zéro transmission ni changement de hiérarchie importée dans le prototype. | [Étape 54](historical-physiology-brief-review-results.md). Contrôle logiciel uniquement ; export null, classement/plan verrouillés. Contrat réel du Brief et parité stable, décision indépendante, droits serveur et VLamax historique toujours ouverts. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -126,6 +128,7 @@
 | visible-coach-review | c97548aea3428f28b092ed522be9ad039f4efe7a553b127b5d51a15201ab7d51 |
 | inverse-threshold-tte-repeat | 343cd4e27477c0428f7a6d407cba5a2b1bf92d830e7cb87a96b9170b650dac59 |
 | inverse-threshold-single | 43e0cb4b2ef9f9083b415ec19c1ad4064dcfe1721240c42701c74356556bffbc |
+| brief-review | f24dd11ea687b8be451f83ccdf8afdda0f7cf15e0ea52545f43a8c35aeffee5c |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
