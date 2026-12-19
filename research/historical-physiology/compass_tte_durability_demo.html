@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>TFCL • Compass — laboratoire</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e17;color:#edf4ff;font:15px/1.5 system-ui,-apple-system,sans-serif}main{max-width:980px;margin:auto;padding:28px 20px 46px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(28px,5vw,39px);line-height:1.15;letter-spacing:-.04em;margin:10px 0 0}h2{font-size:20px;letter-spacing:-.025em;margin:0 0 12px}h3{font-size:16px;margin:0 0 5px}p{margin:0 0 8px}small,.muted{color:#aabed2}small{font-size:12px}.brand{font-weight:750;color:#70b9ff;letter-spacing:.065em;font-size:12px}.tag{border:1px solid #536445;background:#263119;color:#d9ecb4;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:650;white-space:nowrap}.intro{margin:15px 0 24px;color:#bfd0e2}.controls,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.controls{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:20px}label{display:flex;flex-direction:column;gap:6px;color:#b9c9de;font-size:13px;font-weight:650}select{font:inherit;color:#edf4ff;background:#142236;border:1px solid #2e4765;border-radius:11px;width:100%;padding:12px 9px;min-height:44px}.card{background:linear-gradient(145deg,#132237,#0e1828);border:1px solid #263d57;border-radius:22px;padding:22px;min-width:0}.card p{color:#afc3d9}.metric{font-size:clamp(36px,6vw,48px);font-weight:750;line-height:1.1;letter-spacing:-.04em;margin:15px 0 8px;color:#8dc8ff}.state{display:inline-block;font-size:12px;font-weight:650;padding:3px 8px;border-radius:6px;color:#b8d8ff;background:#1a3b60;max-width:100%}.bars{margin:18px 0 10px}.barrow{display:grid;grid-template-columns:88px 1fr 70px;gap:8px;align-items:center;margin:10px 0;font-size:13px}.track{height:10px;border-radius:6px;background:#1f334a;overflow:hidden}.bar{height:100%;background:#75b9ff;border-radius:6px}.bar.alt{background:#a1bccf}.foot{margin-top:16px;padding-top:12px;border-top:1px solid #2b3d51;font-size:13px}.wide{grid-column:1/-1}.locked{margin-top:16px;padding:17px 20px;background:#141e2c;border:1px solid #384961;border-radius:17px}.locked strong{color:#d7e8f7}.results{margin-top:26px}.source{font-size:12px;margin-top:22px;color:#96aec5}.locked p{color:#bbcde1;margin:7px 0 0}button:focus,select:focus{outline:2px solid #80c4ff;outline-offset:3px}a{color:#83c2ff}@media(max-width:640px){main{padding:18px 14px 35px}.controls,.grid{grid-template-columns:1fr}.card{padding:19px}.tag{white-space:normal;text-align:center;max-width:125px}.barrow{grid-template-columns:80px 1fr 64px}}
+</style></head>
+<body><main><header><div><div class="brand">TWO FOR COACHING LAB</div><h1>Compass <span style="color:#83c5ff">recherche</span></h1></div><div class="tag">DÉMO · FICTIVE</div></header>
+<p class="intro">Explore les deux capacités séparément. Cette démonstration fonctionne hors ligne avec des exemples fictifs, sans accès à tes athlètes ni classement de limiteurs.</p>
+<div class="controls"><label>Objectif<select id="goal"><option value="bike_tt">Contre-la-montre vélo</option><option value="5k">5 km</option><option value="10k">10 km</option><option value="half_marathon">Semi-marathon</option><option value="marathon">Marathon</option><option value="ultra">Ultra course</option><option value="70.3">IRONMAN 70.3</option><option value="ironman">IRONMAN</option></select></label><label>Discipline<select id="sport"></select></label><label>Qualité des preuves<select id="scenario"><option value="paired">Deux efforts comparables</option><option value="planned">Arrêt prévu du TTE</option><option value="proxy">Découplage seulement</option><option value="mismatch">Efforts non comparables</option><option value="missing">Données manquantes</option></select></label></div>
+<section aria-live="polite" class="grid"><article class="card"><h2>TTE</h2><p>Combien de temps peut-on tenir l'intensité de référence à frais ?</p><div id="tteValue" class="metric">—</div><div id="tteStatus" class="state"></div><p id="tteContext" class="foot"></p></article><article class="card"><h2>Durabilité</h2><p id="durQuestion">Quelle capacité perd-on après un effort préalable ?</p><div id="durValue" class="metric">—</div><div id="durStatus" class="state"></div><div id="bars" class="bars" hidden><div class="barrow"><span>À frais</span><div class="track"><div id="barA" class="bar"></div></div><span id="valA"></span></div><div class="barrow"><span>Après charge</span><div class="track"><div id="barB" class="bar alt"></div></div><span id="valB"></span></div></div><p class="foot" id="durContext"></p></article><article class="card wide"><h2 id="ratioTitle">CP / PMA</h2><p>Part du potentiel maximal exploitable à la puissance ou vitesse critique. Ce ratio n'est ni un TTE, ni une mesure de durabilité.</p><div id="ratioValue" class="metric">—</div><span class="state">Exemple arithmétique · non classé</span><p class="foot" id="ratioContext"></p></article></section>
+<div class="locked"><strong>Diagnostic et radar normé : verrouillés</strong><p id="objectiveQuestion"></p><p>Les deux axes ne reçoivent aucun poids tant que leur utilité prédictive et décisionnelle n'est pas établie. Aucun résultat de cette page ne peut influencer un plan.</p></div>
+<section class="results"><h2>Ce qui a déjà été vérifié</h2><div class="grid"><div class="card"><small>Marathoniens · n = 18</small><h3>Vitesse au seuil après 90 min</h3><div class="bars"><div class="barrow"><span>À frais</span><div class="track"><div class="bar" style="width:100%"></div></div><span>12,8 km/h</span></div><div class="barrow"><span>Après</span><div class="track"><div class="bar alt" style="width:94.53125%"></div></div><span>12,1 km/h</span></div></div><p>La baisse de seuil est distincte du TTE. L'apport prédictif supplémentaire reste indéterminé.</p></div><div class="card"><small>Cyclistes · n = 14</small><h3>Maintien après deux heures de vélo</h3><div class="metric">5 / 14</div><p>ont terminé les 30 min prévues à CP fatiguée estimée −15 W. Pour ces cinq cyclistes, le TTE maximal reste inconnu.</p></div></div></section>
+<p class="source">Sources : <a href="https://github.com/Vinch11/tfclab/blob/codex/historical-physiology-shadow-v1/docs/historical-physiology-coach-review.md">dossier de revue coach</a> · <a href="https://github.com/Vinch11/tfclab/blob/codex/historical-physiology-shadow-v1/docs/historical-physiology-tte-durability-results.md">protocole et résultats</a>. Aucune donnée personnelle. Cette interface n'est pas déployée dans TFCL.</p>
+</main><script>
+// Isolated research contract. No imports from Compass, plan engines or storage.
+const pos = x => Number.isFinite(x) && x > 0;
+const str = x => typeof x === 'string' && x.trim().length > 0;
+const refs = x => Array.isArray(x) && x.length > 0 && x.every(str);
+const unit = sport => sport === 'bike' ? 'W' : 'm/s';
+const known = new Set(['5k','10k','half_marathon','marathon','bike_tt','70.3','ironman','ultra']);
+const runObjectives = new Set(['5k','10k','half_marathon','marathon','ultra']);
+const tri = new Set(['70.3','ironman']);
+const relevant = (sport, objective) => known.has(objective) && (tri.has(objective) || (sport === 'run' ? runObjectives.has(objective) : objective === 'bike_tt'));
+const anchorKinds = { bike: ['FTP','CP','LT2','MLSS','VT1'], run: ['CS','LT2','MLSS','VT1','threshold_speed'] };
+const locked = (status, value = null, fields = {}) => ({status,value,...fields,usedForLimiter:false,usedForPlan:false});
+function date(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s; }
+function anchorOk(a,sport,day) { return a && anchorKinds[sport].includes(a.kind) && a.unit === unit(sport) && pos(a.value) && str(a.protocol) && date(a.date) && a.date < day && refs(a.evidenceRefs); }
+function tte(r,sport) {
+  if (!r) return locked('missing');
+  if (r.kind === 'estimated') return locked('estimate_not_admitted');
+  if (r.kind !== 'observed' || r.sport !== sport || r.context !== 'fresh' || !date(r.date) || !str(r.protocol) || !pos(r.minutes) || !refs(r.evidenceRefs) || !anchorOk(r.anchor,sport,r.date) || r.continuous !== true || r.atReference !== true || r.evidenceRefs.some(x=>r.anchor.evidenceRefs.includes(x))) return locked('review_required');
+  const fields={unit:'min',reference:r.anchor.kind,referenceValue:r.anchor.value,referenceUnit:r.anchor.unit,protocol:r.protocol,evidenceRefs:[...new Set([...r.evidenceRefs,...r.anchor.evidenceRefs])]};
+  if (r.stop === 'planned') return locked('lower_bound',r.minutes,fields);
+  if (r.stop === 'exhaustion') return locked('observed_tte_unvalidated',r.minutes,fields);
+  return locked('review_required');
+}
+const allowed = {bike:{critical_power:'W',mean_power:'W',vt1_power:'W',tte:'min'},run:{critical_speed:'m/s',mean_speed:'m/s',vt1_speed:'m/s',tte:'min'}};
+function durability(r,sport,context) {
+  if (!r) return locked('missing');
+  if (r.sport !== sport || r.context !== context) return locked('review_required');
+  if (r.kind === 'decoupling') return Number.isFinite(r.pct) && r.pct < 100 && str(r.protocol) && refs(r.evidenceRefs) && r.comparable === true && pos(r.preloadMinutes) && str(r.loadRef) ? locked('proxy_only',r.pct,{unit:'%',evidenceRefs:[...r.evidenceRefs,r.loadRef]}) : locked('review_required');
+  const a=r.fresh,b=r.fatigued;
+  if (r.kind !== 'paired' || !a || !b || !str(r.protocol) || !pos(r.preloadMinutes) || !str(r.loadRef) || r.comparable !== true || a.metric !== b.metric || !Object.hasOwn(allowed[sport],a.metric) || a.unit !== b.unit || a.unit !== allowed[sport][a.metric] || !pos(a.value) || !pos(b.value) || !refs(a.evidenceRefs) || !refs(b.evidenceRefs) || a.evidenceRefs.some(x=>b.evidenceRefs.includes(x)) || !str(a.protocol) || a.protocol !== b.protocol || !date(a.date) || !date(b.date) || a.date > b.date) return locked('review_required');
+  if (['mean_power','mean_speed'].includes(a.metric) && (!pos(a.durationSec) || a.durationSec !== b.durationSec)) return locked('review_required');
+  if (a.metric === 'tte' && (!anchorOk(a.anchor,sport,a.date) || !anchorOk(b.anchor,sport,b.date) || a.anchor.kind !== b.anchor.kind || a.anchor.value !== b.anchor.value || a.anchor.protocol !== b.anchor.protocol || JSON.stringify([...a.anchor.evidenceRefs].sort()) !== JSON.stringify([...b.anchor.evidenceRefs].sort()) || a.stop !== 'exhaustion' || b.stop !== 'exhaustion' || a.continuous !== true || b.continuous !== true || a.atReference !== true || b.atReference !== true)) return locked('review_required');
+  const loss=100*(1-b.value/a.value);
+  if (!Number.isFinite(loss)) return locked('review_required');
+  return locked('paired_change_unvalidated',loss,{unit:'%',metric:a.metric,context,preloadMinutes:r.preloadMinutes,evidenceRefs:[...new Set([...a.evidenceRefs,...b.evidenceRefs,...(a.metric==='tte'?a.anchor.evidenceRefs:[]),...(a.metric==='tte'?b.anchor.evidenceRefs:[]),r.loadRef])]});
+}
+function projectTteDurability(input={}) {
+  if (!input || typeof input !== 'object') input={};
+  const {sport,objective}=input;
+  const understood=['bike','run'].includes(sport)&&relevant(sport,objective);
+  const context=sport==='run'&&tri.has(objective)?'post_bike':'same_sport';
+  const t=understood?tte(input.tte,sport):locked('scope_unknown');
+  const d=understood?durability(input.durability,sport,context):locked('scope_unknown');
+  const overlap=(t.evidenceRefs??[]).filter(x=>(d.evidenceRefs??[]).includes(x));
+  return {sport,objective,context:understood?context:null,axes:{tte:t,durability:d},
+    sharedEvidence:[...new Set(overlap)], independentEvidenceEstablished:false,
+    question:understood?{tte:'tenue à une référence spécifique',durability:context==='post_bike'?'perte de capacité CAP après vélo':'perte de capacité après charge du même sport'}:null,
+    priorityWeights:null,ranking:null,activationAllowed:false};
+}
+const el=id=>document.getElementById(id);
+const fmt=x=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:1}).format(x);
+const labels={observed_tte_unvalidated:'TTE observé · non validé',lower_bound:'Borne minimale · arrêt prévu',paired_change_unvalidated:'Variation comparée · non validée',proxy_only:'Proxy uniquement · non assimilé à la durabilité',review_required:'À revoir · non exploitable',missing:'Non disponible',scope_unknown:'Hors périmètre',estimate_not_admitted:'Estimation non admise'};
+const triGoals=['70.3','ironman'];
+function sports(){
+ const g=el('goal').value;const last=el('sport').value;
+ const choices=triGoals.includes(g)?[['bike','Vélo'],['run','Course à pied']]:g==='bike_tt'?[['bike','Vélo']]:[['run','Course à pied']];
+ el('sport').replaceChildren(...choices.map(([v,t])=>new Option(t,v)));
+ if(choices.some(([v])=>v===last)) el('sport').value=last;
+ render();
+}
+function render(){
+ const objective=el('goal').value,sport=el('sport').value,scenario=el('scenario').value,bike=sport==='bike',postBike=!bike&&triGoals.includes(objective),context=postBike?'post_bike':'same_sport';
+ const reference=bike?300:4,unit=bike?'W':'m/s',referenceKind=bike?'FTP':'CS';
+ const anchor={kind:referenceKind,unit,value:reference,protocol:'reference-fictive',date:'2026-12-01',evidenceRefs:['ex-anchor']};
+ let tte={kind:'observed',sport,context:'fresh',date:'2026-12-04',minutes:bike?50:35,protocol:'maintien-tte',continuous:true,atReference:true,stop:scenario==='planned'?'planned':'exhaustion',evidenceRefs:['ex-tte'],anchor};
+ let fresh={metric:bike?'mean_power':'mean_speed',unit,value:bike?300:4.2,durationSec:1200,evidenceRefs:['ex-frais'],protocol:'effort-20',date:'2026-12-04'};
+ let fatigued={...fresh,value:bike?270:3.99,evidenceRefs:['ex-fatigue'],date:'2026-12-06',durationSec:scenario==='mismatch'?600:1200};
+ let durability={kind:'paired',sport,context,protocol:'efforts-comparés',preloadMinutes:postBike?120:bike?120:90,loadRef:'ex-charge',comparable:true,fresh,fatigued};
+ if(scenario==='proxy')durability={kind:'decoupling',sport,context,pct:9.1,protocol:'proxy-fictif',evidenceRefs:['ex-proxy'],loadRef:'ex-charge',preloadMinutes:90,comparable:true};
+ if(scenario==='missing'){tte=undefined;durability=undefined;}
+ const result=projectTteDurability({sport,objective,tte,durability});const t=result.axes.tte,d=result.axes.durability;
+ const prettySpeed=x=>bike?fmt(x)+' W':fmt(x*3.6)+' km/h';
+ el('tteValue').textContent=t.value===null?'—':(t.status==='lower_bound'?'≥ ':'')+fmt(t.value)+' min';
+ el('tteStatus').textContent=labels[t.status]||t.status;
+ el('tteContext').textContent=t.value===null?'Un maintien continu à une référence indépendante, avec raison d’arrêt documentée, est nécessaire.':referenceKind+' : '+prettySpeed(reference)+'. '+(t.status==='lower_bound'?'L’arrêt prévu ne prouve pas l’épuisement. Durée maximale inconnue.':'Effort continu terminé à épuisement dans cet exemple.');
+ el('durQuestion').textContent=postBike?'Quelle capacité de course perd-on après une charge à vélo ?':'Quelle capacité perd-on après une charge dans la même discipline ?';
+ el('durValue').textContent=d.value===null?'—':fmt(d.value)+' %';
+ el('durStatus').textContent=labels[d.status]||d.status;
+ const paired=d.status==='paired_change_unvalidated';
+ el('bars').hidden=!paired;
+ if(paired){const max=Math.max(fresh.value,fatigued.value);el('barA').style.width=fresh.value/max*100+'%';el('barB').style.width=fatigued.value/max*100+'%';el('valA').textContent=prettySpeed(fresh.value);el('valB').textContent=prettySpeed(fatigued.value);}
+ el('durContext').textContent=paired?'Même protocole, 20 min comparées, après '+durability.preloadMinutes+' min de '+(postBike?'vélo':bike?'vélo':'course')+'. Variation = 100 × (1 − après / à frais).':d.status==='proxy_only'?'Le découplage est un signal indirect ; il ne mesure pas directement une perte de puissance ou de vitesse.':d.status==='review_required'?'Les durées des efforts sont différentes (20 et 10 min) : comparaison refusée.':'Pas de paire à frais / en fatigue disponible.';
+ el('ratioTitle').textContent=bike?'CP / PMA':'CS / VMA';
+ el('ratioValue').textContent=scenario==='missing'?'—':fmt(bike?100*285/360:100*14.4/17)+' %';
+ el('ratioContext').textContent=scenario==='missing'?'Deux mesures indépendantes sont nécessaires.':bike?'CP fictive 285 W / PMA fictive 360 W. La FTP de référence du TTE est distincte de la CP.':'CS fictive 14,4 km/h / VMA fictive 17 km/h. Aucune norme par objectif n’est appliquée.';
+ el('objectiveQuestion').textContent=(postBike?'Pour cet objectif, la comparaison doit inclure la fatigue du vélo.':objective==='bike_tt'?'Pour le CLM, la tenue à une référence est une question distincte de la baisse de capacité après charge.':'Pour '+el('goal').selectedOptions[0].text+', les deux mesures répondent à des questions différentes.');
+ document.body.dataset.locked=String(!result.activationAllowed && result.ranking===null && result.priorityWeights===null);
+}
+el('goal').addEventListener('change',sports);
+el('sport').addEventListener('change',render);
+el('scenario').addEventListener('change',render);
+sports();
+</script></body></html>
