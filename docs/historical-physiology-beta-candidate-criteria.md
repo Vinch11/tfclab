@@ -1,6 +1,6 @@
 # TFCL — critères de candidature à une bêta coach utilisable (18/12/2026)
 
-**Revue coach du 19 décembre à 8 h (Bruxelles).** Le lecteur hors ligne et ses limites sont documentés jusqu’à l’étape 38. Les décisions de coaching restent à évaluer indépendamment. [Démonstration, résultats et périmètre utilisable](historical-physiology-coach-review.md)
+**Revue coach du 19 décembre à 8 h (Bruxelles).** Le lecteur hors ligne et ses limites sont documentés jusqu’à l’étape 51. Les décisions de coaching restent à évaluer indépendamment. [Démonstration, résultats et périmètre utilisable](historical-physiology-coach-review.md)
 
 **Actualisation du 18 décembre, étape 7.** Dix ZIP vérifiés et analysés, une paire temporelle admissible sur les cinq requises, zéro séance admissible pour le découplage strict. Le dossier ci-dessous conserve l’état de l’étape antérieure. [Résultats d’acquisition et d’analyse](historical-physiology-official-mirror-results.md) · [Registre de preuves et blocages](historical-physiology-evidence-register.md)
 
