@@ -56,6 +56,7 @@
 | VLamax CAP sur bilan antérieur ou entrées mécaniques antérieures | Quittmann V1, 16 coureurs de compétition, 100 m T2→T3 à 48 h, cellules/interpolation, composant 0a680766, gel 347dad3e | Sans lactate : 16/16 insuffisants. Avec le lactate antérieur seul : MAE 0,038125 contre 0,038750 au report exact ; RMSE 0,049434 contre 0,050000 ; 7/16 dans ±0,02 dans les deux cas. | [Étape 46](historical-physiology-running-prior-reference-results.md). Deux erreurs diminuées, deux augmentées. Pas de calibration sur historique libre, de couverture prédictive ni de décision coach validée. |
 | Programmer ou différer une séance soutenue en CAP | Vesterinen 2016, coureurs de loisir, 8 semaines, 13/18 analysés, intervention VFC vs calendrier, gel 74fcd054 | 4,5 séances modérées/intenses de moins en moyenne ; contraste de gain de vitesse au 3 000 m +1,00 point (IC approximatif −0,73 à +2,73). | [Étape 47](historical-physiology-coach-deferral-results.md). Zéro décision avec appréciation indépendante datée admissible dans les pièces examinées. Usage TFCL verrouillé. |
 | Apport du chrono CAP à un bilan lactate antérieur | Quittmann V1, 16 coureurs, 100 m T2→T3, 48 h, validation par coureur exclu ; gel 69cf441e | MAE primaire 0,04369 lactate + vitesse contre 0,04357 lactate ajusté et 0,03875 report exact. Couverture interne 14/16 avec ou sans vitesse. | [Étape 48](historical-physiology-running-conditional-speed-results.md). Critère négatif. Historique libre, transfert intercentre et décision coach restent ouverts. |
+| Report du bilan sanguin vélo après entraînement | Hommel 2019, 30 hommes, 3 bras, sprint de référence 15 s, temps alactique individualisé, gel 304c2f85 | Groupe sprint (10) : MAE ≥0,08 à 2 semaines et ≥0,12 à 4 et 6 semaines ; RMSE appariée approximative 0,093 à 2 semaines. | [Étape 49](historical-physiology-training-lactate-followup-results.md). Zéro historique individuel admissible au modèle publié. Erreurs exactes des autres bras, couverture et décisions ouvertes. |
 
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
@@ -112,6 +113,7 @@
 | running-prior-reference | 5dde3418d8b2bcb3d096cf515f4eca246f1eee3c6dc8d14658021b1cb0a6fe34 |
 | coach-deferral | a0f100e044b9c7c2b6979ca74649e7d8dd1a751152e88f746a56b023a9d5dfa3 |
 | running-conditional-speed | 2dde27449a00c09a9746b508f74d09fc0c9e5f2d9b14214204ae06b0fc091216 |
+| training-lactate-followup | 3fc6f02ce9161c88761c6942ace831ffe9a2578f364858f7e23e97cab8b4e9f1 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Priorité scientifique suivante : reprendre le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue et rechercher séparément une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
