@@ -51,6 +51,8 @@
 | Appariement de sprints sur piste et historique antérieur admissible | Dunst et Meixner 2026 ; 17 sprinteurs élite, 12 s puis 60 s ; version stable 0a680766, gel cdcee43c | 0/17 dossier historique complet vérifiable. Le 60 s utilisé pour la reconstruction est postérieur au sprint de référence. | [Étape 41](historical-physiology-grid-resolution-results.md). Comparaison physiologique interméthodes distincte de l’erreur individuelle TFCL. |
 | Durabilité CAP à frais puis après 90 min à sLT ; TTE CAP au seuil | Hunter 2025, marathon Londres 2024, 18/23 coureurs ; mesures laboratoire, gel 9fce78e1 | sLT 12,8 → 12,1 km/h. 15 bilans antérieurs, 3 postérieurs. 0/18 TTE continu avec arrêt pour incapacité ; aucun dossier complet pour les quatre comparaisons. | [Étape 42](historical-physiology-running-durability-pair-results.md). Reproductibilité et prescription ouvertes. |
 | Gain de la durabilité CAP au-delà de la vitesse à frais, même cohorte et objectif | Corrélations Hunter, deux lectures de la source ; analyse en échantillon gelée 69cc5008 | Une matrice de gain nul est compatible avec chacune des lectures. Aucun gain positif garanti, aucune évaluation hors échantillon. | [Étape 43](historical-physiology-incremental-bounds-results.md). Aucun poids de limiteur, pas de double comptage. |
+| Durabilité vélo après deux heures, puissance de fin de 3 min (EP) | Clark 2018, 9 cyclistes ; Clark 2019, 14 hommes, sans regroupement ; gel cea13cff | EP à frais moins après charge : 24 W et 31 W respectivement. CP conventionnelle à frais manquante en 2019. | [Étape 44](historical-physiology-cycling-fatigued-cp-results.md). Dépendance des essais de tenue utilisés pour ajuster CP et W′ ; pas de poids de limiteur. |
+| Tenue à CP fatiguée moins 15 W après deux heures, plafond de 30 min | Clark 2019, visite 8, 14 hommes ; analyse secondaire gel f00f91b9 | 5/14 atteignent le plafond ; 9 limites avant. Moyenne plafonnée 23 min 30 s. Durée maximale des cinq inconnue. | [Étape 45](historical-physiology-cycling-fatigued-cp-results.md). Ni TTE au seuil à frais ni recommandation de plan validée. |
 
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
@@ -102,6 +104,8 @@
 | elite-sprint-source | f9fda7e14462f75ba740c1e815361e719f111e031fc4433e025baf08151c496b |
 | running-durability-pair | b8efc1778a139cc7dd40ada107b89777e91259b5aa040921f19c5dce617a9b27 |
 | incremental-bounds | a637cec852848a2da29fe12a3630eb5533c21acb32cc4d94b22dfbbeabe60ddc |
+| cycling-fatigued-cp | 9ff16cde87b9146d2f247b8da1228d6ea83bc8598e38579887efc72e6b19f890 |
+| cycling-capped-hold | 49cf6f33757ac85cd874f87401d264d74d17a3dd7659f41599bdd1ba9cb812de |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Priorité scientifique suivante : reprendre le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue et rechercher séparément une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
