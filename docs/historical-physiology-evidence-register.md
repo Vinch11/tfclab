@@ -91,6 +91,8 @@
 
 | Association mécanique vélo 10/30/75 s avec référence sanguine 15 s antérieure | Wang et al. 14/12/2026, 18 étudiants hommes non compétiteurs, Shanghai, **même cohorte étape 20**, correction 3,5 %, gel 87f03ef3 et complément exploratoire 252cb5e1 ; agrégats 66 | 12/12 RMSE OLS rétrospectives >0,02 ; nominal 0,08552–0,10688 mmol/L/s, arrondis 0,08125–0,11175 ; constante 0,10690. Corrélation requise en valeur absolue≈0,981–0,984, aucune IC marginale publiée ne l'atteint. | [Étape 66](historical-physiology-power-energy-association-results.md). 0 nouvelle paire brute ou historique admise, 0 participant supplémentaire, aucune capacité prédictive ni décision coach établie. Ne pas compter ΔLa et E[Gly]/BM deux fois. |
 
+| LT2 vélo calculée et apport du taux lactate chez les jeunes | Fischer 2025, 83 cyclistes/triathlètes 12–21 ans, 61 H/22 F, dont 36 sprint 15 s 120 rpm correction fixe 3,5 s ; test 20 W/3 min LT2 déviation maximale ; gel cd9bd266, agrégats 67 | RMSE descriptive coût fixe 11,89 W, à 75% VO2peak 6,88, à 90% LT2 4,50 W ; dernier ciblé sur LT2 connue, 3/3 fractions VO2peak à LT2 et même test. Apport absolu du taux indéterminé sur mêmes 36. | [Étape 67](historical-physiology-young-triathlete-lt2-results.md). Zéro nouvelle paire brute ou historique adulte, aucune indépendance prédictive ni couverture, pas MLSS ni validation de la VLamax ou décision coach. Ne pas compter les 36 en sus des 83. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -165,6 +167,7 @@
 | taper-lactate (inclut complément exploratoire) | 7d7f176aa9fb1557f8b33ee42f122db6209124e66a54366838a80ed89cefa912 |
 | sparse-lactate-testing | 4841e910c33bf99ad6421b0dbd228b3c7eb5c280c851fa500a2bb6a2bd239433 |
 | power-energy-association (inclut complément exploratoire) | 3e85203e48d561a8db38d213414530e6e7fea6da4addd5154d16c80b43f93033 |
+| young-triathlete-lt2 | a464c3ef06eabef05a787e4c29f42ab746111a507572ff12610fd402803c4eea |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
