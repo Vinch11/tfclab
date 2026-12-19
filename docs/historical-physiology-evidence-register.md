@@ -71,6 +71,8 @@
 
 | Transport inter-durée du taux lactate non corrigé, vélo 15 s | Ozkaya et al. 29/06/2026, 12 hommes actifs, six sprints 5–30 s randomisés, résistance adaptée ; version analyse agrégats 56, gel a3e43b82 et complément 9e856981 | 3/5 substitutions réfutées au critère numérique MAE > 0,02 avec arrondis ; 4/5 en contrôle ΔLa/d (même mesure). MAE minimale 0,21 (5 s), 0,09 (10 s), 0,06 (30 s). Constante Harnish harmonisée RMSE 0,097 vs corrigée non harmonisée 0,253. | [Étape 56](historical-physiology-lactate-duration-transport-results.md). 0 paire historique admissible ; pente absolue W non testée, aucune couverture ou décision validée. Pas d'équivalence 20 s démontrée ni norme clinique. |
 
+| Concordance descriptive intention coach/exécution et perception vélo | Voet et al. 2022, 11 cyclistes H/F (semi-)pros, 1 équipe/coach, 747 séances mai–nov., Borg 6–20 ; gel 574e1e78 et c42e37e3, version agrégats 57 | 22/747 exclues pour perception ; RMSE durée prévue→réalisée 45,50 min sur 747, biais +3,43 ; sRPE RMSE 694,20. Sur 725 rapportées, RMSE RPE 1,80 (1,71–1,89) conditionnelle aux moments globaux ; deux colonnes du tableau 2 totalisent 747 au lieu de 725. | [Étape 57](historical-physiology-cycling-coach-execution-results.md). 0 paire datée avec appréciation indépendante de pertinence vérifiée ; aucune décision TFCL validée. Ne pas substituer prescription à observation. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -135,6 +137,7 @@
 | brief-review | f24dd11ea687b8be451f83ccdf8afdda0f7cf15e0ea52545f43a8c35aeffee5c |
 | brief-real-contract (inclut compléments postérieurs aux résultats) | d1e8af9800cd5d855ac395fb8e9c0bff7cd6a39936435ce541b503ff5fc2aa38 |
 | lactate-duration-transport | b2a4e7819e602b329c4bc7431766015600ba0c27d93d9a0d3eb6ebd63ab4d46b |
+| cycling-coach-execution | 64965783cc05faede8f64a60880c593ccfeee67a134084a30d700bd5533cb5c7 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
