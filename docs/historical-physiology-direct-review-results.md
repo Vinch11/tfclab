@@ -1,0 +1,24 @@
+# Étape 69 — revue coach en aveugle sur cas historiques réels : paquet exécutable
+
+**Avancée opérationnelle concrète :** 10 dossiers réels (5 archives réservées × 2 semaines), 20 questions à présenter à un réviseur indépendant, réponses du prototype et baseline scellées séparément. 0 avis indépendant reçu. Ce périmètre teste la prochaine action *lecture/recherche de source/abstention/testing*, pas une hiérarchie physiologique ou un plan.
+
+- [Protocole avant évaluation](historical-physiology-direct-review-protocol.md), commit d4f3b08aed9a7cf4a1daf26fd7d3b5184e934012. Source GoldenCheetah CC0, mêmes positions 2,4,6,8,10, mêmes semaines, bande et critères que l'étape 36. Parce que le répertoire temporaire précédent ne contient plus les ZIP, les cinq originaux nécessaires ont été restaurés, 5/5 SHA256 identiques au manifeste gelé. Pas de nouvel échantillon ni nouvelle campagne d'analyse.
+- 8/10 périodes rattachées, 2/10 source indéterminée ; toutes conservées. Relecture indépendante du signal (scalaire) concordante avec le lecteur existant sur les huit périodes, déjà analysées précédemment ; nouveauté = génération et séparation des dossiers pour jugement humain. Les faits de source et de continuité sont exposés, sans action modèle, rang ni suivi futur. Codes opaques locaux et pseudonymes de groupes distincts, pas de date personnelle, pas de fichier individuel dans Git.
+- 20 questions sélectives, deux par cas. L'interface locale permet d'enregistrer un fichier d'avis ; la commande de verrouillage refuse les doublons, les omissions et les paquets modifiés. Le scoring compte les avis impossibles, accord exact, refus abusifs d'observation, tests demandés à tort et tests manqués, contre une baseline toujours prudente. Agrégats uniquement. Le modèle n'autorise aucune prescription. Avec 5 groupes indépendants au maximum, même zéro erreur n'atteindrait pas la borne d'erreur ≤10% (borne 45,07% à confiance unilatérale 95%). La revue initiale ne peut pas suffire à l'admission.
+- Exécution locale : 7/7 tests logiciels du nouveau contrat ; HTML réel analysé statiquement : 10 sections, 20 champs, aucune destination HTTP(S), clés de groupe et sorties modèle absentes, JavaScript vérifié avec `node --check`. Chromium système inexécutable (binaire absent), donc **pas de nouveau test navigateur exécuté**. Le contrôle statique ne démontre ni isolation serveur ni aveuglement humain. Les scellés locaux enregistrent l'intégrité et l'ordre, pas l'identité indépendante du réviseur ni son absence d'accès au fichier modèle ; cette séparation procédurale doit être vérifiée par un responsable de la revue.
+- Aucune estimation individuelle VLamax nouvelle : recherche ciblée de source plutôt qu'analyse d'un résumé. Figueiredo, [dépôt licencié CC BY 4.0](https://doi.org/10.17632/hv4mk6bvxz.1), étude longitudinale CAP de prescriptions guidées, [PMID 36940300](https://pubmed.ncbi.nlm.nih.gov/36940300/). Notice vérifiée ; chemins API officiels du dépôt répondent HTTP 403 lors des tentatives. Aucun classeur ni donnée individuelle obtenus. Le jeu annoncé n'est pas une référence sprint/lactate et la présence de décisions datées/avis indépendants n'est pas vérifiée. Ne pas faire une analyse de performance secondaire ni prétendre tenir une référence.
+
+## Exécuter le parcours, hors production
+
+Dans `research/historical-physiology`, avec Python, NumPy et les cinq fichiers vérifiés de l'[étape 7](historical-physiology-official-mirror-results.md) (positions paires, nom original indexé) :
+
+```sh
+python -B -m unittest -v test_directCoachReview
+python directCoachReview.py prepare /chemin/osf.json /chemin/archives /chemin/prive/revue69
+# Ouvrir localement revue69/reviewer/review.html, sans accès à revue69/sealed.
+# Quand un réviseur indépendant a renseigné les 20 avis, avant dévoilement :
+python directCoachReview.py lock /chemin/prive/revue69/reviewer/packet.json /chemin/avis-review.json /chemin/prive/avis-scelles.json
+python directCoachReview.py score /chemin/prive/revue69/reviewer/packet.json /chemin/prive/revue69/sealed/model.json /chemin/prive/avis-scelles.json --model-sha "$(cat /chemin/prive/revue69/sealed/model.sha256)"
+```
+
+[Prototype de revue](../research/historical-physiology/directCoachReview.py) · [Tests](../research/historical-physiology/test_directCoachReview.py). Le paquet et le scellé réels ont été générés hors Git ; aucune donnée individuelle, aucun envoi ni contact. Ne publier que les agrégats, jamais les pièces locales. Le prochain blocage direct est le jugement d'un réviseur indépendant autorisé sur les cas aveugles, et les paires historiques avec bilan lactate indépendant compatible pour exécuter le modèle exact. Une sélection plus large, indépendante par athlète/temps/centre, doit être gelée pour une validation. Aucun changement Compass, Brief stable, IA/DET, Nolio, zones, plans, déploiement. **NON CANDIDAT**.
