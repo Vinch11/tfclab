@@ -83,6 +83,8 @@
 
 | MLSS vélo calculé (INSCYD v2.0) contre MLSS protocolé | Poffé 2024, 29 cyclistes 19 H/10 F, deux thèses non indépendantes établies, sprint lactate 15 s + VO2 rampe, MLSS 20/30 min, gel 9b13f8da ; version agrégats 62 | Biais +4,6 W, RMSE conditionnelle 10,62–10,72 W (deux reconstructions nominales), ≥4/29 erreurs >10 W sous hypothèses ; 12/29 >3% rapportés. Incohérences biais global et SD féminine. | [Étape 62](historical-physiology-mlss-external-agreement-results.md). VLamax est entrée, 0/29 historique antérieur apparié vérifiable ; aucune calibration TFCL ni décision coach, conflit d'intérêts déclaré. |
 
+| Répétabilité temporelle définitions lactate vélo, pas LT1/LT2 physiologiques automatiquement | Heuberger 2018, 24 hommes entraînés placebo, 109 GXT, 5 min +25 W, 5 visites sur huit semaines ; gel de3b191d, agrégats 63 | CV 3,4–8,1%; demi-repère relatif conditionnel 9,42–22,45%, illustration à moyenne 26,39–51,28 W (8/8 >10 W). | [Étape 63](historical-physiology-lactate-threshold-repeat-results.md). Aucune paire individuelle acquise (Figshare HTTP 403), pas de LOA ni couverture empirique, aucune validation TFCL ou décision; garder méthode/date séparées. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -153,6 +155,7 @@
 | expert-plan-review | 0b91ff8ab2b4c1eeedeed9f4c74d27096b1308eff7e67f1797cfd28d6d4de93d |
 | short-fatigability-transfer | 15ac3279cf1e368facf31ff4e1ba34f4405e29980b209d725c27fcd8a451e019 |
 | mlss-external-agreement | 2effd3f9148377aa412c762371ef02bbcb61cef555c3b45678bf08462823d9b3 |
+| lactate-threshold-repeat | 0e6f5171b24c90ad4093bdc5e2ef306b36ba2b10362321d037d4de470d8169dc |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
