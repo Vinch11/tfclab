@@ -79,6 +79,8 @@
 
 | Référence humaine de pertinence, plans CAP novice sur six semaines | Düking et al. 2024, 10 évaluateurs, 3 plans fictifs datés 23/05/2023, 22 critères, version ChatGPT rapportée 3.0.1 ; gel 29ee13ac et 39b7c876, version agrégats 60 | TP3 : 70–161/220 notes favorables, 0/22 unanimité favorable possible, ≥6/22 critères opposant au moins un avis favorable à un défavorable, ≥31/990 paires opposées ; borne gain sur TP1 +25 notes favorables (+23 sensibilité). | [Étape 60](historical-physiology-expert-plan-review-results.md). Bornes conditionnelles médiane/étendue, 0 non applicable distinct ; aucun jugement individuel accessible ni résultat sportif, aucune décision TFCL validée. Revue indépendante et adjudication requises. |
 
+| Transfert de fatigabilité aiguë vélo 2→4 min | du Plessis 2022, 16 cyclistes de haut niveau, Australie, charge sévère fixe et sprint pré/post, gel 11ea3df1 ; version agrégats 61 | Biais relatif −15 points, MAE ≥14 points arrondis inclus ; RMSE nominale 15,03–22,27, arrondie 14–23,66 ; secondaire exploratoire watts RMSE 197,23 W malgré r=0,92. | [Étape 61](historical-physiology-short-fatigability-transfer-results.md). Zéro paire brute lue (accès Dryad avec connexion), aucune preuve de TTE, durabilité longue, VLamax ou décision coach ; aucun transfert automatique. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -147,6 +149,7 @@
 | cycle-reference-convention | 3934b2364cc25d21bc358b176a03888c2ebd5cc26023077b2798857db4f32605 |
 | creatine-sprint-decoupling | 0c5ebd94f4738fa435ab51fa22456c95c0d49ca024dc297b3f1cb3716a933516 |
 | expert-plan-review | 0b91ff8ab2b4c1eeedeed9f4c74d27096b1308eff7e67f1797cfd28d6d4de93d |
+| short-fatigability-transfer | 15ac3279cf1e368facf31ff4e1ba34f4405e29980b209d725c27fcd8a451e019 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
