@@ -81,6 +81,8 @@
 
 | Transfert de fatigabilité aiguë vélo 2→4 min | du Plessis 2022, 16 cyclistes de haut niveau, Australie, charge sévère fixe et sprint pré/post, gel 11ea3df1 ; version agrégats 61 | Biais relatif −15 points, MAE ≥14 points arrondis inclus ; RMSE nominale 15,03–22,27, arrondie 14–23,66 ; secondaire exploratoire watts RMSE 197,23 W malgré r=0,92. | [Étape 61](historical-physiology-short-fatigability-transfer-results.md). Zéro paire brute lue (accès Dryad avec connexion), aucune preuve de TTE, durabilité longue, VLamax ou décision coach ; aucun transfert automatique. |
 
+| MLSS vélo calculé (INSCYD v2.0) contre MLSS protocolé | Poffé 2024, 29 cyclistes 19 H/10 F, deux thèses non indépendantes établies, sprint lactate 15 s + VO2 rampe, MLSS 20/30 min, gel 9b13f8da ; version agrégats 62 | Biais +4,6 W, RMSE conditionnelle 10,62–10,72 W (deux reconstructions nominales), ≥4/29 erreurs >10 W sous hypothèses ; 12/29 >3% rapportés. Incohérences biais global et SD féminine. | [Étape 62](historical-physiology-mlss-external-agreement-results.md). VLamax est entrée, 0/29 historique antérieur apparié vérifiable ; aucune calibration TFCL ni décision coach, conflit d'intérêts déclaré. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -150,6 +152,7 @@
 | creatine-sprint-decoupling | 0c5ebd94f4738fa435ab51fa22456c95c0d49ca024dc297b3f1cb3716a933516 |
 | expert-plan-review | 0b91ff8ab2b4c1eeedeed9f4c74d27096b1308eff7e67f1797cfd28d6d4de93d |
 | short-fatigability-transfer | 15ac3279cf1e368facf31ff4e1ba34f4405e29980b209d725c27fcd8a451e019 |
+| mlss-external-agreement | 2effd3f9148377aa412c762371ef02bbcb61cef555c3b45678bf08462823d9b3 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
