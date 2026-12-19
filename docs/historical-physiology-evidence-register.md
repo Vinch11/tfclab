@@ -85,6 +85,8 @@
 
 | Répétabilité temporelle définitions lactate vélo, pas LT1/LT2 physiologiques automatiquement | Heuberger 2018, 24 hommes entraînés placebo, 109 GXT, 5 min +25 W, 5 visites sur huit semaines ; gel de3b191d, agrégats 63 | CV 3,4–8,1%; demi-repère relatif conditionnel 9,42–22,45%, illustration à moyenne 26,39–51,28 W (8/8 >10 W). | [Étape 63](historical-physiology-lactate-threshold-repeat-results.md). Aucune paire individuelle acquise (Figshare HTTP 403), pas de LOA ni couverture empirique, aucune validation TFCL ou décision; garder méthode/date séparées. |
 
+| Report temporel de la VLamax sanguine vélo autour de l'affûtage ; charge/intensité prévue–réalisée distincte | de Lange 2025, 15 hommes (8 TAPER/7 CON), Cologne, sprint 15 s 120 tr/min après GXT sous-max et récupération ; t9→t11, gel 55dfed5a et complément exploratoire 61d44c64 ; version agrégats 64 | Biais conditionnel +5,8–6,0 points de % du t0 individuel (groupes combinés), RMSE 7,55–23,76 points. Objectif zone 2 dernière phase TAPER 10%, réalisé 14,4%, RMSE 6,29 points ; réduction de volume RMSE 6,27. | [Étape 64](historical-physiology-taper-lactate-results.md). 0 paire brute acquise, pas d'erreur absolue mmol/L/s ni de couverture ni d'effet causal du taper établi ; 24 cellules dépendantes, aucun jugement indépendant de pertinence, aucune validation TFCL. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -156,6 +158,7 @@
 | short-fatigability-transfer | 15ac3279cf1e368facf31ff4e1ba34f4405e29980b209d725c27fcd8a451e019 |
 | mlss-external-agreement | 2effd3f9148377aa412c762371ef02bbcb61cef555c3b45678bf08462823d9b3 |
 | lactate-threshold-repeat | 0e6f5171b24c90ad4093bdc5e2ef306b36ba2b10362321d037d4de470d8169dc |
+| taper-lactate (inclut complément exploratoire) | 7d7f176aa9fb1557f8b33ee42f122db6209124e66a54366838a80ed89cefa912 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
