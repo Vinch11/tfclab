@@ -39,3 +39,8 @@ Depuis l’étape 14, `manifestComplete` indique uniquement que le manifeste a f
 Commande : `node --test research/historical-physiology/betaScientificAcceptance.test.mjs`
 
 Le programme quotidien doit reprendre les preuves manquantes, identifier une prochaine action réellement faisable, poursuivre en priorité des données indépendantes appariées sprint/lactate et CP/CS, évaluer sur jeux de données ouverts et le transfert Nolio autorisé en lecture, puis préparer une revue coach de la candidature. Arrêter uniquement quand le dossier est satisfaisant pour un périmètre clairement défini **et** que les conditions de VLamax ont été explicitement traitées; notifier Vince pour validation, sans mise en ligne. Une date de fin ne peut pas être garantie à l'avance.
+
+
+## Étape 54 — Séparation Brief IA avant consommation prescriptive
+
+Décision Vince du 19/12 : première consommation envisagée par le Brief IA coach avant IA/DET. [Protocole](historical-physiology-brief-review-protocol.md) · [Résultats](historical-physiology-brief-review-results.md). 50/50 scénarios différentiel descriptif, 12/12 tests, 200/200 états navigateur pour la démo fictive ; aucune capacité d'export ou de plan. Les tests ne constituent pas une validation des décisions ni du Brief stable. Toute future consommation doit préserver la hiérarchie actuelle tant que la nouvelle n'est pas scientifiquement acceptée ; séparer observations, hypothèses, provenance et revue coach. Aucun export de recherche à l'IA externe sans preuve admissible, contrôle de minimisation, revue indépendante et accord explicite. Contrat réel, isolation serveur et parité IA/DET non vérifiés. Les critères scientifiques et le verrou de candidature restent inchangés.
