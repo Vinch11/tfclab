@@ -75,6 +75,8 @@
 
 | Répétabilité VLamax sanguine vélo 15 s par convention alactique | Meixner 2024, 50 cyclistes amateurs 30 H/20 F, T2→T3, gel b74e2806 et c17cc6d8, version agrégats 58 ; même famille de projet que Meixner 2026 Erlangen | RMSE conditionnelle LOA 0,0606–0,0659 (fixe 3,5 s), 0,0684–0,0748 (pic), 0,1016–0,1093 (baisse 3,5 %) ; 3/3 au-dessus de résolution 0,02. 6/6 divergences LOA–SEM conditionnelles, 4/4 cohérences fixe/ΔLa. | [Étape 58](historical-physiology-cycle-reference-convention-results.md). Aucune paire historique admise. Ne pas compter deux cohortes indépendantes ni transférer CV/LOA comme incertitude personnelle. Aucun plan. |
 
+| Variation de travail et taux sanguin vélo 15 s, placebo→intervention | Meixner 2025, 25 cyclistes/triathlètes 20 H/5 F, essai séquentiel ; même numéro éthique EV2024/1-1004, indépendance non établie ; gel a5a4e217 et 30588134, version agrégats 59 | Pmean +28 W, ΔLa −0,05 mmol/L, taux fixe reconstruit −0,00435 mmol/L/s ; proxy proportionnel simultané MAE ≥0,02771, RMSE 0,0483–0,3570 vs constante 0,1973–0,1982. Un cas de sens contraire rapporté, condition A/B ambiguë. | [Étape 59](historical-physiology-creatine-sprint-decoupling-results.md). VLamax corrigée calculée, d_z conditionnel, zéro paire historique admissible ; ne pas compter 25 indépendants du projet précédent, aucune décision coach. |
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -141,6 +143,7 @@
 | lactate-duration-transport | b2a4e7819e602b329c4bc7431766015600ba0c27d93d9a0d3eb6ebd63ab4d46b |
 | cycling-coach-execution | 64965783cc05faede8f64a60880c593ccfeee67a134084a30d700bd5533cb5c7 |
 | cycle-reference-convention | 3934b2364cc25d21bc358b176a03888c2ebd5cc26023077b2798857db4f32605 |
+| creatine-sprint-decoupling | 0c5ebd94f4738fa435ab51fa22456c95c0d49ca024dc297b3f1cb3716a933516 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
