@@ -2,7 +2,7 @@
  * research semantics. Never estimates TTE, waives testing, or admits ranks.
  * Origin/review attestations are not original source verification.
  */
-import {buildSignatureProfile} from "./signatureProfileReview.mjs";
+import {buildSignatureCriticalTestReview} from "./signatureCriticalTestReview.mjs";
 import {projectTteDurability} from "./tteDurabilityProjection.mjs";
 const freeze=Object.freeze;
 const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
@@ -94,7 +94,7 @@ function row(old,a,state,checked){
     validity:"not_admitted",uncertainty:"not_calibrated",testingWaived:false,usedForPlan:false,usedForLimiter:false});
 }
 export function buildSignatureDurationReview(input){
-  const base=buildSignatureProfile(input);
+  const base=buildSignatureCriticalTestReview(input);
   if(!base.profile||!["run","bike"].includes(input.sport)||!goals.includes(input.objective))return base;
   const t=checkedTte(input.tte,input,base.profile),d=checkedDurability(input.durability,input,base.profile);
   const o=projectTteDurability({sport:input.sport,objective:input.objective,tte:t.r,durability:d.r});
