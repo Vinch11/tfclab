@@ -31,6 +31,7 @@ const swim=Object.freeze({
 });
 export const SIGNATURE_CATALOG=Object.freeze({run,bike,swim});
 const GOALS=Object.freeze({
+  observation_only:["run","bike","swim"], // no real objective inferred in observation replay
   "5k":["run"],"10k":["run"],half_marathon:["run"],marathon:["run"],ultra:["run"],
   bike_tt:["bike"],swim_event:["swim"],"70.3":["swim","bike","run"],ironman:["swim","bike","run"],
 });
