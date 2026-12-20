@@ -24,7 +24,7 @@ function sameSubject(r,s){
 export function linkCriticalTestCalendarDetail(scope,calendar,detail,laps){
   const validScope=scope?.sport==="run"&&opaque(scope.subjectKey)&&date(scope.asOf);
   const row=r=>r&&r.subjectKey===scope.subjectKey&&r.sport==="run"&&opaque(r.key)&&r.key!==scope.subjectKey&&
-    date(r.date)&&r.date<scope.asOf&&typeof r.startTime==="string"&&/^([01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/.test(r.startTime)&&
+    date(r.date)&&r.date<scope.asOf&&typeof r.startTime==="string"&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(r.startTime)&&
     r.origin==="nolio_history"&&r.realized===true&&r.unrestricted===true&&positive(r.distance)&&
     r.distanceUnit==="m"&&positive(r.duration)&&r.durationUnit==="s";
   if(!validScope||!row(calendar)||!row(detail)||calendar.protocol!=="run_3000_1500_1000"||
