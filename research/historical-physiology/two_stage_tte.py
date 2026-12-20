@@ -24,7 +24,7 @@ def insert(d,k,v):
 def table(d,i,headers,indices):
     t=d.tables[i]; actual=[c.text.strip() for c in t.rows[0].cells]
     for j,h in headers.items():
-        if not actual[j].startswith(h): raise ValueError('unexpected DOCX schema')
+        if not ' '.join(actual[j].split()).startswith(' '.join(h.split())): raise ValueError('unexpected DOCX schema')
     out={}
     for r in t.rows[1:]:
         c=[x.text.strip() for x in r.cells]
