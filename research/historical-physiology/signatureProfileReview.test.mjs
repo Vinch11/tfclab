@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildSignatureProfile as build,SIGNATURE_CATALOG} from "./signatureProfileReview.mjs";
+const make=(sport="run",objective="half_marathon")=>({sport,objective,asOf:"2026-12-20",subjectKey:"ref-private-subject",requestedTargets:sport==="run"?["critical_speed","vma"]:sport==="bike"?["critical_power","pma"]:["css"],evidence:[],coverage:{}});
+const row=(x,id,origin="existing_test_report",value=15,key="ref-row")=>{
+ const c=SIGNATURE_CATALOG[x.sport][id];
+ return {subjectKey:x.subjectKey,sport:x.sport,metric:id,origin,value,key,dependencyKey:"ref-effort",date:"2026-12-10",unit:c.unit,kind:c.kind,method:c.method,context:"lab",provenanceReviewed:true,sensorReviewed:true,protocolReviewed:true,maximalityReviewed:true,review:"accepted"};
+};
+const get=(o,id)=>o.profile.metrics.find(r=>r.id===id);
+const lock=y=>{
+ assert.equal(y.scientificCandidate,false);assert.equal(y.prescriptionAllowed,false);
+ assert.equal(y.externalPayload,null);assert.equal(y.activationAllowed,false);
+ if(y.profile){assert.equal(y.profile.score,null);assert.equal(y.profile.goalFit,null);
+ assert.equal(y.views.hierarchy.candidateRanking,null);
+ for(const r of y.profile.metrics){assert.equal(r.testingWaived,false);assert.equal(r.usedForPlan,false);assert.equal(r.usedForLimiter,false);}}
+};
+test("single canonical object used by all review views",()=>{
+ const x=make();x.evidence=[row(x,"critical_speed")];const y=build(x);
+ for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+ assert.equal(get(y,"critical_speed").displayValue,15);assert.equal(get(y,"critical_speed").testingAction,"review_existing_reference");
+ assert.equal(y.views.hierarchy.existingHierarchy,"unchanged");lock(y);
+});
+test("historical record describes what actually happened, not VMA or CS",()=>{
+ const x=make();x.evidence=[row(x,"record_pace_20min","nolio_history",275)];
+ const y=build(x);assert.equal(get(y,"record_pace_20min").displayValue,275);
+ assert.equal(get(y,"record_pace_20min").testingAction,"describe_existing_observation");
+ assert.equal(get(y,"vma").displayValue,null);assert.equal(get(y,"critical_speed").displayValue,null);lock(y);
+});
+test("an existing compatible test report found in Nolio enters same metric",()=>{
+ const x=make();x.evidence=[row(x,"critical_speed","nolio_history",14.8)];
+ const y=build(x);assert.equal(get(y,"critical_speed").testingAction,"review_existing_reference");
+ assert.equal(get(y,"critical_speed").observations[0].origin,"nolio_history");lock(y);
+});
+test("two assessments remain distinct, no test or overwrite by date",()=>{
+ const x=make();x.evidence=[row(x,"critical_speed","nolio_history",14,"ref-a"),row(x,"critical_speed","existing_test_report",15,"ref-b")];
+ const y=build(x),r=get(y,"critical_speed");assert.equal(r.observations.length,2);
+ assert.equal(r.displayValue,null);assert.equal(r.testingAction,"review_existing_reference");lock(y);
+});
+test("unavailable source not absence and no test",()=>{
+ const x=make();x.coverage={vma:{history:"unavailable",tests:"complete"}};
+ assert.equal(get(build(x),"vma").testingAction,"verify_access");
+});
+test("incomplete search asks for existing evidence first",()=>{
+ const x=make();x.coverage={vma:{history:"partial",tests:"complete"}};
+ assert.equal(get(build(x),"vma").testingAction,"retrieve_existing_evidence");
+});
+test("complete searches and named need only allow discussion",()=>{
+ const x=make();x.coverage={vma:{history:"complete",tests:"complete"},mss:{history:"complete",tests:"complete"}};
+ const y=build(x);assert.equal(get(y,"vma").testingAction,"discuss_targeted_test");
+ assert.equal(get(y,"mss").testingAction,"not_requested");lock(y);
+});
+test("no history or reports prompts search; no automatic test mandate",()=>{
+ const x=make();const y=build(x);assert.equal(get(y,"critical_speed").testingAction,"retrieve_existing_evidence");lock(y);
+});
+test("short field mean speed does not substitute for gas exchange VMA",()=>{
+ const x=make();x.evidence=[row(x,"speed_6min","existing_test_report",16)];const y=build(x);
+ assert.equal(get(y,"speed_6min").displayValue,16);assert.equal(get(y,"vma").displayValue,null);lock(y);
+});
+test("PPO terminal ramp and reported FTP separate from MAP and CP",()=>{
+ const x=make("bike","bike_tt");x.evidence=[row(x,"ftp_reported","nolio_history",265,"ref-a"),row(x,"ramp_peak_power","existing_test_report",325,"ref-b")];
+ const y=build(x);assert.equal(get(y,"ftp_reported").displayValue,265);assert.equal(get(y,"ramp_peak_power").displayValue,325);
+ assert.equal(get(y,"critical_power").displayValue,null);assert.equal(get(y,"pma").displayValue,null);lock(y);
+});
+test("wearable VO2 estimate is a proxy, not laboratory reference",()=>{
+ const x=make();x.evidence=[row(x,"wearable_vo2_estimate","garmin_history",55)];const y=build(x);
+ assert.equal(get(y,"wearable_vo2_estimate").kind,"proxy");assert.equal(get(y,"vo2peak").displayValue,null);lock(y);
+});
+test("CSS for triathlon with separate swim scope",()=>{
+ const x=make("swim","ironman");x.evidence=[row(x,"css","existing_test_report",100)];const y=build(x);
+ assert.equal(get(y,"css").displayValue,100);lock(y);
+});
+test("not a common cross-sport physiology value",()=>{
+ const x=make("bike","ironman");const r=row(x,"critical_power","existing_test_report",250);r.sport="run";x.evidence=[r];
+ const y=build(x);assert.equal(get(y,"critical_power").displayValue,null);assert.equal(get(y,"critical_power").testingAction,"review_source");lock(y);
+});
+test("shared effort dependency not independent evidence",()=>{
+ const x=make();x.evidence=[row(x,"critical_speed","existing_test_report",15,"ref-a"),row(x,"d_prime","existing_test_report",180,"ref-b")];
+ const y=build(x);assert.deepEqual(y.profile.sharedDependencyMetricSets,[["critical_speed","d_prime"]]);
+ assert.equal(y.profile.independentEvidenceEstablished,false);lock(y);
+});
+test("duplicate evidence key quarantines both metrics",()=>{
+ const x=make();x.evidence=[row(x,"critical_speed"),row(x,"vma")];const y=build(x);
+ for(const k of ["critical_speed","vma"]){assert.equal(get(y,k).state,"conflicting");assert.equal(get(y,k).displayValue,null);assert.equal(get(y,k).testingAction,"resolve_conflict");}lock(y);
+});
+test("deferred slots refuse raw G-Index, VLamax, Goal Fit or ratios",()=>{
+ const x=make();x.evidence=[{metric:"g_index",value:93},{metric:"vlamax",value:1},{metric:"goal_fit",value:98},{metric:"cs_vma",value:.9}];
+ const y=build(x);for(const k of ["g_index","vlamax","goal_fit","cs_vma"]){assert.equal(get(y,k).displayValue,null);assert.equal(get(y,k).state,"contract_or_calibration_pending");}
+ assert.equal(y.profile.unrecognizedRows,4);lock(y);
+});
+const cases=[
+ ["wrong subject",r=>r.subjectKey="ref-other"],
+ ["future",r=>r.date="2026-12-21"],["same day unknown order",r=>r.date="2026-12-20"],
+ ["bad date",r=>r.date="2026-11-31"],["wrong unit",r=>r.unit="m/s"],
+ ["number string",r=>r.value="15"],["zero",r=>r.value=0],["infinity",r=>r.value=Infinity],
+ ["history record method",r=>r.method="matched_1200s_record"],["proxy kind",r=>r.kind="proxy"],
+ ["unknown context",r=>r.context="unknown"],["unknown source",r=>r.origin="other"],
+ ["unreviewed protocol",r=>r.protocolReviewed=false],["unreviewed sensor",r=>r.sensorReviewed=false],
+ ["unreviewed provenance",r=>r.provenanceReviewed=false],["unreviewed maximality",r=>r.maximalityReviewed=false],
+ ["missing dependency",r=>delete r.dependencyKey],["private unstructured id",r=>r.key="Vincent raw id"],
+ ["review pending",r=>r.review="pending"]
+];
+for(const [name,mutate] of cases)test("quarantine: "+name,()=>{
+ const x=make();const a=row(x,"critical_speed");mutate(a);x.evidence=[a];x.coverage={critical_speed:{history:"complete",tests:"complete"}};
+ const y=build(x),r=get(y,"critical_speed");assert.equal(r.displayValue,null);assert.equal(r.testingAction,"review_source");lock(y);
+});
+test("explicit conflict never overwritten by another valid row",()=>{
+ const x=make();const r=row(x,"critical_speed","nolio_history",13,"ref-a");r.review="conflict";
+ x.evidence=[r,row(x,"critical_speed","existing_test_report",16,"ref-b")];const y=build(x);
+ assert.equal(get(y,"critical_speed").state,"conflicting");assert.equal(get(y,"critical_speed").displayValue,null);lock(y);
+});
+test("no input passthrough of athlete key, flags, arbitrary score or free text",()=>{
+ const x=make();x.score=99;x.prescriptionAllowed=true;x.evidence=[row(x,"critical_speed")];x.evidence[0].name="PRIVATE-NAME";
+ const before=JSON.stringify(x);const y=build(x),json=JSON.stringify(y);
+ assert.equal(JSON.stringify(x),before);assert.ok(!json.includes("PRIVATE-NAME"));assert.ok(!json.includes("ref-private-subject"));lock(y);
+});
+test("invalid scope aborts entirely",()=>{
+ for(const x of [null,undefined,{},make("bike","marathon"),make("toString","ironman"),{...make(),requestedTargets:["g_index"]}]){
+  const y=build(x);assert.equal(y.status,"invalid_scope");lock(y);
+ }
+});
+test("ambition is shared context, not a goal-fit result",()=>{
+  const x=make();x.ambition={kind:"finish_time",unit:"s",value:5400};const y=build(x);
+  assert.deepEqual(y.profile.ambition,x.ambition);assert.equal(y.profile.goalFit,null);lock(y);
+  x.ambition={kind:"mean_power",unit:"W",value:300};assert.equal(build(x).status,"invalid_scope");
+});
+function reserveFixture(sport="run"){
+  const x=make(sport,sport==="run"?"half_marathon":"bike_tt");
+  const [shortId,longId]=sport==="run"?["mss","vma"]:["mpp","pma"];
+  const s=row(x,shortId,"existing_test_report",sport==="run"?28:850,"ref-s");
+  const l=row(x,longId,"existing_test_report",sport==="run"?17:350,"ref-l");
+  s.dependencyKey="ref-sprint";l.dependencyKey="ref-aerobic";
+  x.evidence=[s,l];
+  function anchor(r,metric){
+    return {sport:x.sport,asOf:x.asOf,subjectKey:x.subjectKey,assessmentKey:"block",contextKey:"test-context",
+      source:"protocol_test",protocolReviewed:true,maximalConfirmed:true,signalReviewed:true,freshConfirmed:true,
+      effortKey:r.dependencyKey,date:r.date,value:r.value,unit:r.unit,method:r.method,metric,repeatedSprintReviewed:true};
+  }
+  x.reservePair={sport:x.sport,asOf:x.asOf,pairReviewed:true,
+    short:anchor(s,sport==="run"?"MSS":"MPP"),long:anchor(l,sport==="run"?"vVO2max":"MAP")};
+  return x;
+}
+for(const [sport,id,value] of [["run","asr",11],["bike","apr",500]]){
+ test(sport+" reuses exact ASR/APR code and exposes same descriptive arithmetic",()=>{
+  const x=reserveFixture(sport);const y=build(x);
+  assert.equal(get(y,id).displayValue,value);assert.equal(get(y,"g_index").displayValue,null);
+  assert.equal(y.profile.derivedEvidenceDependencies[0].metric,id);lock(y);
+ });
+}
+for(const [name,mutate] of [
+  ["value",x=>x.reservePair.short.value+=1],["dependency",x=>x.reservePair.short.effortKey="unmatched"],
+  ["source athlete",x=>x.reservePair.long.subjectKey="ref-other"],["review",x=>x.reservePair.short.repeatedSprintReviewed=false],
+  ["old cutoff",x=>x.reservePair.asOf="2026-12-19"],["second candidate",x=>x.evidence.push(row(x,"mss","nolio_history",29,"ref-multiple"))],
+]){
+  test("reserve remains unavailable with mismatched "+name,()=>{
+    const x=reserveFixture();mutate(x);const y=build(x);assert.equal(get(y,"asr").displayValue,null);lock(y);
+  });
+}
+test("subject key cannot masquerade as an evidence trace",()=>{
+  const x=make();x.evidence=[row(x,"critical_speed","existing_test_report",15,x.subjectKey)];
+  const y=build(x);assert.equal(get(y,"critical_speed").displayValue,null);
+  assert.ok(!JSON.stringify(y).includes(x.subjectKey));lock(y);
+});
+test("unmapped records block test discussion until they are reviewed",()=>{
+ const x=make();x.coverage={vma:{history:"complete",tests:"complete"}};x.evidence=[{metric:"unknown_record"}];
+ const y=build(x);assert.equal(get(y,"vma").testingAction,"review_source");lock(y);
+});
