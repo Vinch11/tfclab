@@ -3,6 +3,7 @@
 
 | Cible et sport | Protocole, population, version | Résultat et statut | Preuve / blocage |
 |---|---|---|---|
+| VLamax vélo, exécution de la version 100 % Lab sur paires futures | Révision stable 0a680766, grille native, runner local 74, gel 42639149 ; 0 cas admissible | 22 sources compilées, 4/4 assertions techniques, score vide n=0 et MAE/couverture null. La sensibilité 2 % reste non probabiliste. | [Étape 74](historical-physiology-exact-grid-pair-runner-results.md). Exécution préparée, aucune validation scientifique, bilan et historique appariés réservés et revue indépendante manquants. |
 | VLamax vélo/CAP sur historique libre strictement antérieur, disponibilité de référence (pas calibration) | Nolio réel, 14 comptes accessibles, 01/06–18/09/2026, écran 71 à bornes adaptées, gel eef061f1 ; modèle publié étape 21 inchangé | 1 044 activités (1 037 accessibles), 2 fiches concordantes, 2/2 fils événement sans message ; 0 référence/paire admissible. Sur fenêtres 71+73 : 1 853 activités accessibles, 0 paire. | [Étape 73](historical-physiology-nolio-earlier-reference-results.md). Rapport labo sprint/lactate individuel compatible et daté, appariable avant coupure, droits et centre indépendant requis. MAE/couverture inconnues ; aucun classement/plan. |
 | Accumulation sanguine lactate CAP | Sprint 100 m, 16 participants Quittmann, prédicteur T2 vers référence T3 | MAE 0,106 mmol/L/s, baseline 0,147 ; exploration intra-cohorte | [Étape 2](historical-physiology-validation-stage2.md). Validation autre centre, historique préalable et intervalle individuel manquants |
 | Accumulation sanguine lactate vélo | Sprint 10, 15 ou 30 s séparément, 13 hommes Porter & Langley, LOAO | MAE par durée 0,127 / 0,150 / 0,031 mmol/L/s ; pas d'usage individuel | [Étape 3](historical-physiology-dqi-beta-stage3.md). Conventions distinctes, incohérences source, pas de validation temporelle/externe |
@@ -208,3 +209,8 @@ Après les étapes 37 et 38, rechercher des décisions coach d’intensité ant�
 ## Étape 73 — acquisition par calendrier plus ancien
 
 [Résultats réels](historical-physiology-nolio-earlier-reference-results.md) : gel préalable, nouvelle fenêtre temporelle, 14/14 comptes complets, 1 044 activités distinctes, 0 paire. Deux fiches test et leurs fils événement sont désormais examinés, sans référence ni commentaire. Priorité opérationnelle : bilans existants hors calendrier licitement appariables ; la revue indépendante des 20 décisions reste à obtenir. Ne pas refaire ce même crible ni interpréter son échec comme absence physiologique. Aucun changement de périmètre de candidature.
+
+
+## Étape 74 — exécution directe séparée du score
+
+[Runner et résultat](historical-physiology-exact-grid-pair-runner-results.md) : le modèle exact est compilé et appelable. L'acquisition reste le verrou, aucune donnée future ni référence injectée, sensibilité native non probabiliste, n=0. Ne pas répéter des tests fictifs ; fournir le vrai jeu réservé et sa référence séparée, puis obtenir la revue humaine indépendante du Brief.
