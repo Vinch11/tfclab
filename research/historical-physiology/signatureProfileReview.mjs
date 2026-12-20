@@ -124,6 +124,7 @@ export function buildSignatureProfile(input) {
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
         sensorStatus:r.sensorReviewed===true?"caller_reviewed":"not_verified",
+        maximalityStatus:r.maximalityReviewed===true?"caller_reviewed":"not_verified",
         evidenceStatus:"caller_attested_not_independently_verified"});
     });
     const target=input.requestedTargets.includes(metricId);
