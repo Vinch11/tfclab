@@ -179,6 +179,8 @@
 | repeat-mlss-expert | 542c27b61ae34ac46f368c69dc7d40d1d646430eb07a6f7d919878c47502d1e0 |
 | direct-review | 2efeb6e247853149f75aefe3a2f2607ffb902e8c7c5f53b055ff0f310cad0c74 |
 | local-review-isolation | 5e86bd9fc6f391f5cf95493a1cc0814a2a6a12ae372f511d8d3793ed0369a886 |
+| nolio-sprint-reference-screen | dff653b0f0df3d590103f537456f3b658eec3ff2d2a62620845b6b1d2304ab17 |
+| nolio-sprint-reference-sensitivity | 484d29f79461e77ad930ba6a960aba52bcc029cdb381f8ecc00825e6a6802410 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
