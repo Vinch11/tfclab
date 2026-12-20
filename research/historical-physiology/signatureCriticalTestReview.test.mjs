@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reviewCriticalTestAgainstHistory,buildSignatureCriticalTestReview} from "./signatureCriticalTestReview.mjs";
+import {reviewCriticalTestAgainstHistory,buildSignatureCriticalTestReview,linkCriticalTestCalendarDetail} from "./signatureCriticalTestReview.mjs";
 const scope={sport:"run",subjectKey:"ref-athlete",asOf:"2026-03-01"};
 const lap=(n,d,t,i)=>({key:"ref-lap-"+i,nominalMetres:n,distance:d,distanceUnit:"m",duration:t,durationUnit:"s",start:i*100,end:i*100+80,roleReviewed:true});
 const fixture=()=>({subjectKey:scope.subjectKey,sport:"run",key:"ref-test",date:"2026-02-20",origin:"nolio_history",sourceReviewed:true,unrestricted:true,protocol:"run_3000_1500_1000",lapsComplete:true,maximalityReviewed:true,sensorReviewed:true,protocolReviewed:true,laps:[lap(3000,3000,750,1),lap(1500,1500,330,2),lap(1000,1000,190,3)]});
@@ -29,3 +29,18 @@ test("existing test with missing evidence requests review not another test",()=>
 test("without selected test, existing profile behavior remains",()=>{const r=profile([],{criticalTest:null});assert.equal(r.profile.criticalTestReview,undefined);assert.equal(metric(r,"critical_speed").testingAction,"discuss_targeted_test")});
 test("wrong subject test cannot quarantine unrelated or correctly scoped reference",()=>{const r=profile([record()],{criticalTest:{...fixture(),subjectKey:"ref-other"}});assert.equal(metric(r,"critical_speed").displayValue,16);assert.equal(r.profile.criticalTestReview.comparison,null)});
 test("reject invalid base profile",()=>{const r=profile([],{objective:"not-supported"});assert.equal(r.profile,null);assert.equal(r.activationAllowed,false)});
+
+const normalized=()=>({subjectKey:scope.subjectKey,sport:"run",key:"ref-test",date:"2026-02-20",startTime:"09:30:00",origin:"nolio_history",
+  realized:true,unrestricted:true,protocol:"run_3000_1500_1000",distance:8000,distanceUnit:"m",duration:2500,durationUnit:"s",lapsComplete:true});
+test("calendar-detail linkage neither imports raw payload nor certifies roles/sensor/maximality",()=>{
+  const r=normalized(),t=linkCriticalTestCalendarDetail(scope,r,{...r},fixture().laps.map(l=>({...l,rawId:"private-fixture",comment:"not exported"})));
+  assert.ok(t);assert.equal(t.sourceReviewed,true);assert.equal(t.sensorReviewed,false);assert.equal(t.maximalityReviewed,false);
+  assert.equal(t.laps.every(l=>l.roleReviewed===false),true);assert.equal(JSON.stringify(t).includes("private-fixture"),false);
+  const review=check(t,{complete:true,matches:[]});assert.equal(review.reviewedLapCount,0);assert.equal(review.fit,null);denied(review);
+});
+test("calendar-detail mismatch or restricted source cannot be promoted by linkage adapter",()=>{
+  const r=normalized();for(const delta of [{subjectKey:"ref-other"},{sport:"bike"},{key:"ref-other"},{date:"2026-02-19"},{startTime:"09:31:00"},
+    {startTime:"25:30:00"},{distance:8001},{duration:2499},{durationUnit:"min"},{distanceUnit:"km"},{realized:false},{unrestricted:false}]){
+    assert.equal(linkCriticalTestCalendarDetail(scope,r,{...r,...delta},fixture().laps),null);
+  }
+});
