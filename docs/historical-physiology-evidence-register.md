@@ -101,6 +101,8 @@
 
 **Étape 71 — VLamax sur historique préalable / vélo et CAP / Nolio, 14 comptes actifs autorisés (voie documentaire calendrier)** : 18 pages, 830 séances distinctes, 816 non restreintes, 14 écartées ; 0 candidat spécifique, 4/4 fiches génériques contrôlées sans mention lactate ni référence admissible, 0 paire pour la version publiée. Limite : champs accessibles, non les bilans externes ou pièces jointes. SimProRun CC BY 4.0 : chronos postérieurs au sprint, historique libre non documenté ; article CAP femmes 2026 données auprès des auteurs. Pas d'erreur ni couverture calculable, aucun nouveau test imposé. [Protocole](historical-physiology-nolio-sprint-reference-screen-protocol.md) · [Résultats et pièces nécessaires](historical-physiology-nolio-sprint-reference-screen-results.md).
 
+**Étape 72 — revue indépendante locale / vélo / direct-review-v1, dix dossiers réservés GoldenCheetah** : espace de noms et seccomp effectivement exécutés sur le paquet exact, 7/7 chemins inaccessibles, 2/2 sockets refusés, 3/3 écritures interdites après correction (premier essai 2/3, échec fermé), dépôt de sonde puis retrait, interruption sans avis. 0/20 avis indépendants, 0 paire VLamax nouvelle. Séparation de processus locale, pas admission ou production. [Protocole](historical-physiology-review-sandbox-protocol.md) · [Résultats et exécution](historical-physiology-review-sandbox-results.md).
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -181,6 +183,7 @@
 | local-review-isolation | 5e86bd9fc6f391f5cf95493a1cc0814a2a6a12ae372f511d8d3793ed0369a886 |
 | nolio-sprint-reference-screen | dff653b0f0df3d590103f537456f3b658eec3ff2d2a62620845b6b1d2304ab17 |
 | nolio-sprint-reference-sensitivity | 484d29f79461e77ad930ba6a960aba52bcc029cdb381f8ecc00825e6a6802410 |
+| review-sandbox | b4b53d5eacc8eda8ae2f780d56b9f55732448b1e87e52cf7f386ac0e054eac3c |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
