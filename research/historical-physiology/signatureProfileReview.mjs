@@ -65,7 +65,7 @@ function reviewed(r,c,sport,asOf,subjectKey){
     opaque(r.key)&&r.key!==subjectKey&&opaque(r.dependencyKey)&&r.dependencyKey!==subjectKey&&pos(r.value)&&r.unit===c.unit&&
     r.method===c.method&&r.kind===c.kind&&originKinds.includes(r.origin)&&scopes.includes(r.context)&&
     (!own(recordsOrigin,r.metric)||r.origin===recordsOrigin[r.metric])&&
-    r.provenanceReviewed===true&&r.sensorReviewed===true&&r.protocolReviewed===true&&
+    r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
     r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true);
 }
 function states(input,metricId){
@@ -122,6 +122,7 @@ export function buildSignatureProfile(input) {
       dependencyGroups.get(r.dependencyKey).add(metricId);
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
+        sensorStatus:r.sensorReviewed===true?"caller_reviewed":"not_verified",
         evidenceStatus:"caller_attested_not_independently_verified"});
     });
     const target=input.requestedTargets.includes(metricId);
