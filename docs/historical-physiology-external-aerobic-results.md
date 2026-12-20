@@ -1,4 +1,7 @@
 # TFCL research — étape 4 : calibration aérobie externe et corpus élargi
+
+**Actualisation 20/12, étape 78.** [Transfert externe du pilote affine CAP gelé](historical-physiology-external-ramp-affine-results.md) exécuté sur 72 rampes / 69 personnes (Cologne) après récupération de l'archive Trinity exacte : MAE 5,667 mL/kg/min, 36/72 hors ±5 ; 60/72 couverts par intervalle nominal 90 % de demi-largeur 9,931. Cinq critères de tri sur six échouent. Aucun passage d'admission ni changement de périmètre, pas de réajustement sur le test.
+
 17/12/2026. **Recherche uniquement. NO-GO pour diagnostic en production, prescription, changement de zones ou mise à jour des plans.** La bêta n'est pas déployée. 
 ## Travail effectué
 Acquisition de data_v2.zip (DOI 10.5281/zenodo.10841412, Donne et al. 2024, Trinity College Dublin, CC BY 4.0, usage recherche/éducation). MD5 identique à la publication, SHA256 verrouillé. Protocole gelé avant analyse dans commit 237eef8531676eff61801e2828af049d975ccbe0. Le script local a effectivement analysé les fichiers de tests, non une extraction de statistiques publiées. Aucun fichier brut, date de naissance, ID ou résultat individuel dans Git. DOB utilisé localement comme bloc conservateur, non une tentative de réidentifier; groupe de DOB ≠ nombre d'athlètes. Le catalogue contient 835 tests, 285 vélo, 284 CAP, 212 aviron, 54 kayak. Pas de VLamax de référence dans le jeu.
