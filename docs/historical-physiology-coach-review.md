@@ -109,6 +109,10 @@
 
 [Résultat vérifiable](historical-physiology-nolio-earlier-reference-results.md) : 1 044 activités supplémentaires, du 01/06 au 18/09/2026, 14/14 comptes avec pagination complète, deux fiches test et leurs commentaires événement accessibles. Aucun bilan sprint/lactate compatible. Sur les deux périodes disjointes depuis le 01/06 : 1 853 activités non restreintes et zéro paire admissible. Le coach peut vérifier si un bilan laboratoire existant comporte date, protocole, basal/pic et convention et peut être associé au bon historique ; aucune prescription de nouveau test automatique. Pour le parcours Brief et ses 20 décisions, conserver le paquet aveugle étape 69 et la console isolée étape 72. Il faut encore un jugement indépendant daté, pas une appréciation du modèle sur lui-même.
 
+## Étape 74 — essai VLamax prêt à recevoir les paires
+
+[Protocole, commandes, format et résultat](historical-physiology-exact-grid-pair-runner-results.md) : grille stable compilée, prédictions scellables avant lecture de la référence, score agrégé séparé. Aucun résultat physiologique avec n=0. Les pièces réelles et le réviseur aveugle demeurent requis. Aucun changement de Compass/Brief ou prescription.
+
 ## Ce que le coach peut vérifier
 
 | Question | Ce que permet le dossier actuel |
