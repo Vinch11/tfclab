@@ -1,5 +1,8 @@
 # TFCL — critères de candidature à une bêta coach utilisable (18/12/2026)
 
+**Actualisation 20/12, étape 78.** [Transfert externe du pilote affine CAP gelé](historical-physiology-external-ramp-affine-results.md) exécuté sur 72 rampes / 69 personnes (Cologne) après récupération de l'archive Trinity exacte : MAE 5,667 mL/kg/min, 36/72 hors ±5 ; 60/72 couverts par intervalle nominal 90 % de demi-largeur 9,931. Cinq critères de tri sur six échouent. Aucun passage d'admission ni changement de périmètre, pas de réajustement sur le test.
+
+
 **Revue coach du 19 décembre à 8 h (Bruxelles).** Le lecteur hors ligne et ses limites sont documentés jusqu’à l’étape 53. La [démonstration Compass interactive](historical-physiology-compass-demo.md) a passé l'audit Chromium (100 états) ; aucun critère scientifique n'est promu. Les [résultats secondaires de l'étape 53](historical-physiology-inverse-threshold-tte-repeat-results.md) n'admettent ni inversion quantitative historique de la VLamax ni report prescriptif du TTE. Les décisions de coaching restent à évaluer indépendamment. [Démonstration, résultats et périmètre utilisable](historical-physiology-coach-review.md)
 
 **Actualisation du 18 décembre, étape 7.** Dix ZIP vérifiés et analysés, une paire temporelle admissible sur les cinq requises, zéro séance admissible pour le découplage strict. Le dossier ci-dessous conserve l’état de l’étape antérieure. [Résultats d’acquisition et d’analyse](historical-physiology-official-mirror-results.md) · [Registre de preuves et blocages](historical-physiology-evidence-register.md)
