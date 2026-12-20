@@ -86,3 +86,7 @@ Le [pilote Stockdale](historical-physiology-stockdale-v0-results.md) a échoué 
 
 ## TFCL Signature — parcours commun et priorité historique d'abord (20/12/2026)
 [Contrat commun](historical-physiology-signature-common-profile.md) : 64/64 tests synthétiques de présence, cohérence des vues, transport de records sourcés et revue ciblée. Ne pas traiter une attestation appelant, un record, une réserve descriptive ni une action de revue comme admission ou dispense. La v1 ne remplace ni gate testing ni Compass/Brief actuels. Poursuivre équivalence de provenance par métrique, comparaison historique→référence indépendante, validation de la décision de testing/hiérarchie, isolement réel, et cohérence de toutes les interfaces; vérification clinique non couverte. Critères d'admission inchangés.
+
+
+## Plan de livraison TFCL Signature (20/12/2026)
+[Feuille de route](historical-physiology-signature-beta-roadmap.md) distingue aperçu coach descriptif (hors candidature), candidature scientifique restreinte, décision coach/Brief puis simulation et intégration future. [Pont TTE/durabilité](historical-physiology-signature-duration-review.md) 33/33 nouveaux scénarios synthétiques, non preuve de référence/estimation ou de validation de changement. Ne pas traiter une durée à une référence, une borne planifiée ou un découplage comme un TTE/durabilité validé. VLamax reste distincte; pas de retard imposé à la consultation descriptive, aucun critère de candidature abaissé. Aucun déploiement/activation avant validation et accord explicite.
