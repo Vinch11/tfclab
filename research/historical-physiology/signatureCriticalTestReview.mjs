@@ -15,6 +15,30 @@ const finiteSpeed=l=>positive(l.distance/l.duration);
 function sameSubject(r,s){
   return r&&r.subjectKey===s.subjectKey&&r.sport==="run"&&opaque(r.key)&&r.key!==s.subjectKey&&date(r.date)&&r.date<s.asOf&&r.sourceReviewed===true&&r.unrestricted===true;
 }
+/**
+ * Normalize a paired, realized Nolio calendar/detail source before it enters the
+ * local guard. Matching normalized metadata establishes source linkage only.
+ * It cannot establish the roles of the device laps, sensor or maximality.
+ * No IDs, timestamps or raw payloads are persisted by this pure function.
+ */
+export function linkCriticalTestCalendarDetail(scope,calendar,detail,laps){
+  const validScope=scope?.sport==="run"&&opaque(scope.subjectKey)&&date(scope.asOf);
+  const row=r=>r&&r.subjectKey===scope.subjectKey&&r.sport==="run"&&opaque(r.key)&&r.key!==scope.subjectKey&&
+    date(r.date)&&r.date<scope.asOf&&typeof r.startTime==="string"&&/^([01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/.test(r.startTime)&&
+    r.origin==="nolio_history"&&r.realized===true&&r.unrestricted===true&&positive(r.distance)&&
+    r.distanceUnit==="m"&&positive(r.duration)&&r.durationUnit==="s";
+  if(!validScope||!row(calendar)||!row(detail)||calendar.protocol!=="run_3000_1500_1000"||
+    !["key","date","startTime","distance","duration"].every(k=>calendar[k]===detail[k])||
+    !Array.isArray(laps)||!laps.length||!laps.every(validLap))return null;
+  // Copy only the allowlisted lap fields. Never include a device name, raw
+  // ID, free text, coordinate, or original source object.
+  return freeze({subjectKey:scope.subjectKey,sport:"run",key:calendar.key,date:calendar.date,
+    origin:"nolio_history",unrestricted:true,sourceReviewed:true,protocol:calendar.protocol,
+    lapsComplete:detail.lapsComplete===true,sensorReviewed:false,protocolReviewed:false,maximalityReviewed:false,
+    laps:freeze(laps.map(l=>freeze({key:l.key,distance:l.distance,distanceUnit:l.distanceUnit,
+      duration:l.duration,durationUnit:l.durationUnit,start:l.start,end:l.end,roleReviewed:false})))});
+}
+
 function descriptiveFit(laps){
   const n=laps.length, t=laps.reduce((s,l)=>s+l.duration,0)/n,d=laps.reduce((s,l)=>s+l.distance,0)/n;
   const den=laps.reduce((s,l)=>s+(l.duration-t)**2,0);
