@@ -9,9 +9,9 @@ def digest(p):
     return hashlib.sha256(json.dumps(p, sort_keys=True, ensure_ascii=False,
              separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
-def packet():
+def packet(expected):
     with open("/packet.json", encoding="utf-8") as f: p=json.load(f)
-    if digest(p)!=PACKET or p["version"]!=VERSION or len(p["cases"])!=10 or len(p["questions"])!=2:
+    if not re.fullmatch(r"[a-f0-9]{64}",expected) or digest(p)!=expected or p["version"]!=VERSION or len(p["cases"])!=10 or len(p["questions"])!=2:
         raise ValueError("Frozen review packet mismatch")
     if set(p["actions"])!=set(ACTIONS): raise ValueError("Action mismatch")
     return p
@@ -53,7 +53,7 @@ def audit(p, sealed_path):
     print(json.dumps(report,sort_keys=True))
     if not all(access+sock+writes) or os.path.exists(probe): raise RuntimeError("Sandbox boundary failed")
 
-def review(p):
+def review(p, expected):
     # This never derives actions; only a human can enter a choice.
     print("Revue indépendante locale. Aucun résultat modèle ni recommandation.")
     code=input("Code réviseur (sans nom): ").strip()
@@ -71,7 +71,7 @@ def review(p):
             rows.append(dict(case_id=c["case_id"],question=q,action=ACTIONS[int(choice)-1]))
     if input("Confirmer la saisie complète indépendante ? (oui): ").strip()!="oui":
         print("Annulé ; aucun avis enregistré.");return 2
-    obj=dict(version=VERSION,packet_sha256=PACKET,reviewer_code=code,rows=rows)
+    obj=dict(version=VERSION,packet_sha256=expected,reviewer_code=code,rows=rows)
     fd=os.open("/out/avis-review.json",os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
     with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(obj,f,ensure_ascii=False)
     print("Avis enregistré localement ; faire verrouiller avant dévoilement.")
@@ -110,20 +110,20 @@ def outer(args):
              "--proc","/proc","--dev","/dev","--tmpfs","/tmp",
              "--ro-bind",str(Path(__file__).resolve()),"/tool.py","--ro-bind",str(input_path),"/packet.json",
              "--bind",str(out),"/out","--remount-ro","/","--chdir","/","--seccomp",str(filt.fileno()),
-             "/usr/bin/python3","-I","/tool.py","--inside",args.mode,str(input_path.parent.parent/"sealed")]
+             "/usr/bin/python3","-I","/tool.py","--inside",args.mode,str(input_path.parent.parent/"sealed"),args.sha]
         # Inherit only stdin/out/err and the filter descriptor; no host credentials or data interfaces.
         rc=subprocess.run(cmd,pass_fds=(filt.fileno(),),check=False).returncode
     return rc
 
 def main():
     if len(sys.argv)>1 and sys.argv[1]=="--inside":
-        p=packet()
+        p=packet(sys.argv[4])
         if sys.argv[2]=="audit": audit(p,sys.argv[3]);return 0
         # Audit containment before presenting any case.
         audit(p,sys.argv[3])
-        try:return review(p)
+        try:return review(p,sys.argv[4])
         except (EOFError,KeyboardInterrupt): print("Revue interrompue ; aucun avis enregistré.");return 2
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("mode",choices=("audit","review"));ap.add_argument("packet");ap.add_argument("output")
+    ap.add_argument("mode",choices=("audit","review"));ap.add_argument("packet");ap.add_argument("output");ap.add_argument("--sha",default=PACKET,help="Frozen digest from local preparation (default exact step 69 packet)")
     return outer(ap.parse_args())
 if __name__=="__main__": sys.exit(main())
