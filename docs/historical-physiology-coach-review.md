@@ -1,6 +1,6 @@
 # Point de revue coach du 19 décembre à 8 h (Bruxelles)
 
-État établi le 20 décembre après l’étape 71. **Le lecteur d’historique vélo fonctionne hors ligne. La candidature à une bêta qui guide l’entraînement reste ouverte.** Le coach peut retrouver un effort enregistré et sa durée dans les séances examinées. Si le signal comporte des trous, la conduite prévue consiste à rechercher l’enregistrement existant avant d’envisager un test. [Ouvrir la démonstration fictive après téléchargement](../research/historical-physiology/coach_session_demo.html) · [Critères de candidature](historical-physiology-beta-candidate-criteria.md) · [Registre par cible](historical-physiology-evidence-register.md)
+État établi le 20 décembre après l’étape 72. **Le lecteur d’historique vélo fonctionne hors ligne. La candidature à une bêta qui guide l’entraînement reste ouverte.** Le coach peut retrouver un effort enregistré et sa durée dans les séances examinées. Si le signal comporte des trous, la conduite prévue consiste à rechercher l’enregistrement existant avant d’envisager un test. [Ouvrir la démonstration fictive après téléchargement](../research/historical-physiology/coach_session_demo.html) · [Critères de candidature](historical-physiology-beta-candidate-criteria.md) · [Registre par cible](historical-physiology-evidence-register.md)
 
 **Vérifications supplémentaires.** Sur 17 séances vélo de deux nouvelles semaines réservées, le préfixe permettait de trancher la question d’existence d’un passage dans 5 cas. Le fichier entier permettait de trancher dans 14 cas. Les neuf cas résolus étaient des absences dans les fichiers ; aucun passage positif supplémentaire. Deux études en natation et en cross-country ont fourni une chronologie vérifiée de l’intention du coach et du ressenti ultérieur. Les pièces publiques ne permettent pas de rejouer les décisions TFCL individuellement. [Étape 37 : récupération du fichier](historical-physiology-retrieve-suffix-results.md) · [Étape 38 : références de décision](historical-physiology-coach-intensity-reference-results.md)
 
@@ -99,6 +99,10 @@
 ## Étape 71 — recherche des bilans existants avant testing
 
 [Résultat de la lecture Nolio](historical-physiology-nolio-sprint-reference-screen-results.md) : 14/14 comptes complets, 830 séances, 816 non restreintes, 0 mention sprint/lactate spécifique ; 4 fiches génériques examinées en complément, 0 référence compatible. Cette voie ne fournit pas de paire VLamax ; les bilans hors calendrier restent possibles. La pièce à retrouver est un bilan daté et protocolé, appariable aux données antérieures sans nouveau test. Les 20 avis de revue indépendante restent à obtenir ; Brief local sans prescription inchangé.
+
+## Étape 72 — revue locale séparée du scellé au niveau du processus
+
+[Exécuter le parcours indépendant en console](historical-physiology-review-sandbox-results.md), sans navigateur : 7/7 chemins refusés, 2/2 sockets refusés, 3/3 écritures interdites après correction, 0 avis artificiel. Les 10 dossiers / 20 questions sont prêts ; confier uniquement la console localement à un réviseur qualifié indépendant, verrouiller avant dévoilement. Aucune preuve d'accord à ce stade. Le Brief coach reste lecture seule, sans export.
 
 ## Ce que le coach peut vérifier
 
