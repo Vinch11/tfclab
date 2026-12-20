@@ -3,6 +3,7 @@
 
 | Cible et sport | Protocole, population, version | Résultat et statut | Preuve / blocage |
 |---|---|---|---|
+| VLamax vélo/CAP sur historique libre strictement antérieur, disponibilité de référence (pas calibration) | Nolio réel, 14 comptes accessibles, 01/06–18/09/2026, écran 71 à bornes adaptées, gel eef061f1 ; modèle publié étape 21 inchangé | 1 044 activités (1 037 accessibles), 2 fiches concordantes, 2/2 fils événement sans message ; 0 référence/paire admissible. Sur fenêtres 71+73 : 1 853 activités accessibles, 0 paire. | [Étape 73](historical-physiology-nolio-earlier-reference-results.md). Rapport labo sprint/lactate individuel compatible et daté, appariable avant coupure, droits et centre indépendant requis. MAE/couverture inconnues ; aucun classement/plan. |
 | Accumulation sanguine lactate CAP | Sprint 100 m, 16 participants Quittmann, prédicteur T2 vers référence T3 | MAE 0,106 mmol/L/s, baseline 0,147 ; exploration intra-cohorte | [Étape 2](historical-physiology-validation-stage2.md). Validation autre centre, historique préalable et intervalle individuel manquants |
 | Accumulation sanguine lactate vélo | Sprint 10, 15 ou 30 s séparément, 13 hommes Porter & Langley, LOAO | MAE par durée 0,127 / 0,150 / 0,031 mmol/L/s ; pas d'usage individuel | [Étape 3](historical-physiology-dqi-beta-stage3.md). Conventions distinctes, incohérences source, pas de validation temporelle/externe |
 | Accumulation sanguine lactate vélo, persistance de la référence | Harnish et al. (2023), deux sprints de 15 s, 18 H/12 F, A1 ; protocole 253fc37c | 30 paires ; MAE 0,162, RMSE 0,190, biais +0,038 mmol/L/s ; limites −0,333 à +0,409 | [Étape 8](historical-physiology-vlamax-transport-results.md). Référence calculée sur tests ; transport Porter non exécuté, couverture inconnue, historique libre absent. Décisions verrouillées |
@@ -202,3 +203,8 @@ Après les étapes 37 et 38, rechercher des décisions coach d’intensité ant�
 ## 19/12 — TTE et durabilité selon l'objectif (décision Vince)
 
 [Protocole](historical-physiology-tte-durability-protocol.md) gelé avant développement, [résultat](historical-physiology-tte-durability-results.md) : 13/13 tests synthétiques du contrat descriptif isolé. TTE et durabilité séparés par sport, contexte CAP après vélo distinct, borne de tenue et proxy découplage non prescriptifs, recouvrement de provenance signalé. Aucun score ni poids attribué ; aucun usage de classement ou plan. La reproductibilité individuelle, l'utilité incrémentale des deux cibles selon l'objectif et l'accord décisionnel indépendant restent ouverts. La validation VLamax et les priorités précédentes restent inchangées.
+
+
+## Étape 73 — acquisition par calendrier plus ancien
+
+[Résultats réels](historical-physiology-nolio-earlier-reference-results.md) : gel préalable, nouvelle fenêtre temporelle, 14/14 comptes complets, 1 044 activités distinctes, 0 paire. Deux fiches test et leurs fils événement sont désormais examinés, sans référence ni commentaire. Priorité opérationnelle : bilans existants hors calendrier licitement appariables ; la revue indépendante des 20 décisions reste à obtenir. Ne pas refaire ce même crible ni interpréter son échec comme absence physiologique. Aucun changement de périmètre de candidature.
