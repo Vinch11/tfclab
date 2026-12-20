@@ -1,5 +1,6 @@
 /** Aggregate audit, caller supplies authorized local source objects. No fetch. */
 import {buildNolioSourceReview} from "./signatureNolioSourceReview.mjs";
+import {adaptNolio20minRecord} from "./signatureNolioRecordAdapter.mjs";
 import {buildSignatureProfile} from "./signatureProfileReview.mjs";
 import {assessRecord,checkActivity,routeHistory} from "./nolioSourcedRecord.mjs";
 const increment=(x,k)=>x[k]=(x[k]??0)+1;
@@ -32,7 +33,10 @@ export function auditNolioSourceReplay(profiles){
         v.validity==="not_admitted"&&(v.id===metric||v.displayValue===null)&&v.testingAction!=="discuss_targeted_test"&&v.uncertainty==="not_calibrated")&&
       m.coverage.history!=="complete")out.lockedProfiles++;else increment(out.errors,"unsafe_profile");
    const v1=buildSignatureProfile({sport:input.sport,subjectKey:input.subjectKey,asOf:"2026-12-20",
-     objective:"observation_only",requestedTargets:[],evidence:[]});
+     objective:"observation_only",requestedTargets:[],evidence:input.sources.flatMap(src=>{
+       const q=adaptNolio20minRecord({...src,sport:input.sport,account:input.account,subjectKey:input.subjectKey});
+       return q.evidence?[q.evidence]:[];
+     })});
    const prev=v1.profile.metrics.find(x=>x.id===metric);
    for(const src of input.sources){
      out.sources++;
@@ -51,7 +55,7 @@ export function auditNolioSourceReplay(profiles){
        const v=obs[0];
        if(obs.length===1&&v.value===rec.value&&v.date===rec.date&&v.unit===(input.sport==="run"?"s/km":"W")&&
           v.origin==="nolio_history"&&v.kind==="observation"&&v.method==="matched_1200s_record"&&
-          v.sensorStatus==="not_verified"&&v.evidenceStatus==="caller_attested_not_independently_verified"&&
+          v.sensorStatus==="not_verified"&&v.maximalityStatus==="not_verified"&&v.evidenceStatus==="caller_attested_not_independently_verified"&&
           v.trace===src.traceKey&&o?.trace===src.traceKey)out.observationsPreserved++;
        else increment(out.errors,"native_observation_mismatch");
      }else{
