@@ -97,6 +97,8 @@
 
 | Prochaine action descriptive vélo et indication de test lactate ; revue effective en attente | Même 5 archives GoldenCheetah réservées, 2 semaines chacune, critères 190–210 W / 30 s, version direct-review-v1, gel d4f3b08a | 5/5 SHA vérifiées, 10 dossiers réels / 20 questions, 8/10 rattachés, sorties scellées séparément, 0 avis indépendant reçu. 7/7 tests logiciels, contrôle HTML statique. | [Étape 69](historical-physiology-direct-review-results.md). Aucune validation scientifique ; première revue nécessaire, 5 groupes insuffisants à l'admission. Ni objectif de compétition ni référence sprint/lactate. Figueiredo CAP : fichier non acquis (403), non admis. |
 
+**Étape 70 — Brief coach local / vélo / dossier réservé GoldenCheetah / direct-review-v1.** 32/32 requêtes HTTP locales conformes, 10 dossiers et 20 questions accessibles au seul rôle réviseur autorisé ; Brief agrégé sans identifiant de cas ; 0 accès scellé instrumenté, 0 avis indépendant. Aucun passage à la validation clinique/physiologique, aucune prescription : isolation locale partielle uniquement. VLamax longitudinale : 0 nouvelle paire admissible (Gotti 2026, accès sur demande, sprint 30 s non concordant). Prochaine pièce : avis indépendants datés et scellés, cohorte individuelle appariée licite. [Protocole](historical-physiology-local-review-isolation-protocol.md) · [Résultats et exécution](historical-physiology-local-review-isolation-results.md).
+
 **Empreintes SHA256 des protocoles** (octets du fichier Git). Protocoles et résultats doivent être revus ensemble. Aucun indicateur déclaratif ne vaut admission.
 
 | Protocole dans docs/historical-physiology-…-protocol.md | SHA256 |
@@ -174,6 +176,7 @@
 | young-triathlete-lt2 | a464c3ef06eabef05a787e4c29f42ab746111a507572ff12610fd402803c4eea |
 | repeat-mlss-expert | 542c27b61ae34ac46f368c69dc7d40d1d646430eb07a6f7d919878c47502d1e0 |
 | direct-review | 2efeb6e247853149f75aefe3a2f2607ffb902e8c7c5f53b055ff0f310cad0c74 |
+| local-review-isolation | 5e86bd9fc6f391f5cf95493a1cc0814a2a6a12ae372f511d8d3793ed0369a886 |
 
 Les étapes 18 et 19 clôturent le créneau Nolio. Le stress test inter-protocoles gelé avec le CSV Porter à l’empreinte attendue est exécuté à l’étape 51 ; chercher une cohorte sprint/lactate avec historique libre antérieur. L’analyse interne A1 de puissance antérieure est terminée pour le découpage gelé. Ne pas sélectionner un nouveau découpage sur la base de ces résultats. Évaluer une version gelée sur sujets et centre distincts avant toute décision. Les dix archives de terrain ne peuvent fournir ces étiquettes.
 
