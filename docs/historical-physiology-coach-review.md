@@ -225,3 +225,8 @@ Le coach peut conserver chaque mesure et son protocole; ne pas mélanger vitesse
 
 ## Étapes vers la bêta avec les nouveaux indices (20/12/2026)
 [Plan](historical-physiology-signature-beta-roadmap.md) : d'abord revue locale des données et preuves historiques/test, puis périmètre scientifique restreint, décision indépendante, Brief et plans simulés. [Pont TTE/durabilité](historical-physiology-signature-duration-review.md), 33/33 synthétiques : le coach voit tenue observée, borne « au moins », comparaison frais/fatigué et proxy de découplage séparés; aucun classement/score. Pas de nouvelle validation empirique ni recommandation de test. Vérification sur sources protocolées réelles et revue indépendante nécessaires avant utilisation décisionnelle.
+
+
+## Revue locale d'un test CAP déjà réalisé (21/12/2026)
+
+[Résultat réel et complément de liaison](historical-physiology-signature-cs-record-review-results.md). 17 tours reçus ; seulement 2/3 distances nominales correspondent et 0/3 rôles d'effort explicitement revus. Aucune référence de la course antérieure retrouvée selon le critère de récupération retenu (2 pages complètes, 46 CAP) : ne pas confondre avec absence réelle de la course. Le parcours commun affiche « revue de la source existante », pas une CS/D′ sélectionnée ni une demande automatique de refaire un test. Les références distinctes ne sont pas écrasées. 105/105 tests logiciels ciblés, 4 vues communes sur le rejeu réel, aucune validation scientifique ni mise en production. Priorité à la pièce déjà existante puis, seulement si pertinente, discussion de testing ciblé.
