@@ -113,6 +113,10 @@
 
 [Protocole, commandes, format et résultat](historical-physiology-exact-grid-pair-runner-results.md) : grille stable compilée, prédictions scellables avant lecture de la référence, score agrégé séparé. Aucun résultat physiologique avec n=0. Les pièces réelles et le réviseur aveugle demeurent requis. Aucun changement de Compass/Brief ou prescription.
 
+## Étape 75 — action requise pour un résultat scientifique réel
+
+[Provenance et procédure de reprise](historical-physiology-prior-lab-provenance-results.md) : 0/2 piste de bilan ancien documentée par une preuve primaire retrouvée, 0 nouvel appariement et 0/20 avis indépendants. Une mention antérieure d'assistant ou un commentaire de modèle n'est pas une mesure. Les outils sont prêts pour (1) un bilan sprint/lactate existant, daté, documenté et licitement appariable à l'historique antérieur, et (2) un réviseur humain qualifié indépendant chargé des 20 questions localement, sans révéler le scellé avant verrouillage. Aucun contact ni transfert sans Vince. Le Brief reste expérimental et non prescriptif. Candidature non finalisée.
+
 ## Ce que le coach peut vérifier
 
 | Question | Ce que permet le dossier actuel |
