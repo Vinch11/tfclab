@@ -221,3 +221,7 @@ Le coach peut conserver chaque mesure et son protocole; ne pas mélanger vitesse
 
 ## TFCL Signature : un dossier, quatre lectures (20/12/2026)
 [Architecture](historical-physiology-signature-common-profile.md) : le prototype commun conserve les données historiques documentables et mesures de testing sans les confondre. Les quatre vues locales partagent le même objet; une observation 20 min traçable peut être décrite sans nouveau test, pas pour établir une capacité métabolique. Revoir une référence existante avant de discuter d'un test; recherche partielle/accès/conflit ne veut pas dire absence. Une action ciblée est une discussion, jamais une dispense ou prescription. Les indices non calibrés restent non évaluables. 64 tests synthétiques réussis; aucune intégration app/serveur ou validation de décision humaine. 
+
+
+## Étapes vers la bêta avec les nouveaux indices (20/12/2026)
+[Plan](historical-physiology-signature-beta-roadmap.md) : d'abord revue locale des données et preuves historiques/test, puis périmètre scientifique restreint, décision indépendante, Brief et plans simulés. [Pont TTE/durabilité](historical-physiology-signature-duration-review.md), 33/33 synthétiques : le coach voit tenue observée, borne « au moins », comparaison frais/fatigué et proxy de découplage séparés; aucun classement/score. Pas de nouvelle validation empirique ni recommandation de test. Vérification sur sources protocolées réelles et revue indépendante nécessaires avant utilisation décisionnelle.
