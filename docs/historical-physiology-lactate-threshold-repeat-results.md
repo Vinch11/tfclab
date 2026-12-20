@@ -1,5 +1,7 @@
 # Étape 63 — répétabilité des seuils lactate vélo : résolution temporelle
 
+**Actualisation étape 84 (20/12).** Le fichier Figshare v1 a finalement été acquis sous CC BY 4.0 confirmée. [Nouveaux résultats sur paires réelles](historical-physiology-lactate-threshold-paired-results.md) : 26 paires W4 temporelles et 37 paires W4→TT1, sans groupe d'intervention codé. Il ne s'agit pas de reproduire la répétabilité placebo des huit méthodes. Les résultats d'agrégats ci-dessous demeurent historiques.
+
 **Résultat nouveau, agrégats uniquement.** Protocole gelé avant lecture détaillée des tableaux: [préenregistrement](historical-physiology-lactate-threshold-repeat-protocol.md), commit de3b191d60c674a1e7b9b08f6c5c75967967e071. Voie B, non A : le dépôt individuel [Figshare 7240571](https://doi.org/10.6084/m9.figshare.7240571) annoncé par les auteurs a répondu HTTP 403 (navigateur). Aucun fichier individuel acquis, licence du fichier non confirmée directement, aucune analyse de paires, aucun accès contourné.
 
 ## Source et périmètre
