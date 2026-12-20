@@ -1,5 +1,7 @@
 # TFCL — critères de candidature à une bêta coach utilisable (18/12/2026)
 
+**Actualisation 20/12, étape 81.** [Report temporel du bilan vélo](historical-physiology-cycle-anchor-persistence-results.md) : 24 paires/30 inclus, pré→post 12 semaines, MAE W2,5 lactate fixe 28,33 W et Wmax terminal après charge 21,45 W, 12/24 au-delà de ±20 W et 6/24 au-delà de ±25 W. 3/24 traversées lactate post non admissibles au contrôle strict. Aucun ancrage PMA fraîche, LT1/LT2/MLSS ou VLamax admis; aucune validation de l'historique libre, des décisions ni changement de périmètre.
+
 **Actualisation 20/12, étape 80.** [TTF CAP répété et CS couplée](historical-physiology-cs-ttf-familiarization-results.md) : 27 paires à même vitesse, MAE du report J2→J3 78,30 s, 10/27 au-delà de ±60 s; trois critères de tri sur quatre échouent. CS 23 paires, 4 non fournies, MAE 0,140 km/h mais trois efforts partagés ; accord non indépendant. Aucune validation historique, de durabilité ni de décision, périmètre inchangé.
 
 **Actualisation 20/12, étape 79.** [Accord individuel terrain–tapis CAP](historical-physiology-field-mas-results.md) : 20 triplets réels, MAE 1,74 km/h (5 min) et 2,78 km/h (1200 m navette); 16/20 et 19/20 au-delà de ±1 km/h. Référence terminale non gazeuse et antérieure aux tests terrain : aucune validation de vVO2max, du test TFCL 6 min ni d'estimation historique. Candidature, décisions et périmètre inchangés.
