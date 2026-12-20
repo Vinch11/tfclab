@@ -101,3 +101,21 @@ test("no passthrough of subject identifier or free text, no mutation",()=>{
  const before=JSON.stringify(x);const y=run(x);assert.equal(JSON.stringify(x),before);
  assert.ok(!JSON.stringify(y).includes(x.subjectKey));assert.ok(!JSON.stringify(y).includes("PRIVATE TXT"));locked(y);
 });
+test("a questioned CS test cannot become a TTE anchor through the duration adapter",()=>{
+ const x=xbase("run","marathon");x.tte=tte(x);x.durability=dur(x);
+ x.criticalTest={key:"ref-anchor-effort",subjectKey:x.subjectKey,sport:"run",date:"2026-12-01",protocol:"run_3000_1500_1000",origin:"nolio_history",sourceReviewed:true,unrestricted:true,lapsComplete:false};
+ x.priorRaceSearch={complete:false,matches:[]};
+ const y=run(x);
+ assert.equal(get(y,"critical_speed").state,"conflicting");assert.equal(get(y,"tte").state,"review_required");
+ assert.equal(get(y,"tte").displayValue,null);
+ assert.equal(get(y,"durability").state,"paired_change_unvalidated");
+ assert.equal(y.profile.criticalTestReview.status,"review_required");locked(y);
+});
+test("a questioned test cannot become an anchor for TTE-derived durability",()=>{
+ const x=xbase("run","marathon");
+ x.durability=dur(x);
+ for(const q of [x.durability.fresh,x.durability.fatigued]){q.metric="tte";q.unit="min";q.value=q.condition==="fresh"?40:35;q.anchor=anchor(x);q.stop="exhaustion";q.continuous=true;q.atReference=true;}
+ x.criticalTest={key:"ref-anchor-effort",subjectKey:x.subjectKey,sport:"run",date:"2026-12-01",protocol:"run_3000_1500_1000",origin:"nolio_history",sourceReviewed:true,unrestricted:true,lapsComplete:false};
+ const y=run(x);
+ assert.equal(get(y,"durability").state,"review_required");assert.equal(get(y,"durability").displayValue,null);locked(y);
+});
