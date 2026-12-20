@@ -78,3 +78,7 @@ Décision Vince du 19/12 : première consommation envisagée par le Brief IA coa
 
 ## Méthodes du G-Index, suivi longitudinal — actualisation 20/12/2026
 Le [pilote Stockdale](historical-physiology-stockdale-v0-results.md) a échoué à produire des comparaisons longitudinales complètes; secondaire V0 non équivalente entre méthodes pour les critères exploratoires. Les [contrats de réserve descriptive](historical-physiology-mechanical-reserve-observation.md) n'ont aucun droit d'admission et ne certifient pas les mesures ni les attestations; 77 tests synthétiques succès, sans validité biologique. Ne pas appeler « progression » un delta même à protocole identique tant que répétabilité / erreur individuelle et changement minimal n'ont pas été évalués indépendamment. Aucun seuil G-Index ni modification du verrou scientifique. 
+
+
+## Qualité d'ajustement CP/W′ ≠ preuve de répétabilité — 20/12/2026
+[Pilote Triska](historical-physiology-triska-fit-repeat-results.md) : dans la cohorte laboratoire de 10 triathlètes hommes après familiarisation, 3/6 des sujets dont les DEUX fits (CP et W′, aux deux visites) satisfaisaient les critères SE internes dépassent ≥1 marge exploratoire de variation (5% CP, 15% W′). Les faibles résidus ne peuvent pas renseigner seuls `reproducibility: verified`, `independentComparableEvidence`, ou un grade DQI élevé. `criticalPowerFitScreen.mjs` n'émet aucune de ces valeurs, ni recommandation de retest; 26/26 tests synthétiques. Aucun changement des critères d'admission, seuils physiologiques ou statut CP/CS/W′/D′. 
