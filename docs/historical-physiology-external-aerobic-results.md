@@ -1,5 +1,7 @@
 # TFCL research — étape 4 : calibration aérobie externe et corpus élargi
 
+**Actualisation 20/12, étape 80.** [TTF CAP répété et CS couplée](historical-physiology-cs-ttf-familiarization-results.md) : 27 paires à même vitesse, MAE du report J2→J3 78,30 s, 10/27 au-delà de ±60 s; trois critères de tri sur quatre échouent. CS 23 paires, 4 non fournies, MAE 0,140 km/h mais trois efforts partagés ; accord non indépendant. Aucune validation historique, de durabilité ni de décision, périmètre inchangé.
+
 **Actualisation 20/12, étape 79.** [Accord individuel terrain–tapis CAP](historical-physiology-field-mas-results.md) : 20 triplets réels, MAE 1,74 km/h (5 min) et 2,78 km/h (1200 m navette); 16/20 et 19/20 au-delà de ±1 km/h. Référence terminale non gazeuse et antérieure aux tests terrain : aucune validation de vVO2max, du test TFCL 6 min ni d'estimation historique. Candidature, décisions et périmètre inchangés.
 
 **Actualisation 20/12, étape 78.** [Transfert externe du pilote affine CAP gelé](historical-physiology-external-ramp-affine-results.md) exécuté sur 72 rampes / 69 personnes (Cologne) après récupération de l'archive Trinity exacte : MAE 5,667 mL/kg/min, 36/72 hors ±5 ; 60/72 couverts par intervalle nominal 90 % de demi-largeur 9,931. Cinq critères de tri sur six échouent. Aucun passage d'admission ni changement de périmètre, pas de réajustement sur le test.
