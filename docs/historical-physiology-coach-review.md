@@ -104,6 +104,11 @@
 
 [Exécuter le parcours indépendant en console](historical-physiology-review-sandbox-results.md), sans navigateur : 7/7 chemins refusés, 2/2 sockets refusés, 3/3 écritures interdites après correction, 0 avis artificiel. Les 10 dossiers / 20 questions sont prêts ; confier uniquement la console localement à un réviseur qualifié indépendant, verrouiller avant dévoilement. Aucune preuve d'accord à ce stade. Le Brief coach reste lecture seule, sans export.
 
+
+## Étape 73 — bilans historiques existants recherchés
+
+[Résultat vérifiable](historical-physiology-nolio-earlier-reference-results.md) : 1 044 activités supplémentaires, du 01/06 au 18/09/2026, 14/14 comptes avec pagination complète, deux fiches test et leurs commentaires événement accessibles. Aucun bilan sprint/lactate compatible. Sur les deux périodes disjointes depuis le 01/06 : 1 853 activités non restreintes et zéro paire admissible. Le coach peut vérifier si un bilan laboratoire existant comporte date, protocole, basal/pic et convention et peut être associé au bon historique ; aucune prescription de nouveau test automatique. Pour le parcours Brief et ses 20 décisions, conserver le paquet aveugle étape 69 et la console isolée étape 72. Il faut encore un jugement indépendant daté, pas une appréciation du modèle sur lui-même.
+
 ## Ce que le coach peut vérifier
 
 | Question | Ce que permet le dossier actuel |
