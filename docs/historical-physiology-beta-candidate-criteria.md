@@ -74,3 +74,7 @@ Décision Vince du 19/12 : première consommation envisagée par le Brief IA coa
 ## Étape 55 — Contrat réel du texte du Brief
 
 [Rapport et protocole](historical-physiology-brief-real-contract-results.md). Sept blobs vérifiés à la base main/branche, test de transport de cinq champs coach existants : 5/5 atteignent le Markdown et le prompt si opt-in appliqué. La simple étiquette « non validé » n'est pas une barrière d'export. Conserver un canal prototype de revue locale entièrement séparé ; les tests 100/100 avec rang vide et 100/100 avec rang fourni ne donnent pas l'autorisation de consommer ni de modifier le Brief stable. Pas de test d'obéissance IA, pas d'évaluation indépendante du rang, ni contrôle effectif d'isolation serveur. Aucun critère scientifique abaissé.
+
+
+## Méthodes du G-Index, suivi longitudinal — actualisation 20/12/2026
+Le [pilote Stockdale](historical-physiology-stockdale-v0-results.md) a échoué à produire des comparaisons longitudinales complètes; secondaire V0 non équivalente entre méthodes pour les critères exploratoires. Les [contrats de réserve descriptive](historical-physiology-mechanical-reserve-observation.md) n'ont aucun droit d'admission et ne certifient pas les mesures ni les attestations; 77 tests synthétiques succès, sans validité biologique. Ne pas appeler « progression » un delta même à protocole identique tant que répétabilité / erreur individuelle et changement minimal n'ont pas été évalués indépendamment. Aucun seuil G-Index ni modification du verrou scientifique. 
