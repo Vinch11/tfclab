@@ -87,8 +87,8 @@ def main(path):
         raise ValueError("Unexpected subject linkage")
     # Retain exact eligible group and rows only; do not export identifiers.
     tt=[r for r in rec if all(positive(v) for v in r[-3:])]
-    categories={"SP","MD-LD","M-UM"}
-    sp=sum(r[1]=="SP" for r in tt); endurance=sum(r[1] in {"MD-LD","M-UM"} for r in tt)
+    categories={"sprint","endurance"}
+    sp=sum(r[1]=="sprint" for r in tt); endurance=sum(r[1]=="endurance" for r in tt)
     out={"source_sha256":SHA,"entrants":29,"all_three_TT_n":len(tt),"sprint_n":sp,"endurance_n":endurance,
          "scientificCandidate":False,"prescriptionAllowed":False}
     if len(tt)!=20 or sp!=4 or endurance!=16 or any(r[1] not in categories for r in tt):
@@ -97,7 +97,7 @@ def main(path):
     out["common_n"]=len(common)
     out["valid_counts"]=dict(zip(KEYS[2:],[sum(positive(r[j]) for r in tt) for j in range(2,len(KEYS))]))
     if len(common)<20:out["status"]="insufficient_n_no_fit";return out
-    e=np.array([r[1]!="SP" for r in common],bool)
+    e=np.array([r[1]=="endurance" for r in common],bool)
     v=np.asarray([r[2:] for r in common],float)
     del rec,tt,common
     A,L,t100,s_file,c_file,G=v[:,:6].T
