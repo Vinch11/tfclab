@@ -184,3 +184,25 @@ test("power+time and existing 20 min observation share source but remain differe
   key:"ref-record",dependencyKey:"ref-effort-a",origin:"nolio_history",provenanceReviewed:true,protocolReviewed:true,sensorReviewed:false,review:"accepted"}];
  const y=build(x);assert.deepEqual(y.profile.sharedDependencyMetricSets,[["objective_course_mean_power","objective_course_time","record_power_20min"]]);powerLocked(y,x);
 });
+
+test("equal-distance bin power reports incompatible convention even when date missing",()=>{
+ const x=pbase();
+ x.coursePowerPerformances=[{...powerRecord(x),date:null,method:"equal_distance_bin_mean_power",averagingReviewed:false}];
+ const y=build(x),m=powerRow(y);
+ assert.deepEqual(m.rejectedReasons,["distance_bin_mean_not_temporal_mean","source_date_missing"]);
+ assert.equal(m.displayValue,null);assert.equal(m.observations.length,0);
+ assert.equal(m.testingAction,"review_source");powerLocked(y,x);
+});
+test("even with a valid synthetic date, equal-distance mean cannot become temporal mean",()=>{
+ const x=pbase();
+ x.coursePowerPerformances=[{...powerRecord(x),method:"equal_distance_bin_mean_power"}];
+ const y=build(x),m=powerRow(y);
+ assert.deepEqual(m.rejectedReasons,["completion_or_mean_power_not_verified","distance_bin_mean_not_temporal_mean"]);
+ assert.equal(m.displayValue,null);assert.equal(m.observations.length,0);powerLocked(y,x);
+});
+test("no additional source information exposed for other subject or sport",()=>{
+ for(const patch of [{subjectKey:"ref-other"},{sport:"run"}]){
+  const x=pbase();x.coursePowerPerformances=[{...powerRecord(x),method:"equal_distance_bin_mean_power",...patch}];
+  const y=build(x);assert.deepEqual(powerRow(y).rejectedReasons,["wrong_scope"]);powerLocked(y,x);
+ }
+});
