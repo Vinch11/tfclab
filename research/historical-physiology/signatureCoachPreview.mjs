@@ -25,6 +25,7 @@ const stateLabels={existing_descriptive:"Observation descriptive",conflicting:"P
  incomplete:"Source incomplète",conflict:"Conflit de source"};
 const sprintConditionLabels={not_observed:null,post_fatigue_not_fresh:"Sprint après fatigue : pas une référence à frais",
  freshness_not_documented:"Fraîcheur du sprint non documentée",fresh_declared_not_verified:"À frais déclaré, non vérifié indépendamment"};
+const sprintProtocolLabels={trial_imputed_not_measurement:"Valeur imputée : pas une mesure de sprint",trial_invalid:"Sprint invalidé",trial_quality_not_documented:"Validité du sprint non attestée",protocol_not_documented:"Charge, départ, durée ou fenêtre du pic à documenter",different_sprint_protocols:"Protocoles de sprint différents : ne pas comparer",declared_protocol_and_trial_not_independently_verified:"Protocole et essai déclarés, non validés indépendamment"};
 const runReviewLabels={source_date_missing:"Date de la source inconnue",source_date_not_prior:"Date non antérieure à la revue",timing_method_not_verified:"Méthode de chronométrage non vérifiée",completion_or_time_not_verified:"Achèvement ou convention de temps à vérifier",course_context_not_verified:"Parcours ou distance à vérifier",goal_course_not_verified:"Parcours objectif à vérifier",unreviewed_source:"Revue du bilan nécessaire",ambiguous_trace:"Source ambiguë",wrong_scope:"Source hors périmètre",invalid_source:"Source invalide",invalid_source_collection:"Inventaire invalide"};
 const actions={resolve_conflict:"Résoudre le conflit",review_source:"Revoir la source",review_existing_reference:"Revoir la référence existante",
  describe_existing_observation:"Décrire l’observation existante",not_requested:"Aucune demande",verify_access:"Vérifier l’accès",
@@ -45,6 +46,7 @@ const obsText=o=>{
  if(o.relation==="paired_change_not_a_score")return v+" de variation · "+fmt(o.fresh?.value,o.fresh?.unit)+" à frais → "+fmt(o.fatigued?.value,o.fatigued?.unit)+" après charge "+fmt(o.load?.minutes,"min")+" · "+(contextLabels[o.context]??"Contexte à revoir");
  if(o.interpretation==="mechanical_ratio_not_fractional_vo2")return fmt(o.numerator?.value,o.numerator?.unit)+" / "+fmt(o.denominator?.value,o.denominator?.unit)+" · rapport mécanique, pas une fraction de VO₂max";
  if(o.course&&o.timing)return v+" · "+textNumber(o.course.distanceM)+" m · "+({outdoor_track:"Piste extérieure",indoor_track:"Piste intérieure",road_course:"Route"}[o.course.setting]??"Parcours")+" · "+(o.timing==="manual"?"Chrono manuel":"Chrono électronique")+" · "+source;
+ if(o.sprintProtocol){const p=o.sprintProtocol;return v+" · "+p.durationSec+" s · pic "+p.peakWindowSec+" s · "+(p.family==="wingate_fixed_load"?p.loadPctBodyMass+" % masse corporelle":p.family==="isokinetic"?p.cadenceRpm+" tr/min":"Terrain")+" · "+(p.start==="rolling"?"départ lancé":"départ arrêté")+" · "+source;}
  if(o.durationSec)return o.durationSec+" s : "+v+" · "+source+" · capteur/maximalité non vérifiés"+(o.durationSec===1?" · pas une MPP":"");
  return v+(source?" · "+source:"")+(o.maximalityStatus==="not_verified"?" · maximalité non vérifiée":"")+(o.sensorStatus==="not_verified"?" · capteur non vérifié":"");
 };
@@ -56,6 +58,7 @@ function safeRow(m){
  return {id:m.id,label:labels[m.id],state:m.state,stateLabel:stateLabels[m.state],value:m.displayValue,
    formatted:fmt(m.displayValue,m.unit),action:m.testingAction,actionLabel:actions[m.testingAction],count:m.observations.length,
    ...(m.sprintConditionStatus!==undefined?{sprintConditionLabel:sprintConditionLabels[m.sprintConditionStatus]??null}:{}),
+   ...(m.id==="mpp"?{reviewLabels:(m.sprintProtocolStatuses??[]).map(r=>sprintProtocolLabels[r]??"Protocole à revoir")}:{}),
    ...(m.id==="objective_run_course_time"?{reviewLabels:(m.rejectedReasons??[]).map(r=>runReviewLabels[r]??"Source à revoir")}:{}),
    observations:m.observations.map(obsText)};
 }
