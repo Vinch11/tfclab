@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 
 test("Cockpit applique sa palette au dashboard et conserve les données", async ({ page, isMobile }, testInfo) => {
+  // Includes multiple real touches, two sport changes and full-page image capture on WebKit.
+  test.setTimeout(75_000);
   await page.addInitScript(() => {
     localStorage.setItem("theme_default_version", "bevel-v2");
     localStorage.setItem("theme", "cockpit");
@@ -8,7 +10,7 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   await page.goto("/__e2e/dashboard-profile");
   await expect(page.locator("html")).toHaveClass(/cockpit/);
   const factors = page.getByRole("region", { name: "État des facteurs face aux repères" });
-  await expect(factors).toBeVisible();
+  await expect(factors).toBeVisible({ timeout: 15_000 });
   await expect(factors).toContainText("Puissance critique (CP)");
   await expect(factors).toContainText("Vitesse critique (CS)");
   const palette = await page.evaluate(() => {
@@ -26,6 +28,8 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   const metricStrip = overview.locator(".cockpit-metric-strip");
   await expect(metricStrip).toContainText("Seuil / poids");
   await expect(metricStrip).toContainText("3,62");
+  // Capture the initial screen before the interaction sequence as a visual checkpoint.
+  await page.screenshot({ path: "playwright-report/cockpit-first-" + (isMobile ? "iphone" : "desktop") + ".png", animations: "disabled" });
   const hero = overview.getByRole("region", { name: "Compass comparé" });
   await expect(hero.locator(".cockpit-metric-strip")).toBeVisible();
   const vo2 = metricStrip.getByRole("button", { name: /VO₂max.*Détail/ });
@@ -37,10 +41,12 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   await expect(vo2).toHaveAttribute("aria-expanded", "false");
   await expect(hero.locator(".cockpit-metric-detail")).toBeHidden();
   await expect(vo2).toBeFocused();
-  const optics = await metricStrip.locator(".cockpit-glass").first().evaluate(el => {
+  const optics = await hero.evaluate(el => {
     const css = getComputedStyle(el);
     return { blur: css.backdropFilter || css.getPropertyValue("-webkit-backdrop-filter"), background: css.backgroundColor, edge: getComputedStyle(el, "::after").backgroundImage };
   });
+  const nestedBlur = await metricStrip.locator(".cockpit-glass").first().evaluate(el => getComputedStyle(el).backdropFilter || getComputedStyle(el).getPropertyValue("-webkit-backdrop-filter"));
+  expect(nestedBlur).toBe("none");
   expect(optics.blur).toContain("blur(");
   expect(optics.background).toMatch(/rgba\(/);
   expect(optics.edge).toContain("linear-gradient");

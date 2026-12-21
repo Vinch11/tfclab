@@ -1052,3 +1052,19 @@
   .cockpit .cockpit-instrument-grid > .cockpit-decision .ui-button:focus-visible { outline-color:#245a98; }
   .cockpit .cockpit-instrument-grid > .cockpit-decision:hover { border-color:#ffffffcb; box-shadow:inset 0 1px #fff9,0 16px 36px -17px #02070fc2,0 0 44px #a4d5ff24; }
 }
+
+/* The wide Compass already blurs the workspace beneath it. Nested metric tiles
+   use real alpha and optical edges, but do not trigger another compositing pass.
+   This is especially important when the iOS GPU redraws a long dashboard. */
+@media screen {
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-chart { margin-block:auto; }
+  .cockpit .cockpit-hero-instruments .cockpit-instrument-metric {
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  @media (max-width:767px) {
+    .cockpit .cockpit-command-board { --cockpit-frost:saturate(115%) blur(9px); }
+    .cockpit .cockpit-radar-instrument .compass-radar-segment,
+    .cockpit .cockpit-radar-instrument .compass-radar-profile { filter:drop-shadow(0 0 3px #8abbff64); }
+    .cockpit .cockpit-ring-value { filter:drop-shadow(0 0 4px #9ccfff87); }
+  }
+}
