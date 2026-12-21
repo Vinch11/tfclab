@@ -83,3 +83,7 @@ Commit d83a131d835c729c4e534c380ed210cb903ab0a2: permettre l'en-tête Velocity �
 
 ### 21/12/2026 — Clark : VO2peak et W4 futurs sur bilan antérieur (autres cibles, même cohorte)
 [Protocole et résultats individuels agrégés](historical-physiology-clark-aerobic-persistence-results.md). 15 adultes masculins compétitifs, un centre, T1→T2 développement autres athlètes, T3→T4 réservé. VO2peak gaz maximum 30 s : formule fixe 7+10,8 PPO/kg MAE 7,202 vs bilan précédent 3,240 mL/kg/min; M2 bilan+PPO/kg 2,922 (−9,80%, seuil de gain 10% non atteint, largeur 11,630 >10). PPO interpolée GXT +40W/4min n'est pas PMA indépendante ni Trinity. W4 OBLA à 4 mmol/L : MAE bilan précédent 10,733 W vs ajout PPO 13,633 W, largeurs 96 et 87,091 W. Ni W4=LT2/MLSS, ni historique libre, ni équivalence test. Répétitions pré-bloc descriptives VO2peak/W4 MAE 2,568 mL/kg/min / 15,667 W, pas répétabilité pure. Pas d'admission; contrat W4 v4 descriptif uniquement.
+
+
+### 21/12 — contrôle intersport de l'apport d'un bilan vélo à un chrono natation
+[Rapport Czuba](historical-physiology-czuba-swim-goal-fit-results.md). 15 nageurs spécialistes sprint homme, âge individuel non attesté, GXT vélo VO2max relatif S1 antérieur à 200m piscine S2 (31 jours), LOAO interne. Modèle 100+200m antérieurs MAE 0,438 s, avec ajout VO2max vélo 0,495 s (+13,0% d'erreur). Contrôle complémentaire intersport, pas calibration de VO2peak ni mesure d'aérobie natation, aucune inférence PMA/CSS/VLamax. Pas d'admission. Critères, autres études et verrous inchangés.
