@@ -19,6 +19,12 @@ import { TestStep } from "./TestStep";
 import { AnkleStep } from "./AnkleStep";
 import { SummaryView } from "./SummaryView";
 
+/** Messages en haut de l'écran : en bas, ils recouvriraient les boutons du bilan. */
+const say = {
+  ok: (message: string) => toast.success(message, { position: "top-center" }),
+  err: (message: string) => toast.error(message, { position: "top-center" }),
+};
+
 type StepKey = "rest" | "ankle" | "summary" | TestId;
 export const WIZARD_STEPS: { key: StepKey; label: string; title: string }[] = [
   { key: "rest", label: "Repos", title: "Mesures au repos" },
@@ -84,7 +90,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
       const snapshot = status ? { ...draftRef.current, status } : draftRef.current;
       if (!dirtyRef.current && !status && idRef.current) return true;
       if (Object.keys(restingErrors(snapshot.resting)).length) {
-        if (!quiet) toast.error("Mesures au repos à corriger avant d'enregistrer.");
+        if (!quiet) say.err("Mesures au repos à corriger avant d'enregistrer.");
         return false;
       }
       if (mounted.current) setSaving(true);
@@ -100,7 +106,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
         }
         return true;
       } catch (e) {
-        if (!quiet) toast.error(e instanceof Error ? e.message : "Enregistrement impossible.");
+        if (!quiet) say.err(e instanceof Error ? e.message : "Enregistrement impossible.");
         return false;
       } finally {
         if (mounted.current) setSaving(false);
@@ -108,6 +114,12 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
     });
     return chain.current;
   }, [athlete.id]);
+
+  /** Enregistrement demandé par le coach : toujours confirmé à l'écran, même quand tout est déjà enregistré. */
+  const save = async () => {
+    const nothingNew = !dirtyRef.current && !!idRef.current;
+    if (await persist()) say.ok(nothingNew ? "Tout est déjà enregistré." : "Bilan enregistré.");
+  };
 
   const replaying = useRef(false);
   useEffect(() => {
@@ -152,7 +164,7 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
 
   const go = (n: number) => {
     if (current.key === "rest" && restInvalid) {
-      toast.error("Mesures au repos à corriger avant de continuer.");
+      say.err("Mesures au repos à corriger avant de continuer.");
       return;
     }
     if (dirty) void persist();
@@ -194,14 +206,14 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
         <div className="col-span-2 flex min-w-0 items-start gap-2 md:contents">
           <div className="min-w-0 flex-1">
             <p className="break-words text-base font-semibold md:text-lg">{athlete.name}</p>
-            <p className="text-xs leading-snug text-muted-foreground" aria-live="polite" data-testid="fa-save-state">
-              {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `Enregistré · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
+            <p className={cn("text-xs leading-snug", saving ? "text-muted-foreground" : dirty ? "font-medium text-destructive" : savedAt ? "font-medium text-foreground" : "text-muted-foreground")} aria-live="polite" data-testid="fa-save-state">
+              {saving ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : savedAt ? `✓ Enregistré à ${new Date(savedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${draft.status === "completed" ? "bilan terminé" : "brouillon"}` : "Nouveau bilan, rien d'enregistré"}
             </p>
           </div>
           <Button type="button" variant="ghost" size="icon" className="size-12 shrink-0 self-start md:order-last" aria-label="Fermer le bilan" onClick={leave}><X className="size-5" /></Button>
         </div>
         <Input type="date" aria-label="Date du bilan" className="h-12 w-full min-w-0 max-w-full px-2 text-base md:w-40" value={draft.date} max="2100-12-31" onChange={(e) => e.target.value && change({ date: e.target.value })} />
-        <Button type="button" variant="outline" className="h-12 min-w-0 gap-1.5 px-3 text-sm" disabled={saving || (!dirty && !!savedAt)} onClick={() => persist()}>
+        <Button type="button" variant="outline" className="h-12 min-w-0 gap-1.5 px-3 text-sm" disabled={saving} onClick={save}>
           <Save className="size-4 shrink-0" /> Enregistrer
         </Button>
       </div>
@@ -258,8 +270,13 @@ export function AssessmentWizard({ athlete, initial, initialDate, others, step, 
         {current.key === "summary" ? (
           <>
             <Button type="button" variant="outline" className="min-h-12 min-w-0 flex-1 gap-1.5 whitespace-normal px-2 py-2 text-sm sm:flex-none" onClick={print}><Printer className="size-4" /> Imprimer / PDF</Button>
+            {draft.status === "completed" && (
+              <Button type="button" className="col-span-2 min-h-12 min-w-0 flex-1 gap-2 text-base sm:flex-none sm:px-6" disabled={saving} onClick={save}>
+                <Save className="size-4" /> Enregistrer
+              </Button>
+            )}
             {draft.status !== "completed" && (
-              <Button type="button" className="col-span-2 min-h-12 min-w-0 flex-1 gap-2 text-base sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) toast.success(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
+              <Button type="button" className="col-span-2 min-h-12 min-w-0 flex-1 gap-2 text-base sm:flex-none sm:px-6" disabled={saving} onClick={async () => { if (await persist("completed")) say.ok(summary.complete ? "Bilan terminé." : "Bilan terminé avec un score incomplet."); }}>
                 <Check className="size-4" /> Terminer
               </Button>
             )}
