@@ -26,6 +26,7 @@ test("all six canonical projections are identical by reference and exact by row"
 test("scenario-specific semantics, values and separate contexts",()=>{
  const [run,conflict,short,duration,swim,tri]=cases;
  assert.ok(Math.abs(metric(run,"cs_vma").value-85)<1e-8);
+ assert.equal(metric(run,"objective_run_course_time").value,2450);assert.match(metric(run,"objective_run_course_time").observations[0],/Piste extérieure.*Chrono électronique/);
  assert.equal(metric(conflict,"critical_speed").state,"conflicting");assert.equal(metric(conflict,"critical_speed").value,null);
  assert.equal(metric(conflict,"vma").action,"verify_access");
  assert.equal(metric(short,"mpp").sprintConditionLabel,"Sprint après fatigue : pas une référence à frais");
@@ -111,6 +112,7 @@ test("actual inline renderer in minimal DOM: 24 scenario/view states, exact metr
     assert.ok(children.some(x=>Object.hasOwn(x.attributes,"data-action-label")&&x.textContent===r.actionLabel));
     assert.equal(children.filter(x=>x.tagName==="li").length,r.count);
     if(r.sprintConditionLabel)assert.ok(children.some(x=>x.textContent===r.sprintConditionLabel));
+    for(const reason of r.reviewLabels??[])assert.ok(children.some(x=>x.textContent===reason));
    }
    assert.equal(VIEWS[i],b.dataset.view);
   }
