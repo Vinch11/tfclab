@@ -119,3 +119,33 @@ test("a questioned test cannot become an anchor for TTE-derived durability",()=>
  const y=run(x);
  assert.equal(get(y,"durability").state,"review_required");assert.equal(get(y,"durability").displayValue,null);locked(y);
 });
+for(const [sport,goal,source,ok] of [
+ ["run","indoor_track","indoor_track",true],
+ ["run","outdoor_track","indoor_track",false],
+ ["run","outdoor_track",undefined,false],
+ ["bike",{kind:"normoxia"},{kind:"normoxia"},true],
+ ["bike",{kind:"normobaric_hypoxia",fio2:.147},{kind:"normoxia"},false],
+ ["bike",{kind:"normoxia"},undefined,false],
+]){
+ test("TTE anchor context cannot bypass comparison "+sport+" "+JSON.stringify(source)+" "+ok,()=>{
+  const x=xbase(sport,sport==="run"?"marathon":"bike_tt");
+  if(sport==="run"){x.goalRunSetting=goal;x.evidence[0].context="track";x.evidence[0].runSetting=source;}
+  else{x.goalOxygenContext=goal;x.evidence[0].oxygenContext=source;}
+  x.tte=tte(x);const y=run(x);
+  assert.equal(get(y,"tte").state,ok?"observed_tte_unvalidated":"review_required");
+  assert.equal(get(y,"tte").displayValue,ok?40:null);
+  assert.equal(get(y,sport==="run"?"critical_speed":"critical_power").observations.length,1);
+  assert.equal(y.profile.derivedEvidenceDependencies.length,ok?1:0);locked(y);
+ });
+}
+test("paired TTE durability cannot bypass wrong track context anchor",()=>{
+ const x=xbase("run","marathon");x.goalRunSetting="outdoor_track";
+ x.evidence[0].context="track";x.evidence[0].runSetting="indoor_track";x.durability=dur(x);
+ for(const q of [x.durability.fresh,x.durability.fatigued]){
+  q.metric="tte";q.unit="min";q.value=q.condition==="fresh"?40:35;q.anchor=anchor(x);q.stop="exhaustion";q.continuous=true;q.atReference=true;
+ }
+ const y=run(x);assert.equal(get(y,"durability").state,"review_required");
+ assert.equal(get(y,"durability").displayValue,null);
+ assert.equal(get(y,"critical_speed").observations.length,1);
+ assert.deepEqual(y.profile.derivedEvidenceDependencies,[]);locked(y);
+});
