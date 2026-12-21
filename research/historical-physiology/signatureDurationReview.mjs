@@ -24,6 +24,10 @@ function linkAnchor(a,s,base,day){
   if(m?.state!=="existing_descriptive")return null;
   const v=m.observations.find(x=>x.trace===a.evidenceRefs[0]&&x.date===a.date&&x.method===a.method);
   if(!v)return null;
+  // An explicitly requested comparison setting must not be bypassed through a trace link.
+  if(s.sport==="run"&&base.goalRunSetting&&v.runSetting!==base.goalRunSetting)return null;
+  const oxygen=base.goalOxygenContext;
+  if(s.sport==="bike"&&oxygen&&(!v.oxygenContext||v.oxygenContext.kind!==oxygen.kind||v.oxygenContext.fio2!==oxygen.fio2))return null;
   const compatible=s.sport==="bike"?v.unit==="W"&&a.unit==="W"&&v.value===a.value:
     v.unit==="km/h"&&a.unit==="m/s"&&Math.abs(v.value/3.6-a.value)<=1e-8;
   return compatible?{id,observation:v}:null;
