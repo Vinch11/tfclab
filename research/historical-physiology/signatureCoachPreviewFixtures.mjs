@@ -28,6 +28,8 @@ function shortContext(context){
 export function previewFixtures(){
  const a=scope("run","10k"),cs=row(a,"critical_speed",15.3,1,{context:"track",runSetting:"outdoor_track"}),vma=row(a,"vma",18,2,{context:"track",runSetting:"outdoor_track"});
  a.evidence=[cs,vma];a.goalRunSetting="outdoor_track";a.utilizationPair=pair(a,cs,vma);a.ambition={kind:"finish_time",unit:"s",value:2400};
+ a.goalRunCourse={distanceM:10000,setting:"outdoor_track",courseRef:"ref-demo-track",trackLengthM:400,distanceReviewed:true};
+ a.runHistoryStatus="partial";a.runPerformances=[{...a.goalRunCourse,subjectKey:a.subjectKey,sport:"run",trace:"ref-demo-chrono",dependencyKey:"ref-demo-chrono-effort",date:"2026-12-02",origin:"existing_test_report",review:"accepted",provenanceReviewed:true,protocolReviewed:true,completed:true,timeSec:2450,unit:"s",timeConventionReviewed:true,timing:"electronic",timingReviewed:true}];
  const b=scope("run","half_marathon");b.evidence=[row(b,"critical_speed",14,1,{review:"conflict"})];
  b.requestedTargets=["critical_speed","vma"];b.coverage={vma:{history:"unavailable",tests:"partial"}};
  const c=scope("bike","bike_tt");c.ambition={kind:"mean_power",unit:"W",value:260};
