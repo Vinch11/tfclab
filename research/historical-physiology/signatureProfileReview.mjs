@@ -4,7 +4,7 @@
  */
 import {mechanicalReserveObservation,MAX_PAIR_GAP_DAYS} from "./mechanicalReserveObservation.mjs";
 import {bikeSprintProtocol,bikeSprintTrialStatus,sameBikeSprintProtocol} from "./bikeSprintProtocol.mjs";
-export const VERSION="tfcl-signature-review-v7";
+export const VERSION="tfcl-signature-review-v8";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -144,6 +144,18 @@ function route({target,entry,conflict,invalid,values,coverage}){
   // A discussion, not an automatic test mandate: only for selected metric
   // where both searches were attested complete and no competing row exists.
   return "discuss_targeted_test";
+}
+// Derived solely from the already reviewed, canonical mechanical observations.
+ // It is not a metabolic phenotype, score, test prescription or waiver.
+export function gIndexReviewStatus(sport,metrics){
+  if(!["run","bike"].includes(sport)||!Array.isArray(metrics))return null;
+  const [short,long,reserve]=sport==="run"?["mss","vma","asr"]:["mpp","pma","apr"];
+  const pair=metrics.find(m=>m.id===reserve);
+  if(pair?.kind==="descriptive_arithmetic"&&pair.state==="existing_descriptive"&&pos(pair.displayValue)&&pair.observations?.length===1)
+    return "mechanical_pair_descriptive";
+  if(metrics.some(m=>[short,long].includes(m.id)&&["existing_descriptive","conflicting","needs_review"].includes(m.state)))
+    return "anchors_need_review";
+  return "anchors_not_observed";
 }
 export function buildSignatureProfile(input) {
   if(!input||typeof input!=="object"||Array.isArray(input)||!own(SIGNATURE_CATALOG,input.sport)||
@@ -290,6 +302,7 @@ export function buildSignatureProfile(input) {
     metrics.push(clone({
     id,axis:id==="g_index"?"sprint_endurance":id==="goal_fit"?"objective_fit":id,
     kind:"deferred",unit:null,state:"contract_or_calibration_pending",observations:clone([]),
+    ...(id==="g_index"?{gIndexReviewStatus:gIndexReviewStatus(input.sport,metrics)}:{}),
     displayValue:null,coverage:null,requestedForReview:false,
     testingAction:"no_automatic_test",validity:"not_admitted",uncertainty:"not_calibrated",
     testingWaived:false,usedForLimiter:false,usedForPlan:false}));
