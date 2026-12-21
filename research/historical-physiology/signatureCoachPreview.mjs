@@ -22,6 +22,8 @@ const stateLabels={existing_descriptive:"Observation descriptive",conflicting:"P
  no_match_in_reviewed_history:"Aucune correspondance dans la recherche",history_not_complete:"Recherche incomplète",
  sourced_observation_only:"Record sourcé",empty:"Fenêtre sans record",sport_absent:"Contexte absent",window_absent:"Fenêtre absente",
  incomplete:"Source incomplète",conflict:"Conflit de source"};
+const sprintConditionLabels={not_observed:null,post_fatigue_not_fresh:"Sprint après fatigue : pas une référence à frais",
+ freshness_not_documented:"Fraîcheur du sprint non documentée",fresh_declared_not_verified:"À frais déclaré, non vérifié indépendamment"};
 const actions={resolve_conflict:"Résoudre le conflit",review_source:"Revoir la source",review_existing_reference:"Revoir la référence existante",
  describe_existing_observation:"Décrire l’observation existante",not_requested:"Aucune demande",verify_access:"Vérifier l’accès",
  retrieve_existing_evidence:"Chercher les preuves déjà disponibles",discuss_targeted_test:"Discuter d’un test ciblé",
@@ -50,6 +52,7 @@ function safeRow(m){
  if(["g_index","goal_fit","vlamax"].includes(m.id)&&(m.displayValue!==null||m.observations.length))throw Error("Unadmitted metric populated");
  return {id:m.id,label:labels[m.id],state:m.state,stateLabel:stateLabels[m.state],value:m.displayValue,
    formatted:fmt(m.displayValue,m.unit),action:m.testingAction,actionLabel:actions[m.testingAction],count:m.observations.length,
+   ...(m.sprintConditionStatus!==undefined?{sprintConditionLabel:sprintConditionLabels[m.sprintConditionStatus]??null}:{}),
    observations:m.observations.map(obsText)};
 }
 /** Deliberately refuses divergences and all action/export flags before serialization. */
@@ -93,6 +96,7 @@ function boot(){
    Object.assign(el.dataset,{metric:r.id,state:r.state,value:r.value===null?"null":String(r.value),action:r.action,count:String(r.count)});
    const h=make("h3",null,r.label),status=make("p","status",r.stateLabel),val=make("p","value",r.formatted);
    val.setAttribute("data-primary","");el.append(h,status,val);
+   if(r.sprintConditionLabel)el.append(make("p","status",r.sprintConditionLabel));
    const detail=make("p","action",r.actionLabel);detail.setAttribute("data-action-label","");el.append(detail);
    if(r.observations.length){
     const box=make("details","evidence"),s=make("summary",null,r.count+" observation"+(r.count>1?"s":""));if(view==="briefLocal")box.setAttribute("open","");box.append(s);
