@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 import numpy as np
@@ -74,8 +75,12 @@ def sim_qc(directory):
             "status": "ineligible_age_and_reference_not_attested_no_fit"}
 
 
-def positive(v):
-    return isinstance(v, (int,float)) and not isinstance(v,bool) and math.isfinite(v) and v > 0
+def positive_number(v):
+    # The source stores all immediate lactate concentrations as decimal-point
+    # strings. Parse strictly; no comma, sentinel, rounding or imputation.
+    if isinstance(v,str) and re.fullmatch(r"[0-9]+\.[0-9]+",v):
+        v=float(v)
+    return float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and v>0 else None
 
 
 def berlin_pairs(directory):
@@ -96,7 +101,7 @@ def berlin_pairs(directory):
                 continue
             if r[0] in vals:
                 duplicate[c].add(r[0])
-            vals[r[0]] = r[3] if positive(r[3]) else None
+            vals[r[0]] = positive_number(r[3])
         bga[c] = vals
     mh,m = rows(wb, "Supplement 3", 2)
     ah,a = rows(wb, "Supplement 5", 2)
