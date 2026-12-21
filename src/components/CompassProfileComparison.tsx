@@ -65,15 +65,15 @@ export function CompassProfileComparison({ input, compass, athleteName, detailsO
       (totalSeconds % 60 ? ' min ' + totalSeconds % 60 + ' s' : '');
   const performance = comparePerformance(input, goal);
   const source = PERFORMANCE_SOURCES.find(row => row.name === performance.cohortSource);
-  return <section aria-label="Profil physiologique comparé" className="space-y-5" data-testid="compass-profile-comparison">
+  return <section aria-label="Profil physiologique comparé" className="compass-profile-comparison space-y-5" data-testid="compass-profile-comparison">
     {!detailsOnly && <><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
       <div><h3 className="text-lg font-semibold">{athleteName ? `${athleteName} · Profil physiologique` : 'Profil physiologique'}</h3><p className="text-sm text-muted-foreground">{getObjectifLabel(input.objectif as ObjectifType) || input.objectif} · {ambition}{goal && ' · ' + goalTime}</p></div>
       {input.snapshotDate && <p className="text-xs text-muted-foreground">Bilan · {input.snapshotDate.slice(0, 10).split('-').reverse().join('/')}</p>}
     </div>
     <RaceStatisticsSummary input={input} />
     {groups.length > 1 && <div className="flex gap-2 md:hidden" aria-label="Discipline">{groups.map(g => <Button key={g.sport} variant={selectedSport === g.sport ? 'secondary' : 'ghost'} className="min-h-11 flex-1" onClick={() => setSelectedSport(g.sport)} aria-pressed={selectedSport === g.sport}>{g.sport === 'bike' ? <Bike className="mr-2 h-4 w-4" /> : <Footprints className="mr-2 h-4 w-4" />}{g.sport === 'bike' ? 'Vélo' : 'Course'}</Button>)}</div>}
-    <div className={cn('grid gap-8', groups.length > 1 && 'md:grid-cols-2')}>
-      {groups.map(g => <section key={g.sport} aria-label={`Profil ${g.sport === 'bike' ? 'vélo' : 'course'}`} className={cn('min-w-0', selectedSport !== g.sport && 'hidden md:block')}>
+    <div className={cn('compass-profile-groups grid gap-8', groups.length > 1 && 'md:grid-cols-2')}>
+      {groups.map(g => <section key={g.sport} aria-label={`Profil ${g.sport === 'bike' ? 'vélo' : 'course'}`} className={cn('compass-profile-sport min-w-0', selectedSport !== g.sport && 'hidden md:block')}>
         <h4 className="mb-2 flex items-center gap-2 text-base font-semibold">{g.sport === 'bike' ? <Bike className="h-5 w-5 text-primary" /> : <Footprints className="h-5 w-5 text-primary" />}{g.sport === 'bike' ? 'Vélo' : 'Course à pied'}</h4>
         <CompassProfileRadar metrics={g.metrics} athleteName={athleteName} />
         {g.sport === 'run' && performance.pace && <p className="my-2 text-sm">Allure demandée par {performance.distance?.tri ? 'le split course' : 'le chrono'} · <strong>{fieldIntensity('run', performance.pace)}</strong></p>}

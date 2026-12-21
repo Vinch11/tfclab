@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useTheme } from "@/contexts/ThemeContext";
 import { ArrowLeft, ArrowRight, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardList, Compass, FileText, Flag, FlaskConical, FolderOpen, PersonStanding, Sparkles, Users } from "lucide-react";
 import { QuickObjectiveSelector } from "@/components/QuickObjectiveSelector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -56,6 +57,8 @@ const arrow = <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-mu
 export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, onAmbitionChange, onGoalChange,
   snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, factors, profileChip, states, compass, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
   const [search, setSearch] = useSearchParams();
+  const { theme } = useTheme();
+  const cockpit = theme === "cockpit";
   const express = snapshot?.source === "finisher-express";
   const panel = search.get("vue");
   const panels = { compass: express ? "Bilan Express" : "Compass", bilans: "Fiche athlète", analyses: "Analyses complémentaires" };
@@ -99,20 +102,20 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
   const reference = (
     <section className="dashboard-reference flex min-w-0 flex-col items-start gap-3 rounded-3xl border bg-card p-5 sm:p-6">
       <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList aria-hidden className="size-5 text-muted-foreground" /> Bilan de référence</h2>
-      <p className="text-xl font-semibold tracking-tight">{snapshot ? displayDate(snapshot.date) ?? "Date inconnue" : "Aucun bilan"}</p>
+      <p className="dashboard-reference-date text-xl font-semibold tracking-tight">{snapshot ? displayDate(snapshot.date) ?? "Date inconnue" : "Aucun bilan"}</p>
       {coverage && <div className="coverage-summary w-full space-y-2">
         <svg aria-hidden="true" viewBox="0 0 48 48" className="coverage-wheel hidden">
           <circle cx="24" cy="24" r="19" />
           {coverage.total > 0 && <circle cx="24" cy="24" r="19" pathLength={coverage.total}
             strokeDasharray={`${coverage.filled} ${coverage.total}`} transform="rotate(-90 24 24)" />}
         </svg>
-        <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{coverage.filled} sur {coverage.total}</span> repères renseignés</p>
+        <p className="text-sm text-muted-foreground"><span className="coverage-count font-semibold text-foreground">{coverage.filled} sur {coverage.total}</span> repères renseignés</p>
         <progress aria-label="Repères physiologiques renseignés" value={coverage.filled} max={coverage.total}
           className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
       </div>}
       {snapshot && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary" to={linkTo("bilans")}>Ouvrir la fiche athlète <ArrowRight className="size-4" /></Link>}
       {nolioProfileLink}
-      <div className="mt-auto w-full border-t pt-1">
+      <div className="dashboard-reference-links mt-auto w-full border-t pt-1">
         {nextRace && <Link to={coursesLink()} className="my-2 block text-sm leading-relaxed hover:opacity-80" aria-label={"Prochaine course : " + nextRace.name + ", voir et modifier les courses"}><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong> <span className="text-xs font-medium text-primary underline">Modifier</span></Link>}
         {onOpenEditions && <button type="button" onClick={onOpenEditions} className={actionClass + " w-full"}><FolderOpen aria-hidden className="size-5 shrink-0 text-primary" /> Rapports coach et athlète {arrow}</button>}
         <button type="button" onClick={onOpenReport} className={actionClass + " w-full"}><Flag className="size-5 shrink-0 text-primary" /> Bilan pré-objectif {arrow}</button>
@@ -156,7 +159,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
           {profileChip && <div className="basis-full">{profileChip(linkTo("bilans"))}</div>}
         </div>
         {/* Onglets de l'athlète : la fiche (snapshot) toujours à un appui. */}
-        <nav aria-label="Sections de l’athlète" className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted/50 p-1">
+        <nav aria-label="Sections de l’athlète" className="dashboard-athlete-tabs grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted/50 p-1">
           {([[null, "Tableau de bord"], ["bilans", "Fiche athlète"], ...(compass ? [["compass", panels.compass]] : []), ...(snapshot && !express ? [["analyses", "Analyses"]] : [])] as [DashboardPanel | null, string][]).map(([view, label]) => (
             <Link key={label} to={linkTo(view ?? undefined)} aria-current={activePanel === view ? "page" : undefined}
               className={"flex min-h-11 min-w-0 items-center justify-center rounded-md px-1 text-center text-xs font-medium transition-all sm:text-sm " +
@@ -176,15 +179,36 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
         {alert}
         {profileFirst ? <>
           {fatigueWarning && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{fatigueWarning}</p>}
-          <div className="ui-card min-w-0 rounded-3xl border bg-card p-4 sm:p-7">{profile}</div>
+          {cockpit && <div className="cockpit-overview">
+            <section className="cockpit-decision min-w-0" aria-labelledby="cockpit-decision-title">
+              <div className="cockpit-decision-label"><Compass aria-hidden className="size-5" /> Priorité du Compass</div>
+              <h2 id="cockpit-decision-title">{title}</h2>
+              <p className="cockpit-decision-detail">{detail}</p>
+              {flow?.title === flow?.lead?.title && flow?.lead?.comparison && <div className="cockpit-decision-chart">
+                <ReferenceGauge {...flow.lead.comparison} name={flow.lead.title} />
+              </div>}
+              {flow?.title === flow?.lead?.title && !flow?.lead?.comparison && flow?.gap && <div className="cockpit-decision-chart">
+                <FieldMetricComparison metric={flow.gap} hypothesis={flow.lead?.hypothesis} />
+              </div>}
+              <div className="cockpit-decision-actions">
+                <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
+                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
+                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
+              </div>
+            </section>
+            {reference}
+          </div>}
+          <div className="dashboard-profile-panel ui-card min-w-0 rounded-3xl border bg-card p-4 sm:p-7">{profile}</div>
           {factors}
           <DashboardLimiters flow={flow} states={states} objective={getObjectifLabel((athlete.goal ?? "IM") as ObjectifType)} ambition={getAmbitionDefinition(ambition).label} />
-          <div className="flex flex-wrap gap-2">
-            <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
-            <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
-            <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
-          </div>
-          {reference}
+          {!cockpit && <>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
+              <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
+              <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
+            </div>
+            {reference}
+          </>}
         </> : <>
         <div className="grid gap-3 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] sm:gap-4">
           <section className="compass-priority min-w-0 space-y-3 rounded-3xl border border-primary/25 bg-gradient-to-br from-primary/[0.1] via-card to-card p-5 sm:space-y-4 sm:p-7">

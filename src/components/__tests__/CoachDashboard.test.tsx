@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { CoachDashboard } from "../CoachDashboard";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 
 const athlete = { id: "athlete-a", name: "Athlète A", goal: "Marathon" };
 type Props = ComponentProps<typeof CoachDashboard>;
@@ -14,7 +15,7 @@ const base: Props = {
 };
 
 function openDashboard(props: Partial<Props>, path = "/") {
-  render(<MemoryRouter initialEntries={[path]}><CoachDashboard {...base} {...props} /></MemoryRouter>);
+  render(<ThemeProvider><MemoryRouter initialEntries={[path]}><CoachDashboard {...base} {...props} /></MemoryRouter></ThemeProvider>);
 }
 
 afterEach(cleanup);

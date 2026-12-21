@@ -27,7 +27,7 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
   const observed = states?.observed ?? [];
   const offList = engine.filter(f => !ranked.some(x => planFactorIndex([f], x) === 0));
   return (
-    <section aria-labelledby="dashboard-limiters" className="compass-priority min-w-0 space-y-6 rounded-3xl border p-5 sm:p-7">
+    <section aria-labelledby="dashboard-limiters" className="dashboard-limiter-panel compass-priority min-w-0 space-y-6 rounded-3xl border p-5 sm:p-7">
       <div className="priority-label flex items-center gap-2 text-sm font-semibold"><Compass aria-hidden className="size-5" /> Priorité du Compass</div>
       <div className="space-y-1">
         <h2 id="dashboard-limiters" className="text-balance text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">Limiteurs hiérarchisés</h2>
@@ -37,12 +37,12 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
       {states && (
         <div className="space-y-3">
           {ranked.length ? (
-            <ol className="space-y-4">
+            <ol className="dashboard-ranked-list space-y-4">
               {ranked.map((x, i) => {
                 const idx = planFactorIndex(engine, x);
                 const target = idx >= 0 ? engine[idx] : null;
                 return (
-                  <li key={x.sport + x.r.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+                  <li key={x.sport + x.r.key} className="dashboard-ranked-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
                     <span aria-hidden className={"flex size-8 items-center justify-center rounded-full text-sm font-semibold " +
                       (i === 0 ? "bg-[#d7f5c9] text-[#263828]" : "border border-white/25 bg-white/10 text-white")}>{i + 1}</span>
                     <div className="min-w-0 space-y-1">
@@ -64,7 +64,7 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
                         </p>
                       )}
                     </div>
-                    <span className="text-lg font-semibold tabular-nums">{x.r.state === "below" && x.r.key !== "demand" ? "−" : "+"}{fmt(Math.round(x.gap * 10) / 10)} %</span>
+                    <span className="dashboard-ranked-gap text-lg font-semibold tabular-nums">{x.r.state === "below" && x.r.key !== "demand" ? "−" : "+"}{fmt(Math.round(x.gap * 10) / 10)} %</span>
                   </li>
                 );
               })}
@@ -93,9 +93,9 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
         </p>
         {cautious && <p className="priority-warning rounded-lg p-3 text-sm">Lecture prudente : {flow.title}. {flow.detail}</p>}
         {engine.length ? (
-          <ol className="space-y-5">
+          <ol className="dashboard-ranked-list space-y-5">
             {engine.map((factor, index) => (
-              <li key={factor.metric + factor.title} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+              <li key={factor.metric + factor.title} className="dashboard-ranked-row grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
                 <span aria-hidden className={"flex size-9 items-center justify-center rounded-full text-sm font-semibold " +
                   (index === 0 ? "bg-[#d7f5c9] text-[#263828]" : "border border-white/25 bg-white/10 text-white")}>{index + 1}</span>
                 <div className="min-w-0 space-y-2">
@@ -107,7 +107,7 @@ export function DashboardLimiters({ flow, states, objective, ambition }: {
                   </div>
                   {factor.facts && <p className="priority-detail text-sm leading-relaxed">{factor.facts}</p>}
                   {(factor.observation || factor.comparison) && (
-                    <div className="space-y-3 rounded-2xl bg-[#fcfbff] p-4 text-foreground">
+                    <div className="dashboard-limiter-detail space-y-3 rounded-2xl bg-[#fcfbff] p-4 text-foreground">
                       {factor.observation && <FieldMetricComparison metric={factor.observation} hypothesis={factor.hypothesis} />}
                       {factor.comparison && <ReferenceGauge {...factor.comparison} name={factor.title} />}
                     </div>

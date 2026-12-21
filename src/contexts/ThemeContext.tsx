@@ -21,7 +21,7 @@ export const THEME_CONFIG: Record<Theme, { label: string; icon: string; descript
   cockpit: {
     label: "Cockpit",
     icon: "◈",
-    description: "Bleu nuit, cartes graphite, graphiques lumineux et interface de laboratoire",
+    description: "Nuances graphite et ardoise, surfaces travaillées et instruments physiologiques de précision",
   },
   emerald: {
     label: "Athletic",
