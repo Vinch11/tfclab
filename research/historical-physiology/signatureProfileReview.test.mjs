@@ -221,3 +221,62 @@ for(const [name,goal,a,b,expected] of [
 test("explicit oxygen goal outside bike contract is refused",()=>{
  const x=make();x.goalOxygenContext=N();assert.equal(build(x).profile,null);
 });
+const I="indoor_track",O="outdoor_track";
+for(const [name,goal,source,scope,status,display] of [
+ ["indoor source outdoor comparison",O,I,"track","different_context",null],
+ ["outdoor source indoor comparison",I,O,"track","different_context",null],
+ ["generic track cannot prove indoor",I,undefined,"track","context_not_documented",null],
+ ["treadmill remains separate observation",I,undefined,"treadmill","context_not_documented",null],
+ ["matching explicit track only syntax",I,I,"track","same_declared_context_not_equivalence",16],
+ ["no comparison requested preserves description",undefined,O,"track","goal_not_specified",16],
+]){
+ test("run setting: "+name,()=>{
+  const x=make();x.goalRunSetting=goal;x.requestedTargets=["critical_speed"];
+  x.evidence=[{...row(x,"critical_speed","existing_test_report",16),context:scope,runSetting:source}];
+  const y=build(x),m=get(y,"critical_speed");
+  assert.equal(m.displayValue,display);assert.equal(m.runSettingStatus,status);
+  assert.equal(m.observations[0].value,16);assert.equal(m.observations[0].runSetting,source??null);
+  assert.equal(m.observations[0].trace,"ref-row");assert.equal(m.observations[0].unit,"km/h");
+  assert.equal(m.testingAction,display===null?"review_source":"review_existing_reference");
+  for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+  lock(y);
+ });
+}
+for(const bad of ["track","unknown",{},["indoor_track"]]){
+ test("run setting rejects malformed input "+JSON.stringify(bad),()=>{
+  const x=make();x.goalRunSetting=bad;assert.equal(build(x).profile,null);
+  delete x.goalRunSetting;
+  x.evidence=[{...row(x,"critical_speed"),context:"track",runSetting:bad}];
+  const y=build(x);assert.equal(get(y,"critical_speed").testingAction,"review_source");
+  assert.equal(get(y,"critical_speed").displayValue,null);lock(y);
+ });
+}
+test("a track label on a non-track row cannot certify setting",()=>{
+ const x=make();x.goalRunSetting=I;x.evidence=[{...row(x,"critical_speed"),context:"treadmill",runSetting:I}];
+ const y=build(x);assert.equal(get(y,"critical_speed").testingAction,"review_source");
+ assert.equal(get(y,"critical_speed").displayValue,null);lock(y);
+});
+test("run setting is rejected on bike goal or evidence",()=>{
+ const x=make("bike","bike_tt");x.goalRunSetting=I;assert.equal(build(x).profile,null);
+ delete x.goalRunSetting;x.evidence=[{...row(x,"pma"),runSetting:I,context:"track"}];
+ const y=build(x);assert.equal(get(y,"pma").testingAction,"review_source");lock(y);
+});
+for(const [a,b,display] of [[I,I,11],[I,O,null],[I,undefined,null]]){
+ test("ASR declared track comparison keeps anchor selection constraint "+String(b),()=>{
+  const x=reserveFixture();x.goalRunSetting=I;
+  x.evidence[0].context="track";x.evidence[0].runSetting=a;
+  x.evidence[1].context="track";x.evidence[1].runSetting=b;
+  const y=build(x);assert.equal(get(y,"asr").displayValue,display);
+  assert.equal(get(y,"vma").observations[0].value,17);lock(y);
+ });
+}
+test("no track comparison requested does not invalidate distinct reviewed protocol settings",()=>{
+ const x=reserveFixture();x.evidence[0].context="track";x.evidence[0].runSetting=O;
+ x.evidence[1].context="treadmill";
+ const y=build(x);assert.equal(get(y,"asr").displayValue,11);lock(y);
+});
+test("missing entire track observation still uses original source search states",()=>{
+ const x=make();x.goalRunSetting=O;const y=build(x);
+ assert.equal(get(y,"critical_speed").runSettingStatus,"no_observation");
+ assert.equal(get(y,"critical_speed").testingAction,"retrieve_existing_evidence");lock(y);
+});
