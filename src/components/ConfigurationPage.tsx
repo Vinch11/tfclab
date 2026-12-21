@@ -9,7 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Settings, Palette, Check, LayoutDashboard, Trophy, BookOpen, Link2, CheckCircle2, RefreshCw, AlertCircle, Download, Image, Upload, RotateCcw } from "lucide-react";
-import { useTheme, THEME_CONFIG, THEME_ORDER, Theme } from "@/contexts/ThemeContext";
+import { useTheme, THEME_ORDER, Theme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 import { AdvancedLayoutEditor } from "./AdvancedLayoutEditor";
 import { ReportSectionOrderEditor } from "./ReportSectionOrderEditor";
@@ -411,6 +411,8 @@ export function ConfigurationPage() {
               return (
                 <button
                   key={themeKey}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setTheme(themeKey)}
                   className={cn(
                     "relative p-4 rounded-xl border-2 text-left transition-all duration-300",
@@ -856,6 +858,12 @@ function ThemePreview({ themeKey }: { themeKey: Theme }) {
       primary: "bg-[hsl(220,65%,35%)]",
       accent: "bg-[hsl(45,90%,48%)]",
     },
+    cockpit: {
+      bg: "bg-[#101722]",
+      card: "bg-[#1c2737]",
+      primary: "bg-[#8abbff]",
+      accent: "bg-[#67d7c6]",
+    },
     emerald: {
       bg: "bg-[hsl(225,30%,7%)]",
       card: "bg-[hsl(225,25%,10%)]",
@@ -863,6 +871,38 @@ function ThemePreview({ themeKey }: { themeKey: Theme }) {
       accent: "bg-[hsl(28,70%,52%)]",
     },
   };
+
+  if (themeKey === "cockpit") {
+    return (
+      <div aria-hidden="true" className="flex h-24 gap-2 rounded-lg bg-[#101722] p-2.5">
+        <div className="flex w-5 shrink-0 flex-col items-center gap-1.5 rounded-md bg-[#172131] py-2">
+          <div className="size-2 rounded-sm bg-[#8abbff]" />
+          <div className="size-1.5 rounded-sm bg-[#71849e]" />
+          <div className="size-1.5 rounded-sm bg-[#71849e]" />
+        </div>
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+          <div className="col-span-2 flex flex-col justify-between rounded-md border border-[#35445a] bg-[#1c2737] p-1.5">
+            <div className="h-1 w-8 rounded-full bg-[#a7b9d1]" />
+            <svg viewBox="0 0 96 24" className="w-full" fill="none">
+              <path d="M0 22H96 M0 12H96 M0 2H96" stroke="#35445a" strokeDasharray="2 3" />
+              <path d="M0 20L13 16L25 18L38 8L51 11L66 3L79 8L96 2" stroke="#8abbff" strokeWidth="2" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <div className="flex items-center justify-center rounded-md border border-[#35445a] bg-[#1c2737]">
+            <svg viewBox="0 0 32 32" className="size-8" fill="none">
+              <circle cx="16" cy="16" r="12" stroke="#35445a" strokeWidth="4" />
+              <circle cx="16" cy="16" r="12" stroke="#67d7c6" strokeWidth="4" strokeDasharray="55 76" strokeLinecap="round" transform="rotate(-90 16 16)" />
+            </svg>
+          </div>
+          <div className="col-span-3 flex items-end gap-1 rounded-md bg-[#1c2737] px-2 py-1">
+            {[30, 65, 50, 85, 68, 96, 76].map((height, index) => (
+              <span key={index} className="flex-1 rounded-sm bg-[#8abbff]/70" style={{ height: height + "%" }} />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const styles = previewStyles[themeKey];
 

@@ -1,4 +1,4 @@
-import { Moon, Sun, Sparkles, CloudSun } from "lucide-react";
+import { Moon, Sun, Sparkles, CloudSun, Gauge } from "lucide-react";
 import { useTheme, type Theme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,11 +13,12 @@ const ThemeIcons: Record<Theme, React.ElementType> = {
   dark: Moon,
   light: Sun,
   emerald: Sparkles,
+  cockpit: Gauge,
 };
 
 export function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme();
-  const config = useTheme().themeConfig[theme];
+  const { theme, toggleTheme, themeConfig } = useTheme();
+  const config = themeConfig[theme];
   const Icon = ThemeIcons[theme];
 
   return (

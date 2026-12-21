@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
-export type Theme = "dark" | "light" | "emerald" | "bevel";
+export type Theme = "dark" | "light" | "emerald" | "bevel" | "cockpit";
 
 export const THEME_CONFIG: Record<Theme, { label: string; icon: string; description: string }> = {
   bevel: {
@@ -18,6 +18,11 @@ export const THEME_CONFIG: Record<Theme, { label: string; icon: string; descript
     icon: "☀️",
     description: "Fond clair, professionnel",
   },
+  cockpit: {
+    label: "Cockpit",
+    icon: "◈",
+    description: "Bleu nuit, cartes graphite, graphiques lumineux et interface de laboratoire",
+  },
   emerald: {
     label: "Athletic",
     icon: "⚡",
@@ -26,7 +31,7 @@ export const THEME_CONFIG: Record<Theme, { label: string; icon: string; descript
 
 };
 
-export const THEME_ORDER: Theme[] = ["bevel", "dark", "light", "emerald"];
+export const THEME_ORDER: Theme[] = ["bevel", "dark", "light", "emerald", "cockpit"];
 
 interface ThemeContextType {
   theme: Theme;
@@ -60,8 +65,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     THEME_ORDER.forEach((t) => root.classList.remove(t));
-    if (theme === "emerald") {
-      root.classList.add("dark", "emerald");
+    if (theme === "emerald" || theme === "cockpit") {
+      root.classList.add("dark", theme);
     } else {
       root.classList.add(theme);
     }
