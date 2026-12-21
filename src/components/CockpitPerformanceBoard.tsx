@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type CSSProperties } from "react";
+import { useId, useState, type ReactNode, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowDownRight, ArrowUpRight, Bike, CheckCircle2, CircleGauge, Footprints, Focus, Gauge, Timer, Waves, Zap } from "lucide-react";
 import { CompassProfileRadar, formatProfileComparisonValue } from "./CompassProfileRadar";
@@ -43,16 +43,31 @@ function InstrumentMetric({ metric: m }: { metric: ProfileComparison }) {
 }
 
 function CoverageInstrument({ coverage, date, href }: { coverage: { filled: number; total: number } | null; date: string; href: { search: string } }) {
+  const ringId = useId();
   const valid = coverage && coverage.total > 0 && coverage.filled >= 0 && coverage.filled <= coverage.total;
+  const theta = valid ? (coverage.filled / coverage.total) * 2 * Math.PI - Math.PI / 2 : 0;
   return <section className="cockpit-coverage-panel cockpit-glass" aria-label="Complétude du bilan">
     <div className="cockpit-module-heading"><h2><CheckCircle2 aria-hidden /> Bilan</h2><span>{date}</span></div>
     {valid ? <>
       <div className="cockpit-orbit">
         <svg viewBox="0 0 160 160" aria-hidden="true">
+          <defs>
+            <linearGradient id={ringId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#e5f4ff" />
+              <stop offset="46%" stopColor="#a5d0fe" />
+              <stop offset="100%" stopColor="#527eae" />
+            </linearGradient>
+          </defs>
+          <circle className="cockpit-ring-bezel" cx="80" cy="80" r="77" />
           <circle className="cockpit-ring-ticks" cx="80" cy="80" r="73" pathLength="100" />
+          <circle className="cockpit-ring-major-ticks" cx="80" cy="80" r="73" pathLength="100" transform="rotate(-90 80 80)" />
           <circle className="cockpit-ring-track" cx="80" cy="80" r="60" />
-          <circle className="cockpit-ring-value" cx="80" cy="80" r="60" pathLength={coverage.total} strokeDasharray={coverage.filled + " " + coverage.total} transform="rotate(-90 80 80)" />
-          <circle className="cockpit-ring-inner" cx="80" cy="80" r="48" />
+          {coverage.filled > 0 && <>
+            <circle className="cockpit-ring-value" style={{ stroke: `url(#${ringId})` }} cx="80" cy="80" r="60" pathLength={coverage.total} strokeDasharray={coverage.filled + " " + coverage.total} transform="rotate(-90 80 80)" />
+            <circle className="cockpit-ring-shine" cx="80" cy="80" r="64" pathLength={coverage.total} strokeDasharray={coverage.filled + " " + coverage.total} transform="rotate(-90 80 80)" />
+            {coverage.filled < coverage.total && <circle className="cockpit-ring-tip" cx={80 + 60 * Math.cos(theta)} cy={80 + 60 * Math.sin(theta)} r="2.6" />}
+          </>}
+          <circle className="cockpit-ring-inner" cx="80" cy="80" r="49" />
         </svg>
         <div className="cockpit-ring-value-text"><strong>{coverage.filled}<small>/{coverage.total}</small></strong><span>repères renseignés</span></div>
       </div>
