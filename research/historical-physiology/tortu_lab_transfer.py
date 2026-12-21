@@ -76,26 +76,49 @@ def load_data(path):
             raise ValueError("B inventory mismatch")
         exclusions = Counter()
         data = []
+        independent_qc = Counter()
+        vo2_errors = []
         for r in rows[1:]:
             if r[1] == "16-18":
                 exclusions["age_ambiguous"] += 1
                 continue
             if r[1] not in {"19-21", "22-24", "25-26"}:
                 raise ValueError("unexpected age band")
+            # Diagnostic of each component separately, independent of other failures.
+            # Same frozen gates and exclusion priority for the joint model.
+            anchor_ok = False
             try:
                 mass, vo2_abs, vo2 = (numeric(r[i]) for i in (4,5,6))
-                if min(mass, vo2_abs, vo2) <= 0 or abs(1000*vo2_abs/mass - vo2) > 1:
-                    exclusions["vo2_consistency"] += 1
-                    continue
+                if min(mass, vo2_abs, vo2) <= 0:
+                    raise ValueError("invalid anchor domain")
+                delta = abs(1000*vo2_abs/mass - vo2)
+                vo2_errors.append(delta)
+                anchor_ok = delta <= 1
+                independent_qc["anchor_consistent"] += int(anchor_ok)
+            except ValueError:
+                pass
+            energy_ok = False
+            energy_reason = None
+            try:
                 sheet = c[str(r[0])]
                 if sheet.cell(1,1).value != "Wingate (30sn)" or sheet.cell(1,13).value != "3x10sn":
                     raise ValueError("protocol QC")
                 smt, ist = share(sheet,1), share(sheet,13)
-                data.append((smt, vo2, ist))
+                energy_ok = True
+                independent_qc["both_energy_tables_consistent"] += 1
             except ValueError as exc:
-                exclusions[str(exc)] += 1
+                energy_reason = str(exc)
+                independent_qc[energy_reason] += 1
+            if not anchor_ok:
+                exclusions["vo2_consistency"] += 1
+            elif not energy_ok:
+                exclusions[energy_reason] += 1
+            else:
+                data.append((smt,vo2,ist))
         audit = {"a_rows":33,"c_keys":33,"b_rows":150,"b_30sec":42,"b_10sec":108,
-                 "mechanical_admissible":0,"exclusions":dict(exclusions),"lab_pairs":len(data)}
+                 "mechanical_admissible":0,"exclusions":dict(exclusions),"lab_pairs":len(data),
+                 "independent_component_qc":dict(independent_qc),
+                 "vo2_abs_difference_median":float(np.median(vo2_errors)) if vo2_errors else None}
         return np.asarray(data), audit
 
 
