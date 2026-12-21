@@ -91,7 +91,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
     return { search: query.toString() };
   };
   const nolioProfileLink = (
-    <Button asChild variant="outline" className="min-h-11 h-auto w-full justify-start whitespace-normal text-left">
+    <Button asChild variant="outline" className="dashboard-reference-import min-h-11 h-auto w-full justify-start whitespace-normal text-left">
       <Link to={terrainLink()}><Sparkles className="shrink-0 text-primary" /> Profil de départ Nolio / Garmin <ArrowRight className="ml-auto shrink-0" /></Link>
     </Button>
   );
@@ -113,7 +113,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
         <progress aria-label="Repères physiologiques renseignés" value={coverage.filled} max={coverage.total}
           className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" />
       </div>}
-      {snapshot && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary" to={linkTo("bilans")}>Ouvrir la fiche athlète <ArrowRight className="size-4" /></Link>}
+      {snapshot && <Link className="dashboard-reference-open inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary" to={linkTo("bilans")}>Ouvrir la fiche athlète <ArrowRight className="size-4" /></Link>}
       {nolioProfileLink}
       <div className="dashboard-reference-links mt-auto w-full border-t pt-1">
         {nextRace && <Link to={coursesLink()} className="my-2 block text-sm leading-relaxed hover:opacity-80" aria-label={"Prochaine course : " + nextRace.name + ", voir et modifier les courses"}><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong> <span className="text-xs font-medium text-primary underline">Modifier</span></Link>}
