@@ -3,7 +3,7 @@
  * This module consumes *attestations*, not original Nolio/Garmin or test files.
  */
 import {mechanicalReserveObservation} from "./mechanicalReserveObservation.mjs";
-export const VERSION="tfcl-signature-review-v3";
+export const VERSION="tfcl-signature-review-v4";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -19,6 +19,7 @@ const bike=Object.freeze({
   record_power_20min:metric("W","matched_1200s_record","observation","performance"),
   ftp_reported:metric("W","native_dated_ftp","reported","performance"),
   ramp_peak_power:metric("W","terminal_ramp_power","observation","aerobic_capacity"),
+  lactate4mmol_power:metric("W","gxt_lactate_4mmol_reported","reported","lactate_reference_observation"),
   critical_power:metric("W","cp_protocol_maximal_trials","protocol_calculation","aerobic_utilisation",true),
   w_prime:metric("J","cp_protocol_maximal_trials","protocol_calculation","aerobic_utilisation"),
   pma:metric("W","gas_exchange_map","protocol_reference","aerobic_capacity",true),
@@ -91,11 +92,22 @@ function runSettingComparison(goal,values){
   if(values.some(v=>!v.runSetting))return "context_not_documented";
   return "same_declared_context_not_equivalence";
 }
+// A fixed-concentration report is not any other physiological threshold.
+function w4Protocol(x){
+  if(!x||typeof x!=="object"||Array.isArray(x))return null;
+  const keys=["concentrationMmolL","startPowerW","stepPowerW","stageSeconds","sampling","determination"];
+  if(Object.keys(x).length!==keys.length||keys.some(k=>!own(x,k))||
+     x.concentrationMmolL!==4||!pos(x.startPowerW)||!pos(x.stepPowerW)||
+     !Number.isSafeInteger(x.stageSeconds)||x.stageSeconds<=0||
+     x.sampling!=="stage_end"||x.determination!=="reported")return null;
+  return clone(Object.fromEntries(keys.map(k=>[k,x[k]])));
+}
 function reviewed(r,c,sport,asOf,subjectKey){
   return r.subjectKey===subjectKey&&r.sport===sport&&date(r.date)&&r.date<asOf&&
     opaque(r.key)&&r.key!==subjectKey&&opaque(r.dependencyKey)&&r.dependencyKey!==subjectKey&&pos(r.value)&&r.unit===c.unit&&
     r.method===c.method&&r.kind===c.kind&&originKinds.includes(r.origin)&&scopes.includes(r.context)&&
     (!own(recordsOrigin,r.metric)||r.origin===recordsOrigin[r.metric])&&
+    (r.metric==="lactate4mmol_power"?(sport==="bike"&&["existing_test_report","nolio_history"].includes(r.origin)&&["lab","trainer"].includes(r.context)&&!!w4Protocol(r.lactateProtocol)):r.lactateProtocol==null)&&
     r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
     r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true)&&
     (sport==="bike"?oxygenContext(r.oxygenContext)!==undefined:r.oxygenContext==null)&&
@@ -159,6 +171,7 @@ export function buildSignatureProfile(input) {
       dependencyGroups.get(r.dependencyKey).add(metricId);
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
+        ...(metricId==="lactate4mmol_power"?{lactateProtocol:w4Protocol(r.lactateProtocol)}:{}),
         ...(input.sport==="bike"?{oxygenContext:oxygenContext(r.oxygenContext)}:{}),
         ...(input.sport==="run"?{runSetting:runSetting(r.runSetting)}:{}),
         sensorStatus:r.sensorReviewed===true?"caller_reviewed":"not_verified",
