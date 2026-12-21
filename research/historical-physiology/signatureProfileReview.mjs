@@ -3,7 +3,7 @@
  * This module consumes *attestations*, not original Nolio/Garmin or test files.
  */
 import {mechanicalReserveObservation,MAX_PAIR_GAP_DAYS} from "./mechanicalReserveObservation.mjs";
-export const VERSION="tfcl-signature-review-v5";
+export const VERSION="tfcl-signature-review-v6";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -58,6 +58,16 @@ const originKinds=Object.freeze(["nolio_history","garmin_history","existing_test
 const levels=Object.freeze(["complete","partial","unavailable","not_searched"]);
 const scopes=Object.freeze(["route","track","treadmill","pool","lab","trainer","other_reviewed"]);
 const proofKinds=new Set(["protocol_calculation","protocol_reference"]);
+// A peak/maximal sprint observation after fatigue is not a fresh MSS/MPP.
+const freshSprintMetrics=new Set(["mss","mpp"]);
+function sprintConditionStatus(entries,sport,subjectKey){
+  const scoped=entries.filter(r=>r.subjectKey===subjectKey&&r.sport===sport);
+  if(!scoped.length)return "not_observed";
+  if(scoped.some(r=>r.effortCondition==="post_fatigue"))return "post_fatigue_not_fresh";
+  if(scoped.some(r=>r.effortCondition!=="fresh"))return "freshness_not_documented";
+  return "fresh_declared_not_verified";
+}
+
 const recordsOrigin=Object.freeze({record_pace_20min:"nolio_history",record_power_20min:"nolio_history",ftp_reported:"nolio_history",wearable_vo2_estimate:"garmin_history"});
 const deny=()=>Object.freeze({version:VERSION,status:"invalid_scope",profile:null,views:null,
   scientificCandidate:false,prescriptionAllowed:false,externalPayload:null,activationAllowed:false});
@@ -110,6 +120,7 @@ function reviewed(r,c,sport,asOf,subjectKey){
     (r.metric==="lactate4mmol_power"?(sport==="bike"&&["existing_test_report","nolio_history"].includes(r.origin)&&["lab","trainer"].includes(r.context)&&!!w4Protocol(r.lactateProtocol)):r.lactateProtocol==null)&&
     r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
     r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true)&&
+    (!freshSprintMetrics.has(r.metric)||r.effortCondition==="fresh")&&
     (sport==="bike"?oxygenContext(r.oxygenContext)!==undefined:r.oxygenContext==null)&&
     (sport==="run"?runSetting(r.runSetting)!==undefined&&(!r.runSetting||r.context==="track"):r.runSetting==null);
 }
@@ -171,6 +182,7 @@ export function buildSignatureProfile(input) {
       dependencyGroups.get(r.dependencyKey).add(metricId);
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
+        ...(freshSprintMetrics.has(metricId)?{effortCondition:"fresh"}:{}),
         ...(metricId==="lactate4mmol_power"?{lactateProtocol:w4Protocol(r.lactateProtocol)}:{}),
         ...(input.sport==="bike"?{oxygenContext:oxygenContext(r.oxygenContext)}:{}),
         ...(input.sport==="run"?{runSetting:runSetting(r.runSetting)}:{}),
@@ -186,6 +198,7 @@ export function buildSignatureProfile(input) {
     metrics.push(clone({id:metricId,axis:entry.axis,kind:entry.kind,unit:entry.unit,
       state:conflict?"conflicting":invalid?"needs_review":values.length?"existing_descriptive":"unavailable",
       observations:clone(values),
+      ...(freshSprintMetrics.has(metricId)?{sprintConditionStatus:sprintConditionStatus(entries,input.sport,input.subjectKey)}:{}),
       displayValue:values.length===1&&!contextNeedsReview?values[0].value:null,
       ...(input.sport==="bike"?{oxygenContextStatus:oxygenStatus}:{}),
       ...(input.sport==="run"?{runSettingStatus:trackStatus}:{}),
