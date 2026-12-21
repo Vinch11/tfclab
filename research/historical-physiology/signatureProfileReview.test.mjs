@@ -280,3 +280,72 @@ test("missing entire track observation still uses original source search states"
  assert.equal(get(y,"critical_speed").runSettingStatus,"no_observation");
  assert.equal(get(y,"critical_speed").testingAction,"retrieve_existing_evidence");lock(y);
 });
+
+const W4="lactate4mmol_power";
+const LP=()=>({concentrationMmolL:4,startPowerW:100,stepPowerW:40,stageSeconds:240,sampling:"stage_end",determination:"reported"});
+const w4=(x,patch={})=>({...row(x,W4,"existing_test_report",265),lactateProtocol:LP(),...patch});
+test("W4 protocol report remains separate and descriptive in all views",()=>{
+ const x=make("bike","bike_tt");x.evidence=[w4(x),row(x,"vo2peak","existing_test_report",60,"ref-vo2")];
+ const y=build(x),m=get(y,W4);
+ assert.equal(m.displayValue,265);assert.equal(m.kind,"reported");assert.equal(m.testingAction,"describe_existing_observation");
+ assert.deepEqual(m.observations[0].lactateProtocol,LP());assert.equal(m.validity,"not_admitted");
+ assert.deepEqual(y.profile.sharedDependencyMetricSets,[[W4,"vo2peak"]]);
+ for(const id of ["lt1","lt2","mlss","critical_power","pma","ftp_reported","vlamax","g_index","goal_fit"])assert.equal(get(y,id).displayValue,null);
+ for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+ lock(y);
+});
+test("a protocolled W4 report found in Nolio is an observation, not a record",()=>{
+ const x=make("bike","bike_tt");x.evidence=[w4(x,{origin:"nolio_history"})];const y=build(x);
+ assert.equal(get(y,W4).displayValue,265);assert.equal(get(y,W4).observations[0].origin,"nolio_history");lock(y);
+});
+
+for(const [name,patch] of [
+ ["missing protocol",{lactateProtocol:null}],
+ ["other fixed concentration",{lactateProtocol:{...LP(),concentrationMmolL:2.5}}],
+ ["IAT method",{method:"iat_stegmann"}],
+ ["FTP conversion",{method:"native_dated_ftp"}],
+ ["wrong units",{unit:"W/kg"}],
+ ["garmin proxy",{origin:"garmin_history"}],
+ ["outdoor record",{context:"route"}],
+ ["wrong sport",{sport:"run"}],
+ ["unknown sampling",{lactateProtocol:{...LP(),sampling:"unknown"}}],
+ ["extra metadata",{lactateProtocol:{...LP(),notes:"private"}}],
+ ["missing date",{date:null}],
+ ["future date",{date:"2026-12-20"}],
+ ["zero stage duration",{lactateProtocol:{...LP(),stageSeconds:0}}],
+ ["unreviewed protocol",{protocolReviewed:false}],
+ ["unreviewed sensor",{sensorReviewed:false}]
+]){
+ test("W4 blocks "+name,()=>{
+  const x=make("bike","bike_tt");x.evidence=[w4(x,patch)];
+  const y=build(x),m=get(y,W4);assert.equal(m.displayValue,null);assert.equal(m.testingAction,"review_source");
+  assert.equal(m.observations.length,0);assert.equal(get(y,"lt2").displayValue,null);lock(y);
+ });
+}
+test("W4 never creates testing target or takes over a requested CP",()=>{
+ const x=make("bike","bike_tt");x.coverage={critical_power:{history:"complete",tests:"complete"}};
+ x.evidence=[w4(x)];let y=build(x);
+ assert.equal(get(y,"critical_power").testingAction,"discuss_targeted_test");
+ assert.equal(get(y,"critical_power").displayValue,null);lock(y);
+ x.requestedTargets=[W4];assert.equal(build(x).profile,null);
+});
+test("W4 separate dated reports remain separate, no newest overwrite",()=>{
+ const x=make("bike","bike_tt");x.evidence=[w4(x),w4(x,{key:"ref-other",date:"2026-12-11",value:276,lactateProtocol:{...LP(),stepPowerW:25}})];
+ const y=build(x),m=get(y,W4);
+ assert.equal(m.displayValue,null);assert.equal(m.observations.length,2);
+ assert.equal(m.observations[1].lactateProtocol.stepPowerW,25);lock(y);
+});
+test("W4 context mismatch retains observation, not selected",()=>{
+ const x=make("bike","bike_tt");x.goalOxygenContext=H();x.evidence=[w4(x,{oxygenContext:N()})];
+ const y=build(x),m=get(y,W4);
+ assert.equal(m.displayValue,null);assert.equal(m.observations.length,1);assert.equal(m.testingAction,"review_source");lock(y);
+});
+test("lactate protocol cannot certify an unrelated metric",()=>{
+ const x=make("bike","bike_tt");x.evidence=[{...row(x,"vo2peak"),lactateProtocol:LP()}];
+ const y=build(x);assert.equal(get(y,"vo2peak").displayValue,null);
+ assert.equal(get(y,"vo2peak").testingAction,"review_source");lock(y);
+});
+test("absent W4 does not mandate testing",()=>{
+ const x=make("bike","bike_tt");x.coverage={[W4]:{history:"complete",tests:"complete"}};
+ const y=build(x);assert.equal(get(y,W4).testingAction,"not_requested");lock(y);
+});
