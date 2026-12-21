@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { ReferenceGauge } from "@/components/charts/ReferenceGauge";
 import { FieldMetricComparison } from "@/components/charts/FieldComparison";
 import { DashboardLimiters } from "@/components/DashboardLimiters";
+import { CockpitPerformanceBoard } from "@/components/CockpitPerformanceBoard";
+import type { buildProfileComparisons } from "@/lib/coachingCompass/profileComparison";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import type { compassFlow } from "@/lib/coachingCompass/compassFlow";
 import type { FactorStates } from "@/lib/coachingCompass/factorStates";
@@ -30,6 +32,8 @@ type Props = {
   alert: ReactNode;
   /** Profile radar and comparisons, shown on the dashboard itself. */
   profile?: ReactNode;
+  /** Same read-only comparison projection as the detailed profile, for the Cockpit instruments. */
+  profileGroups?: ReturnType<typeof buildProfileComparisons>;
   /** State of each factor against the objective × ambition ideal. */
   factors?: ReactNode;
   /** Checklist des tests de l'athlète, repliée par défaut. */
@@ -55,7 +59,7 @@ const actionClass = "dashboard-action group flex min-h-14 min-w-0 items-center g
 const arrow = <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary" />;
 
 export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, onAmbitionChange, onGoalChange,
-  snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, factors, profileChip, states, compass, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
+  snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, profileGroups, factors, profileChip, states, compass, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
   const [search, setSearch] = useSearchParams();
   const { theme } = useTheme();
   const cockpit = theme === "cockpit";
@@ -99,11 +103,12 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
   const detail = express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
     flow?.detail ?? "Ajoute les résultats de terrain pour comparer le profil de cet athlète à son objectif.";
   const profileFirst = !!profile && !!flow && !express && !!snapshot;
+  const instrumentBoard = cockpit && profileFirst && !!profileGroups?.length;
   const reference = (
     <section className="dashboard-reference flex min-w-0 flex-col items-start gap-3 rounded-3xl border bg-card p-5 sm:p-6">
       <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList aria-hidden className="size-5 text-muted-foreground" /> Bilan de référence</h2>
       <p className="dashboard-reference-date text-xl font-semibold tracking-tight">{snapshot ? displayDate(snapshot.date) ?? "Date inconnue" : "Aucun bilan"}</p>
-      {coverage && <div className="coverage-summary w-full space-y-2">
+      {coverage && !instrumentBoard && <div className="coverage-summary w-full space-y-2">
         <svg aria-hidden="true" viewBox="0 0 48 48" className="coverage-wheel hidden">
           <circle cx="24" cy="24" r="19" />
           {coverage.total > 0 && <circle cx="24" cy="24" r="19" pathLength={coverage.total}
@@ -123,6 +128,22 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
       </div>
     </section>
   );
+  const cockpitDecision = <section className="cockpit-decision min-w-0" aria-labelledby="cockpit-decision-title">
+              <div className="cockpit-decision-label"><Compass aria-hidden className="size-5" /> Priorité du Compass</div>
+              <h2 id="cockpit-decision-title">{title}</h2>
+              <p className="cockpit-decision-detail">{detail}</p>
+              {flow?.title === flow?.lead?.title && flow?.lead?.comparison && <div className="cockpit-decision-chart">
+                <ReferenceGauge {...flow.lead.comparison} name={flow.lead.title} />
+              </div>}
+              {flow?.title === flow?.lead?.title && !flow?.lead?.comparison && flow?.gap && <div className="cockpit-decision-chart">
+                <FieldMetricComparison metric={flow.gap} hypothesis={flow.lead?.hypothesis} />
+              </div>}
+              <div className="cockpit-decision-actions">
+                <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
+                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
+                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
+              </div>
+            </section>;
   return (
     <div className="coach-dashboard mx-auto max-w-5xl space-y-4 pb-3 sm:space-y-6">
       <header className="space-y-3">
@@ -179,26 +200,15 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
         {alert}
         {profileFirst ? <>
           {fatigueWarning && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{fatigueWarning}</p>}
-          {cockpit && <div className="cockpit-overview">
-            <section className="cockpit-decision min-w-0" aria-labelledby="cockpit-decision-title">
-              <div className="cockpit-decision-label"><Compass aria-hidden className="size-5" /> Priorité du Compass</div>
-              <h2 id="cockpit-decision-title">{title}</h2>
-              <p className="cockpit-decision-detail">{detail}</p>
-              {flow?.title === flow?.lead?.title && flow?.lead?.comparison && <div className="cockpit-decision-chart">
-                <ReferenceGauge {...flow.lead.comparison} name={flow.lead.title} />
-              </div>}
-              {flow?.title === flow?.lead?.title && !flow?.lead?.comparison && flow?.gap && <div className="cockpit-decision-chart">
-                <FieldMetricComparison metric={flow.gap} hypothesis={flow.lead?.hypothesis} />
-              </div>}
-              <div className="cockpit-decision-actions">
-                <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
-                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
-                <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
-              </div>
-            </section>
+          {instrumentBoard && flow && profileGroups && <CockpitPerformanceBoard
+            groups={profileGroups} states={states} flow={flow} athleteName={athlete.name} coverage={coverage}
+            date={displayDate(snapshot?.date) ?? "Date inconnue"} dataHref={linkTo("bilans")}
+            criticalMetrics={snapshot?.critical_metrics} reference={reference} decision={cockpitDecision} />}
+          {cockpit && !instrumentBoard && <div className="cockpit-overview">
+            {cockpitDecision}
             {reference}
           </div>}
-          <div className="dashboard-profile-panel ui-card min-w-0 rounded-3xl border bg-card p-4 sm:p-7">{profile}</div>
+          <div id={instrumentBoard ? "cockpit-profile-detail" : undefined} className="dashboard-profile-panel ui-card min-w-0 rounded-3xl border bg-card p-4 sm:p-7">{profile}</div>
           {factors}
           <DashboardLimiters flow={flow} states={states} objective={getObjectifLabel((athlete.goal ?? "IM") as ObjectifType)} ambition={getAmbitionDefinition(ambition).label} />
           {!cockpit && <>
