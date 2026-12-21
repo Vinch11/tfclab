@@ -128,12 +128,13 @@ function reserveFixture(sport="run"){
   const [shortId,longId]=sport==="run"?["mss","vma"]:["mpp","pma"];
   const s=row(x,shortId,"existing_test_report",sport==="run"?28:850,"ref-s");
   const l=row(x,longId,"existing_test_report",sport==="run"?17:350,"ref-l");
-  s.dependencyKey="ref-sprint";s.effortCondition="fresh";l.dependencyKey="ref-aerobic";
+  s.dependencyKey="ref-sprint";s.effortCondition="fresh";
+  if(sport==="bike"){s.sprintTrialStatus="observed_valid";s.sprintProtocol={family:"wingate_fixed_load",durationSec:6,peakWindowSec:.1,start:"rolling",loadPctBodyMass:7.5};}l.dependencyKey="ref-aerobic";
   x.evidence=[s,l];
   function anchor(r,metric){
     return {sport:x.sport,asOf:x.asOf,subjectKey:x.subjectKey,assessmentKey:"block",contextKey:"test-context",
       source:"protocol_test",protocolReviewed:true,maximalConfirmed:true,signalReviewed:true,freshConfirmed:true,
-      effortKey:r.dependencyKey,date:r.date,value:r.value,unit:r.unit,method:r.method,metric,repeatedSprintReviewed:true};
+      effortKey:r.dependencyKey,date:r.date,value:r.value,unit:r.unit,method:r.method,metric,repeatedSprintReviewed:true,...(r.sprintProtocol?{sprintTrialStatus:r.sprintTrialStatus,sprintProtocol:structuredClone(r.sprintProtocol)}:{})};
   }
   x.reservePair={sport:x.sport,asOf:x.asOf,pairReviewed:true,
     short:anchor(s,sport==="run"?"MSS":"MPP"),long:anchor(l,sport==="run"?"vVO2max":"MAP")};
@@ -429,3 +430,24 @@ for(const sport of ["run","bike"]){
   assert.equal(m.sprintConditionStatus,"not_observed");assert.equal(m.displayValue,null);lock(y);
  });
 }
+for(const [name,edit,status] of [
+ ["imputed",x=>x.sprintTrialStatus="imputed","trial_imputed_not_measurement"],
+ ["missing quality",x=>delete x.sprintTrialStatus,"trial_quality_not_documented"],
+ ["unknown window",x=>delete x.sprintProtocol.peakWindowSec,"protocol_not_documented"],
+])test("MPP review avoids selecting "+name,()=>{
+ const x=reserveFixture("bike");edit(x.evidence[0]);x.requestedTargets=["mpp"];x.coverage={mpp:{history:"complete",tests:"complete"}};
+ const y=build(x),m=get(y,"mpp");assert.equal(m.displayValue,null);assert.equal(m.testingAction,"review_source");
+ assert.ok(m.sprintProtocolStatuses.includes(status));assert.equal(get(y,"apr").displayValue,null);
+ for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+ lock(y);
+});
+test("MPP mixed loads are separated and not selected",()=>{
+ const x=reserveFixture("bike"); const r=structuredClone(x.evidence[0]);r.key="ref-other-sprint";r.dependencyKey="ref-other-effort";r.sprintProtocol.loadPctBodyMass=10.5;x.evidence.push(r);
+ const y=build(x),m=get(y,"mpp");assert.equal(m.displayValue,null);assert.equal(m.testingAction,"review_source");
+ assert.deepEqual(m.observations.map(o=>o.sprintProtocol.loadPctBodyMass),[7.5,10.5]);assert.ok(m.sprintProtocolStatuses.includes("different_sprint_protocols"));
+ assert.equal(get(y,"apr").displayValue,null);lock(y);
+});
+test("MPP valid protocol is descriptive, reserve pair must match exact load",()=>{
+ const x=reserveFixture("bike");x.reservePair.short.sprintProtocol.loadPctBodyMass=8.5;
+ const y=build(x);assert.equal(get(y,"mpp").displayValue,850);assert.equal(get(y,"apr").displayValue,null);lock(y);
+});
