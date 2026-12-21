@@ -22,7 +22,7 @@ def read(path):
     w.close()
     h=a[1]
     require(tuple(h[i].split("\n")[0].strip() for i in [6,10,11,12,13,14])==("Vpeak_TF (PRE)","Vpeak_TF (POST)","Tlim (PRE)","Tlim (POST)","5km-TT  (PRE)","5km-TT (POST)"),"bad_headers")
-    rows=[]; relative=[]; relative3=[]; seen=set(); raw_seen=set()
+    rows=[]; relative=[]; relative3=[]; seen=set(); raw_seen=set(); reconstructed=[]
     for g,start in enumerate([2,15,28]):
         require(a[start-1][0]==b[start-1][0]==c[start-1][0]==GROUPS[g],"bad_group")
         for i in range(start,start+12):
@@ -32,17 +32,31 @@ def read(path):
             p,q,u,v,x,y=[num(a[i][j]) for j in [6,10,11,12,13,14]]
             require((g,p,q,u,v,x,y) not in raw_seen,"duplicate_row")
             raw_seen.add((g,p,q,u,v,x,y))
-            rows.append((x*60,p,u,y*60,q,v,g))
+            rows.append((x*60,p,u*60,y*60,q,v*60,g))
+            reconstructed.append((num(a[i][3])+num(a[i][5],False)/180,num(a[i][7])+num(a[i][9],False)/180))
             relative.append([num(b[i][j],False) for j in [1,2,3]])
             relative3.append(num(c[i][1],False))
     d=np.array(rows,float)
     require(d.shape==(36,7),"bad_count")
     changes=100*(d[:,[4,5,3]]/d[:,[1,2,0]]-1)
     report=np.array(relative); fig=np.array(relative3)
-    # uniformly determine whether source values are percentages or fractions.
-    ok=[factor for factor in [1,100] if np.max(np.abs(report*factor-changes))<=.1 and np.max(np.abs(fig*factor-report[:,2]*factor))<=.1]
-    require(len(ok)==1,"relative_change_convention_or_pair_mismatch")
-    return d,ok[0]
+    # Amendment: two Vpeak summary inconsistencies preserved, not repaired.
+    vpeak_ok=int(np.sum(np.abs(100*report[:,0]-changes[:,0])<=.1))
+    require(vpeak_ok==34,"vpeak_summary_mismatch_count")
+    require(np.max(np.abs(100*report[:,1]-changes[:,1]))<=.1,"tlim_summary_mismatch")
+    require(np.max(np.abs(report[:,2]-100*(d[:,3]-d[:,0])/d[:,3]))<=.1,"chrono_summary_mismatch")
+    require(np.max(np.abs(fig-report[:,2]))<=.1,"figure_summary_mismatch")
+    require(np.max(np.abs(np.array(reconstructed)-d[:,[1,4]]))<=.1,"vpeak_reconstruction")
+    target_vpeak=np.array([[13.5,14.4],[13.1,14.2],[13.5,14.2]])
+    target_tlim=np.array([[7.,6.9],[6.7,6.7],[6.7,6.6]])
+    target_5k=np.array([[1564.,1445.],[1591.,1410.],[1542.,1455.]])
+    for g in range(3):
+        v=d[d[:,6]==g]
+        require(np.max(np.abs(v[:,[1,4]].mean(axis=0)-target_vpeak[g]))<=.1,"vpeak_mean_mismatch")
+        require(np.max(np.abs(v[:,[2,5]].mean(axis=0)/60-target_tlim[g]))<=.05,"tlim_mean_mismatch")
+        require(np.max(np.abs(v[:,[0,3]].mean(axis=0)-target_5k[g]))<=1.,"chrono_mean_mismatch")
+    return d,{"vpeak_delta_agreement":vpeak_ok,"vpeak_reconstruction_pre_post":72,
+        "tlim_delta_agreement":36,"chrono_delta_agreement":36,"figure_agreement":36,"published_mean_agreement":18}
 def predict(train, test, cols):
     yy=np.log(train[:,3]); n=len(train)
     if not cols:
@@ -90,7 +104,7 @@ def run(path):
     for name,i,j in [("Vpeak_TF",1,4),("Tlim_at_visit_Vpeak",2,5)]:
         diff=d[:,j]-d[:,i]
         desc[name]={"mean_abs_change":float(np.abs(diff).mean()),"bias_post_minus_pre":float(diff.mean()),"sd_change":float(diff.std(ddof=1))}
-    return {"source_sha256":EXPECTED,"participants":36,"relative_source_factor":f,"adults_attested":False,
+    return {"source_sha256":EXPECTED,"participants":36,"source_qc":f,"adults_attested":False,
         "held_intervention":evaluate(d,True),"loao_secondary":evaluate(d,False),"descriptive_not_repeatability":desc,"admission":False}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("xlsx",type=Path)
