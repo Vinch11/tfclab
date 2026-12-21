@@ -9,7 +9,7 @@ const fixture = sport => {
       unit:bike?"W":"km/h",date,firmwareKey:"private-fw",protocolVersion:"private-p",processingVersion:"private-processing",
       calibrationProcedureKey:"private-cal",calibrationReviewed:true};
     return {sport,asOf,pairReviewed:true,
-      short:{...common,effortKey:prefix+"-sprint",metric:bike?"MPP":"MSS",value:bike?850:28,method:bike?"validated_maximal_sprint_power":"radar_maximal_sprint",repeatedSprintReviewed:true,deviceKey:"private-sprint-device"},
+      short:{...common,effortKey:prefix+"-sprint",metric:bike?"MPP":"MSS",value:bike?850:28,method:bike?"validated_maximal_sprint_power":"radar_maximal_sprint",repeatedSprintReviewed:true,...(bike?{sprintTrialStatus:"observed_valid",sprintProtocol:{family:"wingate_fixed_load",durationSec:6,peakWindowSec:.1,start:"rolling",loadPctBodyMass:7.5}}:{}),deviceKey:"private-sprint-device"},
       long:{...common,effortKey:prefix+"-ramp",metric:bike?"MAP":"vVO2max",value:bike?350:17,method:bike?"gas_exchange_map":"gas_exchange_vvo2max",deviceKey:"private-ramp-device"}};
   };
   return {comparisonReviewed:true,earlier:pair("A","2026-10-10","2026-10-11"),later:pair("B","2026-12-10","2026-12-11")};
@@ -62,4 +62,8 @@ test("sport mismatch with two separately eligible pairs",()=>{
 test("same reserve may hide both anchor changes",()=>{
   const x=fixture("run");x.later.short.value+=1;x.later.long.value+=1;const y=calc(x);
   assert.equal(y.comparison.reserveChange,0);assert.equal(y.comparison.shortChange,1);assert.equal(y.comparison.longChange,1);assert.equal(y.meaningfulChange,null);
+});
+for(const [field,value] of [["loadPctBodyMass",10.5],["peakWindowSec",1],["start","standing"],["durationSec",30]])test("same nominal version but differing "+field,()=>{
+ const x=fixture("bike");x.later.short.sprintProtocol[field]=value;
+ const y=calc(x);assert.equal(y.status,"abstain");assert.ok(y.reasons.includes("sprint_protocol_changed"));assert.equal(y.meaningfulChange,null);
 });
