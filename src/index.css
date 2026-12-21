@@ -2,6 +2,7 @@
 
 @import "./styles/bevel.css";
 @import "./styles/bevel-sections.css";
+@import "./styles/cockpit.css";
 
 @tailwind base;
 @tailwind components;
@@ -344,21 +345,21 @@
      Color tokens differ per theme; visual language (glass tiles, gradient
      hairlines, hero numerics, segmented tabs, sidebar accents…) is unified.
      ═══════════════════════════════════════════════════════════════════════════ */
-  :where(:root:not(.bevel), .dark, .emerald) body {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) body {
     font-feature-settings: "ss01", "cv11";
   }
-  :where(:root:not(.bevel), .dark, .emerald) h1,
-  :where(:root:not(.bevel), .dark, .emerald) h2,
-  :where(:root:not(.bevel), .dark, .emerald) h3,
-  :where(:root:not(.bevel), .dark, .emerald) h4 {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) h1,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) h2,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) h3,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) h4 {
     font-family: var(--font-heading);
     letter-spacing: -0.022em;
     font-weight: 600;
   }
-  :where(:root:not(.bevel), .dark, .emerald) h1 { font-weight: 700; letter-spacing: -0.03em; }
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) h1 { font-weight: 700; letter-spacing: -0.03em; }
 
   /* Subtle aurora backdrop, same hues as primary */
-  :where(:root:not(.bevel), .dark, .emerald) main {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) main {
     background:
       radial-gradient(ellipse 60% 40% at 20% 0%,  hsl(var(--primary) / 0.08) 0%, transparent 55%),
       radial-gradient(ellipse 70% 50% at 90% 10%, hsl(var(--accent) / 0.06) 0%, transparent 60%),
@@ -366,19 +367,19 @@
   }
 
   /* Editorial header */
-  :where(:root:not(.bevel), .dark, .emerald) header {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) header {
     background: linear-gradient(180deg, hsl(var(--background) / 0.9) 0%, hsl(var(--background) / 0.55) 100%) !important;
     backdrop-filter: blur(20px) saturate(140%);
     border-bottom: 1px solid hsl(var(--border)) !important;
   }
-  :where(:root:not(.bevel), .dark, .emerald) header h1 {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) header h1 {
     text-transform: uppercase;
     font-size: 0.78rem !important;
     letter-spacing: 0.18em;
     font-weight: 600;
     color: hsl(var(--foreground) / 0.85);
   }
-  :where(:root:not(.bevel), .dark, .emerald) header p {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) header p {
     font-size: 0.68rem !important;
     text-transform: uppercase;
     letter-spacing: 0.14em;
@@ -386,7 +387,7 @@
   }
 
   /* Sidebar — refined vertical rail with layered depth and glowing active item */
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="sidebar"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="sidebar"] {
     background:
       radial-gradient(ellipse 150% 42% at 45% 0%, hsl(var(--primary) / 0.16) 0%, transparent 58%),
       radial-gradient(ellipse 110% 50% at 100% 82%, hsl(var(--accent) / 0.08) 0%, transparent 60%),
@@ -402,14 +403,14 @@
     backdrop-filter: blur(20px) saturate(140%);
     position: relative;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"] {
     border-radius: 0.75rem;
     font-weight: 500;
     color: hsl(var(--sidebar-foreground) / 0.72);
     transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
     position: relative;
   }
-  :where(:root:not(.bevel), .dark, .emerald) .tfcl-sidebar-logo {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .tfcl-sidebar-logo {
     width: 2.75rem;
     height: 2.75rem;
     padding: 0.25rem;
@@ -418,32 +419,32 @@
     border: 1px solid hsl(var(--border) / 0.6);
     box-shadow: 0 2px 8px -2px hsl(0 0% 0% / 0.25);
   }
-  :where(:root:not(.bevel), .dark, .emerald) .tfcl-sidebar-logo--collapsed {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .tfcl-sidebar-logo--collapsed {
     width: 2.15rem;
     height: 2.15rem;
     padding: 0.2rem;
     border-radius: 0.6rem;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"] svg {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"] svg {
     transition: color 0.2s ease, transform 0.2s ease;
     opacity: 0.9;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"]:hover:not([data-active="true"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"]:hover:not([data-active="true"]) {
     background: hsl(var(--sidebar-accent) / 0.55);
     color: hsl(var(--sidebar-foreground));
     box-shadow: none;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"]:hover svg {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"]:hover svg {
     color: hsl(var(--primary));
     opacity: 1;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"][data-active="true"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"][data-active="true"] {
     color: hsl(var(--sidebar-primary)) !important;
     background: hsl(var(--primary) / 0.10) !important;
     box-shadow: none;
     transform: none;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"][data-active="true"]::before {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"][data-active="true"]::before {
     content: "";
     position: absolute;
     left: 0;
@@ -454,12 +455,12 @@
     border-radius: 0 999px 999px 0;
     box-shadow: none;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"][data-active="true"] svg {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"][data-active="true"] svg {
     color: hsl(var(--primary));
     filter: none;
     opacity: 1;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [data-sidebar="menu-button"][data-active="true"] span {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [data-sidebar="menu-button"][data-active="true"] span {
     color: hsl(var(--sidebar-primary));
     font-weight: 600;
   }
@@ -467,8 +468,8 @@
 
 
   /* Cards → glass bento tiles */
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"]),
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"]),
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"]) {
     background: linear-gradient(135deg, hsl(var(--card) / 0.92) 0%, hsl(var(--background) / 0.96) 100%) !important;
     border: 1px solid hsl(var(--border)) !important;
     border-radius: 1rem !important;
@@ -481,16 +482,16 @@
     overflow: hidden;
     transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"])::before,
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"])::before {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"])::before,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"])::before {
     content: "";
     position: absolute; top: 0; left: 0; right: 0; height: 1px;
     background: linear-gradient(90deg, transparent 0%, hsl(var(--primary) / 0.4) 30%, hsl(var(--accent) / 0.3) 70%, transparent 100%);
     pointer-events: none;
     z-index: 1;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"]):hover,
-  :where(:root:not(.bevel), .dark, .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"]):hover {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-lg"][class*="border"][class*="bg-card"]:not([role="dialog"]):hover,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="rounded-xl"][class*="border"][class*="bg-card"]:not([role="dialog"]):hover {
     border-color: hsl(var(--primary) / 0.3) !important;
     box-shadow:
       inset 0 1px 0 hsl(var(--foreground) / 0.06),
@@ -499,43 +500,43 @@
   }
 
   /* Hero numeric typography */
-  :where(:root:not(.bevel), .dark, .emerald) .text-3xl,
-  :where(:root:not(.bevel), .dark, .emerald) .text-4xl,
-  :where(:root:not(.bevel), .dark, .emerald) .text-5xl,
-  :where(:root:not(.bevel), .dark, .emerald) .text-6xl {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .text-3xl,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .text-4xl,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .text-5xl,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .text-6xl {
     font-family: var(--font-heading);
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum", "ss01";
     letter-spacing: -0.04em;
     font-weight: 600;
   }
-  :where(:root:not(.bevel), .dark, .emerald) .text-2xl {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .text-2xl {
     font-family: var(--font-heading);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.025em;
     font-weight: 600;
   }
-  :where(:root:not(.bevel), .dark, .emerald) .font-mono,
-  :where(:root:not(.bevel), .dark, .emerald) [class*="tabular"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) .font-mono,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="tabular"] {
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
   }
 
   /* Progress bars */
-  :where(:root:not(.bevel), .dark, .emerald) [role="progressbar"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="progressbar"] {
     height: 6px !important;
     background: hsl(var(--muted)) !important;
     border-radius: 999px;
     overflow: hidden;
   }
-  :where(:root:not(.bevel), .dark, .emerald) [role="progressbar"] > * {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="progressbar"] > * {
     background: linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(var(--success)) 100%) !important;
     box-shadow: 0 0 12px hsl(var(--primary) / 0.5);
   }
 
   /* Primary buttons with depth — targets buttons AND anchors with exact `bg-primary` */
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="bg-primary"],
-  :where(:root:not(.bevel), .dark, .emerald) a[class~="bg-primary"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="bg-primary"],
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) a[class~="bg-primary"] {
     background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary) / 0.82) 100%) !important;
     color: hsl(var(--primary-foreground)) !important;
     box-shadow:
@@ -544,12 +545,12 @@
     font-weight: 600;
     letter-spacing: 0.01em;
   }
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="bg-primary"] *,
-  :where(:root:not(.bevel), .dark, .emerald) a[class~="bg-primary"] * {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="bg-primary"] *,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) a[class~="bg-primary"] * {
     color: inherit !important;
   }
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="bg-primary"]:hover,
-  :where(:root:not(.bevel), .dark, .emerald) a[class~="bg-primary"]:hover {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="bg-primary"]:hover,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) a[class~="bg-primary"]:hover {
     box-shadow:
       0 1px 0 hsl(var(--primary-foreground) / 0.3) inset,
       0 12px 32px -10px hsl(var(--primary) / 0.6);
@@ -557,28 +558,28 @@
   }
 
   /* Outline / ghost / secondary buttons — refined glass finish, always readable */
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]) {
     background: hsl(var(--secondary) / 0.5);
     border-color: hsl(var(--border)) !important;
     color: hsl(var(--foreground));
     backdrop-filter: blur(8px);
     transition: all 0.2s ease;
   }
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]):hover {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]):hover {
     background: hsl(var(--secondary));
     border-color: hsl(var(--primary) / 0.4) !important;
     color: hsl(var(--primary));
   }
 
   /* Outline / ghost / secondary buttons — refined glass finish, always readable */
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]) {
     background: hsl(var(--secondary) / 0.5);
     border-color: hsl(var(--border)) !important;
     color: hsl(var(--foreground));
     backdrop-filter: blur(8px);
     transition: all 0.2s ease;
   }
-  :where(:root:not(.bevel), .dark, .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]):hover {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) button[class~="border"]:not([class~="bg-primary"]):not([class*="bg-destructive"]):hover {
     background: hsl(var(--secondary));
     border-color: hsl(var(--primary) / 0.4) !important;
     color: hsl(var(--primary));
@@ -587,22 +588,22 @@
   /* Subtle tinted backgrounds (bg-primary/10, bg-primary/5) — force readable text.
      Exclude solid `bg-primary` (matched by [class~="bg-primary"]) and any element
      that already declares `text-primary-foreground` (solid primary buttons). */
-  :where(:root:not(.bevel), .dark, .emerald) [class*="bg-primary/"]:not([class~="bg-primary"]):not([class*="text-primary-foreground"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="bg-primary/"]:not([class~="bg-primary"]):not([class*="text-primary-foreground"]) {
     color: hsl(var(--foreground));
   }
-  :where(:root:not(.bevel), .dark, .emerald) [class*="bg-primary/"][class~="text-primary"]:not([class*="text-primary-foreground"]) {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [class*="bg-primary/"][class~="text-primary"]:not([class*="text-primary-foreground"]) {
     color: hsl(var(--primary)) !important;
   }
 
   /* Segmented control tabs */
-  :where(:root:not(.bevel), .dark, .emerald) [role="tablist"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="tablist"] {
     background: hsl(var(--muted) / 0.7) !important;
     border: 1px solid hsl(var(--border));
     border-radius: 0.75rem;
     padding: 4px;
     backdrop-filter: blur(12px);
   }
-  :where(:root:not(.bevel), .dark, .emerald) [role="tab"][data-state="active"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="tab"][data-state="active"] {
     background: linear-gradient(135deg, hsl(var(--primary) / 0.22) 0%, hsl(var(--primary) / 0.1) 100%) !important;
     color: hsl(var(--primary)) !important;
     box-shadow: 0 1px 0 hsl(var(--primary) / 0.2) inset, 0 4px 12px -4px hsl(0 0% 0% / 0.4);
@@ -610,40 +611,40 @@
   }
 
   /* Inputs */
-  :where(:root:not(.bevel), .dark, .emerald) input,
-  :where(:root:not(.bevel), .dark, .emerald) textarea,
-  :where(:root:not(.bevel), .dark, .emerald) [role="combobox"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) input,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) textarea,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="combobox"] {
     border-radius: 0.625rem !important;
     transition: all 0.2s ease;
   }
-  :where(:root:not(.bevel), .dark, .emerald) input:focus,
-  :where(:root:not(.bevel), .dark, .emerald) textarea:focus {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) input:focus,
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) textarea:focus {
     border-color: hsl(var(--primary) / 0.5) !important;
     box-shadow: 0 0 0 4px hsl(var(--primary) / 0.12) !important;
     outline: none;
   }
 
   /* Scrollbar */
-  :where(:root:not(.bevel), .dark, .emerald) *::-webkit-scrollbar { width: 10px; height: 10px; }
-  :where(:root:not(.bevel), .dark, .emerald) *::-webkit-scrollbar-track { background: transparent; }
-  :where(:root:not(.bevel), .dark, .emerald) *::-webkit-scrollbar-thumb {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) *::-webkit-scrollbar { width: 10px; height: 10px; }
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) *::-webkit-scrollbar-track { background: transparent; }
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) *::-webkit-scrollbar-thumb {
     background: hsl(var(--primary) / 0.25);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  :where(:root:not(.bevel), .dark, .emerald) *::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / 0.5); background-clip: padding-box; }
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) *::-webkit-scrollbar-thumb:hover { background: hsl(var(--primary) / 0.5); background-clip: padding-box; }
 
   /* Hairline gradient separators */
-  :where(:root:not(.bevel), .dark, .emerald) [role="separator"],
-  :where(:root:not(.bevel), .dark, .emerald) hr {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="separator"],
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) hr {
     background: linear-gradient(90deg, transparent 0%, hsl(var(--primary) / 0.25) 50%, transparent 100%) !important;
     border: none !important;
     height: 1px !important;
   }
 
   /* Dialogs */
-  :where(:root:not(.bevel), .dark, .emerald) [role="dialog"] {
+  :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) [role="dialog"] {
     background: linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--background)) 100%) !important;
     border: 1px solid hsl(var(--border)) !important;
     box-shadow: 0 0 0 1px hsl(var(--primary) / 0.06), 0 32px 64px -16px hsl(0 0% 0% / 0.7);
@@ -651,7 +652,7 @@
 
   /* Bento rhythm: first tile spans 2 columns on wide dashboards */
   @media (min-width: 1024px) {
-    :where(:root:not(.bevel), .dark, .emerald) main .grid.grid-cols-1.md\:grid-cols-2.lg\:grid-cols-3 > *:nth-child(6n+1) {
+    :where(:root:not(.bevel):not(.cockpit), .dark:not(.cockpit), .emerald) main .grid.grid-cols-1.md\:grid-cols-2.lg\:grid-cols-3 > *:nth-child(6n+1) {
       grid-column: span 2;
     }
   }

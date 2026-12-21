@@ -1,0 +1,216 @@
+/* TFCL Cockpit — opt-in visual theme. Shared design tokens cover navigation,
+   charts, forms and portalled controls. Physiological zone colours are untouched. */
+:root.cockpit {
+  color-scheme: dark;
+  --background: 216 36% 10%;
+  --foreground: 215 36% 94%;
+  --card: 216 31% 16%;
+  --card-foreground: var(--foreground);
+  --popover: 216 30% 18%;
+  --popover-foreground: var(--foreground);
+  --primary: 215 100% 77%;
+  --primary-foreground: 216 48% 12%;
+  --secondary: 216 25% 22%;
+  --secondary-foreground: 215 35% 92%;
+  --muted: 216 26% 20%;
+  --muted-foreground: 215 25% 72%;
+  --accent: 170 58% 62%;
+  --accent-foreground: 216 48% 10%;
+  --success: 152 58% 62%;
+  --success-foreground: 216 48% 10%;
+  --warning: 39 94% 69%;
+  --warning-foreground: 216 48% 10%;
+  --destructive: 5 78% 70%;
+  --destructive-foreground: 216 48% 10%;
+  --border: 216 24% 31%;
+  --input: 216 24% 37%;
+  --ring: var(--primary);
+  --radius: .875rem;
+  --chart-1: 170 58% 62%;
+  --chart-2: 215 100% 77%;
+  --chart-3: 39 94% 69%;
+  --chart-4: 191 80% 65%;
+  --chart-5: 5 78% 70%;
+  --chart-6: 263 55% 78%;
+  --gradient-primary: linear-gradient(125deg, hsl(215 100% 77%), hsl(201 91% 68%));
+  --gradient-card: linear-gradient(145deg, hsl(216 31% 18%), hsl(216 31% 15%));
+  --gradient-accent: linear-gradient(125deg, hsl(170 58% 62%), hsl(191 80% 65%));
+  --gradient-hero: radial-gradient(ellipse at 20% 0%, hsl(215 80% 50% / .12), transparent 70%), hsl(var(--background));
+  --gradient-mesh: radial-gradient(ellipse at 5% 0%, hsl(215 80% 50% / .09), transparent 60%);
+  --shadow-card: 0 2px 6px #0003, 0 10px 24px -16px #0009;
+  --shadow-elevated: 0 16px 48px -16px #000c;
+  --shadow-inner: inset 0 1px 0 #ffffff08;
+  --shadow-glow: 0 0 20px hsl(var(--primary) / .16);
+  --font-heading: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --sidebar-background: 217 38% 12%;
+  --sidebar-foreground: 215 25% 83%;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: 216 30% 21%;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: 216 23% 26%;
+  --sidebar-ring: var(--primary);
+}
+
+@media screen {
+  .cockpit body {
+    background-image: var(--gradient-mesh);
+    background-attachment: scroll;
+  }
+  .cockpit .workspace-toolbar {
+    background: hsl(var(--background) / .97);
+    border-color: hsl(var(--sidebar-border));
+    box-shadow: 0 2px 12px #0002;
+  }
+  .cockpit [data-sidebar="sidebar"] {
+    background: hsl(var(--sidebar-background));
+    border-color: hsl(var(--sidebar-border));
+  }
+  .cockpit [data-sidebar="menu-button"] {
+    border-radius: .65rem;
+    color: hsl(var(--sidebar-foreground));
+  }
+  .cockpit [data-sidebar="menu-button"][data-active="true"] {
+    background: hsl(var(--primary) / .14);
+    color: hsl(var(--primary));
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / .18);
+  }
+  .cockpit .workspace-staff {
+    background: hsl(var(--sidebar-accent));
+    border-color: hsl(var(--sidebar-border));
+  }
+  .cockpit .tfcl-sidebar-logo {
+    background: #fff;
+    border-radius: .65rem;
+    padding: .2rem;
+  }
+  .cockpit :is(.ui-card, .athlete-context, .dashboard-reference, .lab-reading, .hub-card) {
+    border-radius: 1rem;
+    box-shadow: var(--shadow-card), var(--shadow-inner);
+  }
+  .cockpit :is(.ui-card, .athlete-context, .dashboard-reference, .lab-reading, .hub-card)[class~="bg-card"] {
+    background-image: linear-gradient(145deg, #ffffff04, transparent 75%);
+  }
+  .cockpit .ui-card .ui-card { box-shadow: var(--shadow-inner); }
+  .cockpit .ui-card-title { letter-spacing: -.025em; text-wrap: pretty; }
+  .cockpit :is(.metric-value, .hero-numeric, .tabular-nums, .text-2xl, .text-3xl, .text-4xl) {
+    font-variant-numeric: tabular-nums;
+  }
+  .cockpit .coach-dashboard { max-width: 88rem; container: cockpit-dashboard / inline-size; }
+  .cockpit .dashboard-masthead { padding-block: .35rem; }
+  .cockpit .workspace-title { font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.04em; }
+  .cockpit .compass-priority {
+    border-radius: 1rem;
+    background: radial-gradient(ellipse at 0% 0%, hsl(var(--primary) / .09), transparent 75%), hsl(var(--card));
+    border-color: hsl(var(--primary) / .30);
+    box-shadow: var(--shadow-card);
+  }
+  .cockpit .dashboard-links { background: transparent; gap: .5rem; border: 0; padding: 0; }
+  .cockpit .dashboard-links .dashboard-action {
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--card));
+    border-radius: .75rem;
+  }
+  .cockpit .dashboard-links .dashboard-action:hover { background: hsl(var(--secondary)); border-color: hsl(var(--primary) / .5); }
+  @container cockpit-dashboard (max-width: 43rem) {
+    .cockpit .coach-dashboard > .grid { grid-template-columns: minmax(0, 1fr); }
+    .cockpit .dashboard-links { grid-template-columns: minmax(0, 1fr); }
+  }
+  .cockpit :is(.workspace-tabs, [role="tablist"]) {
+    border: 1px solid hsl(var(--border));
+    border-radius: .75rem;
+  }
+  .cockpit :is(.workspace-tabs > [aria-current="page"], [role="tab"][data-state="active"]) {
+    background: hsl(var(--primary) / .14);
+    color: hsl(var(--primary));
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / .18);
+  }
+  .cockpit :is(input, textarea, [role="combobox"]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  .cockpit .recharts-cartesian-grid line { stroke: hsl(var(--border)); stroke-dasharray: 2 5; }
+  .cockpit .recharts-cartesian-axis-tick text {
+    fill: hsl(var(--muted-foreground));
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+  }
+  .cockpit .recharts-line-curve { stroke-linecap: round; stroke-linejoin: round; }
+  .cockpit .recharts-default-tooltip {
+    background-color: hsl(var(--popover)) !important;
+    color: hsl(var(--foreground)) !important;
+    border-color: hsl(var(--border)) !important;
+    border-radius: .65rem;
+    box-shadow: var(--shadow-card);
+  }
+  .cockpit .recharts-tooltip-label { color: hsl(var(--foreground)); }
+  .cockpit .lab-intro {
+    border: 1px solid hsl(var(--border));
+    border-radius: 1rem;
+    padding: clamp(1rem, 3vw, 2rem);
+    background: hsl(var(--card));
+  }
+
+  @media (max-width: 767px) {
+    .cockpit .workspace-dock {
+      background: hsl(var(--sidebar-background) / .98);
+      border-color: hsl(var(--sidebar-border));
+      box-shadow: 0 -4px 20px #0003;
+    }
+    .cockpit .workspace-dock > .grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: .2rem .25rem;
+      gap: .15rem;
+      height: 3.75rem;
+    }
+    .cockpit .workspace-dock button { min-width: 0; border-radius: .65rem; }
+    .cockpit .workspace-dock button[data-secondary] { display: none; }
+    .cockpit .workspace-dock button > span:not(.absolute) { font-size: .65rem; }
+    .cockpit .workspace-dock button:is([aria-current="page"], [data-secondary-current], [aria-expanded="true"]) {
+      background: hsl(var(--primary) / .14);
+      color: hsl(var(--primary));
+    }
+    .cockpit .workspace-more {
+      left: .5rem;
+      right: .5rem;
+      bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+      max-width: 29rem;
+      margin-inline: auto;
+    }
+    .cockpit .workspace-more > div {
+      padding: .4rem;
+      max-height: calc(100dvh - 5rem - env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+    }
+    .cockpit .dock-destinations {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .25rem;
+      margin-bottom: .4rem;
+    }
+    .cockpit .dock-destinations button {
+      display: grid;
+      place-items: center;
+      align-content: center;
+      gap: .2rem;
+      min-height: 3.8rem;
+      background: hsl(var(--secondary));
+      border-radius: .65rem;
+      font-size: .75rem;
+    }
+    .cockpit .dock-destinations button[aria-current] {
+      background: hsl(var(--primary) / .16);
+      color: hsl(var(--primary));
+    }
+    .cockpit .dock-destinations svg { width: 1.15rem; height: 1.15rem; }
+    .cockpit :is(.workspace-content, .workspace-page-content) {
+      padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+    .cockpit .coach-dashboard .dashboard-action { flex-wrap: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :root.cockpit { scroll-behavior: auto; }
+  }
+}
