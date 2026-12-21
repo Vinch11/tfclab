@@ -7,7 +7,7 @@ export function CompassDurability({ input, sport }: { input: CoachingCompassInpu
   const change = pair ? pairedDecoupling(pair) : null;
   const longSessions = parseStoredDurability(input.criticalMetrics)[sport];
   const unit = sport === 'run' ? 'min/km' : 'W';
-  return <div className="mt-3 rounded-xl border px-3 py-2">
+  return <div className="compass-durability-card mt-3 rounded-xl border px-3 py-2">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h4 className="text-sm font-semibold">Durabilité après effort prolongé</h4>
       <span className="text-sm font-medium">{change != null

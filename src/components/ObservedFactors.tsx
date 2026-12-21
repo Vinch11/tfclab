@@ -8,7 +8,7 @@ export function MeasureStatus({ r }: { r: FactorRow }) {
     <div className="space-y-1 text-xs">
       {r.reliability && (
         <p className="flex flex-wrap items-center gap-2">
-          <span className={"ui-badge px-2 py-0.5 " + (r.reliability.level === "ok" ? "bg-[var(--mint)] text-accent" : "bg-[#fff0ce] text-[#3d2e13]")}>
+          <span data-measure-status={r.reliability.level} className={"ui-badge px-2 py-0.5 " + (r.reliability.level === "ok" ? "bg-[var(--mint)] text-accent" : "bg-[#fff0ce] text-[#3d2e13]")}>
             {r.reliability.level === "ok" ? "Mesure fiable" : "Mesure à revoir"}
           </span>
         </p>

@@ -13,10 +13,10 @@ export function ReferenceGauge({ value, target, unit, range, label = "Bilan", na
   const position = (v: number) => v / maximum * 100 + "%";
   const reference = range ? format(range.min) + "–" + format(range.max) : format(target);
   return <div role="img" aria-label={name + ". " + label + " " + format(value) + " " + unit + ". Repère " + reference + " " + unit}
-    className="min-w-0 space-y-2">
-    <div aria-hidden="true" className="relative mx-1 h-2 rounded-full bg-foreground/10">
-      <span className="absolute inset-y-0 left-0 rounded-full bg-primary/30" style={{ width: position(value) }} />
-      {range ? <span className="absolute -inset-y-1 rounded-sm border-x-2 border-foreground/60 bg-foreground/15"
+    className="reference-gauge min-w-0 space-y-2">
+    <div aria-hidden="true" className="reference-gauge-track relative mx-1 h-2 rounded-full bg-foreground/10">
+      <span className="reference-gauge-fill absolute inset-y-0 left-0 rounded-full bg-primary/30" style={{ width: position(value) }} />
+      {range ? <span className="reference-gauge-range absolute -inset-y-1 rounded-sm border-x-2 border-foreground/60 bg-foreground/15"
         style={{ left: position(range.min), width: position(range.max - range.min) }} /> :
         <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: position(target) }} />}
       <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary ring-1 ring-primary" style={{ left: position(value) }} />

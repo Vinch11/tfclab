@@ -874,31 +874,30 @@ function ThemePreview({ themeKey }: { themeKey: Theme }) {
 
   if (themeKey === "cockpit") {
     return (
-      <div aria-hidden="true" className="flex h-24 gap-2 rounded-lg bg-[#101722] p-2.5">
-        <div className="flex w-5 shrink-0 flex-col items-center gap-1.5 rounded-md bg-[#172131] py-2">
-          <div className="size-2 rounded-sm bg-[#8abbff]" />
+      <div aria-hidden="true" className="flex h-24 gap-1.5 rounded-lg bg-gradient-to-br from-[#202a38] to-[#101722] p-1.5">
+        <div className="flex w-5 shrink-0 flex-col items-center gap-1.5 rounded-md border border-[#35445a] bg-[#182230] py-2">
+          <div className="size-2 rounded-sm bg-[#bdd8fa]" />
           <div className="size-1.5 rounded-sm bg-[#71849e]" />
           <div className="size-1.5 rounded-sm bg-[#71849e]" />
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-          <div className="col-span-2 flex flex-col justify-between rounded-md border border-[#35445a] bg-[#1c2737] p-1.5">
-            <div className="h-1 w-8 rounded-full bg-[#a7b9d1]" />
-            <svg viewBox="0 0 96 24" className="w-full" fill="none">
-              <path d="M0 22H96 M0 12H96 M0 2H96" stroke="#35445a" strokeDasharray="2 3" />
-              <path d="M0 20L13 16L25 18L38 8L51 11L66 3L79 8L96 2" stroke="#8abbff" strokeWidth="2" strokeLinejoin="round" />
+        <div className="grid min-w-0 flex-1 grid-cols-5 grid-rows-2 gap-1">
+          <div className="col-span-3 flex flex-col justify-center gap-1 rounded-md border border-[#536a84] bg-gradient-to-br from-[#344d65] to-[#202f40] p-1.5">
+            <div className="h-1 w-6 rounded-full bg-[#a7b9d1]" />
+            <div className="h-1.5 w-4/5 rounded-full bg-[#d3e2f2]" />
+            <div className="h-1 w-2/3 rounded-full bg-[#9abfe7]/70" />
+          </div>
+          <div className="col-span-2 flex items-center justify-center rounded-md border border-[#35445a] bg-gradient-to-br from-[#2f3d50] to-[#1a2532]">
+            <svg viewBox="0 0 32 32" className="size-7" fill="none">
+              <circle cx="16" cy="16" r="12" stroke="#35445a" strokeWidth="3" />
+              <circle cx="16" cy="16" r="12" stroke="#9bcafa" strokeWidth="3" strokeDasharray="55 76" strokeLinecap="round" transform="rotate(-90 16 16)" />
             </svg>
           </div>
-          <div className="flex items-center justify-center rounded-md border border-[#35445a] bg-[#1c2737]">
-            <svg viewBox="0 0 32 32" className="size-8" fill="none">
-              <circle cx="16" cy="16" r="12" stroke="#35445a" strokeWidth="4" />
-              <circle cx="16" cy="16" r="12" stroke="#67d7c6" strokeWidth="4" strokeDasharray="55 76" strokeLinecap="round" transform="rotate(-90 16 16)" />
+          {[0, 1].map(i => <div key={i} className={cn("flex items-center justify-center rounded-md border border-[#35445a] bg-[#1a2532]", i === 0 ? "col-span-3" : "col-span-2")}>
+            <svg viewBox="0 0 56 40" className="h-full max-w-full" fill="none">
+              <path d="M28 3 L49 14 L41 33 L15 33 L7 14 Z M28 10 L42 17 L36 28 L20 28 L14 17 Z M28 17 L35 20 L31 24 L25 24 L21 20 Z" stroke="#506379" strokeWidth=".7" />
+              <path d={i === 0 ? "M28 8 L42 17 L37 29 L19 26 L13 16 Z" : "M28 10 L39 19 L38 30 L23 23 L15 16 Z"} fill="#8abbff" fillOpacity=".15" stroke="#a9ccfa" strokeWidth="1.2" strokeLinejoin="round" />
             </svg>
-          </div>
-          <div className="col-span-3 flex items-end gap-1 rounded-md bg-[#1c2737] px-2 py-1">
-            {[30, 65, 50, 85, 68, 96, 76].map((height, index) => (
-              <span key={index} className="flex-1 rounded-sm bg-[#8abbff]/70" style={{ height: height + "%" }} />
-            ))}
-          </div>
+          </div>)}
         </div>
       </div>
     );
