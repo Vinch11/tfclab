@@ -3,7 +3,7 @@
  * This module consumes *attestations*, not original Nolio/Garmin or test files.
  */
 import {mechanicalReserveObservation} from "./mechanicalReserveObservation.mjs";
-export const VERSION="tfcl-signature-review-v1";
+export const VERSION="tfcl-signature-review-v2";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -61,13 +61,32 @@ const recordsOrigin=Object.freeze({record_pace_20min:"nolio_history",record_powe
 const deny=()=>Object.freeze({version:VERSION,status:"invalid_scope",profile:null,views:null,
   scientificCandidate:false,prescriptionAllowed:false,externalPayload:null,activationAllowed:false});
 const clone=o=>Object.freeze(o);
+// Oxygen contexts are descriptive attestations, not evidence of physiological equivalence.
+function oxygenContext(x){
+  if(x===undefined||x===null)return null;
+  if(!x||typeof x!=="object"||Array.isArray(x))return undefined;
+  const keys=Object.keys(x);
+  if(x.kind==="normoxia"&&keys.length===1&&own(x,"kind"))return clone({kind:"normoxia"});
+  if(x.kind==="normobaric_hypoxia"&&keys.length===2&&own(x,"kind")&&own(x,"fio2")&&pos(x.fio2)&&x.fio2<0.209)
+    return clone({kind:x.kind,fio2:x.fio2});
+  return undefined;
+}
+function sameOxygen(a,b){return !!a&&!!b&&a.kind===b.kind&&a.fio2===b.fio2;}
+function oxygenComparison(goal,values){
+  if(!goal)return "goal_not_specified";
+  if(!values.length)return "no_observation";
+  if(values.some(v=>v.oxygenContext&&!sameOxygen(goal,v.oxygenContext)))return "different_context";
+  if(values.some(v=>!v.oxygenContext))return "context_not_documented";
+  return "same_declared_context_not_equivalence";
+}
 function reviewed(r,c,sport,asOf,subjectKey){
   return r.subjectKey===subjectKey&&r.sport===sport&&date(r.date)&&r.date<asOf&&
     opaque(r.key)&&r.key!==subjectKey&&opaque(r.dependencyKey)&&r.dependencyKey!==subjectKey&&pos(r.value)&&r.unit===c.unit&&
     r.method===c.method&&r.kind===c.kind&&originKinds.includes(r.origin)&&scopes.includes(r.context)&&
     (!own(recordsOrigin,r.metric)||r.origin===recordsOrigin[r.metric])&&
     r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
-    r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true);
+    r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true)&&
+    (sport==="bike"?oxygenContext(r.oxygenContext)!==undefined:r.oxygenContext==null);
 }
 function states(input,metricId){
   const c=input.coverage?.[metricId];
@@ -95,6 +114,8 @@ export function buildSignatureProfile(input) {
      !Array.isArray(input.requestedTargets))return deny();
   const goalAmbition=ambition(input.ambition,input.objective);
   if(goalAmbition===undefined)return deny();
+  const goalOxygen=oxygenContext(input.goalOxygenContext);
+  if(goalOxygen===undefined||(goalOxygen&&input.sport!=="bike"))return deny();
   const catalog=SIGNATURE_CATALOG[input.sport];
   if(input.requestedTargets.some(k=>!own(catalog,k)||!catalog[k].testable))return deny();
   // Quarantine unauthorized/malformed scope rather than coerce into metrics.
@@ -123,16 +144,20 @@ export function buildSignatureProfile(input) {
       dependencyGroups.get(r.dependencyKey).add(metricId);
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
+        ...(input.sport==="bike"?{oxygenContext:oxygenContext(r.oxygenContext)}:{}),
         sensorStatus:r.sensorReviewed===true?"caller_reviewed":"not_verified",
         maximalityStatus:r.maximalityReviewed===true?"caller_reviewed":"not_verified",
         evidenceStatus:"caller_attested_not_independently_verified"});
     });
     const target=input.requestedTargets.includes(metricId);
-    const action=route({target,entry,conflict,invalid:invalid||(target&&values.length===0&&unrecognized>0),values,coverage});
+    const oxygenStatus=input.sport==="bike"?oxygenComparison(goalOxygen,values):null;
+    const contextNeedsReview=["different_context","context_not_documented"].includes(oxygenStatus);
+    const action=route({target,entry,conflict,invalid:invalid||contextNeedsReview||(target&&values.length===0&&unrecognized>0),values,coverage});
     metrics.push(clone({id:metricId,axis:entry.axis,kind:entry.kind,unit:entry.unit,
       state:conflict?"conflicting":invalid?"needs_review":values.length?"existing_descriptive":"unavailable",
       observations:clone(values),
-      displayValue:values.length===1?values[0].value:null,
+      displayValue:values.length===1&&!contextNeedsReview?values[0].value:null,
+      ...(input.sport==="bike"?{oxygenContextStatus:oxygenStatus}:{}),
       coverage,requestedForReview:target,testingAction:action,
       validity:"not_admitted",uncertainty:"not_calibrated",testingWaived:false,usedForLimiter:false,usedForPlan:false}));
   }
@@ -152,7 +177,10 @@ export function buildSignatureProfile(input) {
       return a.subjectKey===input.subjectKey&&a.effortKey===r.dependencyKey&&
         a.value===v.value&&a.unit===v.unit&&a.date===v.date&&a.method===v.method;
     });
-    if(compatible){
+    const anchorContexts=ids.map(id=>metrics.find(m=>m.id===id)?.observations[0]?.oxygenContext);
+    const contextsPermit=input.sport!=="bike"||
+      ((!goalOxygen&&!anchorContexts.some(Boolean))||sameOxygen(anchorContexts[0],anchorContexts[1])&&(!goalOxygen||sameOxygen(goalOxygen,anchorContexts[0])));
+    if(compatible&&contextsPermit){
       const o=mechanicalReserveObservation(pair);
       if(o.status==="descriptive_only")reserve=o.observation;
     }
@@ -162,6 +190,7 @@ export function buildSignatureProfile(input) {
       metrics.push(clone({id,axis:"sprint_endurance",kind:"descriptive_arithmetic",unit:reserve.unit,
         state:"existing_descriptive",observations:clone([clone({value:reserve.difference,unit:reserve.unit,
           short:reserve.short,long:reserve.long,shortToLongRatio:reserve.shortToLongRatio,
+          ...(input.sport==="bike"?{oxygenContext:metrics.find(m=>m.id==="mpp")?.observations[0]?.oxygenContext??null}:{}),
           evidenceStatus:"caller_attested_not_independently_verified"})]),
         displayValue:reserve.difference,coverage:null,requestedForReview:false,
         testingAction:"no_automatic_test",validity:"not_admitted",uncertainty:"not_calibrated",
@@ -177,7 +206,7 @@ export function buildSignatureProfile(input) {
   }
   const sharedDependencyMetricSets=clone([...dependencyGroups.values()].filter(x=>x.size>1).map(x=>clone([...x].sort())));
   const canonical=clone({version:VERSION,sport:input.sport,objective:input.objective,asOf:input.asOf,
-    ambition:goalAmbition,metrics:clone(metrics),sharedDependencyMetricSets,unrecognizedRows:unrecognized,
+    ambition:goalAmbition,...(input.sport==="bike"?{goalOxygenContext:goalOxygen}:{}),metrics:clone(metrics),sharedDependencyMetricSets,unrecognizedRows:unrecognized,
     derivedEvidenceDependencies:reserve?clone([clone({metric:reserveId,from:clone(input.sport==="run"?["mss","vma"]:["mpp","pma"] )})]):clone([]),
     independentEvidenceEstablished:false,score:null,goalFit:null});
   return clone({version:VERSION,status:"local_descriptive_review",profile:canonical,
