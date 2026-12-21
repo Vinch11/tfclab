@@ -3,7 +3,7 @@
  */
 import {buildSignatureDurationReview} from "./signatureDurationReview.mjs";
 
-export const OBJECTIVE_COURSE_REVIEW_VERSION="signature-course-performance-v2";
+export const OBJECTIVE_COURSE_REVIEW_VERSION="signature-course-performance-v3";
 const freeze=Object.freeze;
 const positive=x=>typeof x==="number"&&Number.isFinite(x)&&x>0;
 const opaque=x=>typeof x==="string"&&/^ref-[a-z0-9-]{1,60}$/.test(x);
@@ -65,7 +65,15 @@ function reviewCollection(input,goal,goalMalformed,rawRows,rawLevel,power,crossA
   const observations=[], validDeps=new Set(), rejectedReasons=new Set();
   for(const r of rows){
     const why=reason(r,input,duplicates,existingKeys,crossAmbiguous,power);
-    if(why){rejectedReasons.add(why);continue;}
+    if(why){
+      rejectedReasons.add(why);
+      // The public Borg source uses equal-distance bins. A missing date cannot
+      // resolve the independent incompatibility of this averaging convention.
+      if(power&&r?.subjectKey===input.subjectKey&&r?.sport==="bike"&&
+         r?.method==="equal_distance_bin_mean_power")
+        rejectedReasons.add("distance_bin_mean_not_temporal_mean");
+      continue;
+    }
     const sourceCourse=course(r,input.subjectKey);
     validDeps.add(r.dependencyKey);
     observations.push(freeze({value:power?r.meanPowerW:r.timeSec,unit:power?"W":"s",date:r.date,
