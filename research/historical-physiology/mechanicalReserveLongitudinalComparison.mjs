@@ -1,6 +1,7 @@
 /** Research-only, fail-closed comparison; no inference of physiological improvement. */
 import { mechanicalReserveObservation } from "./mechanicalReserveObservation.mjs";
 
+import {sameBikeSprintProtocol} from "./bikeSprintProtocol.mjs";
 const nonblank = x => typeof x === "string" && x.trim() !== "";
 const fields = Object.freeze(["deviceKey", "firmwareKey", "protocolVersion", "processingVersion", "calibrationProcedureKey"]);
 const deny = reasons => Object.freeze({
@@ -19,6 +20,7 @@ export function mechanicalReserveLongitudinalComparison(input) {
   if (a.status !== "descriptive_only") reasons.push("earlier_pair_not_eligible");
   if (b.status !== "descriptive_only") reasons.push("later_pair_not_eligible");
   if (reasons.length) return deny(reasons);
+  if (earlier.sport==="bike"&&later.sport==="bike"&&!sameBikeSprintProtocol(earlier.short.sprintProtocol,later.short.sprintProtocol)) reasons.push("sprint_protocol_changed");
   if (earlier.sport !== later.sport) reasons.push("sport_mismatch");
   if (earlier.short.subjectKey !== later.short.subjectKey) reasons.push("subject_mismatch");
   if (earlier.short.assessmentKey === later.short.assessmentKey) reasons.push("same_assessment");
