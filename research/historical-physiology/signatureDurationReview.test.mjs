@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {buildSignatureDurationReview as run} from "./signatureDurationReview.mjs";
+import {auditRunReferenceExposure} from "./runReferenceExposureAudit.mjs";
 const xbase=(sport="bike",objective="70.3")=>{
  const run=sport==="run",subjectKey="ref-own-subject";
  const base={sport,objective,subjectKey,asOf:"2026-12-20",coverage:{},requestedTargets:[],evidence:[]};
@@ -16,7 +17,7 @@ const proof=(x,ref,day,sport=x.sport)=>({sport,subjectKey:x.subjectKey,origin:"e
 const anchor=x=>({kind:x.sport==="run"?"CS":"CP",value:x.sport==="run"?4:270,unit:x.sport==="run"?"m/s":"W",
   method:x.evidence[0].method,protocol:"ref-anchor-protocol",date:"2026-12-01",evidenceRefs:["ref-anchor"]});
 function tte(x,stop="exhaustion"){return {...proof(x,"ref-tte","2026-12-03"),kind:"observed",minutes:40,context:"fresh",
-  continuous:true,atReference:true,stop,anchor:anchor(x)};}
+  continuous:true,atReference:true,stop,anchor:anchor(x),...(x.sport==="run"?{realizedExposure:{distanceM:9600,durationSec:2400,trace:"ref-tte"}}:{})};}
 function dur(x,kind="paired"){
  const post=x.sport==="run"&&["70.3","ironman"].includes(x.objective),loadSport=post?"bike":x.sport;
  const common={...proof(x,"ref-dur","2026-12-06"),kind,context:post?"post_bike":"same_sport",loadRef:"ref-load",loadDate:"2026-12-06",
@@ -148,4 +149,51 @@ test("paired TTE durability cannot bypass wrong track context anchor",()=>{
  assert.equal(get(y,"durability").displayValue,null);
  assert.equal(get(y,"critical_speed").observations.length,1);
  assert.deepEqual(y.profile.derivedEvidenceDependencies,[]);locked(y);
+});
+
+function runTtePair(x){
+ x.durability=dur(x);
+ for(const q of [x.durability.fresh,x.durability.fatigued]){
+  q.metric="tte";q.unit="min";q.value=q.condition==="fresh"?40:35;
+  q.anchor=anchor(x);q.stop="exhaustion";q.continuous=true;q.atReference=true;
+  q.realizedExposure={distanceM:q.value*60*4,durationSec:q.value*60,trace:q.evidenceRefs[0]};
+ }
+}
+test("mechanical consistency does not admit a reference",()=>{
+ assert.equal(auditRunReferenceExposure(1000,250,4).status,"mechanically_consistent_only");
+ assert.equal(auditRunReferenceExposure(1031,250,4).consistent,false);
+ assert.equal(auditRunReferenceExposure(1030,250,4).consistent,true);
+ for(const v of [null,NaN,Infinity,-1,0,"1000"])assert.equal(auditRunReferenceExposure(v,250,4).consistent,false);
+});
+for(const [name,mutate,reason] of [
+ ["missing exposure",x=>delete x.tte.realizedExposure,"run_exposure_source_required"],
+ ["wrong trace",x=>x.tte.realizedExposure.trace="ref-other","run_exposure_source_required"],
+ ["missing distance",x=>delete x.tte.realizedExposure.distanceM,"run_exposure_source_required"],
+ ["wrong units or scale",x=>x.tte.realizedExposure.distanceM=9.6,"run_exposure_distance_conflict"],
+ ["duration mismatch",x=>x.tte.realizedExposure.durationSec=2300,"run_exposure_duration_conflict"],
+ ["incompatible distance despite accepted atReference",x=>x.tte.realizedExposure.distanceM=7800,"run_exposure_distance_conflict"],
+ ["bound also requires realized intensity",x=>{x.tte.stop="planned";x.tte.realizedExposure.distanceM=11000},"run_exposure_distance_conflict"]
+]){
+ test("run exposure quarantine: "+name,()=>{
+  const x=xbase("run","marathon");x.tte=tte(x);mutate(x);const y=run(x),m=get(y,"tte");
+  assert.equal(m.state,"review_required");assert.equal(m.reviewReason,reason);assert.equal(m.displayValue,null);
+  assert.equal(m.testingAction,"review_source");assert.equal(m.observations.length,0);
+  assert.equal(get(y,"critical_speed").observations.length,1);locked(y);
+ });
+}
+test("mechanically consistent CAP planned bound remains a bound",()=>{
+ const x=xbase("run","marathon");x.tte=tte(x,"planned");const y=run(x),m=get(y,"tte");
+ assert.equal(m.state,"lower_bound");assert.equal(m.displayValue,null);assert.equal(m.observations[0].value,40);locked(y);
+});
+test("paired CAP TTE durability: both realized exposures required",()=>{
+ const x=xbase("run","marathon");runTtePair(x);let y=run(x);
+ assert.equal(get(y,"durability").state,"paired_change_unvalidated");locked(y);
+ x.durability.fatigued.realizedExposure.distanceM=6000;y=run(x);
+ assert.equal(get(y,"durability").state,"review_required");assert.equal(get(y,"durability").displayValue,null);
+ assert.equal(get(y,"durability").reviewReason,"run_exposure_distance_conflict");locked(y);
+});
+test("paired CAP TTE durability: missing fresh source prevents derived change",()=>{
+ const x=xbase("run","marathon");runTtePair(x);delete x.durability.fresh.realizedExposure;const y=run(x);
+ assert.equal(get(y,"durability").state,"review_required");assert.equal(get(y,"durability").reviewReason,"run_exposure_source_required");
+ assert.equal(get(y,"durability").displayValue,null);locked(y);
 });
