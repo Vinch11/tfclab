@@ -26,6 +26,15 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   const metricStrip = overview.locator(".cockpit-metric-strip");
   await expect(metricStrip).toContainText("Seuil / poids");
   await expect(metricStrip).toContainText("3,62");
+  const optics = await metricStrip.locator(".cockpit-glass").first().evaluate(el => {
+    const css = getComputedStyle(el);
+    return { blur: css.backdropFilter || css.getPropertyValue("-webkit-backdrop-filter"), background: css.backgroundColor, edge: getComputedStyle(el, "::after").backgroundImage };
+  });
+  expect(optics.blur).toContain("blur(");
+  expect(optics.background).toMatch(/rgba\(/);
+  expect(optics.edge).toContain("linear-gradient");
+  await expect(overview.locator(".cockpit-ring-major-ticks")).toHaveCount(1);
+  await expect(overview.locator(".cockpit-ring-tip")).toHaveCount(1);
   await expect(overview.getByRole("region", { name: "Durabilité Vélo" })).toContainText("-8,2");
   await expect(overview.getByRole("region", { name: "Compass comparé" })).toBeVisible();
   await overview.getByRole("button", { name: "Course", exact: true }).click();
