@@ -3,7 +3,8 @@
  * This module consumes *attestations*, not original Nolio/Garmin or test files.
  */
 import {mechanicalReserveObservation,MAX_PAIR_GAP_DAYS} from "./mechanicalReserveObservation.mjs";
-export const VERSION="tfcl-signature-review-v6";
+import {bikeSprintProtocol,bikeSprintTrialStatus,sameBikeSprintProtocol} from "./bikeSprintProtocol.mjs";
+export const VERSION="tfcl-signature-review-v7";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -121,6 +122,7 @@ function reviewed(r,c,sport,asOf,subjectKey){
     r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
     r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true)&&
     (!freshSprintMetrics.has(r.metric)||r.effortCondition==="fresh")&&
+    (r.metric!=="mpp"||bikeSprintTrialStatus(r)==="declared_protocol_and_trial_not_independently_verified")&&
     (sport==="bike"?oxygenContext(r.oxygenContext)!==undefined:r.oxygenContext==null)&&
     (sport==="run"?runSetting(r.runSetting)!==undefined&&(!r.runSetting||r.context==="track"):r.runSetting==null);
 }
@@ -183,6 +185,7 @@ export function buildSignatureProfile(input) {
       return clone({value:r.value,unit:entry.unit,date:r.date,origin:r.origin,kind:entry.kind,
         method:entry.method,context:r.context,trace:r.key,
         ...(freshSprintMetrics.has(metricId)?{effortCondition:"fresh"}:{}),
+        ...(metricId==="mpp"?{sprintProtocol:bikeSprintProtocol(r.sprintProtocol),sprintTrialStatus:"observed_valid"}:{}),
         ...(metricId==="lactate4mmol_power"?{lactateProtocol:w4Protocol(r.lactateProtocol)}:{}),
         ...(input.sport==="bike"?{oxygenContext:oxygenContext(r.oxygenContext)}:{}),
         ...(input.sport==="run"?{runSetting:runSetting(r.runSetting)}:{}),
@@ -193,12 +196,17 @@ export function buildSignatureProfile(input) {
     const target=input.requestedTargets.includes(metricId);
     const oxygenStatus=input.sport==="bike"?oxygenComparison(goalOxygen,values):null;
     const trackStatus=input.sport==="run"?runSettingComparison(goalRun,values):null;
-    const contextNeedsReview=[oxygenStatus,trackStatus].some(v=>["different_context","context_not_documented"].includes(v));
+    const scopedMpp=metricId==="mpp"?entries.filter(r=>r.subjectKey===input.subjectKey&&r.sport===input.sport):[];
+    const mppStatuses=[...new Set(scopedMpp.flatMap(r=>[bikeSprintTrialStatus(r),...(!bikeSprintProtocol(r.sprintProtocol)?["protocol_not_documented"]:[])]))];
+    const mixedMpp=metricId==="mpp"&&values.length>1&&values.some(v=>!sameBikeSprintProtocol(v.sprintProtocol,values[0].sprintProtocol));
+    if(mixedMpp)mppStatuses.push("different_sprint_protocols");
+    const contextNeedsReview=mixedMpp||[oxygenStatus,trackStatus].some(v=>["different_context","context_not_documented"].includes(v));
     const action=route({target,entry,conflict,invalid:invalid||contextNeedsReview||(target&&values.length===0&&unrecognized>0),values,coverage});
     metrics.push(clone({id:metricId,axis:entry.axis,kind:entry.kind,unit:entry.unit,
       state:conflict?"conflicting":invalid?"needs_review":values.length?"existing_descriptive":"unavailable",
       observations:clone(values),
       ...(freshSprintMetrics.has(metricId)?{sprintConditionStatus:sprintConditionStatus(entries,input.sport,input.subjectKey)}:{}),
+      ...(metricId==="mpp"?{sprintProtocolStatuses:clone(mppStatuses)}:{}),
       displayValue:values.length===1&&!contextNeedsReview?values[0].value:null,
       ...(input.sport==="bike"?{oxygenContextStatus:oxygenStatus}:{}),
       ...(input.sport==="run"?{runSettingStatus:trackStatus}:{}),
@@ -219,7 +227,8 @@ export function buildSignatureProfile(input) {
       if(!a||m?.state!=="existing_descriptive"||m.observations.length!==1||(input.sport==="run"&&goalRun&&m.displayValue===null))return false;
       const v=m.observations[0],r=rowsByMetric.get(id)[0];
       return a.subjectKey===input.subjectKey&&a.effortKey===r.dependencyKey&&
-        a.value===v.value&&a.unit===v.unit&&a.date===v.date&&a.method===v.method;
+        a.value===v.value&&a.unit===v.unit&&a.date===v.date&&a.method===v.method&&
+        (id!=="mpp"||bikeSprintTrialStatus(a)==="declared_protocol_and_trial_not_independently_verified"&&sameBikeSprintProtocol(a.sprintProtocol,v.sprintProtocol));
     });
     const anchorContexts=ids.map(id=>metrics.find(m=>m.id===id)?.observations[0]?.oxygenContext);
     const contextsPermit=input.sport!=="bike"||
