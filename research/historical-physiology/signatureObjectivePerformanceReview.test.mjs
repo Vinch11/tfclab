@@ -94,3 +94,93 @@ test("unsupported objective and sport keep original profile",()=>{
   assert.deepEqual(y,base(x));assert.equal(row(y),undefined);
  }
 });
+
+const powerRow=y=>y.profile.metrics.find(x=>x.id==="objective_course_mean_power");
+const pbase=()=>({...xbase(),ambition:{kind:"mean_power",unit:"W",value:300},
+  coursePowerHistoryStatus:"partial",coursePowerPerformances:[]});
+const powerRecord=x=>{
+  const r=record(x);delete r.timeSec;
+  return {...r,unit:"W",meanPowerW:280,method:"whole_completed_course_mean_power",
+    sensorReviewed:true,averagingReviewed:true};
+};
+function powerLocked(y,x){
+  assert.equal(y.scientificCandidate,false);assert.equal(y.prescriptionAllowed,false);
+  assert.equal(y.activationAllowed,false);assert.equal(y.externalPayload,null);
+  assert.equal(y.profile.goalFit,null);assert.equal(y.profile.score,null);
+  for(const v of ["compass","testing","briefLocal"])assert.equal(y.views[v],y.profile);
+  assert.equal(y.views.hierarchy.profile,y.profile);assert.equal(y.views.hierarchy.existingHierarchy,"unchanged");
+  assert.equal(y.views.hierarchy.candidateRanking,null);
+  assert.deepEqual(y.profile.metrics.filter(m=>!["objective_course_time","objective_course_mean_power"].includes(m.id)),base(x).profile.metrics);
+  for(const m of y.profile.metrics){assert.equal(m.testingWaived,false);assert.equal(m.usedForPlan,false);assert.equal(m.usedForLimiter,false);}
+  assert.ok(!JSON.stringify(y).includes(x.subjectKey));
+}
+test("same completed course mean power is descriptive W, chrono remains but not selected",()=>{
+  const x=pbase();x.coursePerformances=[record(x)];x.coursePowerPerformances=[powerRecord(x)];
+  const y=build(x), p=powerRow(y), t=row(y);
+  assert.equal(p.displayValue,280);assert.equal(p.goalMetricMatches,true);assert.equal(p.unit,"W");
+  assert.equal(t.displayValue,null);assert.equal(t.goalMetricMatches,false);assert.equal(t.observations.length,1);
+  assert.equal(t.state,"existing_other_metric");
+  assert.deepEqual(y.profile.sharedDependencyMetricSets,[["objective_course_mean_power","objective_course_time"]]);
+  assert.equal(p.validity,"not_admitted");powerLocked(y,x);
+});
+test("time ambition retains power observation but never selects W for time",()=>{
+  const x=xbase();x.coursePerformances=[record(x)];x.coursePowerPerformances=[powerRecord(x)];
+  const y=build(x);assert.equal(row(y).displayValue,5980);assert.equal(powerRow(y).displayValue,null);
+  assert.equal(powerRow(y).observations.length,1);powerLocked(y,x);
+});
+for(const [name,mutate,why] of [
+ ["wrong unit",r=>r.unit="W/kg","completion_or_mean_power_not_verified"],
+ ["normalized power",r=>r.method="normalized_power","completion_or_mean_power_not_verified"],
+ ["peak segment",r=>r.method="matched_1200s_record","completion_or_mean_power_not_verified"],
+ ["missing sensor review",r=>r.sensorReviewed=false,"completion_or_mean_power_not_verified"],
+ ["missing averaging review",r=>r.averagingReviewed=false,"completion_or_mean_power_not_verified"],
+ ["incomplete race",r=>r.completed=false,"completion_or_mean_power_not_verified"],
+ ["no calendar date",r=>r.date=null,"source_date_missing"],
+ ["same day",r=>r.date="2026-12-21","source_date_not_prior"],
+ ["other athlete",r=>r.subjectKey="ref-other","wrong_scope"],
+ ["missing course",r=>delete r.courseRef,"course_context_not_verified"]
+]){
+ test("mean power quarantine: "+name,()=>{
+   const x=pbase(),r=powerRecord(x);mutate(r);x.coursePowerPerformances=[r];
+   const y=build(x),m=powerRow(y);assert.equal(m.displayValue,null);
+   assert.equal(m.state,"needs_review");assert.deepEqual(m.rejectedReasons,[why]);powerLocked(y,x);
+ });
+}
+test("different simulation vs outdoor course only descriptive",()=>{
+ const x=pbase();x.coursePowerPerformances=[{...powerRecord(x),setting:"outdoor_course"}];
+ const y=build(x);assert.equal(powerRow(y).displayValue,null);assert.equal(powerRow(y).state,"existing_other_context");powerLocked(y,x);
+});
+test("multiple valid course powers never choose maximum or average",()=>{
+ const x=pbase(),r=powerRecord(x);x.coursePowerPerformances=[r,{...r,trace:"ref-tt-b",meanPowerW:300}];
+ const y=build(x);assert.equal(powerRow(y).displayValue,null);assert.equal(powerRow(y).exactContextCount,2);powerLocked(y,x);
+});
+test("duplicate power trace not two observations",()=>{
+ const x=pbase(),r=powerRecord(x);x.coursePowerPerformances=[r,{...r,meanPowerW:300}];
+ const y=build(x);assert.equal(powerRow(y).displayValue,null);assert.deepEqual(powerRow(y).rejectedReasons,["ambiguous_trace"]);powerLocked(y,x);
+});
+for(const [name,mutate] of [
+ ["different dependency",r=>r.dependencyKey="ref-other-effort"],
+ ["different date",r=>r.date="2026-12-02"],
+ ["different course",r=>r.courseRef="ref-other-course"],
+ ["different distance",r=>r.distanceM=39900]
+]){
+ test("incoherent shared trace quarantines both: "+name,()=>{
+   const x=pbase(),r=powerRecord(x);mutate(r);x.coursePerformances=[record(x)];x.coursePowerPerformances=[r];
+   const y=build(x);assert.equal(row(y).displayValue,null);assert.equal(powerRow(y).displayValue,null);
+   assert.deepEqual(row(y).rejectedReasons,["ambiguous_trace"]);assert.deepEqual(powerRow(y).rejectedReasons,["ambiguous_trace"]);powerLocked(y,x);
+ });
+}
+test("time history complete not proof of power inventory",()=>{
+ const x=pbase();x.courseHistoryStatus="complete";delete x.coursePowerHistoryStatus;
+ const y=build(x);assert.equal(row(y).state,"no_match_in_reviewed_history");assert.equal(powerRow(y).state,"history_not_complete");powerLocked(y,x);
+});
+test("unavailable power history requests access not test",()=>{
+ const x=pbase();x.coursePowerHistoryStatus="unavailable";const y=build(x);
+ assert.equal(powerRow(y).testingAction,"verify_access");assert.equal(powerRow(y).displayValue,null);powerLocked(y,x);
+});
+test("power+time and existing 20 min observation share source but remain different metrics",()=>{
+ const x=pbase();x.coursePerformances=[record(x)];x.coursePowerPerformances=[powerRecord(x)];
+ x.evidence=[{sport:"bike",subjectKey:x.subjectKey,metric:"record_power_20min",kind:"observation",method:"matched_1200s_record",unit:"W",value:290,context:"trainer",date:"2026-12-01",
+  key:"ref-record",dependencyKey:"ref-effort-a",origin:"nolio_history",provenanceReviewed:true,protocolReviewed:true,sensorReviewed:false,review:"accepted"}];
+ const y=build(x);assert.deepEqual(y.profile.sharedDependencyMetricSets,[["objective_course_mean_power","objective_course_time","record_power_20min"]]);powerLocked(y,x);
+});
