@@ -349,3 +349,53 @@ test("absent W4 does not mandate testing",()=>{
  const x=make("bike","bike_tt");x.coverage={[W4]:{history:"complete",tests:"complete"}};
  const y=build(x);assert.equal(get(y,W4).testingAction,"not_requested");lock(y);
 });
+const ratioFixture=(sport="run")=>{
+ const x=make(sport,sport==="run"?"half_marathon":"bike_tt");
+ const ids=sport==="run"?["critical_speed","vma"]:["critical_power","pma"];
+ const a=row(x,ids[0],"existing_test_report",sport==="run"?15.3:270,"ref-critical");
+ const b=row(x,ids[1],"existing_test_report",sport==="run"?18:360,"ref-aerobic");
+ a.dependencyKey="ref-effort-critical";b.dependencyKey="ref-effort-aerobic";
+ if(sport==="bike"){a.oxygenContext={kind:"normoxia"};b.oxygenContext={kind:"normoxia"};}
+ x.evidence=[a,b];x.utilizationPair={sport,subjectKey:x.subjectKey,asOf:x.asOf,pairReviewed:true,conditionsReviewed:true,criticalTrace:a.key,aerobicTrace:b.key};
+ return x;
+};
+test("CS/VMA is standard mechanical percentage with both source anchors, no score or rank",()=>{
+ const x=ratioFixture(),y=build(x),m=get(y,"cs_vma");
+ assert.ok(Math.abs(m.displayValue-85)<1e-10);assert.equal(m.unit,"%");
+ assert.equal(m.observations[0].interpretation,"mechanical_ratio_not_fractional_vo2");
+ assert.equal(m.observations[0].numerator.trace,"ref-critical");
+ assert.deepEqual(y.profile.derivedEvidenceDependencies,[{metric:"cs_vma",from:["critical_speed","vma"]}]);
+ for(const view of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(view,y.profile);
+ lock(y);
+});
+test("CP/PMA requires gas exchange MAP; no CP/FTP or CP/PPO substitution",()=>{
+ const x=ratioFixture("bike"),y=build(x);
+ assert.equal(get(y,"cp_pma").displayValue,75);
+ for(const id of ["ftp_reported","ramp_peak_power"]){const z=ratioFixture("bike");z.evidence[1]=row(z,id,id==="ftp_reported"?"nolio_history":"existing_test_report",360,"ref-aerobic");const m=get(build(z),"cp_pma");assert.equal(m.displayValue,null);assert.equal(m.testingAction,"review_source");}
+ lock(y);
+});
+test("6-min field speed not VMA denominator",()=>{const x=ratioFixture();x.evidence[1]=row(x,"speed_6min","existing_test_report",18,"ref-aerobic");assert.equal(get(build(x),"cs_vma").displayValue,null)});
+test("unreviewed or unlinked pair, same effort, date gap, source conflict, above 100%, multiple reference prevent ratio",()=>{
+ const mutations=[x=>x.utilizationPair.pairReviewed=false,x=>x.utilizationPair.conditionsReviewed=false,x=>x.utilizationPair.criticalTrace="ref-other",
+ x=>x.utilizationPair.subjectKey="ref-other",x=>x.utilizationPair.asOf="2026-12-19",x=>x.utilizationPair.sport="bike",
+ x=>x.evidence[1].dependencyKey=x.evidence[0].dependencyKey,x=>x.evidence[1].date="2026-11-25",
+ x=>x.evidence[0].review="conflict",x=>x.evidence[0].value=18.1,
+ x=>x.evidence.push({...x.evidence[0],key:"ref-duplicate-cs"}),x=>x.evidence[1].context="treadmill"];
+ for(const mutate of mutations){const x=ratioFixture();mutate(x);const y=build(x);const m=get(y,"cs_vma");assert.equal(m.displayValue,null);assert.equal(m.state,"needs_review");assert.equal(m.testingAction,"review_source");lock(y)}
+});
+test("bike ratio abstains with unknown or different oxygen, or incompatible goal context",()=>{
+ for(const mode of ["missing","different","goal"]){const x=ratioFixture("bike");
+ if(mode==="missing")delete x.evidence[1].oxygenContext;
+ if(mode==="different")x.evidence[1].oxygenContext={kind:"normobaric_hypoxia",fio2:0.15};
+ if(mode==="goal")x.goalOxygenContext={kind:"normobaric_hypoxia",fio2:0.15};
+ const y=build(x);assert.equal(get(y,"cp_pma").displayValue,null);lock(y)}
+});
+test("track ratio requires same documented indoor or outdoor context",()=>{
+ const x=ratioFixture();x.evidence.forEach(r=>{r.context="track";r.runSetting="outdoor_track"});assert.ok(Math.abs(get(build(x),"cs_vma").displayValue-85)<1e-10);
+ x.evidence[1].runSetting="indoor_track";assert.equal(get(build(x),"cs_vma").displayValue,null);
+ delete x.evidence[1].runSetting;assert.equal(get(build(x),"cs_vma").displayValue,null);
+});
+test("an absent pair or injected scalar cannot create a standard ratio or require a test",()=>{
+ const x=ratioFixture();delete x.utilizationPair;x.evidence.push({metric:"cs_vma",value:85});
+ const y=build(x);assert.equal(get(y,"cs_vma").displayValue,null);assert.equal(get(y,"cs_vma").testingAction,"no_automatic_test");lock(y);
+});
