@@ -17,7 +17,7 @@ def stats(a,b,minimum):
         ci=binomtest(k,n).proportion_ci(confidence_level=.95,method="exact")
         return {"n":k,"exact95":[ci.low,ci.high]}
     ma=float(np.mean(abs(d))); bias=float(np.mean(d))
-    loa=[bias-1.96*np.std(d,ddof=1),bias+1.96*np.std(d,ddof=1)]
+    loa=[float(bias-1.96*np.std(d,ddof=1)),float(bias+1.96*np.std(d,ddof=1))]
     within1=count(1); within2=count(2)
     gates={"n":n>=15,"mae":ma<=1,"bias":abs(bias)<=.5,"within1":within1["n"]/n>=.8,"loa":min(loa)>=-2 and max(loa)<=2}
     return {"n":n,"mae_mmol_l":ma,"mape_directional":100*float(np.mean(abs(d)/a)),
