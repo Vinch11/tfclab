@@ -4,6 +4,7 @@
  */
 import {buildSignatureCriticalTestReview} from "./signatureCriticalTestReview.mjs";
 import {projectTteDurability} from "./tteDurabilityProjection.mjs";
+import {auditRunReferenceExposure} from "./runReferenceExposureAudit.mjs";
 const freeze=Object.freeze;
 const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const opaque=x=>typeof x==="string"&&/^ref-[a-z0-9-]{1,60}$/.test(x);
@@ -32,12 +33,24 @@ function linkAnchor(a,s,base,day){
     v.unit==="km/h"&&a.unit==="m/s"&&Math.abs(v.value/3.6-a.value)<=1e-8;
   return compatible?{id,observation:v}:null;
 }
+function realizedRunExposure(r,minutes){
+  const q=r.realizedExposure;
+  if(!q||!positive(q.distanceM)||!positive(q.durationSec)||!opaque(q.trace)||
+     !r.evidenceRefs.includes(q.trace))return "run_exposure_source_required";
+  if(!positive(minutes)||Math.abs(q.durationSec-minutes*60)>1e-8)return "run_exposure_duration_conflict";
+  const audit=auditRunReferenceExposure(q.distanceM,q.durationSec,r.anchor?.value);
+  return audit.consistent?null:"run_exposure_distance_conflict";
+}
 function checkedTte(t,s,base){
   if(!t)return {state:"missing",r:null,links:[]};
   if(t.kind==="estimated")return {state:"estimate_not_admitted",r:null,links:[]};
   if(!proof(t,s,s.sport)||t.context!=="fresh")return {state:"review_required",r:null,links:[]};
   const link=linkAnchor(t.anchor,s,base,t.date);
   if(!link||overlap(t.evidenceRefs,t.anchor.evidenceRefs))return {state:"review_required",r:null,links:[]};
+  if(s.sport==="run"){
+    const reviewReason=realizedRunExposure(t,t.minutes);
+    if(reviewReason)return {state:"review_required",r:null,links:[],reviewReason};
+  }
   return {state:"ready",r:t,links:[link.id]};
 }
 function checkedLoad(d,s,expectedSport){
@@ -66,6 +79,10 @@ function checkedDurability(d,s,base){
     const la=linkAnchor(a.anchor,s,base,a.date),lb=linkAnchor(b.anchor,s,base,b.date);
     if(!la||!lb||overlap(a.evidenceRefs,a.anchor.evidenceRefs)||overlap(b.evidenceRefs,b.anchor.evidenceRefs)||
        a.anchor.evidenceRefs.includes(d.loadRef)||b.anchor.evidenceRefs.includes(d.loadRef))return fail;
+    if(s.sport==="run"){
+      const reviewReason=realizedRunExposure(a,a.value)||realizedRunExposure(b,b.value);
+      if(reviewReason)return {...fail,reviewReason};
+    }
     links.push(la.id,lb.id);
   }
   return {state:"ready",r:d,links:[...new Set(links)]};
@@ -92,6 +109,7 @@ function row(old,a,state,checked){
   }
   return freeze({...old,kind:supported?"descriptive_observation":"deferred",state,
     unit:supported?a.unit:null,observations:freeze(observations),
+    ...(checked.reviewReason?{reviewReason:checked.reviewReason}:{}),
     // A lower bound or proxy must not be transported as an exact scalar.
     displayValue:supported&&["observed_tte_unvalidated","paired_change_unvalidated"].includes(state)?value:null,
     testingAction:supported?"review_existing_observation":"review_source",
