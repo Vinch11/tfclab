@@ -4,6 +4,7 @@ import {writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {buildSignatureShortPowerReview} from "./signatureShortPowerReview.mjs";
 import {previewFixtures} from "./signatureCoachPreviewFixtures.mjs";
+import {coachPreviewTheme} from "./signatureCoachPreviewTheme.mjs";
 export const VIEWS=Object.freeze(["compass","testing","briefLocal","hierarchy"]);
 const labels={record_pace_20min:"Record allure 20 min",speed_6min:"Vitesse moyenne 6 min",critical_speed:"Vitesse critique (CS)",
  d_prime:"D′",vma:"VMA gazeuse",mss:"Vitesse maximale de sprint (MSS)",vo2peak:"VO₂peak gazeux",
@@ -86,15 +87,15 @@ function boot(){
   const heading=document.getElementById("view-title");heading.textContent=titles[view];
   document.getElementById("view-note").textContent=descriptions[view];
   document.getElementById("ambition").textContent=c.ambition?"Ambition déclarée : "+(c.ambition.kind==="finish_time"?Math.floor(c.ambition.value/60)+" min "+c.ambition.value%60+" s":c.ambition.value+" "+c.ambition.unit)+" · pas une prévision":"Ambition non renseignée";
-  tabs.forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===view)));
+  tabs.forEach(b=>{b.setAttribute("aria-selected",String(b.dataset.view===view));b.setAttribute("data-state",b.dataset.view===view?"active":"inactive");});
   panel.replaceChildren();panel.dataset.activeView=view;
   const stats=make("div","summary",c.rows.filter(r=>r.count>0).length+" métriques avec observation · "+c.rows.length+" métriques suivies · aucun score ni classement");
   panel.append(stats);
   const grid=make("div","grid");
   for(const r of c.rows){
-   const el=make("article","metric");
+   const el=make("article","metric ui-card");
    Object.assign(el.dataset,{metric:r.id,state:r.state,value:r.value===null?"null":String(r.value),action:r.action,count:String(r.count)});
-   const h=make("h3",null,r.label),status=make("p","status",r.stateLabel),val=make("p","value",r.formatted);
+   const h=make("h3","ui-card-title",r.label),status=make("p","status ui-badge",r.stateLabel),val=make("p","value metric-value tabular-nums",r.formatted);
    val.setAttribute("data-primary","");el.append(h,status,val);
    if(r.sprintConditionLabel)el.append(make("p","status",r.sprintConditionLabel));
    const detail=make("p","action",r.actionLabel);detail.setAttribute("data-action-label","");el.append(detail);
@@ -106,14 +107,14 @@ function boot(){
   }
   panel.append(grid);
   if(c.shortGroups.length){
-   const groups=make("section","extra");groups.append(make("h3",null,"Records : activités sources distinctes"));
+   const groups=make("section","extra ui-card");groups.append(make("h3",null,"Records : activités sources distinctes"));
    for(const g of c.shortGroups){
     groups.append(make("h4",null,g.context),make("p",null,g.groups.map((w,i)=>"Activité "+(i+1)+" : "+w).join(" · ")+" — fenêtres d’une même activité non indépendantes."));
     const ul=make("ul");for(const x of g.cells)ul.append(make("li",null,x.duration+" s : "+x.state));groups.append(ul);
    }panel.append(groups);
   }
   if(c.dependencies.length||c.shared.length){
-   const d=make("section","extra");d.append(make("h3",null,"Dépendances à ne pas compter deux fois"));
+   const d=make("section","extra ui-card");d.append(make("h3",null,"Dépendances à ne pas compter deux fois"));
    for(const a of c.dependencies)d.append(make("p",null,a.metric+" dépend de "+a.from.join(" + ")));
    for(const a of c.shared)d.append(make("p",null,a.join(" + ")+" : source partagée"));panel.append(d);
   }
@@ -127,9 +128,8 @@ function boot(){
 export function renderCoachPreview(){
  const cases=generateCases(),data=JSON.stringify(cases).replace(/</g,"\\u003c");
  const js="("+boot.toString()+")();",hash=createHash("sha256").update(js).digest("base64");
- return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'"><title>TFCL · Aperçu coach</title><style>
- :root{font-family:system-ui,-apple-system,sans-serif;color:#142b45;background:#eef3f8;line-height:1.55}*{box-sizing:border-box}body{margin:0}main{max-width:1120px;padding:24px;margin:auto}header{background:#102e50;color:#fff;padding:24px 0}header div{max-width:1120px;margin:auto;padding:0 24px}h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2;margin:.2rem 0}h2{font-size:1.4rem;margin-bottom:.3rem}h3{font-size:1.05rem;margin:.2rem 0;overflow-wrap:anywhere}h4{margin-bottom:0}p{margin:.4rem 0}.notice{font-size:.92rem;color:#c9e6ff}.control{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}select,button{font:inherit;border:1px solid #9db1c7;border-radius:8px;padding:10px 12px;color:#142b45;background:white;max-width:100%}select{flex:1;min-width:0}nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}button{cursor:pointer;min-width:0;white-space:normal}button[aria-selected=true]{background:#145e9e;color:white;border-color:#145e9e}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #de940b;outline-offset:3px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.metric,.extra{padding:16px;background:white;border-radius:12px;border:1px solid #d5e0ec;min-width:0;overflow-wrap:anywhere}.status{font-size:.86rem;color:#315d7f;line-height:1.3}.value{font-size:1.65rem;font-weight:650;color:#0b3965;line-height:1.2;padding:8px 0}.action{font-size:.91rem;color:#4b6179}[data-active-view="testing"] .action{border-left:3px solid #1972b6;padding:6px 8px;background:#eef5fc;color:#153f68;font-weight:600}[data-active-view="briefLocal"] .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}[data-active-view="hierarchy"] .metric{border-left:3px solid #aebdcd}.summary{padding:12px 0;font-weight:600}.extra{margin-top:16px}details{margin-top:12px}summary{cursor:pointer;color:#145e9e}ul{padding-left:1.2rem}footer{margin-top:24px;color:#4b6179;font-size:.88rem}@media(max-width:560px){main{padding:16px}header div{padding:0 16px}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.control{display:grid;grid-template-columns:minmax(0,1fr)}select{width:100%}}
- </style></head><body><header><div><h1>TFCL · Aperçu coach</h1><p class="notice">Données entièrement fictives · expérimentation locale · lecture seule</p></div></header><main><div class="control"><label for="scenario">Scénario</label><select id="scenario"></select></div><nav role="tablist" aria-label="Vues du profil"><button type="button" role="tab" data-view="compass" aria-selected="true">Compass</button><button type="button" role="tab" data-view="testing" aria-selected="false">Testing</button><button type="button" role="tab" data-view="briefLocal" aria-selected="false">Brief coach</button><button type="button" role="tab" data-view="hierarchy" aria-selected="false">Hiérarchie</button></nav><h2 id="view-title">Compass</h2><p id="view-note"></p><p id="ambition"></p><section id="panel" aria-labelledby="view-title"></section><footer>Aucun indice ou seuil de faiblesse validé. Aucun test prescrit ou dispensé, aucune modification du plan, aucun export.</footer></main><script type="application/json" id="data">${data}</script><script>${js}</script></body></html>\n`;
+ const theme=coachPreviewTheme();
+ return `<!doctype html><html lang="fr" class="bevel"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'"><title>TFCL · Aperçu coach</title><style>${theme.css}</style></head><body><header class="workspace-toolbar"><div class="brand"><img class="tfcl-sidebar-logo" src="${theme.logo}" alt="Logo Two For Coaching"><span>TFCL 2.1</span></div><span class="ui-badge beta-badge">Bêta · lecture seule</span></header><main class="coach-dashboard" data-bevel-section="dashboard"><header class="coach-header"><div class="dashboard-masthead"><h1 class="workspace-title">Profil physiologique</h1><p class="notice">Aperçu coach · données fictives</p></div><div class="athlete-context"><div class="control"><label for="scenario">Scénario fictif</label><select class="ui-field" id="scenario"></select></div><div class="context-value"><span class="context-label">Objectif et ambition</span><p id="ambition"></p></div></div></header><nav class="workspace-tabs" role="tablist" aria-label="Vues du profil"><button type="button" role="tab" data-view="compass" data-state="active" aria-selected="true">Compass</button><button type="button" role="tab" data-view="testing" data-state="inactive" aria-selected="false">Testing</button><button type="button" role="tab" data-view="briefLocal" data-state="inactive" aria-selected="false">Brief coach</button><button type="button" role="tab" data-view="hierarchy" data-state="inactive" aria-selected="false">Limiteurs</button></nav><h2 id="view-title">Compass</h2><p id="view-note"></p><section id="panel" aria-labelledby="view-title"></section><footer>Aucun indice ou seuil de faiblesse validé. Aucun test prescrit ou dispensé, aucune modification du plan, aucun export.</footer></main><script type="application/json" id="data">${data}</script><script>${js}</script></body></html>\n`;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  if(!process.argv[2])throw Error("Usage: node signatureCoachPreview.mjs output.html");
