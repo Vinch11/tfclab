@@ -21,8 +21,8 @@ GROUPS = {"short": 9, "long": 10}
 # (page zero-based, header y, visit)
 LAYOUT = {"short": [(1,65.8,1),(1,321.8,2),(2,65.8,3),(2,346.2,4)],
           "long": [(3,65.8,1),(3,336.8,2),(4,65.8,3),(4,336.8,4)]}
-PUBLISHED = {"short": {2: (279,341),4: (291,353)},
-             "long": {2: (277,337),4: (296,362)}}
+PUBLISHED = {"short": {"pre": (279,341),"post": (291,353)},
+             "long": {"pre": (277,337),"post": (296,362)}}
 
 class Stop(Exception):
     pass
@@ -80,11 +80,12 @@ def cohort(tables):
         require(len(keys)==n and all(set(s)==keys for s in series), "VISIT_KEYS_NOT_BIJECTIVE")
         audit["source_people"] += n
         audit["source_rows"] += n*4
-        for v,(tt,ppo) in PUBLISHED[group].items():
+        for phase,(tt,ppo) in PUBLISHED[group].items():
             for field,val in [("tt",tt),("ppo",ppo)]:
-                raw = [r[field] for r in series[v-1].values()]
+                raw = [r[field] for visit in ((0,1) if phase=="pre" else (3,))
+                       for r in series[visit].values()]
                 require(all(is_positive(x) for x in raw), "PUBLISHED_MEAN_MISSING")
-                require(abs(float(np.mean(raw))-val)<=1, "PUBLISHED_MEAN_MISMATCH_"+group+"_T"+str(v)+"_"+field)
+                require(abs(float(np.mean(raw))-val)<=1, "PUBLISHED_MEAN_MISMATCH_"+group+"_"+phase+"_"+field)
                 audit["published_mean_checks"] += 1
         included = 0
         for key in series[0]:  # PDF reading order, no key output
@@ -188,7 +189,7 @@ def main(path):
            "coverage_ge_90pct":m["interval_n"]>0 and m["covered_n"]/m["interval_n"]>=.9,
            "width_le_4pct":m["median_width_pct"] is not None and m["median_width_pct"]<=4,
            "intervals_all":m["interval_n"]==n, "mae_gain_ge_10pct_both":gain_m1>=10 and gain_base>=10}
-    return {"status":"exploratory_only","sha256":SHA,"audit":audit,
+    return {"status":"exploratory_only","protocol":"v2_provenance_only","sha256":SHA,"audit":audit,
             "repeat_preblock":repeat(people),"models":results,
             "M2_gain_pct_vs_M1":gain_m1,"M2_gain_pct_vs_best_B1_B2":gain_base,"M2_gates":gates}
 
