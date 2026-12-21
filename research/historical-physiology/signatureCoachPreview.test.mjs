@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {coachPreviewTheme} from "./signatureCoachPreviewTheme.mjs";
 import {runInNewContext} from "node:vm";
 import {buildSignatureShortPowerReview as build} from "./signatureShortPowerReview.mjs";
 import {previewFixtures} from "./signatureCoachPreviewFixtures.mjs";
@@ -60,7 +62,23 @@ test("deterministic isolated generated HTML and matching script hash",()=>{
  assert.ok(!/<(?:a|form|input|iframe)\b/i.test(h));
  assert.ok(!/https?:\/\/|usr_demo|trn_demo|spt_demo|ref-fictional|ref-demo-effort/.test(h));
 });
-// Minimal DOM contract exercise, deliberately not a browser or layout test.
+test("TFCL 2.1 Daylight tokens follow source cascade and original packaged visual assets",()=>{
+ const theme=coachPreviewTheme(),html=renderCoachPreview();
+ const root=path=>readFileSync(new URL("../../"+path,import.meta.url));
+ const blocks=path=>[...root(path).toString("utf8").matchAll(/:root\.bevel\s*\{([^{}]+)\}/g)].map(m=>":root.bevel {"+m[1]+"}");
+ const sourceRules=[...blocks("src/styles/bevel.css"),...blocks("src/styles/bevel-sections.css")];
+ let previous=-1;
+ for(const rule of sourceRules){const next=theme.css.indexOf(rule,previous+1);assert.ok(next>previous);previous=next;}
+ assert.ok(theme.css.lastIndexOf("--primary: 210 77% 37%")>theme.css.indexOf("--primary: 209 50% 46%"));
+ assert.ok(theme.css.includes("var(--font-heading)"));assert.ok(theme.css.includes("var(--panel-radius)"));
+ assert.deepEqual(Buffer.from(theme.logo.split(",")[1],"base64"),root("src/assets/logo-2fc.png"));
+ assert.deepEqual(Buffer.from(theme.masthead.split(",")[1],"base64"),root("src/assets/report-running-path.jpg"));
+ assert.ok(html.includes('class="bevel"'));assert.ok(html.includes('class="workspace-toolbar"'));assert.ok(html.includes('class="athlete-context"'));
+ assert.ok(html.includes('class="workspace-tabs"'));assert.ok(html.includes("img-src data:"));assert.ok(html.includes("connect-src 'none'"));
+ assert.ok(!/https?:\/\//.test(html));assert.ok(html.includes(theme.logo));assert.ok(html.includes(theme.masthead));
+ assert.ok(theme.css.includes("background:#edf6fcf5;color:#153854"));
+});
+ // Minimal DOM contract exercise, deliberately not a browser or layout test.
 class Element {
  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.listeners={};this.textContent="";this.value="";}
  append(...children){this.children.push(...children);if(this.tagName==="select"&&!this.value)this.value=children[0].value;}
@@ -82,12 +100,12 @@ test("actual inline renderer in minimal DOM: 24 scenario/view states, exact metr
   els.scenario.value=c.id;els.scenario.listeners.change();
   for(const [i,b] of buttons.entries()){
    b.click();
-   assert.equal(b.attributes["aria-selected"],"true");
+   assert.equal(b.attributes["aria-selected"],"true");assert.equal(b.attributes["data-state"],"active");
    assert.equal(buttons.filter(x=>x.attributes["aria-selected"]==="true").length,1);
    const cards=descendants(els.panel).filter(e=>e.dataset.metric);
    assert.equal(cards.length,c.rows.length);
    for(const [j,r] of c.rows.entries()){
-    const el=cards[j];assert.deepEqual(el.dataset,{metric:r.id,state:r.state,value:r.value===null?"null":String(r.value),action:r.action,count:String(r.count)});
+    const el=cards[j];assert.equal(el.className,"metric ui-card");assert.deepEqual(el.dataset,{metric:r.id,state:r.state,value:r.value===null?"null":String(r.value),action:r.action,count:String(r.count)});
     const children=descendants(el);
     assert.ok(children.some(x=>Object.hasOwn(x.attributes,"data-primary")&&x.textContent===r.formatted));
     assert.ok(children.some(x=>Object.hasOwn(x.attributes,"data-action-label")&&x.textContent===r.actionLabel));
