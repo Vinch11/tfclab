@@ -475,3 +475,29 @@ test("G-Index review distinguishes mechanical evidence from calibration",()=>{
  const swim=build(make("swim","ironman"));
  assert.equal(get(swim,"g_index"),undefined);lock(swim);
 });
+
+const LP_PEAK="post_sprint_lactate_peak";
+const peakRow=x=>({...row(x,LP_PEAK,"existing_test_report",12.3),effortCondition:"fresh",sampledLactateProtocol:{durationSec:30,loadPctBodyMass:9.8,samplingIntervalSec:60,sampleSite:"fingertip",peakRule:"next_sample_not_higher"}});
+test("sampled lactate peak appears only with evidence, never as VLamax or rank",()=>{
+ const x=make("bike","bike_tt");assert.equal(get(build(x),LP_PEAK),undefined);
+ x.evidence=[peakRow(x)];const y=build(x),m=get(y,LP_PEAK);
+ assert.equal(m.displayValue,12.3);assert.equal(m.testingAction,"describe_existing_observation");
+ assert.equal(m.observations[0].interpretation,"sampled_peak_not_glycolytic_flux");
+ assert.equal(get(y,"g_index").displayValue,null);assert.equal(get(y,"vlamax").displayValue,null);assert.equal(get(y,"apr").displayValue,null);
+ for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+ lock(y);
+});
+for(const [name,patch] of [["undated",{date:null}],["future",{date:"2026-12-21"}],["unit",{unit:"mmol/L/s"}],["protocol",{sampledLactateProtocol:null}],["fatigued",{effortCondition:"post_fatigue"}],["freshness",{effortCondition:null}],["peak rule",{sampledLactateProtocol:{durationSec:30,loadPctBodyMass:9.8,samplingIntervalSec:60,sampleSite:"fingertip",peakRule:"modelled"}}],["sport",{sport:"run"}],["source",{origin:"garmin_history"}],["device",{context:"route"}],["unattested",{maximalityReviewed:false}]]){
+ test("sampled lactate refuses "+name,()=>{
+  const x=make("bike","bike_tt");x.evidence=[{...peakRow(x),...patch}];const y=build(x);
+  assert.equal(get(y,LP_PEAK).displayValue,null);assert.equal(get(y,LP_PEAK).testingAction,"review_source");lock(y);
+ });
+}
+test("two sampled peaks retain separate dates, no new delta and no scalar; conflict quarantines",()=>{
+ const x=make("bike","bike_tt");x.evidence=[peakRow(x),{...peakRow(x),key:"ref-peak-2",date:"2026-12-15"}];let y=build(x);
+ assert.equal(get(y,LP_PEAK).observations.length,2);assert.equal(get(y,LP_PEAK).displayValue,null);lock(y);
+ x.evidence[1].review="conflict";y=build(x);assert.equal(get(y,LP_PEAK).testingAction,"resolve_conflict");assert.equal(get(y,LP_PEAK).observations.length,0);lock(y);
+});
+test("sampled concentration cannot trigger test request",()=>{
+ const x=make("bike","bike_tt");x.requestedTargets=[LP_PEAK];assert.equal(build(x).status,"invalid_scope");
+});
