@@ -83,17 +83,19 @@ def berlin_pairs(directory):
     wb = load_workbook(directory/"EPH-111-3412-s001.xlsx", read_only=True, data_only=True)
     bga = {}
     counts = {}
+    duplicate = {}
     for c, name in (("H", "Supplement 1"), ("N", "Supplement 2")):
         h, rr = rows(wb, name, 2)
         if tuple(h) != ("Patienten-ID","Probe","pH","Lac","HCO3-act","BE(B)"):
             raise ValueError("unexpected BGA schema")
         counts[c] = keys(rr)
         vals = {}
+        duplicate[c] = set()
         for r in rr:
             if str(r[1]) != "3":
                 continue
             if r[0] in vals:
-                raise ValueError("duplicate immediate sprint 3 reference")
+                duplicate[c].add(r[0])
             vals[r[0]] = r[3] if positive(r[3]) else None
         bga[c] = vals
     mh,m = rows(wb, "Supplement 3", 2)
@@ -111,7 +113,9 @@ def berlin_pairs(directory):
     pairs=[]
     excluded=Counter()
     for k in common:
-        if k not in bga["N"] or k not in bga["H"]:
+        if k in duplicate["N"] or k in duplicate["H"]:
+            excluded["ambiguous_duplicate_sprint_3"]+=1
+        elif k not in bga["N"] or k not in bga["H"]:
             excluded["missing_sprint_3"]+=1
         elif bga["N"][k] is None or bga["H"][k] is None:
             excluded["nonpositive_or_nonfinite"]+=1
@@ -123,7 +127,8 @@ def berlin_pairs(directory):
         "mechanical_BGA_N_exact_overlap":len(mk&counts["N"]),
         "mechanical_BGA_H_exact_overlap":len(mk&counts["H"]),
         "mechanical_admitted":0,"lab_only_paired":len(pairs),
-        "lab_only_excluded":dict(excluded),"individual_order_available":False}
+        "lab_only_excluded":dict(excluded),"duplicate_sprint_3_keys_N":len(duplicate["N"]),
+        "duplicate_sprint_3_keys_H":len(duplicate["H"]),"individual_order_available":False}
     return qc,np.array(pairs,dtype=float)
 
 
