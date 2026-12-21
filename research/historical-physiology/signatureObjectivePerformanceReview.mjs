@@ -96,8 +96,84 @@ function reviewCollection(input,goal,goalMalformed,rawRows,rawLevel,power,crossA
     validity:"not_admitted",uncertainty:"not_calibrated",testingWaived:false,usedForLimiter:false,usedForPlan:false});
   return {row,validDeps};
 }
+// Pool results have their own context. Never treat a shorter result as a CSS,
+// speed reference or extrapolation to a longer race.
+export const SWIM_POOL_REVIEW_VERSION="signature-swim-pool-time-v1";
+const SWIM_ID="objective_swim_pool_time";
+const strokes=new Set(["freestyle","backstroke","breaststroke","butterfly","individual_medley"]);
+function pool(c,subject){
+  return c&&[25,50].includes(c.poolLengthM)&&Number.isSafeInteger(c.distanceM)&&c.distanceM>0&&
+    c.distanceM%c.poolLengthM===0&&strokes.has(c.stroke)&&["dive","push"].includes(c.start)&&
+    ["electronic","manual"].includes(c.timing)&&safe(c.poolRef,subject)
+    ?freeze({distanceM:c.distanceM,poolLengthM:c.poolLengthM,stroke:c.stroke,start:c.start,
+      timing:c.timing,poolRef:c.poolRef}):null;
+}
+function poolComparison(c,g){
+  if(!g)return "goal_not_defined";
+  for(const [key,reason] of [["distanceM","different_distance"],["poolLengthM","different_pool_length"],
+    ["stroke","different_stroke"],["start","different_start"],["timing","different_timing"],["poolRef","different_pool"]])
+    if(c[key]!==g[key])return reason;
+  return "same_declared_pool_not_equivalence";
+}
+function swimReview(input,base){
+  const goal=pool(input.goalSwimPool,input.subjectKey),raw=input.swimPerformances;
+  const rows=Array.isArray(raw)?raw:[],level=levels.has(input.swimHistoryStatus)?input.swimHistoryStatus:"not_searched";
+  const malformed=raw!=null&&!Array.isArray(raw),badGoal=input.goalSwimPool!=null&&!goal;
+  const duplicates=new Map(),oldKeys=new Set(input.evidence.map(e=>e?.key).filter(opaque));
+  for(const r of rows)if(opaque(r?.trace))duplicates.set(r.trace,(duplicates.get(r.trace)||0)+1);
+  const observations=[],deps=new Set(),rejected=new Set();
+  for(const r of rows){
+    let why=null;
+    if(!r||typeof r!=="object")why="invalid_source";
+    else if(r.subjectKey!==input.subjectKey||r.sport!=="swim")why="wrong_scope";
+    else if(r.date==null||r.date==="")why="source_date_missing";
+    else if(!date(r.date)||r.date>=input.asOf)why="source_date_not_prior";
+    else if(!safe(r.trace,input.subjectKey)||!safe(r.dependencyKey,input.subjectKey)||
+      duplicates.get(r.trace)>1||oldKeys.has(r.trace))why="ambiguous_trace";
+    else if(r.review!=="accepted"||r.provenanceReviewed!==true||r.protocolReviewed!==true||
+      !origins.has(r.origin))why="unreviewed_source";
+    else if(r.completed!==true||r.finishMeasured!==true||r.unit!=="s"||!positive(r.timeSec))why="completion_or_time_not_verified";
+    else if(!pool(r,input.subjectKey))why="pool_context_not_verified";
+    if(why){rejected.add(why);continue;}
+    const source=pool(r,input.subjectKey);deps.add(r.dependencyKey);
+    observations.push(freeze({value:r.timeSec,unit:"s",date:r.date,origin:r.origin,trace:r.trace,
+      pool:source,objectiveComparison:poolComparison(source,goal),
+      evidenceStatus:"caller_attested_not_independently_verified"}));
+  }
+  observations.sort((a,b)=>a.date.localeCompare(b.date)||a.trace.localeCompare(b.trace));
+  if(badGoal)rejected.add("goal_pool_not_verified");
+  if(malformed)rejected.add("invalid_source_collection");
+  const exact=observations.filter(o=>o.objectiveComparison==="same_declared_pool_not_equivalence");
+  let state,action;
+  if(rejected.size){state="needs_review";action="review_source";}
+  else if(exact.length){state="existing_descriptive";action="review_existing_performance";}
+  else if(observations.length){state="existing_other_context";action="review_source";}
+  else if(!goal){state="goal_context_not_defined";action="review_source";}
+  else if(level==="unavailable"){state="source_unavailable";action="verify_access";}
+  else if(level==="complete"){state="no_match_in_reviewed_history";action="no_automatic_test";}
+  else {state="history_not_complete";action="retrieve_existing_evidence";}
+  const row=freeze({id:SWIM_ID,axis:"objective_performance",kind:"observed_performance",unit:"s",
+    state,observations:freeze(observations),displayValue:!rejected.size&&exact.length===1?exact[0].value:null,
+    exactContextCount:exact.length,coverage:freeze({history:level}),rejectedReasons:freeze([...rejected].sort()),
+    requestedForReview:true,testingAction:action,validity:"not_admitted",uncertainty:"not_calibrated",
+    testingWaived:false,usedForLimiter:false,usedForPlan:false});
+  const old=base.profile.metrics,shared=[...base.profile.sharedDependencyMetricSets];
+  for(const dep of deps){
+    const ids=[...new Set(input.evidence.filter(e=>e?.dependencyKey===dep&&
+      old.some(m=>m.id===e.metric&&m.observations?.some(o=>o.trace===e.key))).map(e=>e.metric)),SWIM_ID].sort();
+    if(ids.length>1&&!shared.some(x=>x.length===ids.length&&x.every((id,i)=>id===ids[i])))shared.push(freeze(ids));
+  }
+  const profile=freeze({...base.profile,swimPoolReviewVersion:SWIM_POOL_REVIEW_VERSION,goalSwimPool:goal,
+    metrics:freeze([...old,row]),sharedDependencyMetricSets:freeze(shared)});
+  return freeze({...base,profile,views:freeze({compass:profile,testing:profile,briefLocal:profile,
+    hierarchy:freeze({profile,existingHierarchy:"unchanged",candidateRanking:null,weights:null})})});
+}
+
 export function buildSignatureObjectivePerformanceReview(input){
   const base=buildSignatureDurationReview(input);
+  if(base.profile&&input.sport==="swim"&&input.objective==="swim_event"&&
+     ["goalSwimPool","swimPerformances","swimHistoryStatus"].some(k=>Object.hasOwn(input,k)))
+    return swimReview(input,base);
   if(!base.profile||input.sport!=="bike"||input.objective!=="bike_tt")return base;
   const goal=course(input.goalCourse,input.subjectKey);
   const goalMalformed=input.goalCourse!=null&&!goal;
