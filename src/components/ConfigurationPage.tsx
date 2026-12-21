@@ -874,36 +874,19 @@ function ThemePreview({ themeKey }: { themeKey: Theme }) {
 
   if (themeKey === "cockpit") {
     return (
-      <div aria-hidden="true" className="flex h-24 gap-1 rounded-lg bg-gradient-to-br from-[#385775] via-[#172b41] to-[#0b131f] p-1.5">
+      <div aria-hidden="true" className="flex h-24 gap-1 rounded-lg bg-gradient-to-br from-[#29445f] via-[#111d2b] to-[#0a111c] p-1.5">
         <div className="flex w-4 shrink-0 flex-col items-center gap-1.5 rounded-md border border-[#a6c8ea]/30 bg-[#182230]/70 py-2">
-          <div className="size-2 rounded-sm bg-[#bdd8fa]" />
-          <div className="size-1.5 rounded-sm bg-[#71849e]" />
-          <div className="size-1.5 rounded-sm bg-[#71849e]" />
+          <div className="size-2 rounded-sm bg-[#bdd8fa]" /><div className="size-1.5 rounded-sm bg-[#71849e]" /><div className="size-1.5 rounded-sm bg-[#71849e]" />
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-12 grid-rows-[.7fr_1.6fr_.6fr] gap-1">
-          {[0,1,2,3].map(i => <div key={i} className="col-span-3 flex flex-col justify-center gap-1 rounded-sm border border-[#b9d9f9]/35 bg-gradient-to-br from-[#8ab3df]/30 to-[#17202b]/50 px-1">
-            <div className="h-1 w-2/3 rounded-full bg-[#a9c5e1]" />
-            <div className="h-0.5 w-full rounded-full bg-[#4d6e8d]" />
-          </div>)}
-          <div className="col-span-5 flex items-center justify-center rounded-md border border-[#b9d9f9]/30 bg-gradient-to-br from-[#6994bd]/30 to-[#16212c]/50">
-            <svg viewBox="0 0 56 40" className="h-full max-w-full" fill="none">
-              <path d="M28 3 L49 14 L41 33 L15 33 L7 14 Z M28 10 L42 17 L36 28 L20 28 L14 17 Z M28 17 L35 20 L31 24 L25 24 L21 20 Z" stroke="#506379" strokeWidth=".7" />
-              <path d="M28 8 L42 17 L37 29 L19 26 L13 16 Z" fill="#8abbff" fillOpacity=".15" stroke="#a9ccfa" strokeWidth="1.2" strokeLinejoin="round" />
-            </svg>
+        <div className="grid min-w-0 flex-1 grid-cols-12 grid-rows-[1.65fr_.8fr] gap-1">
+          <div className="col-span-8 grid grid-cols-2 gap-0.5 rounded-md border border-[#b9d9f9]/35 bg-gradient-to-br from-[#8ab3df]/25 to-[#17202b]/50 p-1">
+            <div className="grid grid-cols-2 gap-0.5">{[0,1,2,3].map(i => <div key={i} className="flex flex-col justify-center gap-1 rounded-sm border border-[#b9d9f9]/25 bg-[#111f30]/80 px-0.5"><div className="h-1 w-2/3 rounded-full bg-[#a9c5e1]" /><div className="h-px w-full rounded-full bg-[#7d9dba]" /></div>)}</div>
+            <div className="flex min-w-0 items-center justify-center rounded bg-[#0b1725]/60"><svg viewBox="0 0 56 40" className="h-full max-w-full" fill="none"><path d="M28 3 L49 14 L41 33 L15 33 L7 14 Z M28 10 L42 17 L36 28 L20 28 L14 17 Z M28 17 L35 20 L31 24 L25 24 L21 20 Z" stroke="#506379" strokeWidth=".7" /><path d="M28 8 L42 17 L37 29 L19 26 L13 16 Z" fill="#8abbff" fillOpacity=".15" stroke="#a9ccfa" strokeWidth="1.2" strokeLinejoin="round" /></svg></div>
           </div>
-          <div className="col-span-4 flex flex-col justify-center gap-1 rounded-md border border-[#c9def6]/25 bg-[#3d3c3b]/45 p-1.5">
-            <span className="h-1 w-full rounded-sm bg-[#d8aa7b]" /><span className="h-1 w-2/3 rounded-sm bg-[#bb936a]" /><span className="h-1 w-1/3 rounded-sm bg-[#97816f]" />
-          </div>
-          <div className="col-span-3 flex items-center justify-center rounded-md border border-[#b9d9f9]/35 bg-gradient-to-br from-[#759ed0]/35 to-[#1a2532]/50">
-            <svg viewBox="0 0 32 32" className="size-7" fill="none">
-              <circle cx="16" cy="16" r="14" stroke="#526982" strokeWidth=".5" strokeDasharray="1 2" />
-              <circle cx="16" cy="16" r="11" stroke="#35445a" strokeWidth="3" />
-              <circle cx="16" cy="16" r="11" stroke="#9bcafa" strokeWidth="3" strokeDasharray="50 70" strokeLinecap="round" transform="rotate(-90 16 16)" />
-            </svg>
-          </div>
-          <div className="col-span-5 rounded-sm border border-[#b9d9f9]/30 bg-gradient-to-br from-[#7aa8d8]/35 to-[#1c2a3a]/55" />
-          <div className="col-span-4 flex justify-center gap-1 rounded-sm border border-[#b9d9f9]/25 bg-[#325362]/50 pt-0.5"><span className="h-2 w-1 bg-[#90b8ce]" /><span className="h-1.5 w-1 bg-[#638da5]" /><span className="h-2 w-1 bg-[#7ba9bb]" /></div>
-          <div className="col-span-3 rounded-sm border border-[#b9d9f9]/25 bg-[#253443]/55" />
+          <div className="col-span-4 flex flex-col justify-center gap-1 rounded-md border border-white/40 bg-gradient-to-br from-[#e7e9e9] to-[#aac2d9] p-1"><span className="h-1 w-2/3 rounded-full bg-[#395778]"/><span className="h-0.5 w-full rounded-full bg-[#7896b3]"/><span className="mt-auto h-2 rounded-sm bg-[#234871]"/></div>
+          <div className="col-span-4 flex flex-col justify-center gap-0.5 rounded-md border border-[#c9def6]/25 bg-[#3d3c3b]/45 p-1"><span className="h-1 w-full rounded-sm bg-[#d8aa7b]" /><span className="h-1 w-2/3 rounded-sm bg-[#bb936a]" /></div>
+          <div className="col-span-4 flex items-end justify-center gap-1 rounded-md border border-[#b9d9f9]/25 bg-[#325362]/50 p-1"><span className="h-full w-1 bg-[#90b8ce]" /><span className="h-1/2 w-1 bg-[#638da5]" /><span className="h-3/4 w-1 bg-[#7ba9bb]" /></div>
+          <div className="col-span-4 flex items-center justify-center rounded-md border border-[#b9d9f9]/35 bg-gradient-to-br from-[#759ed0]/35 to-[#1a2532]/50"><svg viewBox="0 0 32 32" className="size-6" fill="none"><circle cx="16" cy="16" r="14" stroke="#526982" strokeWidth=".5" strokeDasharray="1 2" /><circle cx="16" cy="16" r="11" stroke="#35445a" strokeWidth="3" /><circle cx="16" cy="16" r="11" stroke="#9bcafa" strokeWidth="3" strokeDasharray="50 70" strokeLinecap="round" transform="rotate(-90 16 16)" /></svg></div>
         </div>
       </div>
     );

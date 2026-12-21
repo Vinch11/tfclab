@@ -862,3 +862,193 @@
     .cockpit :is(.workspace-toolbar,.workspace-dock) { background-color:#182635; -webkit-backdrop-filter:none; backdrop-filter:none; }
   }
 }
+
+/* Cockpit Signature — composition optique à trois niveaux. Un instrument principal,
+   un panneau de décision et une série de lectures secondaires, et non six cartes
+   de même importance. Les valeurs sont des mesures ou des repères existants. */
+@media screen {
+  :root.cockpit {
+    --gradient-mesh: radial-gradient(ellipse at 12% 2%,#304e6c75 0%,transparent 34%),radial-gradient(ellipse at 91% 18%,#284b6861 0%,transparent 40%),radial-gradient(ellipse at 37% 82%,#273a4c55 0%,transparent 53%),linear-gradient(145deg,#141c28 0%,#090f19 53%,#121d29 100%);
+    --cockpit-optical-edge:linear-gradient(128deg,#e1f4ff5c 0%,#bad6f326 13%,#9fb5cb12 54%,#8fb4d41c 79%,#b1d6fa48 100%);
+    --cockpit-surface-deep:#0e1722eb;
+    --cockpit-frost:saturate(115%) blur(20px);
+  }
+  .cockpit .coach-dashboard:has(.cockpit-command-board) {
+    --instrument-surface:linear-gradient(155deg,#b3d5ff19 0%,#a1c7f709 27%,#0612221a 70%,#233c5618 100%),linear-gradient(154deg,#25344889,#101d2c75 65%,#14233371);
+    --instrument-shadow:inset 0 1px 0 #edf6ff1b,inset 0 -1px 0 #0209146e,0 1px 3px #0007,0 22px 40px -24px #000e;
+    --instrument-line:#a9c5e529;
+  }
+  .cockpit .cockpit-command-board { gap:1.08rem; }
+  .cockpit .cockpit-board-heading { padding-block:.2rem .25rem; }
+  .cockpit .cockpit-board-heading h2 { font-size:clamp(1.7rem,2.7vw,2.45rem); letter-spacing:-.057em; line-height:1.05; }
+  .cockpit .cockpit-board-heading > div:first-child > span { font-size:.78rem; margin-top:.4rem; }
+  .cockpit .cockpit-command-board::before {
+    background:radial-gradient(ellipse at 23% 19%,#406b9e36,transparent 51%),radial-gradient(ellipse at 90% 44%,#3f698341,transparent 45%),linear-gradient(125deg,transparent 14%,#6994ba11 29%,transparent 55%,#6189ad10 73%,transparent 88%);
+  }
+  .cockpit .cockpit-instrument-grid { gap:1rem; grid-template-areas:"radar" "decision" "gaps" "durability" "coverage" "reference"; }
+  .cockpit .cockpit-instrument-grid > .cockpit-glass { padding:clamp(.9rem,1.35vw,1.25rem); border-radius:1.25rem; }
+  .cockpit .cockpit-visual-profile {
+    --panel-light:radial-gradient(ellipse at 80% 47%,#548dcc3c,transparent 59%),radial-gradient(ellipse at 0% 0%,#80add419,transparent 54%);
+    background-color:#101d2b45;
+    border-color:#c5e0f43b;
+    box-shadow:inset 0 1px 0 #e7f4ff26,inset 0 -1px 0 #081321aa,0 14px 36px -16px #02070ea8,0 0 40px #487bad0d;
+  }
+  .cockpit .cockpit-hero-heading { padding-bottom:.5rem; border-bottom:1px solid #cfe7ff13; }
+  .cockpit .cockpit-hero-heading h2 { font-size:1.28rem; font-family:var(--font-heading); font-weight:500; gap:.6rem; letter-spacing:-.035em; }
+  .cockpit .cockpit-hero-heading h2 svg { width:2.05rem;height:2.05rem;padding:.38rem;background:linear-gradient(145deg,#b8dafa34,#09182875);border-color:#b4dbff4a;box-shadow:inset 0 1px #effbff25,0 4px 12px #020b1544; }
+  .cockpit .cockpit-hero-heading > span { border:1px solid #c4dfff29; padding:.25rem .55rem; background:#0b192a86; border-radius:999px; font-size:.7rem; }
+  .cockpit .cockpit-hero-instruments { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:1rem; min-width:0; flex:1; }
+  .cockpit .cockpit-hero-instruments .cockpit-metric-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; align-self:stretch; align-content:center; }
+  .cockpit .cockpit-hero-instruments .cockpit-instrument-metric {
+    --panel-light:radial-gradient(ellipse at 0% 0%,color-mix(in srgb,var(--metric-signal) 9%,transparent),transparent 74%);
+    position:relative; text-align:left; width:100%; min-width:0; min-height:9.55rem; padding:.75rem .68rem;
+    align-items:stretch; gap:.53rem; border-radius:.9rem; background:var(--panel-light),linear-gradient(155deg,#8eb6de18,#29446015 42%,#0a1422a8); background-color:#111f2e79;
+    border-color:#b3d2ee2c; box-shadow:inset 0 1px 0 #deefff1f,inset 0 -1px 0 #020a15b8,0 6px 12px -8px #000a;
+    cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .cockpit .cockpit-hero-instruments .cockpit-instrument-metric[aria-expanded="true"] { border-color:#d0eaff75; background-color:#26476885; box-shadow:inset 0 1px #e3f3ff36,0 0 18px #76adf024; }
+  .cockpit .cockpit-instrument-metric:focus-visible { outline:2px solid #c3e3ff; outline-offset:3px; }
+  .cockpit .cockpit-metric-label { justify-content:flex-start; gap:.38rem; min-height:1.45rem; }
+  .cockpit .cockpit-metric-label > span { flex:1; min-width:0; font-size:.73rem; font-weight:560; color:#d5e0ed; overflow-wrap:anywhere; }
+  .cockpit .cockpit-metric-label svg:not(.cockpit-metric-chevron) { width:1.4rem; height:1.4rem; padding:.2rem; border-radius:.41rem; }
+  .cockpit .cockpit-metric-label .cockpit-metric-chevron { flex:none; width:.86rem; height:.86rem; margin-left:auto; color:#9eb4cd; border:0; padding:0; background:none; box-shadow:none; }
+  .cockpit .cockpit-instrument-metric[aria-expanded="true"] .cockpit-metric-chevron { transform:rotate(180deg); color:#d9ecff; }
+  .cockpit .cockpit-metric-number { display:block; font-size:clamp(1.75rem,2.8vw,2.45rem); letter-spacing:-.065em; }
+  .cockpit .cockpit-metric-number > span { font-size:.65rem; margin-left:.25rem; letter-spacing:0; color:#b8c8db; }
+  .cockpit .cockpit-metric-reading { font-size:1.06rem; line-height:1.16; min-height:2.1rem; display:flex; align-items:center; }
+  .cockpit .cockpit-mini-scale { display:grid; gap:.58rem; margin-top:.18rem; min-width:0; }
+  .cockpit .cockpit-mini-track { display:block; height:7px; background:linear-gradient(180deg,#07101c,#152333); border-radius:5px; }
+  .cockpit .cockpit-mini-track::after { background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#bdd7f037 calc(10% - 1px) 10%); }
+  .cockpit .cockpit-mini-reference { z-index:1; background:linear-gradient(180deg,#a4e7c582,#75c2a145); border-color:#a9e3ca9c; top:-2px; bottom:-2px; border-radius:3px; }
+  .cockpit .cockpit-mini-reference[data-point="true"] { background:#86d3b6; box-shadow:0 0 5px #8cd6b075; border:0; width:2px; border-radius:1px; }
+  .cockpit .cockpit-mini-marker { top:-3px; height:13px; width:2.5px; background:#eff7ff; box-shadow:0 0 5px #c5e6ffbd,0 0 10px #9dcaff92; }
+  .cockpit .cockpit-mini-marker::before { width:6px; height:3px; top:-1px; }
+  .cockpit .cockpit-metric-status { font-size:.69rem; text-wrap:pretty; }
+  .cockpit .cockpit-metric-reference { font-size:.66rem; color:#bbcbdc; line-height:1.36; }
+  .cockpit .cockpit-scale-ends { display:flex; justify-content:space-between; color:#adbed1; font-variant-numeric:tabular-nums; font-size:.69rem; }
+  .cockpit .cockpit-radar-instrument { position:relative; min-width:0; align-self:stretch; display:grid; align-items:center; }
+  .cockpit .cockpit-radar-instrument .compass-radar-stage {
+    position:relative; isolation:isolate; display:grid; align-content:center; min-height:0; border-radius:1rem; padding:.2rem .2rem .65rem;
+    background:radial-gradient(ellipse at 50% 43%,#8cbcea1c 0%,#5787bd0e 34%,transparent 67%),linear-gradient(165deg,#070e1952,#12223725);
+    border:1px solid #b5cfe71a; box-shadow:inset 0 1px 14px #040d1970,0 1px #e2f2ff0f;
+    --compass-grid:214 30% 46%;
+  }
+  .cockpit .cockpit-radar-instrument .compass-radar-stage::before {
+    content:""; z-index:-1; pointer-events:none; position:absolute; inset:.5rem; border-radius:.8rem;
+    background:radial-gradient(circle at 50% 40%,transparent 0 34%,#bfd9f70a 34.3% 34.7%,transparent 35% 44%,#b8d6f70a 44.2% 44.6%,transparent 45%),radial-gradient(circle at 50% 40%,#6099d01a,transparent 54%);
+  }
+  .cockpit .cockpit-radar-instrument .compass-radar-plot { max-width:min(100%,390px); max-height:330px; width:100%; aspect-ratio:420/380; min-width:0; margin:auto; }
+  .cockpit .cockpit-radar-instrument .compass-radar-label { fill:#dcecff; font-size:16px; font-weight:550; }
+  .cockpit .cockpit-radar-instrument .compass-radar-dot { stroke:#eef8ff; stroke-width:.8; }
+  .cockpit .cockpit-radar-instrument .compass-radar-axis { stroke:#b0d1ee55; }
+  .cockpit .cockpit-radar-instrument .compass-radar-grid { stroke:#92b3d357; }
+  .cockpit .cockpit-radar-instrument .compass-radar-grid:nth-of-type(even) { stroke:#b1cef25b; }
+  .cockpit .cockpit-radar-instrument .compass-radar-profile { stroke:#b4d9ff; filter:drop-shadow(0 0 8px #79baff70); }
+  .cockpit .cockpit-radar-instrument .compass-radar-segment { stroke:#b1d9ff; }
+  .cockpit .cockpit-radar-instrument .compass-radar-legend { padding:.3rem .1rem 0; gap:.5rem .75rem; font-size:.69rem; }
+  .cockpit .cockpit-radar-instrument .compass-radar-stage p { font-size:.69rem; line-height:1.4; padding-inline:.35rem; }
+  .cockpit .cockpit-metric-detail:not([hidden]) { display:block; padding:.95rem; min-width:0; background:linear-gradient(145deg,#162b42dd,#0a1422d8); border:1px solid #c6e2fc37; border-radius:1rem; box-shadow:inset 0 1px #e4f2ff17,0 7px 20px -10px #010811c9; }
+  .cockpit .cockpit-metric-detail-content { display:flex; flex-direction:column; gap:.7rem; min-width:0; }
+  .cockpit .cockpit-metric-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; }
+  .cockpit .cockpit-metric-detail-heading h3 { font-family:var(--font-heading); font-size:1rem; font-weight:500; color:#e4f0ff; }
+  .cockpit .cockpit-metric-detail-heading h3 > span { color:#b1c2d5; font-size:.78rem; }
+  .cockpit .cockpit-metric-detail-heading > button { display:grid; place-items:center; width:44px; height:44px; border-radius:.7rem; border:1px solid #bedaf52f; background:#8ab9f011; }
+  .cockpit .cockpit-metric-detail-heading > button svg { width:17px; height:17px; }
+  .cockpit .cockpit-metric-detail-reading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+  .cockpit .cockpit-metric-detail-reading > strong { font-family:var(--font-heading); font-size:1.65rem; font-weight:500; color:#e1f0ff; }
+  .cockpit .cockpit-metric-detail-reading > span { color:#b2c7dd; font-size:.78rem; }
+  .cockpit .cockpit-metric-detail-note { color:#c2d0df; font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; }
+  .cockpit .cockpit-metric-detail .compass-csvma-position { width:100%; }
+  .cockpit .cockpit-module-link { padding:.55rem .15rem 0; min-height:2.5rem; font-size:.78rem; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision {
+    border-radius:1.25rem; padding:clamp(1rem,1.7vw,1.5rem); gap:.95rem;
+    background:radial-gradient(ellipse at 100% 0%,#94b9d947 0%,transparent 54%),linear-gradient(155deg,#2c476286,#122134d5 67%,#101b2cda);
+    border-color:#c3e0ff40; box-shadow:inset 0 1px 0 #e1f2ff26,0 22px 40px -22px #000c;
+  }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-label { color:#c0d7ef; font-size:.83rem; font-weight:550; }
+  .cockpit .cockpit-decision-label svg { width:1.85rem;height:1.85rem;padding:.3rem;border:1px solid #c3dfff46;border-radius:.55rem;background:linear-gradient(145deg,#94bfff2b,#0d1b2b5b); }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision h2 { font-size:clamp(1.45rem,2.1vw,2.25rem); line-height:1.13; letter-spacing:-.052em; }
+  .cockpit .cockpit-instrument-grid .cockpit-decision-detail { font-size:.82rem; line-height:1.55; }
+  .cockpit .cockpit-instrument-grid .cockpit-decision-chart { padding:.75rem; border-radius:.8rem; }
+  .cockpit .cockpit-decision-actions > a:first-child { font-size:.79rem; min-height:46px; }
+  .cockpit .cockpit-gap-panel { --panel-light:radial-gradient(ellipse at 0% 0%,#ce9e7824,transparent 68%); }
+  .cockpit .cockpit-gap-chart { justify-content:flex-start; padding:.9rem .65rem; min-height:9.5rem; }
+  .cockpit .cockpit-gap-bars { gap:.95rem; }
+  .cockpit .cockpit-gap-track { height:10px; }
+  .cockpit .cockpit-durability-panel { --panel-light:radial-gradient(ellipse at 10% 0%,#75b2b72d,transparent 62%); }
+  .cockpit .cockpit-durability-reading > strong { font-size:clamp(2rem,3vw,2.7rem); font-weight:500; }
+  .cockpit .cockpit-durability-chart { position:relative; padding:.7rem .45rem .65rem 3.15rem; min-width:0; gap:.35rem; }
+  .cockpit .cockpit-durability-axis { position:absolute; left:.35rem; top:.7rem; height:112px; display:flex; flex-direction:column; justify-content:space-between; font-size:.59rem; line-height:1; color:#aec2d8; font-variant-numeric:tabular-nums; text-align:right; width:2.45rem; }
+  .cockpit .cockpit-duration-bar { height:112px; border-bottom:1px solid #b6d2e921; }
+  .cockpit .cockpit-duration-bar > span { max-width:2.5rem; width:72%; }
+  .cockpit .cockpit-coverage-panel { --panel-light:radial-gradient(ellipse at 50% 53%,#648cbf39,transparent 72%); gap:.6rem; }
+  .cockpit .cockpit-ring-major-ticks { stroke-dasharray:none; }
+  .cockpit .cockpit-ring-major-ticks[stroke-dasharray] { stroke-dasharray:.055 .945; }
+  .cockpit .cockpit-orbit { max-width:176px; }
+  .cockpit .cockpit-coverage-note { display:grid; gap:.25rem; }
+  .cockpit .cockpit-coverage-note strong { font-size:.8rem; font-weight:550; color:#d1e5fb; }
+  .cockpit .cockpit-chart-note,.cockpit .cockpit-coverage-note { color:#b3c5d8; }
+  .cockpit .cockpit-board-reference > .dashboard-reference { border-radius:1.2rem; padding:1.1rem; gap:.65rem; }
+  .cockpit .cockpit-board-reference .dashboard-reference-date { font-size:1.25rem; font-weight:500; }
+  @container cockpit-dashboard (min-width:44rem) {
+    .cockpit .cockpit-instrument-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-areas:"radar radar" "decision gaps" "durability coverage" "reference reference"; }
+    .cockpit .cockpit-hero-instruments { grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); }
+    .cockpit .cockpit-board-reference > .dashboard-reference { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); grid-template-areas:"heading links" "date links" "fiche links" "import links"; align-items:center; gap:.45rem 1.25rem; }
+    .cockpit .cockpit-board-reference .dashboard-reference > h2 { grid-area:heading; }
+    .cockpit .cockpit-board-reference .dashboard-reference-date { grid-area:date; }
+    .cockpit .cockpit-board-reference .dashboard-reference-open { grid-area:fiche; }
+    .cockpit .cockpit-board-reference .dashboard-reference-import { grid-area:import; }
+    .cockpit .cockpit-board-reference .dashboard-reference-links { grid-area:links; margin-top:0; border-top:0; border-left:1px solid #c8dffc20; padding-left:1rem; }
+  }
+  @container cockpit-dashboard (min-width:60rem) {
+    .cockpit .cockpit-instrument-grid { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) minmax(0,.94fr); grid-template-areas:"radar radar decision" "gaps durability coverage" "reference reference reference"; }
+    .cockpit .cockpit-hero-instruments { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:.8rem; }
+    .cockpit .cockpit-board-reference > .dashboard-reference { grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.5fr); grid-template-areas:"heading import links" "date import links" "fiche import links"; gap:.35rem 1.2rem; }
+    .cockpit .cockpit-board-reference .dashboard-reference-links { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .cockpit .cockpit-board-reference .dashboard-reference-links > a[aria-label] { grid-column:1 / -1; }
+  }
+  @container cockpit-dashboard (max-width:35rem) {
+    .cockpit .cockpit-command-board { gap:.85rem; }
+    .cockpit .cockpit-instrument-grid { gap:.85rem; }
+    .cockpit .cockpit-instrument-grid > .cockpit-glass { padding:.8rem; border-radius:1.15rem; }
+    .cockpit .cockpit-hero-instruments { gap:.75rem; }
+    .cockpit .cockpit-hero-instruments .cockpit-metric-strip { gap:.5rem; }
+    .cockpit .cockpit-hero-instruments .cockpit-instrument-metric { padding:.67rem .6rem; min-height:9rem; }
+    .cockpit .cockpit-metric-number { font-size:1.62rem; }
+    .cockpit .cockpit-metric-reading { font-size:1rem; }
+    .cockpit .cockpit-metric-label > span { font-size:.7rem; }
+    .cockpit .cockpit-radar-instrument .compass-radar-plot { max-height:300px; }
+    .cockpit .cockpit-metric-detail:not([hidden]) { padding:.75rem; }
+    .cockpit .cockpit-decision-actions > a { min-height:44px; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .cockpit .cockpit-metric-chevron { transition:transform .18s ease,color .18s; }
+    .cockpit .cockpit-metric-detail:not([hidden]) { animation:cockpit-data-reveal .22s ease-out both; }
+    @keyframes cockpit-data-reveal { from { opacity:.65; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
+  }
+}
+
+/* The decision surface is intentionally different from the smoked analysis glass:
+   a cool, translucent pearl finish, with dark ink and a cobalt call to action. */
+@media screen {
+  .cockpit .cockpit-instrument-grid > .cockpit-decision {
+    --foreground:216 38% 15%; --muted-foreground:215 27% 28%; --primary:213 70% 31%; --primary-foreground:210 40% 98%; --card:213 32% 88%; --border:214 25% 63%; --ring:213 73% 35%;
+    color:#14283f;
+    background:radial-gradient(ellipse at 2% 0%,#fcfcf6c2,transparent 58%),radial-gradient(ellipse at 100% 100%,#7da5cd90,transparent 65%),linear-gradient(143deg,#d9e3ebf2 0%,#c2d4e4e6 50%,#a7c0d8e8 100%);
+    border-color:#edf6ff96; box-shadow:inset 0 1px 0 #fff9,inset 0 -1px 0 #6b8da965,0 16px 36px -17px #02070fc2,0 0 44px #a4d5ff19;
+  }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision::before { background:linear-gradient(164deg,#ffffff32,transparent 35%,#527baa0a 36%,transparent 73%),repeating-linear-gradient(130deg,#ffffff06 0 1px,transparent 1px 5px); }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision::after { background:linear-gradient(138deg,#fff9,#fff4 25%,#547ca330 58%,#e6f4ff77); }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-label { color:#2e506e; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-label svg { color:#244d76; background:linear-gradient(145deg,#fbfcffcc,#a9c5df7a); border-color:#6f99c25a; box-shadow:inset 0 1px #fffa,0 2px 6px #223a501c; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision h2 { color:#14283f; text-shadow:0 1px #ffffff38; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-detail { color:#324e68; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .cockpit-decision-chart { background:linear-gradient(145deg,#f9fcffb0,#c0d4e87d); border-color:#6082a345; box-shadow:inset 0 1px 4px #33577720,0 1px #ffffff92; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .reference-gauge-track { background:#90a8bd69; box-shadow:inset 0 1px 3px #344c632e,0 1px 0 #fff7; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .reference-gauge-fill { background:linear-gradient(90deg,#7fa9d1,#2d74b9); }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .ui-button.bg-primary { color:#f0f7ff; background:linear-gradient(165deg,#426d9b,#22466f 45%,#162f51); box-shadow:inset 0 1px #a1c9f16a,0 5px 13px #26466842; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .ui-button.border { color:#193959; background:#edf5fc65; border-color:#50799e47; box-shadow:inset 0 1px #fff8,0 2px 5px #20476b18; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .ui-button.border:hover { background:#f4f9ffb3; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision .ui-button:focus-visible { outline-color:#245a98; }
+  .cockpit .cockpit-instrument-grid > .cockpit-decision:hover { border-color:#ffffffcb; box-shadow:inset 0 1px #fff9,0 16px 36px -17px #02070fc2,0 0 44px #a4d5ff24; }
+}
