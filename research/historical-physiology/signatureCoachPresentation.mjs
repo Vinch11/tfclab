@@ -1,12 +1,12 @@
 /** Shared, browser-safe descriptive projection. No network, score, or prescription. */
 import {buildSignatureShortPowerReview} from "./signatureShortPowerReview.mjs";
 import {previewFixtures} from "./signatureCoachPreviewFixtures.mjs";
-import {gIndexReviewStatus} from "./signatureProfileReview.mjs";
+import {gIndexReviewStatus,sampledLactatePeakProtocol} from "./signatureProfileReview.mjs";
 export const VIEWS=Object.freeze(["compass","testing","briefLocal","hierarchy"]);
 const labels={record_pace_20min:"Record allure 20 min",speed_6min:"Vitesse moyenne 6 min",critical_speed:"Vitesse critique (CS)",
  d_prime:"D′",vma:"VMA gazeuse",mss:"Vitesse maximale de sprint (MSS)",vo2peak:"VO₂peak gazeux",
  wearable_vo2_estimate:"VO₂ estimée par montre",record_power_20min:"Record puissance 20 min",ftp_reported:"FTP déclarée",
- ramp_peak_power:"Puissance terminale de rampe",lactate4mmol_power:"Puissance à 4 mmol/L",critical_power:"Puissance critique (CP)",
+ ramp_peak_power:"Puissance terminale de rampe",post_sprint_lactate_peak:"Pic de lactate sanguin échantillonné",lactate4mmol_power:"Puissance à 4 mmol/L",critical_power:"Puissance critique (CP)",
  w_prime:"W′",pma:"PMA gazeuse",mpp:"Puissance maximale de sprint (MPP)",css:"CSS",lt1:"LT1",lt2:"LT2",mlss:"MLSS",
  vlamax:"VLamax",cs_vma:"CS/VMA",cp_pma:"CP/PMA",asr:"Réserve de vitesse (ASR)",apr:"Réserve de puissance (APR)",
  tte:"TTE",durability:"Durabilité",economy:"Économie",g_index:"G-Index (recherche)",goal_fit:"Adéquation à l’objectif",
@@ -46,6 +46,7 @@ const obsText=o=>{
  if(o.relation==="paired_change_not_a_score")return v+" de variation · "+fmt(o.fresh?.value,o.fresh?.unit)+" à frais → "+fmt(o.fatigued?.value,o.fatigued?.unit)+" après charge "+fmt(o.load?.minutes,"min")+" · "+(contextLabels[o.context]??"Contexte à revoir");
  if(o.interpretation==="mechanical_ratio_not_fractional_vo2")return fmt(o.numerator?.value,o.numerator?.unit)+" / "+fmt(o.denominator?.value,o.denominator?.unit)+" · rapport mécanique, pas une fraction de VO₂max";
  if(o.course&&o.timing)return v+" · "+textNumber(o.course.distanceM)+" m · "+({outdoor_track:"Piste extérieure",indoor_track:"Piste intérieure",road_course:"Route"}[o.course.setting]??"Parcours")+" · "+(o.timing==="manual"?"Chrono manuel":"Chrono électronique")+" · "+source;
+ if(o.sampledLactateProtocol){const p=o.sampledLactateProtocol;return v+" · sprint "+p.durationSec+" s · prélèvement toutes les "+p.samplingIntervalSec+" s · pic échantillonné, pas un flux glycolytique ni une VLamax · "+source;}
  if(o.sprintProtocol){const p=o.sprintProtocol;return v+" · "+p.durationSec+" s · pic "+p.peakWindowSec+" s · "+(p.family==="wingate_fixed_load"?p.loadPctBodyMass+" % masse corporelle":p.family==="isokinetic"?p.cadenceRpm+" tr/min":"Terrain")+" · "+(p.start==="rolling"?"départ lancé":"départ arrêté")+" · "+source;}
  if(o.durationSec)return o.durationSec+" s : "+v+" · "+source+" · capteur/maximalité non vérifiés"+(o.durationSec===1?" · pas une MPP":"");
  return v+(source?" · "+source:"")+(o.maximalityStatus==="not_verified"?" · maximalité non vérifiée":"")+(o.sensorStatus==="not_verified"?" · capteur non vérifié":"");
@@ -75,6 +76,8 @@ export function projectCoachPreview(result){
     !Object.hasOwn(gIndexReviewLabels,expected)||g[0].state!=="contract_or_calibration_pending"||
     g[0].kind!=="deferred"||g[0].testingAction!=="no_automatic_test")
     throw Error("G-Index review status inconsistent with descriptive evidence");
+ const peaks=p.metrics.filter(m=>m.id==="post_sprint_lactate_peak");
+ if(peaks.length>1||peaks.some(m=>p.sport!=="bike"||m.kind!=="reported"||m.unit!=="mmol/L"||m.observations.some(o=>o.interpretation!=="sampled_peak_not_glycolytic_flux"||!sampledLactatePeakProtocol(o.sampledLactateProtocol)||o.unit!=="mmol/L")||m.displayValue!==null&&(m.observations.length!==1||m.displayValue!==m.observations[0].value)))throw Error("Invalid sampled lactate observation");
  const rows=p.metrics.map(safeRow);
  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("Duplicate metric");
  const shortGroups=(p.shortPowerHistory??[]).map(c=>({context:label(contextLabels,c.context),groups:c.activityGroups.map(g=>g.windows.join(", ")+" s"),
