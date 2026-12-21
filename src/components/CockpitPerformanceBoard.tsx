@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode, type CSSProperties } from "react";
+import { useId, useRef, useState, type ReactNode, type CSSProperties, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowDownRight, ArrowUpRight, Bike, CheckCircle2, ChevronDown, CircleGauge, Footprints, Focus, Gauge, Timer, Waves, X, Zap } from "lucide-react";
 import { CompassProfileRadar, formatProfileComparisonValue } from "./CompassProfileRadar";
@@ -35,13 +35,13 @@ function MetricScale({ metric: m, detailed = false }: { metric: ProfileCompariso
   </span>;
 }
 
-function InstrumentMetric({ metric: m, active, onSelect, detailId }: { metric: ProfileComparison; active: boolean; onSelect: () => void; detailId: string }) {
+function InstrumentMetric({ metric: m, active, onSelect, detailId }: { metric: ProfileComparison; active: boolean; onSelect: (event: MouseEvent<HTMLButtonElement>) => void; detailId: string }) {
   const Icon = METRIC_ICONS[m.key as keyof typeof METRIC_ICONS] ?? Gauge;
   const label = formatProfileComparisonValue(m);
   const numberWithUnit = m.value != null && !m.observationLabel && label.endsWith(" " + m.unit);
   return <button type="button" className="cockpit-instrument-metric cockpit-glass" data-metric={m.key} data-state={m.status}
     aria-label={`${m.label} · ${label} · ${referenceLabel(m)} · ${comparisonStatus(m)} · Détail`} aria-expanded={active} aria-controls={detailId} onClick={onSelect}>
-    <span className="cockpit-metric-label"><Icon aria-hidden /><span>{m.label}</span><ChevronDown className="cockpit-metric-chevron" aria-hidden /></span>
+    <span className="cockpit-metric-label"><Icon aria-hidden /><span>{m.key === "csvma" ? "CS / VMA" : m.label}</span><ChevronDown className="cockpit-metric-chevron" aria-hidden /></span>
     <span className={"cockpit-metric-number" + (numberWithUnit ? "" : " cockpit-metric-reading")}>
       {numberWithUnit ? <>{label.slice(0, -m.unit.length - 1)}<span>{m.unit}</span></> : label}
     </span>
@@ -152,11 +152,15 @@ export function CockpitPerformanceBoard({ groups, states, flow, athleteName, cov
   const [sport, setSport] = useState<Sport>(() => groups[0]?.sport ?? "run");
   const [selectedMetric, setSelectedMetric] = useState<string | null>(null);
   const detailId = useId();
+  const metricTrigger = useRef<HTMLButtonElement | null>(null);
   const current = groups.find(g => g.sport === sport) ?? groups[0];
   if (!current) return null;
   const metrics = featured[current.sport].flatMap(key => current.metrics.find(m => m.key === key) ?? []);
   const selected = metrics.find(m => m.key === selectedMetric);
-  const closeMetric = () => setSelectedMetric(null);
+  const closeMetric = (restoreFocus = false) => {
+    if (restoreFocus) metricTrigger.current?.focus();
+    setSelectedMetric(null);
+  };
   return <section className="cockpit-command-board" aria-label="Cockpit de performance">
     <div className="cockpit-board-heading">
       <div><h2>Profil de performance</h2><span>{SPORT[current.sport]} · bilan du {date}</span></div>
@@ -171,11 +175,11 @@ export function CockpitPerformanceBoard({ groups, states, flow, athleteName, cov
         <div className="cockpit-module-heading cockpit-hero-heading"><h2><CircleGauge aria-hidden /> Compass</h2><span>{SPORT[current.sport]}</span></div>
         <div className="cockpit-hero-instruments" data-sport={current.sport}>
           {metrics.length > 0 && <div className="cockpit-metric-strip" aria-label={"Indicateurs " + SPORT[current.sport]}>
-            {metrics.map(m => <InstrumentMetric key={current.sport + m.key} metric={m} active={selected?.key === m.key} detailId={detailId} onSelect={() => setSelectedMetric(old => old === m.key ? null : m.key)} />)}
+            {metrics.map(m => <InstrumentMetric key={current.sport + m.key} metric={m} active={selected?.key === m.key} detailId={detailId} onSelect={event => { metricTrigger.current = event.currentTarget; setSelectedMetric(old => old === m.key ? null : m.key); }} />)}
           </div>}
           <div className="cockpit-radar-instrument"><CompassProfileRadar key={current.sport} metrics={current.metrics} athleteName={athleteName} summaryOnly /></div>
         </div>
-        <div id={detailId} className="cockpit-metric-detail" hidden={!selected} aria-live="polite">{selected && <MetricDetail metric={selected} onClose={closeMetric} />}</div>
+        <div id={detailId} className="cockpit-metric-detail" hidden={!selected} aria-live="polite">{selected && <MetricDetail metric={selected} onClose={() => closeMetric(true)} />}</div>
         <a href="#cockpit-profile-detail" className="cockpit-module-link">Mesures et références <ArrowDownRight aria-hidden /></a>
       </section>
       {decision}

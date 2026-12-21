@@ -36,6 +36,7 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   await hero.getByRole("button", { name: "Fermer le détail de l’indicateur" }).click();
   await expect(vo2).toHaveAttribute("aria-expanded", "false");
   await expect(hero.locator(".cockpit-metric-detail")).toBeHidden();
+  await expect(vo2).toBeFocused();
   const optics = await metricStrip.locator(".cockpit-glass").first().evaluate(el => {
     const css = getComputedStyle(el);
     return { blur: css.backdropFilter || css.getPropertyValue("-webkit-backdrop-filter"), background: css.backgroundColor, edge: getComputedStyle(el, "::after").backgroundImage };
@@ -54,6 +55,9 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   await vma.click();
   await expect(hero.locator(".cockpit-metric-detail")).toBeVisible();
   await expect(vma).toHaveAttribute("aria-expanded", "true");
+  await metricStrip.locator('[data-metric="csvma"]').click();
+  await expect(hero.getByTestId("compass-csvma-position")).toBeVisible();
+  await expect(vma).toHaveAttribute("aria-expanded", "false");
   await expect(overview.getByRole("region", { name: "Durabilité Course" })).toContainText("Pas encore de mesure exploitable");
   await overview.getByRole("button", { name: "Vélo", exact: true }).click();
   await expect(hero.locator(".cockpit-metric-detail")).toBeHidden();
