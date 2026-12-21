@@ -26,6 +26,17 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   const metricStrip = overview.locator(".cockpit-metric-strip");
   await expect(metricStrip).toContainText("Seuil / poids");
   await expect(metricStrip).toContainText("3,62");
+  const hero = overview.getByRole("region", { name: "Compass comparé" });
+  await expect(hero.locator(".cockpit-metric-strip")).toBeVisible();
+  const vo2 = metricStrip.getByRole("button", { name: /VO₂max.*Détail/ });
+  await vo2.click();
+  await expect(vo2).toHaveAttribute("aria-expanded", "true");
+  await expect(hero.locator(".cockpit-metric-detail")).toContainText("50 ml/kg/min");
+  await expect(hero.locator(".cockpit-metric-detail")).toContainText("Repère TFCL");
+  await hero.getByRole("button", { name: "Fermer le détail de l’indicateur" }).click();
+  await expect(vo2).toHaveAttribute("aria-expanded", "false");
+  await expect(hero.locator(".cockpit-metric-detail")).toBeHidden();
+  await expect(vo2).toBeFocused();
   const optics = await metricStrip.locator(".cockpit-glass").first().evaluate(el => {
     const css = getComputedStyle(el);
     return { blur: css.backdropFilter || css.getPropertyValue("-webkit-backdrop-filter"), background: css.backgroundColor, edge: getComputedStyle(el, "::after").backgroundImage };
@@ -40,8 +51,16 @@ test("Cockpit applique sa palette au dashboard et conserve les données", async 
   await overview.getByRole("button", { name: "Course", exact: true }).click();
   await expect(metricStrip).toContainText("VMA");
   await expect(metricStrip).toContainText("14,2");
+  const vma = metricStrip.getByRole("button", { name: /VMA.*14,2.*Détail/ });
+  await vma.click();
+  await expect(hero.locator(".cockpit-metric-detail")).toBeVisible();
+  await expect(vma).toHaveAttribute("aria-expanded", "true");
+  await metricStrip.locator('[data-metric="csvma"]').click();
+  await expect(hero.getByTestId("compass-csvma-position")).toBeVisible();
+  await expect(vma).toHaveAttribute("aria-expanded", "false");
   await expect(overview.getByRole("region", { name: "Durabilité Course" })).toContainText("Pas encore de mesure exploitable");
   await overview.getByRole("button", { name: "Vélo", exact: true }).click();
+  await expect(hero.locator(".cockpit-metric-detail")).toBeHidden();
   const tile = factors.locator(".dashboard-factor-tile").first();
   await expect(tile).toBeVisible();
   expect(await tile.evaluate(el => getComputedStyle(el).backgroundImage)).toContain("gradient");
