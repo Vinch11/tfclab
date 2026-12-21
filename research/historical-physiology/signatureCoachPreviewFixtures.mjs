@@ -31,6 +31,8 @@ export function previewFixtures(){
  a.goalRunCourse={distanceM:10000,setting:"outdoor_track",courseRef:"ref-demo-track",trackLengthM:400,distanceReviewed:true};
  a.runHistoryStatus="partial";a.runPerformances=[{...a.goalRunCourse,subjectKey:a.subjectKey,sport:"run",trace:"ref-demo-chrono",dependencyKey:"ref-demo-chrono-effort",date:"2026-12-02",origin:"existing_test_report",review:"accepted",provenanceReviewed:true,protocolReviewed:true,completed:true,timeSec:2450,unit:"s",timeConventionReviewed:true,timing:"electronic",timingReviewed:true}];
  const b=scope("run","half_marathon");b.evidence=[row(b,"critical_speed",14,1,{review:"conflict"})];
+ b.goalRunCourse={distanceM:21097.5,setting:"road_course",courseRef:"ref-demo-road",distanceReviewed:true};
+ b.runHistoryStatus="partial";b.runPerformances=[{...b.goalRunCourse,subjectKey:b.subjectKey,sport:"run",trace:"ref-demo-chrono-unknown",dependencyKey:"ref-demo-chrono-effort-unknown",date:null,origin:"existing_test_report",review:"pending",provenanceReviewed:true,protocolReviewed:false,completed:false,timeSec:5700,unit:"s",timeConventionReviewed:true,timing:null,timingReviewed:false}];
  b.requestedTargets=["critical_speed","vma"];b.coverage={vma:{history:"unavailable",tests:"partial"}};
  const c=scope("bike","bike_tt");c.ambition={kind:"mean_power",unit:"W",value:260};
  // Fictitious incompatible sprint report: an existing source to review, not MPP.
