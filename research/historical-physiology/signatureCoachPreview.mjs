@@ -4,6 +4,7 @@ import {writeFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {buildSignatureShortPowerReview} from "./signatureShortPowerReview.mjs";
 import {previewFixtures} from "./signatureCoachPreviewFixtures.mjs";
+import {gIndexReviewStatus} from "./signatureProfileReview.mjs";
 import {coachPreviewTheme} from "./signatureCoachPreviewTheme.mjs";
 export const VIEWS=Object.freeze(["compass","testing","briefLocal","hierarchy"]);
 const labels={record_pace_20min:"Record allure 20 min",speed_6min:"Vitesse moyenne 6 min",critical_speed:"Vitesse critique (CS)",
@@ -26,6 +27,9 @@ const stateLabels={existing_descriptive:"Observation descriptive",conflicting:"P
 const sprintConditionLabels={not_observed:null,post_fatigue_not_fresh:"Sprint après fatigue : pas une référence à frais",
  freshness_not_documented:"Fraîcheur du sprint non documentée",fresh_declared_not_verified:"À frais déclaré, non vérifié indépendamment"};
 const sprintProtocolLabels={trial_imputed_not_measurement:"Valeur imputée : pas une mesure de sprint",trial_invalid:"Sprint invalidé",trial_quality_not_documented:"Validité du sprint non attestée",protocol_not_documented:"Charge, départ, durée ou fenêtre du pic à documenter",different_sprint_protocols:"Protocoles de sprint différents : ne pas comparer",declared_protocol_and_trial_not_independently_verified:"Protocole et essai déclarés, non validés indépendamment"};
+const gIndexReviewLabels={mechanical_pair_descriptive:"Réserve mécanique ASR/APR disponible ; pas de profil glycolytique validé.",
+ anchors_need_review:"Ancres de sprint et aérobie à vérifier ou à apparier ; aucun profil glycolytique déduit.",
+ anchors_not_observed:"Examiner l’historique et les bilans existants : ancres non observées dans ce dossier."};
 const runReviewLabels={source_date_missing:"Date de la source inconnue",source_date_not_prior:"Date non antérieure à la revue",timing_method_not_verified:"Méthode de chronométrage non vérifiée",completion_or_time_not_verified:"Achèvement ou convention de temps à vérifier",course_context_not_verified:"Parcours ou distance à vérifier",goal_course_not_verified:"Parcours objectif à vérifier",unreviewed_source:"Revue du bilan nécessaire",ambiguous_trace:"Source ambiguë",wrong_scope:"Source hors périmètre",invalid_source:"Source invalide",invalid_source_collection:"Inventaire invalide"};
 const actions={resolve_conflict:"Résoudre le conflit",review_source:"Revoir la source",review_existing_reference:"Revoir la référence existante",
  describe_existing_observation:"Décrire l’observation existante",not_requested:"Aucune demande",verify_access:"Vérifier l’accès",
@@ -58,6 +62,7 @@ function safeRow(m){
  return {id:m.id,label:labels[m.id],state:m.state,stateLabel:stateLabels[m.state],value:m.displayValue,
    formatted:fmt(m.displayValue,m.unit),action:m.testingAction,actionLabel:actions[m.testingAction],count:m.observations.length,
    ...(m.sprintConditionStatus!==undefined?{sprintConditionLabel:sprintConditionLabels[m.sprintConditionStatus]??null}:{}),
+   ...(m.id==="g_index"?{reviewLabels:[gIndexReviewLabels[m.gIndexReviewStatus],"G-Index non calibré ; aucun test ou classement automatique."]}:{}),
    ...(m.id==="mpp"?{reviewLabels:(m.sprintProtocolStatuses??[]).map(r=>sprintProtocolLabels[r]??"Protocole à revoir")}:{}),
    ...(m.id==="objective_run_course_time"?{reviewLabels:(m.rejectedReasons??[]).map(r=>runReviewLabels[r]??"Source à revoir")}:{}),
    observations:m.observations.map(obsText)};
@@ -69,6 +74,11 @@ export function projectCoachPreview(result){
     result.prescriptionAllowed!==false||result.externalPayload!==null||p.score!==null||p.goalFit!==null||
     v.compass!==p||v.testing!==p||v.briefLocal!==p||v.hierarchy?.profile!==p||v.hierarchy.existingHierarchy!=="unchanged"||
     v.hierarchy.candidateRanking!==null||v.hierarchy.weights!==null)throw Error("Divergent or unlocked profile");
+ const g=p.metrics.filter(m=>m.id==="g_index"),expected=gIndexReviewStatus(p.sport,p.metrics);
+ if(expected===null?g.length!==0:g.length!==1||g[0].gIndexReviewStatus!==expected||
+    !Object.hasOwn(gIndexReviewLabels,expected)||g[0].state!=="contract_or_calibration_pending"||
+    g[0].kind!=="deferred"||g[0].testingAction!=="no_automatic_test")
+    throw Error("G-Index review status inconsistent with descriptive evidence");
  const rows=p.metrics.map(safeRow);
  if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("Duplicate metric");
  const shortGroups=(p.shortPowerHistory??[]).map(c=>({context:label(contextLabels,c.context),groups:c.activityGroups.map(g=>g.windows.join(", ")+" s"),
