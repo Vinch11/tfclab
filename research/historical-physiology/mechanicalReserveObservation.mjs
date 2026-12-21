@@ -3,6 +3,7 @@
  * No science admission, no metabolic inference, no plan integration.
  * The caller's attestations are unverified: this is not an evidence reader.
  */
+import {bikeSprintProtocol,bikeSprintTrialStatus} from "./bikeSprintProtocol.mjs";
 const POLICIES = Object.freeze({
   run: Object.freeze({shortMetric: "MSS", longMetric: "vVO2max", shortMethod: "radar_maximal_sprint", longMethod: "gas_exchange_vvo2max", unit: "km/h", reserve: "ASR"}),
   bike: Object.freeze({shortMetric: "MPP", longMetric: "MAP", shortMethod: "validated_maximal_sprint_power", longMethod: "gas_exchange_map", unit: "W", reserve: "APR"}),
@@ -40,6 +41,7 @@ export function mechanicalReserveObservation(input) {
   }
   if (!nonblank(s.effortKey) || !nonblank(l.effortKey) || s.effortKey === l.effortKey) reasons.push("independent_efforts_required");
   if (![s,l].every(a => a.source === "protocol_test" && a.protocolReviewed === true && a.maximalConfirmed === true && a.signalReviewed === true && a.freshConfirmed === true)) reasons.push("unconfirmed_protocol");
+  if (input.sport==="bike"&&bikeSprintTrialStatus(s)!=="declared_protocol_and_trial_not_independently_verified") reasons.push(bikeSprintTrialStatus(s));
   if (s.repeatedSprintReviewed !== true) reasons.push("unconfirmed_sprint");
   const sd = dateMs(s.date), ld = dateMs(l.date), cutoff = dateMs(input.asOf);
   if (![sd,ld,cutoff].every(Number.isFinite)) reasons.push("invalid_date");
@@ -53,7 +55,7 @@ export function mechanicalReserveObservation(input) {
   const ratio = s.value/l.value;
   if (!Number.isFinite(delta) || !Number.isFinite(ratio)) return deny(["invalid_derived_value"]);
   // Strict output allowlist: no athlete, effort or context keys; no input passthrough.
-  const short = Object.freeze({metric:p.shortMetric, value:s.value, unit:p.unit, date:s.date, method:p.shortMethod});
+  const short = Object.freeze({metric:p.shortMetric, value:s.value, unit:p.unit, date:s.date, method:p.shortMethod,...(input.sport==="bike"?{sprintProtocol:bikeSprintProtocol(s.sprintProtocol),sprintTrialStatus:"observed_valid"}:{})});
   const long = Object.freeze({metric:p.longMetric, value:l.value, unit:p.unit, date:l.date, method:p.longMethod});
   return Object.freeze({
     status: "descriptive_only", reasons: Object.freeze([]),
