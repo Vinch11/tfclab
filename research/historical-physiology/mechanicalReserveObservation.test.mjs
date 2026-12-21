@@ -6,7 +6,7 @@ const fixture = sport => {
   const common = {sport, subjectKey:"synthetic-A", assessmentKey:"test-block", contextKey:"test-context",
     unit:bike?"W":"km/h", source:"protocol_test", protocolReviewed:true, maximalConfirmed:true, signalReviewed:true, freshConfirmed:true, date:"2026-12-05"};
   return {sport, asOf:"2026-12-20", pairReviewed:true,
-    short:{...common, effortKey:"sprint", metric:bike?"MPP":"MSS", value:bike?850:28, method:bike?"validated_maximal_sprint_power":"radar_maximal_sprint", repeatedSprintReviewed:true},
+    short:{...common, effortKey:"sprint", metric:bike?"MPP":"MSS", value:bike?850:28, method:bike?"validated_maximal_sprint_power":"radar_maximal_sprint", repeatedSprintReviewed:true,...(bike?{sprintTrialStatus:"observed_valid",sprintProtocol:{family:"wingate_fixed_load",durationSec:6,peakWindowSec:.1,start:"rolling",loadPctBodyMass:7.5}}:{})},
     long:{...common, effortKey:"ramp", metric:bike?"MAP":"vVO2max", value:bike?350:17, method:bike?"gas_exchange_map":"gas_exchange_vvo2max", date:"2026-12-12"}};
 };
 for (const [sport, type, diff, unit] of [["run","ASR",11,"km/h"],["bike","APR",500,"W"]]) {
@@ -91,4 +91,17 @@ test("old assessment remains explicitly dated, never current or prescriptive",()
 });
 test("does not mutate the source anchors",()=>{
   const x=fixture("run"); const before=JSON.stringify(x); calc(x); assert.equal(JSON.stringify(x),before);
+});
+for(const [name,edit,reason] of [
+ ["imputed",x=>x.sprintTrialStatus="imputed","trial_imputed_not_measurement"],
+ ["invalid",x=>x.sprintTrialStatus="invalid","trial_invalid"],
+ ["unknown quality",x=>delete x.sprintTrialStatus,"trial_quality_not_documented"],
+ ["unknown load",x=>delete x.sprintProtocol.loadPctBodyMass,"protocol_not_documented"],
+ ["unknown window",x=>delete x.sprintProtocol.peakWindowSec,"protocol_not_documented"],
+ ["oversize window",x=>x.sprintProtocol.peakWindowSec=7,"protocol_not_documented"],
+ ["unexpected content",x=>x.sprintProtocol.note="private-raw","protocol_not_documented"],
+])test("bike sprint provenance "+name,()=>{
+ const x=fixture("bike");edit(x.short);const y=calc(x);
+ assert.equal(y.status,"abstain");assert.ok(y.reasons.includes(reason));assert.equal(y.prescriptionAllowed,false);
+ assert.equal(y.observation,null);assert.equal(y.glycolyticIndex,null);
 });
