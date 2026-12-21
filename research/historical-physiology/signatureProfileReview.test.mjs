@@ -451,3 +451,27 @@ test("MPP valid protocol is descriptive, reserve pair must match exact load",()=
  const x=reserveFixture("bike");x.reservePair.short.sprintProtocol.loadPctBodyMass=8.5;
  const y=build(x);assert.equal(get(y,"mpp").displayValue,850);assert.equal(get(y,"apr").displayValue,null);lock(y);
 });
+
+test("G-Index review distinguishes mechanical evidence from calibration",()=>{
+ for(const sport of ["run","bike"]){
+  const x=reserveFixture(sport),good=build(x),metric=get(good,"g_index");
+  assert.equal(metric.gIndexReviewStatus,"mechanical_pair_descriptive");
+  assert.equal(metric.displayValue,null);assert.equal(metric.testingAction,"no_automatic_test");
+  assert.equal(metric.state,"contract_or_calibration_pending");assert.equal(metric.observations.length,0);
+  for(const view of [good.views.compass,good.views.testing,good.views.briefLocal,good.views.hierarchy.profile])
+    assert.equal(view.metrics.find(m=>m.id==="g_index"),metric);
+  lock(good);
+  delete x.reservePair;
+  assert.equal(get(build(x),"g_index").gIndexReviewStatus,"anchors_need_review");
+  x.evidence=[x.evidence[0]];
+  assert.equal(get(build(x),"g_index").gIndexReviewStatus,"anchors_need_review");
+  x.evidence[0].review="conflict";
+  assert.equal(get(build(x),"g_index").gIndexReviewStatus,"anchors_need_review");
+  x.evidence=[];x.evidence.push({metric:"g_index",value:93,gIndexReviewStatus:"mechanical_pair_descriptive"});
+  const empty=build(x);
+  assert.equal(get(empty,"g_index").gIndexReviewStatus,"anchors_not_observed");
+  assert.equal(get(empty,"g_index").displayValue,null);lock(empty);
+ }
+ const swim=build(make("swim","ironman"));
+ assert.equal(get(swim,"g_index"),undefined);lock(swim);
+});
