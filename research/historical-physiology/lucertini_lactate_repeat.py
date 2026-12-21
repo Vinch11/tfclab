@@ -37,27 +37,34 @@ def main(path):
         if r[2]<18: minor+=1; continue
         source[r[0]]=r
     lookup={"ALR":15,"AWR":16,"PLR":12,"PWR":13}
-    pairs={}; matched=0
+    pairs={}; seen=set(); qc={c:{"match":0,"discordant":0,"baseline_missing":0,"long_missing":0} for c in lookup}
     condition={("DRY","ACTIVE"):"ALR",("H2O","ACTIVE"):"AWR",("DRY","PASSIVE"):"PLR",("H2O","PASSIVE"):"PWR"}
     lact=list(w["Lactate data+Modeling (Fig1,2)"].values)
     if lact[1][4]!="Peak": raise ValueError("schema lactate")
     for r in lact[2:]:
         if not isinstance(r[0],int) or r[0] not in source: continue
         cond=condition.get((r[1],r[2]))
-        if cond is None or (r[0],cond) in pairs: raise ValueError("invalid or duplicate peak key")
-        if not num(r[4]) or not num(source[r[0]][lookup[cond]]): raise ValueError("missing numeric peak")
-        if abs(r[4]-source[r[0]][lookup[cond]])>1e-8: raise ValueError("peak mismatch")
+        if cond is None or (r[0],cond) in seen: raise ValueError("invalid or duplicate peak key")
+        seen.add((r[0],cond))
+        if not num(source[r[0]][lookup[cond]]): qc[cond]["baseline_missing"]+=1; continue
+        if not num(r[4]): qc[cond]["long_missing"]+=1; continue
         if r[4]<=0: raise ValueError("nonpositive peak")
-        pairs[r[0],cond]=float(r[4]); matched+=1
-    for i,r in source.items():
-        for cond,j in lookup.items():
-            if num(r[j]) != ((i,cond) in pairs): raise ValueError("unmatched peak")
+        if abs(r[4]-source[r[0]][lookup[cond]])>1e-8: qc[cond]["discordant"]+=1; continue
+        pairs[r[0],cond]=float(r[4]); qc[cond]["match"]+=1
+    for cond,j in lookup.items():
+        qc[cond]["baseline_n"]=sum(num(r[j]) for r in source.values())
+        qc[cond]["absent_long_row"]=sum(num(r[j]) and (i,cond) not in seen for i,r in source.items())
+    if any(qc[c]["discordant"] or qc[c]["baseline_missing"] or qc[c]["long_missing"] for c in ["ALR","AWR"]):
+        raise ValueError("active source disagreement")
     result={"source_sha256":SHA,"participants":len(source),"missing_age":age_missing,"minors":minor,
-            "matched_peak_values":matched,"baseline_aerobic_complete":sum(num(r[8]) and num(r[9]) for r in source.values()),
+            "peak_source_qc":qc,"baseline_aerobic_complete":sum(num(r[8]) and num(r[9]) for r in source.values()),
             "actual_order_available":False,"wingate_power_available":False,"incremental_model":"not evaluated"}
-    for x,y,n in [("ALR","AWR",15),("PLR","PWR",8)]:
-        keys=[i for i in source if (i,x) in pairs and (i,y) in pairs]
-        result[x+"_"+y]=stats([pairs[i,x] for i in keys],[pairs[i,y] for i in keys],n)
+    a,b=lookup["ALR"],lookup["AWR"]
+    base=[r for r in source.values() if num(r[a]) and num(r[b]) and min(r[a],r[b])>0]
+    result["ALR_AWR"]=stats([r[a] for r in base],[r[b] for r in base],15)
+    keys=[i for i in source if (i,"ALR") in pairs and (i,"AWR") in pairs]
+    result["ALR_AWR_cross_verified"]=stats([pairs[i,"ALR"] for i in keys],[pairs[i,"AWR"] for i in keys],15)
+    result["PLR_PWR"]="not evaluated: discordant source keys"
     print(json.dumps(result,sort_keys=True,indent=2))
 if __name__=="__main__":
     p=argparse.ArgumentParser(); p.add_argument("source",type=Path); args=p.parse_args()
