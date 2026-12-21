@@ -26,6 +26,8 @@ test("scenario-specific semantics, values and separate contexts",()=>{
  assert.ok(Math.abs(metric(run,"cs_vma").value-85)<1e-8);
  assert.equal(metric(conflict,"critical_speed").state,"conflicting");assert.equal(metric(conflict,"critical_speed").value,null);
  assert.equal(metric(conflict,"vma").action,"verify_access");
+ assert.equal(metric(short,"mpp").sprintConditionLabel,"Sprint après fatigue : pas une référence à frais");
+ assert.equal(metric(short,"mpp").value,null);assert.equal(metric(short,"mpp").action,"review_source");
  assert.equal(metric(short,"record_short_power_windows").count,10);assert.equal(metric(short,"record_short_power_windows").value,null);
  assert.deepEqual(short.shortGroups.map(g=>g.groups.length),[1,2]);assert.match(metric(short,"record_short_power_windows").observations[0],/pas une MPP/);
  assert.equal(metric(duration,"cp_pma").value,75);assert.equal(metric(duration,"tte").value,null);
@@ -90,6 +92,7 @@ test("actual inline renderer in minimal DOM: 24 scenario/view states, exact metr
     assert.ok(children.some(x=>Object.hasOwn(x.attributes,"data-primary")&&x.textContent===r.formatted));
     assert.ok(children.some(x=>Object.hasOwn(x.attributes,"data-action-label")&&x.textContent===r.actionLabel));
     assert.equal(children.filter(x=>x.tagName==="li").length,r.count);
+    if(r.sprintConditionLabel)assert.ok(children.some(x=>x.textContent===r.sprintConditionLabel));
    }
    assert.equal(VIEWS[i],b.dataset.view);
   }
