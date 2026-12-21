@@ -34,10 +34,12 @@ IC binomiaux exacts descriptifs 95% pour ±20 s : M 83,16–100%, B1 31,53–76,
 En environnement Python avec openpyxl, scipy et numpy, à partir de la révision du runner ci-dessus et du fichier auteur vérifié localement, exécuter :
 
 ```sh
-python research/historical-physiology/simprorun_two_trial_screen.py --help
+python -m py_compile research/historical-physiology/simprorun_two_trial_screen.py
+python research/historical-physiology/simprorun_two_trial_screen.py /chemin/prive/alldata.xlsx > /chemin/prive/two_trial.json
+sha256sum /chemin/prive/two_trial.json
 ```
 
-Utiliser le chemin de l'archive autorisée en dehors de Git et les arguments documentés dans le runner. Compilation vérifiée, deux exécutions identiques (SHA256 du JSON agrégé `9e7fc76d8c02933819fb285f588917824262d34e6e9096c97836ee8bdd2edae0`), empreinte erronée rejetée. Aucun identifiant, chrono individuel, fichier source, jugement de coach ni donnée Nolio brute dans Git. Ce résultat est une analyse réelle secondaire, pas un test logiciel faisant office de preuve.
+Remplacer les chemins par ceux de l'archive autorisée et de la sortie locale hors Git. Compilation vérifiée, deux exécutions identiques (SHA256 du JSON agrégé `9e7fc76d8c02933819fb285f588917824262d34e6e9096c97836ee8bdd2edae0`), empreinte erronée rejetée. Aucun identifiant, chrono individuel, fichier source, jugement de coach ni donnée Nolio brute dans Git. Ce résultat est une analyse réelle secondaire, pas un test logiciel faisant office de preuve.
 
 ## Conséquence pour Signature
 
