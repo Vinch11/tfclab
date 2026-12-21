@@ -31,6 +31,8 @@ test("scenario-specific semantics, values and separate contexts",()=>{
  assert.equal(metric(conflict,"vma").action,"verify_access");
  assert.equal(metric(conflict,"objective_run_course_time").value,null);assert.ok(metric(conflict,"objective_run_course_time").reviewLabels.includes("Date de la source inconnue"));assert.ok(metric(conflict,"objective_run_course_time").reviewLabels.includes("Méthode de chronométrage non vérifiée"));
  assert.equal(metric(short,"mpp").sprintConditionLabel,"Sprint après fatigue : pas une référence à frais");
+ assert.ok(metric(short,"mpp").reviewLabels.includes("Valeur imputée : pas une mesure de sprint"));
+ assert.ok(metric(short,"mpp").reviewLabels.includes("Charge, départ, durée ou fenêtre du pic à documenter"));
  assert.equal(metric(short,"mpp").value,null);assert.equal(metric(short,"mpp").action,"review_source");
  assert.equal(metric(short,"record_short_power_windows").count,10);assert.equal(metric(short,"record_short_power_windows").value,null);
  assert.deepEqual(short.shortGroups.map(g=>g.groups.length),[1,2]);assert.match(metric(short,"record_short_power_windows").observations[0],/pas une MPP/);
