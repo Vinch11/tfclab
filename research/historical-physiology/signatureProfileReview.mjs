@@ -4,7 +4,7 @@
  */
 import {mechanicalReserveObservation,MAX_PAIR_GAP_DAYS} from "./mechanicalReserveObservation.mjs";
 import {bikeSprintProtocol,bikeSprintTrialStatus,sameBikeSprintProtocol} from "./bikeSprintProtocol.mjs";
-export const VERSION="tfcl-signature-review-v8";
+export const VERSION="tfcl-signature-review-v9";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -20,6 +20,7 @@ const bike=Object.freeze({
   record_power_20min:metric("W","matched_1200s_record","observation","performance"),
   ftp_reported:metric("W","native_dated_ftp","reported","performance"),
   ramp_peak_power:metric("W","terminal_ramp_power","observation","aerobic_capacity"),
+  post_sprint_lactate_peak:metric("mmol/L","sampled_capillary_post_sprint_peak","reported","lactate_reference_observation"),
   lactate4mmol_power:metric("W","gxt_lactate_4mmol_reported","reported","lactate_reference_observation"),
   critical_power:metric("W","cp_protocol_maximal_trials","protocol_calculation","aerobic_utilisation",true),
   w_prime:metric("J","cp_protocol_maximal_trials","protocol_calculation","aerobic_utilisation"),
@@ -113,12 +114,22 @@ function w4Protocol(x){
      x.sampling!=="stage_end"||x.determination!=="reported")return null;
   return clone(Object.fromEntries(keys.map(k=>[k,x[k]])));
 }
+// A sampled peak concentration is neither a rate nor a continuous peak.
+export function sampledLactatePeakProtocol(x){
+  const keys=["durationSec","loadPctBodyMass","samplingIntervalSec","sampleSite","peakRule"];
+  if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).length!==keys.length||
+     keys.some(k=>!own(x,k))||!Number.isSafeInteger(x.durationSec)||x.durationSec<=0||
+     !pos(x.loadPctBodyMass)||!Number.isSafeInteger(x.samplingIntervalSec)||x.samplingIntervalSec<=0||
+     !["fingertip","earlobe"].includes(x.sampleSite)||x.peakRule!=="next_sample_not_higher")return null;
+  return clone(Object.fromEntries(keys.map(k=>[k,x[k]])));
+}
 function reviewed(r,c,sport,asOf,subjectKey){
   return r.subjectKey===subjectKey&&r.sport===sport&&date(r.date)&&r.date<asOf&&
     opaque(r.key)&&r.key!==subjectKey&&opaque(r.dependencyKey)&&r.dependencyKey!==subjectKey&&pos(r.value)&&r.unit===c.unit&&
     r.method===c.method&&r.kind===c.kind&&originKinds.includes(r.origin)&&scopes.includes(r.context)&&
     (!own(recordsOrigin,r.metric)||r.origin===recordsOrigin[r.metric])&&
     (r.metric==="lactate4mmol_power"?(sport==="bike"&&["existing_test_report","nolio_history"].includes(r.origin)&&["lab","trainer"].includes(r.context)&&!!w4Protocol(r.lactateProtocol)):r.lactateProtocol==null)&&
+    (r.metric==="post_sprint_lactate_peak"?(sport==="bike"&&["existing_test_report","nolio_history"].includes(r.origin)&&r.context==="lab"&&r.effortCondition==="fresh"&&r.maximalityReviewed===true&&!!sampledLactatePeakProtocol(r.sampledLactateProtocol)):r.sampledLactateProtocol==null)&&
     r.provenanceReviewed===true&&(r.sensorReviewed===true||(["record_pace_20min","record_power_20min","ftp_reported","wearable_vo2_estimate"].includes(r.metric)&&r.sensorReviewed===false))&&r.protocolReviewed===true&&
     r.review==="accepted"&&(!proofKinds.has(c.kind)||r.maximalityReviewed===true)&&
     (!freshSprintMetrics.has(r.metric)||r.effortCondition==="fresh")&&
@@ -185,6 +196,7 @@ export function buildSignatureProfile(input) {
   const dependencyGroups=new Map();
   for(const [metricId,entry] of Object.entries(catalog)){
     const entries=rowsByMetric.get(metricId);
+    if(metricId==="post_sprint_lactate_peak"&&!entries.length)continue;
     const coverage=clone(states(input,metricId));
     const conflict=entries.some(r=>r.review==="conflict"||(opaque(r.key)&&byKey.get(r.key).length>1));
     const candidates=entries.filter(r=>reviewed(r,entry,input.sport,input.asOf,input.subjectKey));
@@ -198,6 +210,7 @@ export function buildSignatureProfile(input) {
         method:entry.method,context:r.context,trace:r.key,
         ...(freshSprintMetrics.has(metricId)?{effortCondition:"fresh"}:{}),
         ...(metricId==="mpp"?{sprintProtocol:bikeSprintProtocol(r.sprintProtocol),sprintTrialStatus:"observed_valid"}:{}),
+        ...(metricId==="post_sprint_lactate_peak"?{sampledLactateProtocol:sampledLactatePeakProtocol(r.sampledLactateProtocol),interpretation:"sampled_peak_not_glycolytic_flux"}:{}),
         ...(metricId==="lactate4mmol_power"?{lactateProtocol:w4Protocol(r.lactateProtocol)}:{}),
         ...(input.sport==="bike"?{oxygenContext:oxygenContext(r.oxygenContext)}:{}),
         ...(input.sport==="run"?{runSetting:runSetting(r.runSetting)}:{}),
@@ -319,3 +332,4 @@ export function buildSignatureProfile(input) {
       hierarchy:clone({profile:canonical,existingHierarchy:"unchanged",candidateRanking:null,weights:null})}),
     scientificCandidate:false,prescriptionAllowed:false,externalPayload:null,activationAllowed:false});
 }
+
