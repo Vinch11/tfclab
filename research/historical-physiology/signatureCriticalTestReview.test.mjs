@@ -44,3 +44,16 @@ test("calendar-detail mismatch or restricted source cannot be promoted by linkag
     assert.equal(linkCriticalTestCalendarDetail(scope,r,{...r,...delta},fixture().laps),null);
   }
 });
+test("a questioned CS cannot survive indirectly as the standard CS/VMA ratio",()=>{
+ const a=record(),b={...record("ref-vma-effort"),metric:"vma",key:"ref-vma",value:20,kind:"protocol_reference",method:"gas_exchange_vvo2max"};
+ a.context="lab";b.context="lab";
+ const pair={sport:"run",subjectKey:scope.subjectKey,asOf:scope.asOf,pairReviewed:true,conditionsReviewed:true,criticalTrace:a.key,aerobicTrace:b.key};
+ const clean=profile([a,b],{criticalTest:null,utilizationPair:pair});
+ assert.equal(metric(clean,"cs_vma").displayValue,80);
+ const challenged=profile([a,b],{utilizationPair:pair});
+ assert.equal(metric(challenged,"critical_speed").state,"conflicting");
+ assert.equal(metric(challenged,"cs_vma").displayValue,null);
+ assert.equal(metric(challenged,"cs_vma").testingAction,"review_source");
+ assert.equal(challenged.profile.derivedEvidenceDependencies.some(x=>x.metric==="cs_vma"),false);
+ assert.equal(challenged.views.hierarchy.candidateRanking,null);
+});
