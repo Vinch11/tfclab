@@ -27,12 +27,13 @@ def load(path):
     guard(all(norm(val("ULTRA",r,3))=="AGE" for r in (2,14)),"age header mismatch")
     rows={}
     excluded=0
-    for g,off in zip(GROUPS,(0,12)):
-        # Age table group blocks joined by code, no other columns consumed.
-        ages={}
+    # Source integrity addendum: ULTRA groups are reversed; join union by code.
+    ages={}
+    for off in (0,12):
         for r in range(3+off,10+off):
             k=idkey(val("ULTRA",r,2)); guard(k not in ages,"duplicate age code")
             ages[k]=val("ULTRA",r,3)
+    for g,off in zip(GROUPS,(0,12)):
         sheets={}
         for t,prefix,columns,labels in (
             ("TTE","TTE",(2,),("MAXIMUM POWER (W)",)),
@@ -48,9 +49,11 @@ def load(path):
                 k=idkey(val(t,r,1));guard(k not in mp,"duplicate measure code")
                 # No post sprint, no post TTE reads.
                 mp[k]=tuple(tuple(val(t,r,c+i) for i in range(3 if t=="15-min TT" else 2)) for c in columns)
-            guard(set(mp)==set(ages),"identity mismatch between blocks")
+            guard(set(mp).issubset(ages),"identity mismatch between blocks")
+            if sheets: guard(set(mp)==set(sheets["TTE"]),"performance identity mismatch")
             sheets[t]=mp
-        for k,age in ages.items():
+        for k in sheets["TTE"]:
+            age=ages[k]
             guard(k not in rows,"duplicate across groups")
             guard(positive(age) and age>=18,"adult status not attested")
             tt=sheets["15-min TT"][k][0]
@@ -59,7 +62,7 @@ def load(path):
             if not all(positive(v) for v in (*tt,*m,*pp,*ap)) or any(p<a for p,a in zip(pp,ap)):
                 rows[k]=None;excluded+=1;continue
             rows[k]=(g,[tt[0],m[0],ap[0],pp[0]],tt[1],[tt[1],m[1],ap[1],pp[1]],tt[2])
-    guard(len(rows)==14,"announced cohort count mismatch")
+    guard(len(rows)==14 and set(rows)==set(ages),"announced cohort count mismatch")
     out=[v for v in rows.values() if v is not None]
     guard(len(out)>=12,"insufficient eligible paired participants")
     return out,excluded
