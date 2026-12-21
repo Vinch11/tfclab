@@ -36,7 +36,8 @@ export function previewFixtures(){
  b.requestedTargets=["critical_speed","vma"];b.coverage={vma:{history:"unavailable",tests:"partial"}};
  const c=scope("bike","bike_tt");c.ambition={kind:"mean_power",unit:"W",value:260};
  // Fictitious incompatible sprint report: an existing source to review, not MPP.
- c.evidence=[row(c,"mpp",720,1,{effortCondition:"post_fatigue",method:"repeated_sprint_post_fatigue_peak"})];
+ c.evidence=[row(c,"mpp",720,1,{effortCondition:"post_fatigue",method:"repeated_sprint_post_fatigue_peak"}),
+ row(c,"mpp",800,2,{effortCondition:"fresh",sprintTrialStatus:"imputed",sprintProtocol:{family:"wingate_fixed_load",durationSec:6,peakWindowSec:.1,start:"rolling",loadPctBodyMass:7.5}})];
  c.shortPowerOwnAccount={reviewed:true,subjectKey:c.subjectKey,accountId:"usr_demo"};c.shortPowerContexts=["route","trainer"].map(shortContext);
  const d=scope("bike","70.3"),cp=row(d,"critical_power",270,1,{oxygenContext:{kind:"normoxia"}}),pma=row(d,"pma",360,2,{oxygenContext:{kind:"normoxia"}});
  d.evidence=[cp,pma];d.goalOxygenContext={kind:"normoxia"};d.utilizationPair=pair(d,cp,pma);
