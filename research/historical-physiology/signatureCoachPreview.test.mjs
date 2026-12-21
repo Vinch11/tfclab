@@ -145,3 +145,17 @@ test("G-Index status rendered without score and refuses injected review status",
  delete result.profile.metrics.find(x=>x.id==="g_index").gIndexReviewStatus;
  assert.throws(()=>projectCoachPreview(result),/G-Index review status/);
 });
+
+test("sampled lactate existing report renders as concentration and never as an index",()=>{
+ const c=cases.find(x=>x.id==="bike-short"),m=metric(c,"post_sprint_lactate_peak");
+ assert.equal(m.value,12.3);assert.match(m.observations[0],/pic échantillonné, pas un flux glycolytique ni une VLamax/);
+ assert.equal(metric(c,"vlamax").value,null);assert.equal(metric(c,"g_index").value,null);
+ assert.equal(metric(cases.find(x=>x.id==="bike-duration"),"post_sprint_lactate_peak"),undefined);
+});
+test("sampled lactate preview rejects forged rate or missing observation",()=>{
+ const f=fixtures.find(x=>x.id==="bike-short");
+ for(const mutation of [m=>{m.observations[0].interpretation="glycolytic_flux";},m=>{m.observations=[];},m=>{m.unit="mmol/L/s";}]){
+  const y=structuredClone(build(f.input));mutation(y.profile.metrics.find(x=>x.id==="post_sprint_lactate_peak"));
+  assert.throws(()=>projectCoachPreview(y),/Invalid sampled lactate/);
+ }
+});
