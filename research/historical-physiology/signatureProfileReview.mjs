@@ -2,8 +2,8 @@
  * no scoring, no historical/lab equivalence assumed, no test waiver or plan.
  * This module consumes *attestations*, not original Nolio/Garmin or test files.
  */
-import {mechanicalReserveObservation} from "./mechanicalReserveObservation.mjs";
-export const VERSION="tfcl-signature-review-v4";
+import {mechanicalReserveObservation,MAX_PAIR_GAP_DAYS} from "./mechanicalReserveObservation.mjs";
+export const VERSION="tfcl-signature-review-v5";
 const metric=(unit,method,kind,goal,testable=false)=>Object.freeze({unit,method,kind,axis:goal,testable});
 const run=Object.freeze({
   record_pace_20min:metric("s/km","matched_1200s_record","observation","performance"),
@@ -216,7 +216,43 @@ export function buildSignatureProfile(input) {
       if(o.status==="descriptive_only")reserve=o.observation;
     }
   }
+  // Existing CS/VMA and CP/PMA are mechanical ratios, not additional
+  // independent axes, nor the fraction of VO2max or a glycolytic estimate.
+  // Never reuse terminal ramp/6-min/FTP as the named denominators.
+  const utilizationId=input.sport==="run"?"cs_vma":input.sport==="bike"?"cp_pma":null;
+  const utilizationIds=input.sport==="run"?["critical_speed","vma"]:input.sport==="bike"?["critical_power","pma"]:[];
+  const u=input.utilizationPair;
+  let utilization=null;
+  if(utilizationId&&u&&u.pairReviewed===true&&u.conditionsReviewed===true&&u.subjectKey===input.subjectKey&&u.sport===input.sport&&u.asOf===input.asOf){
+    const [a,b]=utilizationIds.map(id=>metrics.find(m=>m.id===id));
+    const [ra,rb]=utilizationIds.map(id=>rowsByMetric.get(id)?.[0]);
+    const [va,vb]=[a?.observations?.[0],b?.observations?.[0]];
+    const selected=[a,b].every(m=>m?.state==="existing_descriptive"&&m.observations.length===1&&pos(m.displayValue));
+    const contextValid=va&&vb&&va.context===vb.context&&
+      (input.sport==="bike"?sameOxygen(va.oxygenContext,vb.oxygenContext):
+        va.context==="track"?!!va.runSetting&&va.runSetting===vb.runSetting:!va.runSetting&&!vb.runSetting);
+    const gap=va&&vb?Math.abs(Date.parse(va.date)-Date.parse(vb.date))/86400000:Infinity;
+    if(selected&&contextValid&&gap<=MAX_PAIR_GAP_DAYS&&ra.dependencyKey!==rb.dependencyKey&&
+       u.criticalTrace===va.trace&&u.aerobicTrace===vb.trace&&va.trace!==vb.trace&&va.unit===vb.unit&&va.value<=vb.value){
+      const value=100*(va.value/vb.value);
+      if(pos(value))utilization=clone({value,unit:"%",interpretation:"mechanical_ratio_not_fractional_vo2",
+        numerator:clone({metric:utilizationIds[0],value:va.value,unit:va.unit,date:va.date,method:va.method,trace:va.trace}),
+        denominator:clone({metric:utilizationIds[1],value:vb.value,unit:vb.unit,date:vb.date,method:vb.method,trace:vb.trace}),
+        context:va.context,pairGapDays:gap,
+        ...(input.sport==="bike"?{oxygenContext:va.oxygenContext}:{}),
+        ...(input.sport==="run"&&va.runSetting?{runSetting:va.runSetting}:{}),
+        evidenceStatus:"caller_attested_not_independently_verified"});
+    }
+  }
   for(const id of DEFERRED[input.sport]) {
+    if(id===utilizationId&&u){
+      metrics.push(clone({id,axis:"aerobic_utilisation",kind:utilization?"descriptive_arithmetic":"deferred",unit:utilization?"%":null,
+        state:utilization?"existing_descriptive":"needs_review",observations:clone(utilization?[utilization]:[]),
+        displayValue:utilization?.value??null,coverage:null,requestedForReview:false,
+        testingAction:utilization?"no_automatic_test":"review_source",validity:"not_admitted",uncertainty:"not_calibrated",
+        testingWaived:false,usedForPlan:false,usedForLimiter:false}));
+      continue;
+    }
     if(id===reserveId&&reserve){
       metrics.push(clone({id,axis:"sprint_endurance",kind:"descriptive_arithmetic",unit:reserve.unit,
         state:"existing_descriptive",observations:clone([clone({value:reserve.difference,unit:reserve.unit,
@@ -239,7 +275,9 @@ export function buildSignatureProfile(input) {
   const sharedDependencyMetricSets=clone([...dependencyGroups.values()].filter(x=>x.size>1).map(x=>clone([...x].sort())));
   const canonical=clone({version:VERSION,sport:input.sport,objective:input.objective,asOf:input.asOf,
     ambition:goalAmbition,...(input.sport==="bike"?{goalOxygenContext:goalOxygen}:{}),...(input.sport==="run"?{goalRunSetting:goalRun}:{}),metrics:clone(metrics),sharedDependencyMetricSets,unrecognizedRows:unrecognized,
-    derivedEvidenceDependencies:reserve?clone([clone({metric:reserveId,from:clone(input.sport==="run"?["mss","vma"]:["mpp","pma"] )})]):clone([]),
+    derivedEvidenceDependencies:clone([
+      ...(reserve?[clone({metric:reserveId,from:clone(input.sport==="run"?["mss","vma"]:["mpp","pma"])})]:[]),
+      ...(utilization?[clone({metric:utilizationId,from:clone(utilizationIds)})]:[])]),
     independentEvidenceEstablished:false,score:null,goalFit:null});
   return clone({version:VERSION,status:"local_descriptive_review",profile:canonical,
     views:clone({compass:canonical,testing:canonical,briefLocal:canonical,
