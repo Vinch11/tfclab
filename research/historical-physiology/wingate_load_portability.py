@@ -114,6 +114,6 @@ def run(path):
     return dict(n_adult_complete=n, n_valid_by_load=counts, paired=paired, performance=performance, screens=screens,
       status="research_only_no_admission", temporal_forecast=False)
 if __name__=="__main__":
-    try: print(json.dumps(run(sys.argv[1]),sort_keys=True,allow_nan=False,indent=2))
+    try: print(json.dumps(run(sys.argv[1]),sort_keys=True,allow_nan=False,indent=2,default=lambda x: x.item() if isinstance(x,np.generic) else (_ for _ in ()).throw(TypeError(type(x).__name__))))
     except (ValueError,TypeError,KeyError,IndexError) as e:
         print("STOP:",str(e),file=sys.stderr); sys.exit(2)
