@@ -128,7 +128,7 @@ function reserveFixture(sport="run"){
   const [shortId,longId]=sport==="run"?["mss","vma"]:["mpp","pma"];
   const s=row(x,shortId,"existing_test_report",sport==="run"?28:850,"ref-s");
   const l=row(x,longId,"existing_test_report",sport==="run"?17:350,"ref-l");
-  s.dependencyKey="ref-sprint";l.dependencyKey="ref-aerobic";
+  s.dependencyKey="ref-sprint";s.effortCondition="fresh";l.dependencyKey="ref-aerobic";
   x.evidence=[s,l];
   function anchor(r,metric){
     return {sport:x.sport,asOf:x.asOf,subjectKey:x.subjectKey,assessmentKey:"block",contextKey:"test-context",
@@ -399,3 +399,33 @@ test("an absent pair or injected scalar cannot create a standard ratio or requir
  const x=ratioFixture();delete x.utilizationPair;x.evidence.push({metric:"cs_vma",value:85});
  const y=build(x);assert.equal(get(y,"cs_vma").displayValue,null);assert.equal(get(y,"cs_vma").testingAction,"no_automatic_test");lock(y);
 });
+
+for(const sport of ["run","bike"]){
+ const id=sport==="run"?"mss":"mpp",reserve=sport==="run"?"asr":"apr";
+ for(const [condition,status] of [["post_fatigue","post_fatigue_not_fresh"],[undefined,"freshness_not_documented"],["ambiguous","freshness_not_documented"]]){
+  test(sport+" fresh sprint guard: "+String(condition),()=>{
+   const x=reserveFixture(sport);x.evidence[0].effortCondition=condition;
+   x.requestedTargets=[id];x.coverage={[id]:{history:"complete",tests:"complete"}};
+   // Even a contradictory pair attestation cannot resurrect this anchor.
+   assert.equal(x.reservePair.short.freshConfirmed,true);
+   const y=build(x),m=get(y,id);
+   assert.equal(m.sprintConditionStatus,status);
+   assert.equal(m.displayValue,null);assert.equal(m.observations.length,0);
+   assert.equal(m.state,"needs_review");assert.equal(m.testingAction,"review_source");
+   assert.equal(get(y,reserve).displayValue,null);assert.equal(get(y,"vlamax").displayValue,null);
+   for(const v of [y.views.compass,y.views.testing,y.views.briefLocal,y.views.hierarchy.profile])assert.equal(v,y.profile);
+   lock(y);
+  });
+ }
+ test(sport+" explicitly fresh declaration remains descriptive only",()=>{
+  const x=reserveFixture(sport),y=build(x),m=get(y,id);
+  assert.equal(m.sprintConditionStatus,"fresh_declared_not_verified");
+  assert.equal(m.observations[0].effortCondition,"fresh");
+  assert.equal(m.validity,"not_admitted");assert.equal(m.testingWaived,false);lock(y);
+ });
+ test(sport+" out-of-scope fatigue flag is not exposed",()=>{
+  const x=reserveFixture(sport);x.evidence[0].subjectKey="ref-other";
+  x.evidence[0].effortCondition="post_fatigue";const y=build(x),m=get(y,id);
+  assert.equal(m.sprintConditionStatus,"not_observed");assert.equal(m.displayValue,null);lock(y);
+ });
+}
