@@ -177,8 +177,80 @@ function swimReview(input,base){
     hierarchy:freeze({profile,existingHierarchy:"unchanged",candidateRanking:null,weights:null})})});
 }
 
+// Qualified course time in running is not CS/VMA, TTE or an extrapolation.
+export const RUN_COURSE_REVIEW_VERSION="signature-run-course-time-v1";
+const RUN_ID="objective_run_course_time";
+const RUN_DISTANCES=Object.freeze({"5k":5000,"10k":10000,half_marathon:21097.5,marathon:42195});
+const runSettings=new Set(["outdoor_track","indoor_track","road_course"]);
+const timings=new Set(["manual","electronic"]);
+function runCourse(c,subject){
+  if(!c||!positive(c.distanceM)||!runSettings.has(c.setting)||!safe(c.courseRef,subject)||c.distanceReviewed!==true)return null;
+  if(c.setting==="road_course"?c.trackLengthM!=null:![200,400].includes(c.trackLengthM))return null;
+  return freeze({distanceM:c.distanceM,setting:c.setting,courseRef:c.courseRef,trackLengthM:c.trackLengthM??null});
+}
+function runComparison(c,g){
+  if(!g)return "goal_not_defined";
+  for(const [key,why] of [["distanceM","different_distance"],["setting","different_setting"],["trackLengthM","different_track_length"],["courseRef","different_course"]])
+    if(c[key]!==g[key])return why;
+  return "same_declared_course_not_equivalence";
+}
+function runReview(input,base){
+  const goalCandidate=runCourse(input.goalRunCourse,input.subjectKey);
+  const goal=goalCandidate&&goalCandidate.distanceM===RUN_DISTANCES[input.objective]&&
+    (!base.profile.goalRunSetting||base.profile.goalRunSetting===goalCandidate.setting)?goalCandidate:null;
+  const raw=input.runPerformances,rows=Array.isArray(raw)?raw:[],level=levels.has(input.runHistoryStatus)?input.runHistoryStatus:"not_searched";
+  const duplicates=new Map(),oldKeys=new Set(input.evidence.map(e=>e?.key).filter(opaque));
+  for(const r of rows)if(opaque(r?.trace))duplicates.set(r.trace,(duplicates.get(r.trace)||0)+1);
+  const observations=[],deps=new Set(),rejected=new Set();
+  for(const r of rows){
+    if(!r||typeof r!=="object"){rejected.add("invalid_source");continue;}
+    if(r.subjectKey!==input.subjectKey||r.sport!=="run"){rejected.add("wrong_scope");continue;}
+    const bad=[];
+    if(r.date==null||r.date==="")bad.push("source_date_missing");
+    else if(!date(r.date)||r.date>=input.asOf)bad.push("source_date_not_prior");
+    if(!safe(r.trace,input.subjectKey)||!safe(r.dependencyKey,input.subjectKey)||duplicates.get(r.trace)>1||oldKeys.has(r.trace))bad.push("ambiguous_trace");
+    if(r.review!=="accepted"||r.provenanceReviewed!==true||r.protocolReviewed!==true||!origins.has(r.origin))bad.push("unreviewed_source");
+    if(r.completed!==true||!positive(r.timeSec)||r.unit!=="s"||r.timeConventionReviewed!==true)bad.push("completion_or_time_not_verified");
+    if(!timings.has(r.timing)||r.timingReviewed!==true)bad.push("timing_method_not_verified");
+    const c=runCourse(r,input.subjectKey);
+    if(!c)bad.push("course_context_not_verified");
+    if(bad.length){bad.forEach(x=>rejected.add(x));continue;}
+    deps.add(r.dependencyKey);
+    observations.push(freeze({value:r.timeSec,unit:"s",date:r.date,origin:r.origin,trace:r.trace,course:c,timing:r.timing,
+      objectiveComparison:runComparison(c,goal),evidenceStatus:"caller_attested_not_independently_verified"}));
+  }
+  observations.sort((a,b)=>a.date.localeCompare(b.date)||a.trace.localeCompare(b.trace));
+  if(input.goalRunCourse!=null&&!goal)rejected.add("goal_course_not_verified");
+  if(raw!=null&&!Array.isArray(raw))rejected.add("invalid_source_collection");
+  const exact=observations.filter(o=>o.objectiveComparison==="same_declared_course_not_equivalence");
+  let state,action;
+  if(rejected.size){state="needs_review";action="review_source";}
+  else if(exact.length){state="existing_descriptive";action="review_existing_performance";}
+  else if(observations.length){state="existing_other_context";action="review_source";}
+  else if(!goal){state="goal_context_not_defined";action="review_source";}
+  else if(level==="unavailable"){state="source_unavailable";action="verify_access";}
+  else if(level==="complete"){state="no_match_in_reviewed_history";action="no_automatic_test";}
+  else {state="history_not_complete";action="retrieve_existing_evidence";}
+  const row=freeze({id:RUN_ID,axis:"objective_performance",kind:"observed_performance",unit:"s",state,observations:freeze(observations),
+    displayValue:!rejected.size&&exact.length===1?exact[0].value:null,exactContextCount:exact.length,coverage:freeze({history:level}),
+    rejectedReasons:freeze([...rejected].sort()),requestedForReview:true,testingAction:action,validity:"not_admitted",uncertainty:"not_calibrated",
+    testingWaived:false,usedForLimiter:false,usedForPlan:false});
+  const old=base.profile.metrics,shared=[...base.profile.sharedDependencyMetricSets];
+  for(const dep of deps){
+    const ids=[...new Set(input.evidence.filter(e=>e?.dependencyKey===dep&&
+      old.some(m=>m.id===e.metric&&m.observations?.some(o=>o.trace===e.key))).map(e=>e.metric)),RUN_ID].sort();
+    if(ids.length>1&&!shared.some(x=>x.length===ids.length&&x.every((id,i)=>id===ids[i])))shared.push(freeze(ids));
+  }
+  const profile=freeze({...base.profile,runCourseReviewVersion:RUN_COURSE_REVIEW_VERSION,goalRunCourse:goal,
+    metrics:freeze([...old,row]),sharedDependencyMetricSets:freeze(shared)});
+  return freeze({...base,profile,views:freeze({compass:profile,testing:profile,briefLocal:profile,
+    hierarchy:freeze({profile,existingHierarchy:"unchanged",candidateRanking:null,weights:null})})});
+}
+
 export function buildSignatureObjectivePerformanceReview(input){
   const base=buildSignatureDurationReview(input);
+  if(base.profile&&input.sport==="run"&&Object.hasOwn(RUN_DISTANCES,input.objective)&&
+     ["goalRunCourse","runPerformances","runHistoryStatus"].some(k=>Object.hasOwn(input,k)))return runReview(input,base);
   if(base.profile&&input.sport==="swim"&&input.objective==="swim_event"&&
      ["goalSwimPool","swimPerformances","swimHistoryStatus"].some(k=>Object.hasOwn(input,k)))
     return swimReview(input,base);
