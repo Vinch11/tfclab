@@ -29,6 +29,7 @@ test("scenario-specific semantics, values and separate contexts",()=>{
  assert.equal(metric(run,"objective_run_course_time").value,2450);assert.match(metric(run,"objective_run_course_time").observations[0],/Piste extérieure.*Chrono électronique/);
  assert.equal(metric(conflict,"critical_speed").state,"conflicting");assert.equal(metric(conflict,"critical_speed").value,null);
  assert.equal(metric(conflict,"vma").action,"verify_access");
+ assert.equal(metric(conflict,"objective_run_course_time").value,null);assert.ok(metric(conflict,"objective_run_course_time").reviewLabels.includes("Date de la source inconnue"));assert.ok(metric(conflict,"objective_run_course_time").reviewLabels.includes("Méthode de chronométrage non vérifiée"));
  assert.equal(metric(short,"mpp").sprintConditionLabel,"Sprint après fatigue : pas une référence à frais");
  assert.equal(metric(short,"mpp").value,null);assert.equal(metric(short,"mpp").action,"review_source");
  assert.equal(metric(short,"record_short_power_windows").count,10);assert.equal(metric(short,"record_short_power_windows").value,null);
