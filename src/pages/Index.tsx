@@ -5,6 +5,7 @@ import { CoachDashboard } from "@/components/CoachDashboard";
 import { CompassProfileComparison } from "@/components/CompassProfileComparison";
 import { DashboardFactorStates } from "@/components/DashboardFactorStates";
 import { buildFactorStates } from "@/lib/coachingCompass/factorStates";
+import { buildProfileComparisons } from "@/lib/coachingCompass/profileComparison";
 import { compassFlow } from "@/lib/coachingCompass/compassFlow";
 import { format } from "date-fns";
 import { computeCoachingCompass } from '@/lib/coachingCompass';
@@ -1515,6 +1516,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           profile={!isExpress && dashboardInput && dashboardCompass ? <CompassProfileComparison
             key={[dashboardInput.athleteId, dashboardInput.objectif, dashboardInput.ambition].join(":")}
             input={dashboardInput} compass={dashboardCompass} athleteName={currentAthlete.name} /> : null}
+          profileGroups={!isExpress && dashboardInput && dashboardCompass ? buildProfileComparisons(dashboardInput, dashboardCompass) : undefined}
           states={!isExpress && dashboardInput && dashboardCompass ? buildFactorStates(dashboardInput, dashboardCompass) : null}
           factors={!isExpress && dashboardInput && dashboardCompass ? <DashboardFactorStates input={dashboardInput} compass={dashboardCompass} /> : null}
           profileChip={!isExpress ? to => <ProfileCompletenessChip athleteId={currentAthlete.id} to={to} showLine /> : undefined}

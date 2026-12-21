@@ -6,7 +6,7 @@ import type { ProfileComparison } from '@/lib/coachingCompass/profileComparison'
 
 const format = (value: number) => value.toLocaleString('fr-BE', { maximumFractionDigits: 2 });
 const display = (m: ProfileComparison, value: number) => m.key === 'raceSpeed' ? fieldIntensity('run', 3600 / value) : format(value) + ' ' + m.unit;
-const formatValue = (m: ProfileComparison) => {
+export const formatProfileComparisonValue = (m: ProfileComparison) => {
   if (m.observationLabel) return m.observationLabel;
   if (m.value == null) return m.key === 'raceSpeed' ? 'Chrono absent' : 'À mesurer';
   const estimated = m.provisionalComparison || m.source === 'records' || m.source.startsWith('estimat') || m.source === 'power_model' || m.source === 'test';
@@ -79,7 +79,7 @@ function RadarReadingGrid({ axes, selected, onSelect }: { axes: ProfileCompariso
   return <div className="compass-radar-readings" aria-label="Comparer les indicateurs du Compass">
     <div className="compass-radar-reading-head" aria-hidden="true"><span>Indicateur</span><span>Athlète</span><span>Repère</span></div>
     {axes.map(m => {
-      const shown = m.observationLabel ?? (m.value == null ? '—' : formatValue(m));
+      const shown = m.observationLabel ?? (m.value == null ? '—' : formatProfileComparisonValue(m));
       const clipped = m.value != null && (radius(m, m.value) ?? 0) > maxRadius;
       const isEstimated = shown.startsWith('≈');
       const status = readingStatus(m);
@@ -110,7 +110,7 @@ function RadarReadingGrid({ axes, selected, onSelect }: { axes: ProfileCompariso
 }
 
 /** Relative geometry is a display comparison, never a diagnostic score. */
-export function CompassProfileRadar({ metrics, athleteName }: { metrics: ProfileComparison[]; athleteName?: string }) {
+export function CompassProfileRadar({ metrics, athleteName, summaryOnly = false }: { metrics: ProfileComparison[]; athleteName?: string; summaryOnly?: boolean }) {
   const id = useId();
   const axes = metrics.filter(m => ['tte', 'vo2max', 'vma', 'vlamax', 'ftpkg', 'raceSpeed', 'csvma'].includes(m.key));
   const [selected, setSelected] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
     {axes.length >= 3 ? <>
       <svg viewBox={`0 0 ${PLOT.width} ${PLOT.height}`} className="compass-radar-plot" role="img" aria-labelledby={`${id}-title ${id}-description`}>
         <title id={`${id}-title`}>Profil physiologique de {athleteName || 'l’athlète'}</title>
-        <desc id={`${id}-description`}>Profil comparé aux repères de l’objectif. Chaque axe a sa propre unité. Les valeurs absentes ne sont pas reliées. Les losanges verts matérialisent les repères ponctuels, les plages sont encadrées en vert et les résultats personnels sont bleus. Les valeurs sont détaillées dans la liste sous la toile. {axes.map(m => `${m.label} : ${formatValue(m)}, repère ${referenceLabel(m)}`).join('; ')}</desc>
+        <desc id={`${id}-description`}>Profil comparé aux repères de l’objectif. Chaque axe a sa propre unité. Les valeurs absentes ne sont pas reliées. Les losanges verts matérialisent les repères ponctuels, les plages sont encadrées en vert et les résultats personnels sont bleus. {summaryOnly ? "Les valeurs sont détaillées dans le profil complet." : "Les valeurs sont détaillées dans la liste sous la toile."} {axes.map(m => `${m.label} : ${formatProfileComparisonValue(m)}, repère ${referenceLabel(m)}`).join('; ')}</desc>
         {[36, 72, 108, 144].map(r => <polygon key={r} points={coordinates(axes.map((_, i) => point(i, axes.length, r)))} className="compass-radar-grid" />)}
         {axes.map((m, i) => { const end = point(i, axes.length, 144); return <line key={m.key} x1={PLOT.cx} y1={PLOT.cy} x2={end.x} y2={end.y} className="compass-radar-axis" />; })}
         {targetPoints.every(p => p != null) ? <polygon points={coordinates(targetPoints.filter((p): p is {x:number;y:number} => p != null))} className="compass-radar-target" /> : targetPoints.map((p, i) => { const next = targetPoints[(i + 1) % targetPoints.length]; return p ? <g key={i}>{next && <line x1={p.x} y1={p.y} x2={next.x} y2={next.y} className="compass-radar-target" />}</g> : null; })}
@@ -167,9 +167,9 @@ export function CompassProfileRadar({ metrics, athleteName }: { metrics: Profile
         {axes.some(m => m.provisionalComparison) && <span><span className="compass-legend-provisional" />Estimation à confirmer</span>}
       </div>
     </> : <div className="py-8 text-center"><p className="text-lg font-semibold">Profil à compléter</p><p className="mt-2 text-sm text-muted-foreground">Données insuffisantes pour une toile comparée.</p></div>}
-      {axes.length > 0 && <RadarReadingGrid axes={axes} selected={selected} onSelect={key => setSelected(selected === key ? null : key)} />}
+      {!summaryOnly && axes.length > 0 && <RadarReadingGrid axes={axes} selected={selected} onSelect={key => setSelected(selected === key ? null : key)} />}
       {active?.key === 'csvma' && <CompassCsVmaPosition metric={active} />}
-      {active && <div className="mt-3 border-l-2 border-primary pl-4 text-sm" aria-live="polite"><span className="font-semibold">{active.label} · {formatValue(active)}</span><span className="block text-muted-foreground">{active.reference ? `${referenceLabel(active)}` : active.key === 'csvma' ? 'Comparaison individuelle indisponible · voir la grille' : 'Référence non établie · valeur personnelle uniquement'}{active.observationLabel ? ' · Résultat du protocole de tenue' : active.value == null ? ' · Mesure manquante' : (radius(active, active.value) ?? 0) > maxRadius ? ' · Valeur au-delà du cadre graphique' : ''}</span></div>}
+      {active && <div className="mt-3 border-l-2 border-primary pl-4 text-sm" aria-live="polite"><span className="font-semibold">{active.label} · {formatProfileComparisonValue(active)}</span><span className="block text-muted-foreground">{active.reference ? `${referenceLabel(active)}` : active.key === 'csvma' ? 'Comparaison individuelle indisponible · voir la grille' : 'Référence non établie · valeur personnelle uniquement'}{active.observationLabel ? ' · Résultat du protocole de tenue' : active.value == null ? ' · Mesure manquante' : (radius(active, active.value) ?? 0) > maxRadius ? ' · Valeur au-delà du cadre graphique' : ''}</span></div>}
       {active?.detail && !(active.key === 'csvma' && active.value == null) && <p className="mt-1 text-sm text-muted-foreground">{active.detail}</p>}
       {active?.key === 'csvma' && (!active.reference || active.provisionalComparison) && <a className="inline-block py-2 text-sm underline" href="/diagnostic/track-day">Ouvrir le Track Day</a>}
       {active?.key === 'vlamax' && <p className="mt-1 text-xs text-muted-foreground">La plage TFCL dépend de la discipline et de la distance. Les publications disponibles ne la valident pas par niveau d’ambition. {active.value != null && active.reference && rangeStatus[active.status] + ' TFCL.'}</p>}
