@@ -164,3 +164,60 @@ test("unmapped records block test discussion until they are reviewed",()=>{
  const x=make();x.coverage={vma:{history:"complete",tests:"complete"}};x.evidence=[{metric:"unknown_record"}];
  const y=build(x);assert.equal(get(y,"vma").testingAction,"review_source");lock(y);
 });
+const N=()=>({kind:"normoxia"});
+const H=(fio2=.147)=>({kind:"normobaric_hypoxia",fio2});
+for(const [name,goal,source,status,display] of [
+ ["goal and report unknown",undefined,undefined,"goal_not_specified",330],
+ ["normoxic report and altitude goal",H(),N(),"different_context",null],
+ ["altitude report and normoxic goal",N(),H(),"different_context",null],
+ ["different hypoxic dose",H(.147),H(.16),"different_context",null],
+ ["explicit goal and unknown report",N(),undefined,"context_not_documented",null],
+ ["same dose only syntax",H(),H(),"same_declared_context_not_equivalence",330],
+ ["same normoxia only syntax",N(),N(),"same_declared_context_not_equivalence",330],
+]){
+ test("oxygen context: "+name,()=>{
+  const x=make("bike","bike_tt");x.goalOxygenContext=goal;
+  x.requestedTargets=["pma"];x.coverage={pma:{history:"complete",tests:"complete"}};
+  x.evidence=[{...row(x,"pma","existing_test_report",330),oxygenContext:source}];
+  const y=build(x),m=get(y,"pma");
+  assert.equal(m.displayValue,display);assert.equal(m.oxygenContextStatus,status);
+  assert.equal(m.observations[0].value,330);assert.deepEqual(m.observations[0].oxygenContext,source??null);
+  if(display===null)assert.equal(m.testingAction,"review_source");
+  for(const key of ["compass","testing","briefLocal"])assert.equal(y.views[key],y.profile);
+  assert.equal(y.views.hierarchy.profile,y.profile);lock(y);
+ });
+}
+for(const bad of [{kind:"normobaric_hypoxia",fio2:14.7},{kind:"hypobaric_hypoxia",altitudeM:3000},{kind:"normoxia",note:"private input"},[]]){
+ test("unknown or malformed oxygen field fails closed",()=>{
+   const x=make("bike","bike_tt");x.goalOxygenContext=bad;assert.equal(build(x).profile,null);
+   delete x.goalOxygenContext;x.evidence=[{...row(x,"vo2peak","existing_test_report",55),oxygenContext:bad}];
+   const y=build(x),m=get(y,"vo2peak");assert.equal(m.displayValue,null);assert.equal(m.testingAction,"review_source");
+   assert.equal(m.observations.length,0);lock(y);
+ });
+}
+test("two environmental reports stay distinct, not overwritten",()=>{
+ const x=make("bike","bike_tt");x.goalOxygenContext=H();x.evidence=[
+ {...row(x,"ramp_peak_power","existing_test_report",390,"ref-a"),oxygenContext:N()},
+ {...row(x,"ramp_peak_power","existing_test_report",330,"ref-b"),oxygenContext:H()}];
+ const y=build(x),m=get(y,"ramp_peak_power");
+ assert.equal(m.displayValue,null);assert.equal(m.observations.length,2);
+ assert.equal(m.testingAction,"review_source");lock(y);
+});
+for(const [name,goal,a,b,expected] of [
+ ["mixed environments",undefined,N(),H(),null],
+ ["one known only",undefined,N(),undefined,null],
+ ["goal mismatched",H(),N(),N(),null],
+ ["goal unknown reports",H(),undefined,undefined,null],
+ ["same declared",H(),H(),H(),500],
+ ["same legacy unknown",undefined,undefined,undefined,500]
+]){
+ test("APR oxygen context: "+name,()=>{
+  const x=reserveFixture("bike");x.goalOxygenContext=goal;
+  x.evidence[0].oxygenContext=a;x.evidence[1].oxygenContext=b;
+  const y=build(x);assert.equal(get(y,"apr").displayValue,expected);
+  assert.equal(get(y,"g_index").displayValue,null);lock(y);
+ });
+}
+test("explicit oxygen goal outside bike contract is refused",()=>{
+ const x=make();x.goalOxygenContext=N();assert.equal(build(x).profile,null);
+});
