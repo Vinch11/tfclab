@@ -27,7 +27,13 @@ function shortContext(context){
 }
 export function previewFixtures(){
  const a=scope("run","10k"),cs=row(a,"critical_speed",15.3,1,{context:"track",runSetting:"outdoor_track"}),vma=row(a,"vma",18,2,{context:"track",runSetting:"outdoor_track"});
- a.evidence=[cs,vma];a.goalRunSetting="outdoor_track";a.utilizationPair=pair(a,cs,vma);a.ambition={kind:"finish_time",unit:"s",value:2400};
+ const mss=row(a,"mss",29,3,{context:"track",runSetting:"outdoor_track",effortCondition:"fresh"});
+ const reserveAnchor=(r,metric)=>({sport:a.sport,asOf:a.asOf,subjectKey:a.subjectKey,
+   assessmentKey:"ref-demo-block",contextKey:"ref-demo-track",source:"protocol_test",
+   protocolReviewed:true,maximalConfirmed:true,signalReviewed:true,freshConfirmed:true,
+   effortKey:r.dependencyKey,date:r.date,value:r.value,unit:r.unit,method:r.method,metric,repeatedSprintReviewed:true});
+ a.reservePair={sport:a.sport,asOf:a.asOf,pairReviewed:true,short:reserveAnchor(mss,"MSS"),long:reserveAnchor(vma,"vVO2max")};
+ a.evidence=[cs,vma,mss];a.goalRunSetting="outdoor_track";a.utilizationPair=pair(a,cs,vma);a.ambition={kind:"finish_time",unit:"s",value:2400};
  a.goalRunCourse={distanceM:10000,setting:"outdoor_track",courseRef:"ref-demo-track",trackLengthM:400,distanceReviewed:true};
  a.runHistoryStatus="partial";a.runPerformances=[{...a.goalRunCourse,subjectKey:a.subjectKey,sport:"run",trace:"ref-demo-chrono",dependencyKey:"ref-demo-chrono-effort",date:"2026-12-02",origin:"existing_test_report",review:"accepted",provenanceReviewed:true,protocolReviewed:true,completed:true,timeSec:2450,unit:"s",timeConventionReviewed:true,timing:"electronic",timingReviewed:true}];
  const b=scope("run","half_marathon");b.evidence=[row(b,"critical_speed",14,1,{review:"conflict"})];
@@ -53,7 +59,7 @@ export function previewFixtures(){
    fresh:{...proof(f,"ref-demo-fresh","2026-12-04"),condition:"fresh",metric:"mean_speed",unit:"m/s",value:5,durationSec:1200},
    fatigued:{...proof(f,"ref-demo-fatigued","2026-12-06"),condition:"fatigued",metric:"mean_speed",unit:"m/s",value:4.5,durationSec:1200}};
  return [
-  {id:"run-ratio",label:"CAP · 10 km — CS/VMA appariées",input:a},
+  {id:"run-ratio",label:"CAP · 10 km — CS/VMA et ASR descriptives",input:a},
   {id:"run-conflict",label:"CAP · Semi — preuve contestée",input:b},
   {id:"bike-short",label:"Vélo · TT — records courts",input:c},
   {id:"bike-duration",label:"Vélo · 70.3 — tenue et durabilité",input:d},
