@@ -26,6 +26,8 @@ test("all six canonical projections are identical by reference and exact by row"
 test("scenario-specific semantics, values and separate contexts",()=>{
  const [run,conflict,short,duration,swim,tri]=cases;
  assert.ok(Math.abs(metric(run,"cs_vma").value-85)<1e-8);
+ assert.equal(metric(run,"asr").value,11);
+ assert.match(metric(run,"g_index").reviewLabels[0],/Réserve mécanique ASR\/APR disponible/);
  assert.equal(metric(run,"objective_run_course_time").value,2450);assert.match(metric(run,"objective_run_course_time").observations[0],/Piste extérieure.*Chrono électronique/);
  assert.equal(metric(conflict,"critical_speed").state,"conflicting");assert.equal(metric(conflict,"critical_speed").value,null);
  assert.equal(metric(conflict,"vma").action,"verify_access");
@@ -121,4 +123,25 @@ test("actual inline renderer in minimal DOM: 24 scenario/view states, exact metr
   }
  }
  buttons[0].listeners.keydown({key:"ArrowRight",preventDefault(){}});assert.equal(buttons[1].attributes["aria-selected"],"true");assert.equal(buttons[1].focused,true);
+});
+
+test("G-Index status rendered without score and refuses injected review status",()=>{
+ for(const c of cases){
+  const m=metric(c,"g_index");
+  if(c.sport==="swim"){assert.equal(m,undefined);continue;}
+  assert.equal(m.value,null);assert.equal(m.formatted,"—");
+  assert.equal(m.state,"contract_or_calibration_pending");
+  assert.equal(m.reviewLabels.length,2);
+  assert.match(m.reviewLabels[1],/non calibré.*aucun test ou classement/);
+ }
+ for(const bad of ["unknown","mechanical_pair_descriptive","anchors_not_observed","anchors_need_review"]){
+  const result=structuredClone(build(fixtures[0].input));
+  const m=result.profile.metrics.find(x=>x.id==="g_index");
+  if(m.gIndexReviewStatus===bad)continue;
+  m.gIndexReviewStatus=bad;
+  assert.throws(()=>projectCoachPreview(result),/G-Index review status/);
+ }
+ const result=structuredClone(build(fixtures[0].input));
+ delete result.profile.metrics.find(x=>x.id==="g_index").gIndexReviewStatus;
+ assert.throws(()=>projectCoachPreview(result),/G-Index review status/);
 });
