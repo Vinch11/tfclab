@@ -14,7 +14,7 @@ const labels={record_pace_20min:"Record allure 20 min",speed_6min:"Vitesse moyen
  vlamax:"VLamax",cs_vma:"CS/VMA",cp_pma:"CP/PMA",asr:"Réserve de vitesse (ASR)",apr:"Réserve de puissance (APR)",
  tte:"TTE",durability:"Durabilité",economy:"Économie",g_index:"G-Index (recherche)",goal_fit:"Adéquation à l’objectif",
  technique:"Technique",record_short_power_windows:"Records de puissance courte",objective_course_time:"Chrono sur parcours",
- objective_course_mean_power:"Puissance moyenne sur parcours",objective_swim_pool_time:"Chrono en bassin",swim_pool_time:"Chrono en bassin"};
+ objective_run_course_time:"Chrono CAP sur parcours",objective_course_mean_power:"Puissance moyenne sur parcours",objective_swim_pool_time:"Chrono en bassin",swim_pool_time:"Chrono en bassin"};
 const stateLabels={existing_descriptive:"Observation descriptive",conflicting:"Preuves contradictoires",needs_review:"Source à revoir",
  unavailable:"Non renseigné",contract_or_calibration_pending:"Calibration non disponible",lower_bound:"Borne inférieure",
  observed_tte_unvalidated:"TTE observé, non validé",paired_change_unvalidated:"Variation appariée, non validée",
@@ -25,6 +25,7 @@ const stateLabels={existing_descriptive:"Observation descriptive",conflicting:"P
  incomplete:"Source incomplète",conflict:"Conflit de source"};
 const sprintConditionLabels={not_observed:null,post_fatigue_not_fresh:"Sprint après fatigue : pas une référence à frais",
  freshness_not_documented:"Fraîcheur du sprint non documentée",fresh_declared_not_verified:"À frais déclaré, non vérifié indépendamment"};
+const runReviewLabels={source_date_missing:"Date de la source inconnue",source_date_not_prior:"Date non antérieure à la revue",timing_method_not_verified:"Méthode de chronométrage non vérifiée",completion_or_time_not_verified:"Achèvement ou convention de temps à vérifier",course_context_not_verified:"Parcours ou distance à vérifier",goal_course_not_verified:"Parcours objectif à vérifier",unreviewed_source:"Revue du bilan nécessaire",ambiguous_trace:"Source ambiguë",wrong_scope:"Source hors périmètre",invalid_source:"Source invalide",invalid_source_collection:"Inventaire invalide"};
 const actions={resolve_conflict:"Résoudre le conflit",review_source:"Revoir la source",review_existing_reference:"Revoir la référence existante",
  describe_existing_observation:"Décrire l’observation existante",not_requested:"Aucune demande",verify_access:"Vérifier l’accès",
  retrieve_existing_evidence:"Chercher les preuves déjà disponibles",discuss_targeted_test:"Discuter d’un test ciblé",
@@ -43,6 +44,7 @@ const obsText=o=>{
  if(o.relation==="cardiac_decoupling_proxy_not_durability")return v+" de découplage · charge "+fmt(o.load?.minutes,"min")+" · proxy, pas une mesure de durabilité";
  if(o.relation==="paired_change_not_a_score")return v+" de variation · "+fmt(o.fresh?.value,o.fresh?.unit)+" à frais → "+fmt(o.fatigued?.value,o.fatigued?.unit)+" après charge "+fmt(o.load?.minutes,"min")+" · "+(contextLabels[o.context]??"Contexte à revoir");
  if(o.interpretation==="mechanical_ratio_not_fractional_vo2")return fmt(o.numerator?.value,o.numerator?.unit)+" / "+fmt(o.denominator?.value,o.denominator?.unit)+" · rapport mécanique, pas une fraction de VO₂max";
+ if(o.course&&o.timing)return v+" · "+textNumber(o.course.distanceM)+" m · "+({outdoor_track:"Piste extérieure",indoor_track:"Piste intérieure",road_course:"Route"}[o.course.setting]??"Parcours")+" · "+(o.timing==="manual"?"Chrono manuel":"Chrono électronique")+" · "+source;
  if(o.durationSec)return o.durationSec+" s : "+v+" · "+source+" · capteur/maximalité non vérifiés"+(o.durationSec===1?" · pas une MPP":"");
  return v+(source?" · "+source:"")+(o.maximalityStatus==="not_verified"?" · maximalité non vérifiée":"")+(o.sensorStatus==="not_verified"?" · capteur non vérifié":"");
 };
@@ -54,6 +56,7 @@ function safeRow(m){
  return {id:m.id,label:labels[m.id],state:m.state,stateLabel:stateLabels[m.state],value:m.displayValue,
    formatted:fmt(m.displayValue,m.unit),action:m.testingAction,actionLabel:actions[m.testingAction],count:m.observations.length,
    ...(m.sprintConditionStatus!==undefined?{sprintConditionLabel:sprintConditionLabels[m.sprintConditionStatus]??null}:{}),
+   ...(m.id==="objective_run_course_time"?{reviewLabels:(m.rejectedReasons??[]).map(r=>runReviewLabels[r]??"Source à revoir")}:{}),
    observations:m.observations.map(obsText)};
 }
 /** Deliberately refuses divergences and all action/export flags before serialization. */
@@ -98,6 +101,7 @@ function boot(){
    const h=make("h3","ui-card-title",r.label),status=make("p","status ui-badge",r.stateLabel),val=make("p","value metric-value tabular-nums",r.formatted);
    val.setAttribute("data-primary","");el.append(h,status,val);
    if(r.sprintConditionLabel)el.append(make("p","status",r.sprintConditionLabel));
+   for(const reason of r.reviewLabels??[])el.append(make("p","status",reason));
    const detail=make("p","action",r.actionLabel);detail.setAttribute("data-action-label","");el.append(detail);
    if(r.observations.length){
     const box=make("details","evidence"),s=make("summary",null,r.count+" observation"+(r.count>1?"s":""));if(view==="briefLocal")box.setAttribute("open","");box.append(s);
