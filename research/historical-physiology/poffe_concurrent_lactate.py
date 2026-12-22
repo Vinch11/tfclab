@@ -8,7 +8,7 @@ from scipy.stats import beta
 SHA="2ce3b5b0443f00c23087cfce2510408265b71a6b167e775c3113a779062f1953"
 SPANS = dict(id=(0,8),group=(8,24),age=(24,29),mass=(29,36),map=(64,74),peak=(85,93),mean=(93,101),pre=(109,117),post=(117,126),duration=(126,133))
 MODELS={"B0":(), "B1":(1,), "B2":(0,), "B3":(3,), "B4":(0,2), "M1":(0,2,1)}
-def load(path):
+def load(path, nominal=False):
     if hashlib.sha256(Path(path).read_bytes()).hexdigest()!=SHA: raise ValueError("source hash mismatch")
     lines=[x for x in subprocess.check_output(["pdftotext","-layout",str(path),"-"],text=True).splitlines() if x.strip()]
     if len(lines)!=33 or not all(k in lines[0].split() for k in ["Subject","Dataset","Age","Bmass","MAP_Ramp","Pmax_15","Pavg_15","BLC_pre","BLC_Post","T_15"]): raise ValueError("unexpected source structure")
@@ -34,7 +34,7 @@ def load(path):
             age,mass,map_,peak,mean,pre,post,duration=(float(v[k].replace(",",".")) for k in ("age","mass","map","peak","mean","pre","post","duration"))
         except ValueError: exclusions["missing_or_nonnumeric_required_field"]+=1; continue
         if not all(map(math.isfinite,(age,mass,map_,peak,mean,pre,post,duration))): exclusions["nonfinite"]+=1; continue
-        if age<18 or duration!=15 or min(mass,map_,peak,mean)<=0 or peak<mean or pre<0 or post<pre:
+        if age<18 or duration<=0 or (not nominal and duration!=15) or min(mass,map_,peak,mean)<=0 or peak<mean or pre<0 or post<pre:
             exclusions["ineligible_age_duration_or_measurement"]+=1; continue
         inputs.append((group,[peak/mass,mean/mass,map_/mass,(peak-map_)/mass],post-pre))
     return inputs,dict(exclusions),dict(source_counts)
@@ -64,5 +64,5 @@ def eval_(rows,exclusions,counts):
     m,b=stats["M1"],stats[best]; gain=1-m["mae"]/b["mae"] if b["mae"] else None; improved=int(sum(errors["M1"]<errors[best]))
     return {**out,"models":stats,"best_baseline":best,"gain":gain,"strictly_improved":improved,"gates":{"mae":m["mae"]<=1,"bias":abs(m["bias"])<=.5,"within_1":m["within_1"]/n>=.8,"gain":gain is not None and gain>=.15,"improvement":improved/n>=2/3,"coverage":m["covered"]/n>=.8,"width":m["median_width"]<=4}}
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("pdf")
-    print(json.dumps(eval_(*load(p.parse_args().pdf)),indent=2,sort_keys=True,allow_nan=False))
+    p=argparse.ArgumentParser();p.add_argument("pdf");p.add_argument("--nominal",action="store_true")
+    args=p.parse_args(); result=eval_(*load(args.pdf,args.nominal)); result["duration_rule"]="nominal 15 s" if args.nominal else "exactly 15 s"; print(json.dumps(result,indent=2,sort_keys=True,allow_nan=False))
