@@ -1,7 +1,8 @@
 """Generic G-Index acquisition *metadata only*. No study-file download or admission.
 Network mode sends only fixed public search strings, never registry text or athlete data.
 Usage: python public_pair_discovery.py --registry docs --cache-dir /private/cache
-Replay: add --offline. Keep caches off Git. No automatic fit or license assumptions.
+Replay: add --offline. Optional --history-cache JSON files index reviewed DOI metadata only.
+Keep caches off Git. Review flags are not cohort identity, admission, or denial of a new file.
 """
 import argparse
 import concurrent.futures
@@ -10,6 +11,8 @@ import pathlib
 import re
 import urllib.parse
 import urllib.request
+import unicodedata
+from collections import defaultdict, Counter
 
 DOI = re.compile(r"10\.\d{4,9}/[A-Za-z0-9._;()/:+\-]+", re.I)
 def norm(s): return str(s or "").lower().rstrip(".)")
@@ -49,42 +52,137 @@ def normalize_records(source, data):
         return [(norm(x.get("doi")),x["metadata"].get("title",""),"") for x in data["hits"]["hits"]]
     raise ValueError(source)
 
+# DOI families are repository-specific. A version can contain new files.
+FIGSHARE = re.compile(r"(10\.6084/m9\.figshare\.(?:c\.)?\d+)(?:\.v\d+)?$", re.I)
+
+def doi_family(doi):
+    doi = norm(doi)
+    m = FIGSHARE.fullmatch(doi)
+    return m.group(1).lower() if m else doi
+
+def title_key(title):
+    words = re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", title).casefold())
+    # Very short/generic titles are not informative enough to flag.
+    return " ".join(words) if len(words) >= 5 else ""
+
+def metadata_records(source, data):
+    rows = normalize_records(source, data)
+    if source == "epmc":
+        raw = data["resultList"]["result"]
+    elif source == "datacite":
+        raw = [x["attributes"] for x in data["data"]]
+    else:
+        raw = [{} for _ in rows]
+    for (doi, title, ref), x in zip(rows, raw):
+        ids = set()
+        if source == "epmc":
+            if x.get("pmcid"): ids.add("pmcid:" + str(x["pmcid"]).upper())
+            if x.get("pmid"): ids.add("pmid:" + str(x["pmid"]))
+        links = {
+            norm(y.get("relatedIdentifier"))
+            for y in x.get("relatedIdentifiers", []) or []
+            if y.get("relatedIdentifierType") == "DOI"
+        }
+        yield dict(doi=doi, title=title, ref=ref, ids=ids, links=links)
+
+def history_records(paths):
+    # Explicit public bibliography caches only, never scan directories for arbitrary data.
+    for p in paths:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if "resultList" in data:
+            yield from metadata_records("epmc", data)
+        elif isinstance(data.get("data"), list) and all("attributes" in x for x in data["data"]):
+            yield from metadata_records("datacite", data)
+        elif "pmcid" in data and "doi" in data:
+            ids = {"pmcid:" + str(data["pmcid"]).upper()}
+            if data.get("pmid"): ids.add("pmid:" + str(data["pmid"]))
+            yield dict(doi=norm(data["doi"]), title=data.get("title", ""), ref=data["pmcid"], ids=ids, links=set())
+        else:
+            raise ValueError(f"Unsupported bibliography cache: {p.name}")
+
+def classify_batches(batches, known, history=()):
+    """Output one status per notice; never suppress a different DOI by a review flag."""
+    known = {norm(x) for x in known}
+    families, titles, ids, linked_from = (defaultdict(set) for _ in range(4))
+    seen = set()
+
+    def index(r):
+        doi = r["doi"]
+        if not doi: return
+        families[doi_family(doi)].add(doi)
+        if title_key(r["title"]): titles[title_key(r["title"])].add(doi)
+        for ident in r["ids"]: ids[ident].add(doi)
+        for link in r["links"]: linked_from[link].add(doi)
+
+    for doi in sorted(known):
+        if doi: families[doi_family(doi)].add(doi)
+    for r in history:
+        if r["doi"] in known:
+            index(r)
+    for name, records in batches:
+        for r in records:
+            doi = r["doi"]
+            possible = {}
+            if not doi:
+                status = "no_doi"
+            elif doi in known:
+                status = "known"
+            elif doi in seen:
+                status = "duplicate"
+            else:
+                possible = {
+                    "version_family": families.get(doi_family(doi), set()) - {doi},
+                    "bibliographic_id": set().union(*(ids.get(i, set()) for i in r["ids"])) - {doi},
+                    "related_doi": ((r["links"] & (known | seen)) | linked_from.get(doi, set())) - {doi},
+                    "exact_title": titles.get(title_key(r["title"]), set()) - {doi},
+                }
+                possible = {k: sorted(v) for k, v in possible.items() if v}
+                status = "review_related_metadata" if possible else "unreviewed_metadata"
+            if doi:
+                seen.add(doi)
+                index(r)
+            yield dict(source=name, doi=doi, title=r["title"], ref=r["ref"],
+                       status=status, review_matches=possible)
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--registry",type=pathlib.Path,required=True)
     parser.add_argument("--cache-dir",type=pathlib.Path,required=True)
+    parser.add_argument("--history-cache",type=pathlib.Path,action="append",default=[])
     parser.add_argument("--offline",action="store_true")
     args=parser.parse_args()
     args.cache_dir.mkdir(mode=0o700,parents=True,exist_ok=True)
     known=known_dois(args.registry)
-    seen=set()
-    available=0
-    novel=0
+    batches=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures={k:pool.submit(fetch,k,v,args.cache_dir,args.offline) for k,v in QUERIES.items()}
         for name,f in futures.items():
-            try: records=normalize_records(name,f.result())
+            try: records=list(metadata_records(name,f.result()))
             except Exception as e:
                 print(json.dumps({"source":name,"status":"unavailable","error":type(e).__name__}))
                 continue
-            available+=1
-            known_count=0; duplicate_count=0; unknown_count=0; new_count=0
-            for doi,title,ref in records:
-                if not doi:
-                    unknown_count+=1
-                    continue
-                if doi in known:
-                    known_count+=1
-                    continue
-                if doi in seen:
-                    duplicate_count+=1
-                    continue
-                seen.add(doi);novel+=1;new_count+=1
-                print(json.dumps({"source":name,"doi":doi,"title":title,"ref":ref,"status":"unreviewed_metadata"}))
-            print(json.dumps({"source":name,"records":len(records),"known":known_count,"duplicate":duplicate_count,"no_doi":unknown_count,"new":new_count}))
-    print(json.dumps({"sources_available":available,"new_dois_unreviewed":novel,"admitted_pairs":null_value()}))
+            batches.append((name, records))
+    totals=Counter()
+    counts=defaultdict(Counter)
+    for row in classify_batches(batches,known,history_records(args.history_cache)):
+        status=row["status"]
+        totals[status]+=1
+        counts[row["source"]][status]+=1
+        if status in ("unreviewed_metadata","review_related_metadata"):
+            print(json.dumps(row,ensure_ascii=False))
+    for name,records in batches:
+        n=counts[name]
+        print(json.dumps({"source":name,"records":len(records),"known":n["known"],
+            "duplicate":n["duplicate"],"no_doi":n["no_doi"],
+            "new":n["unreviewed_metadata"],"review_related":n["review_related_metadata"]}))
+    print(json.dumps({"sources_available":len(batches),
+        "new_dois_unreviewed":totals["unreviewed_metadata"],
+        "related_metadata_review_required":totals["review_related_metadata"],
+        "admitted_pairs":null_value()}))
+
 def null_value():
     return None # this program cannot determine admission
 
 if __name__=="__main__":
     main()
+
