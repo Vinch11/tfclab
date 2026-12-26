@@ -3,6 +3,9 @@
 26/12/2026 — Recherche isolée, **non admise scientifiquement, non prescriptive**.
 [Protocole avant évaluation](../research/historical-physiology/g_index_local_coach_replay_protocol.md) `705fcaca` ; [runner](../research/historical-physiology/gIndexLocalCoachReplay.mjs) `595f9b61`. Révision native stable épinglée 6921987f (18 blobs), lecteur des plages gelé à b60e333c. Ne modifie pas TFCL 2.1.
 
+
+> **Mise à jour 27/12 :** [audit de rétention des entrées vélo](historical-physiology-g-index-native-evidence-retention-results.md). Le tableau ci-dessous décrit la révision du 26/12, conservée pour reproduction historique ; ses deux sorties vélo sont **désormais refusées** car le natif neutralisait P30/P60. Le lecteur actuel ne renvoie ni profil ni comparaison si un ratio obligatoire est éliminé, P5s déclaré est éliminé ou la CP interne est explicitement `implausible`. 7/7 cas ciblés refusés, 2 contrôles vélo algébriques + CAP inchangés, 83 assertions de l'audit et 93 du self-test actuel ; n humain=0. Aucune modification du stable et aucun droit de prescription. La commande locale ci-dessous utilise la version protégée.
+
 ## Pourquoi ce rejeu change ce que le coach peut contrôler
 
 Les deux précédents prototypes étaient séparés : le calcul natif peut perdre de la largeur heuristique en vélo, tandis que le lecteur d'ambition reçoit un résultat V2 déjà construit. Le nouveau parcours accepte **les entrées des estimateurs** et non un G-Index ou une VLamax saisis, calcule le wrapper natif à sport explicite, sans objectif, puis lit la table existante. En vélo il exige l'accord du point et du protocole entre wrapper et composant C1 ; la plage visible est l'enveloppe des deux marges heuristiques. En CAP C0 aucune marge amont indépendante n'existe dans cette voie. Aucune équation, coefficient, classe ni zone inventés. Le chrono est transmis en secondes pour la revue locale uniquement, **non utilisé** par les tables historiques. Pas de plage souhaitable validée.
