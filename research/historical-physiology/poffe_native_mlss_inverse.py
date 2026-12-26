@@ -81,7 +81,7 @@ def study(rows,counts,exclusions,native_root):
                 b=baseline(x,y,tr,te,cols); t[name]=stats(ref,b); errors[name]=abs(b-ref)
             best=min(MODELS,key=lambda b:(t[b]["mae"],b)); gain=1-t["P"]["mae"]/t[best]["mae"] if t[best]["mae"]>0 else None
             improved=int(sum(a<errors[best]))
-            t.update(best=best,gain=gain,improved=improved,gates={"gain":gain is not None and gain>=.1,"individual":improved/n>=.7,"coverage":sum(cover)/n>=.8,"no_determined_nonadjacent":int(sum(keep&(dist>=2)))==0})
+            t.update(best=best,gain=gain,improved=improved,gates={"gain":gain is not None and gain>=.1,"individual":improved/n>=.7,"coverage":bool(sum(cover)/n>=.8),"no_determined_nonadjacent":int(sum(keep&(dist>=2)))==0})
         else:t["stop_baselines"]="fewer than 8 in either group"
         out["groups"][group]=t
     return out
