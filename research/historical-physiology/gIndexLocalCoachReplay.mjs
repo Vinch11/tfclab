@@ -1,5 +1,6 @@
 /** Research only, native local replay. Node >=24. No network or file writes. */
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync, realpathSync} from 'node:fs';
 import {join, resolve, dirname, relative} from 'node:path';
@@ -109,6 +110,13 @@ function prepare(input){
 const bounds={cap:{lo:0.20,hi:0.90},velo:{lo:0.20,hi:1.05}};
 const rangeOK=(r,x,sport)=>r&&finite(r.low)&&finite(r.high)&&finite(x)&&r.low<=x&&x<=r.high&&r.low>=bounds[sport].lo&&r.high<=bounds[sport].hi;
 const same=(a,b)=>Math.abs(a-b)<=1e-9;
+function nativeEvidenceLoss(a, vals) {
+  const c=a.components;
+  if(!c||![c.r30,c.r60,c.rfm].every(x=>finite(x)&&x>0))return 'native_required_power_evidence_discarded';
+  if(Object.hasOwn(vals,'pmax_5s')&&!(finite(c.r_pmax)&&c.r_pmax>0))return 'native_optional_sprint_evidence_discarded';
+  if(c.cpResult?.dataQuality==='implausible')return 'native_short_efforts_suppressed';
+  return null;
+}
 function replay(input) {
   const clean=prepare(input);
   if(clean.reason)return refusal(clean.reason);
@@ -121,6 +129,8 @@ function replay(input) {
   const downstream={...v.range};
   if(sport==='velo'){
     const a=bike({...vals,objectif:'',protocol_quality:3});
+    const loss=nativeEvidenceLoss(a,vals);
+    if(loss)return refusal(loss);
     upstream={low:a.rangeMin,high:a.rangeMax};
     if(a.formula==='insufficient'||w.details?.protocol!==a.formulaLabel||!finite(a.value)||!same(a.value,v.effective)||!rangeOK(upstream,v.effective,sport))
       return refusal('native_upstream_mismatch');
@@ -151,14 +161,24 @@ function selfTest(){
   const check=(fn)=>{fn();n++;};
   const both=[cap,velo],results=[];
   for(const x of both){
-    const r=replay(x);check(()=>assert.equal(r.status,'experimental_arithmetic_only'));
+    const r=replay(x);
+    if(x.sport==='velo'){
+      check(()=>assert.equal(r.status,'indeterminate'));
+      check(()=>assert.equal(r.reason,'native_short_efforts_suppressed'));
+      check(()=>assert.equal(r.profile,null));
+      check(()=>assert.equal(r.comparison,null));
+      for(const context of [{...x.context,ambition:'elite'},{...x.context,chronoSeconds:9999},undefined])
+        check(()=>assert.deepEqual(r,replay({...x,context})));
+      results.push({sport:x.sport,status:r.status,reason:r.reason});
+      continue;
+    }
+    check(()=>assert.equal(r.status,'experimental_arithmetic_only'));
     check(()=>assert.ok(r.comparison));
     check(()=>assert.equal(r.profile.physiologicalCategoryAdmitted,false));
     check(()=>assert.deepEqual(r,replay(x)));
     const ctrl=prepare(x);
     const original=compute({athleteId:'local',sportOverride:ctrl.sport,asOf:ctrl.asOf,objectif:'',snapshots:[ctrl.snapshot],tests:[],previousEffective:null});
     check(()=>assert.equal(r.profile.effective,original.value));
-    if(x.sport==='velo')check(()=>{for(const t of Object.values(r.originalHeuristicRanges)){assert.ok(r.profile.heuristicRange[0]<=t.low&&r.profile.heuristicRange[1]>=t.high);}});
     for(const context of [{...x.context,ambition:'elite'},{...x.context,chronoSeconds:9999},{objective:x.context.objective,chronoSeconds:9999},undefined]){
       const other=replay({...x,context});check(()=>assert.deepEqual(r.profile,other.profile));
       check(()=>assert.equal(other.chronoUsed,false));
@@ -166,18 +186,17 @@ function selfTest(){
     }
     results.push({sport:x.sport,path:r.nativePath,profile:r.profile,comparison:r.comparison,ranges:r.originalHeuristicRanges});
   }
-  // Focused composition case, same native input, wider uncertainty must not create certainty.
+  // Previous focused composition case: loss of evidence now takes priority over range composition.
   // Choose prior audit profile #1 (no new grid search), age 1, quality fixed 3.
   const focused=input('velo',{ftp:240,p30s_w:336,p60s_w:288,map5min_w:280,pmax_5s:720,weight_kg:70},{objective:'703',ambition:'elite'});
   focused.asOf='2026-05-02';
   const f=replay(focused);
-  check(()=>assert.equal(f.status,'experimental_arithmetic_only'));
-  const cf=prepare(focused);
-  const w=compute({athleteId:'local',sportOverride:'velo',asOf:cf.asOf,objectif:'',snapshots:[cf.snapshot],tests:[],previousEffective:null});
-  const old=historical.review(w.v2,{sport:'velo',...focused.context});
-  check(()=>{assert.ok(f.profile.heuristicRange[0]<=old.profile.heuristicRange[0]);assert.ok(f.profile.heuristicRange[1]>=old.profile.heuristicRange[1]);});
-  check(()=>{if(old.profile.category==='Indéterminé')assert.equal(f.profile.category,'Indéterminé');});
-  for(const table of ['historical','canonical'])check(()=>{if(old.comparison[table].relation==='boundary_ambiguous')assert.equal(f.comparison[table].relation,'boundary_ambiguous');});
+  // The old compositional arithmetic test is retained via the pinned old reader.
+  // Its focused case must no longer expose a profile after evidence suppression.
+  check(()=>assert.equal(f.status,'indeterminate'));
+  check(()=>assert.equal(f.reason,'native_short_efforts_suppressed'));
+  check(()=>assert.equal(f.profile,null));
+  check(()=>assert.equal(f.comparison,null));
   function patchMetric(base,key,patch){return {...base,metrics:{...base.metrics,[key]:{...base.metrics[key],...patch}}};}
   const bad=[
     {...cap,asOf:stamp},{...cap,asOf:'2026-04-30'}, {...cap,availableThrough:'2026-04-30'},
@@ -190,9 +209,80 @@ function selfTest(){
   ];
   for(const x of bad){const r=replay(x);check(()=>assert.equal(r.status,'indeterminate'));check(()=>assert.equal(r.profile,null));check(()=>assert.equal(r.comparison,null));}
   for(const x of [...both,...bad,focused]){const r=replay(x);check(()=>{for(const [key,value] of Object.entries(LOCK))assert.equal(r[key],value);});}
-  return {kind:'synthetic_protection_only',individualEvidenceN:0,assertions:n,refusals:bad.length,results,focused:{old:{category:old.profile.category,historical:old.comparison.historical.relation,canonical:old.comparison.canonical.relation,range:old.profile.heuristicRange},composed:{category:f.profile.category,historical:f.comparison.historical.relation,canonical:f.comparison.canonical.relation,range:f.profile.heuristicRange}}};
+  return {kind:'synthetic_protection_only',individualEvidenceN:0,assertions:n,refusals:bad.length,results,focused:{status:f.status,reason:f.reason,profile:f.profile,comparison:f.comparison}};
 }
-if(process.argv[3]==='--self-test')console.log(JSON.stringify(selfTest(),null,2));
+function retentionAudit(oldPath){
+  assert.equal(blob(readFileSync(oldPath)),'34710b9fdc6a6593b8a78142f1d5f736df98b281','prior reader changed');
+  const stamp='2026-05-01',cut='2026-06-01',base={ftp:240,weight_kg:70};
+  const cases=[
+    ['A_limit',{p30s_w:510,p60s_w:400,map5min_w:360,pmax_5s:900}],
+    ['A_above',{p30s_w:510,p60s_w:400,map5min_w:361,pmax_5s:900}],
+    ['B_limit',{p30s_w:510,p60s_w:380,map5min_w:310,pmax_5s:960}],
+    ['B_above',{p30s_w:510,p60s_w:380,map5min_w:310,pmax_5s:961}],
+    ['C_focus',{p30s_w:336,p60s_w:288,map5min_w:280,pmax_5s:720}],
+    ['D_nominal',{p30s_w:510,p60s_w:380,map5min_w:310,pmax_5s:900}],
+    ['D_absent_optional',{p30s_w:510,p60s_w:380,map5min_w:310}],
+    ['E_exact_CP',{p30s_w:650,p60s_w:450,map5min_w:290,pmax_5s:900}],
+    ['E_exact_CP_no_optional',{p30s_w:650,p60s_w:450,map5min_w:290}],
+  ];
+  const out=[];
+  let checks=0;
+  const check=fn=>{fn();checks++;};
+  for(const [id,powers] of cases){
+    const vals={...base,...powers};
+    const input={sport:'velo',asOf:cut,snapshotDate:stamp,availableThrough:stamp,
+      metrics:Object.fromEntries(Object.entries(vals).map(([k,value])=>{
+        const [unit,protocol]=SPECS.velo[k];return [k,{value,unit,protocol,observedDate:stamp,availableDate:stamp}];
+      })),context:{objective:'703',ambition:'elite'}};
+    const native=bike({...vals,objectif:'',protocol_quality:3}),c=native.components;
+    const run=spawnSync(process.execPath,[oldPath,root],{encoding:'utf8',input:JSON.stringify(input)});
+    check(()=>assert.equal(run.status,0,run.stderr));
+    const prior=JSON.parse(run.stdout), next=replay(input);
+    if(id==='A_limit')check(()=>assert.ok(finite(c.rfm)&&c.rfm>0));
+    if(id==='A_above')check(()=>assert.equal(c.rfm,null));
+    if(id==='B_limit')check(()=>assert.ok(finite(c.r_pmax)&&c.r_pmax>0));
+    if(id==='B_above')check(()=>assert.equal(c.r_pmax,null));
+    if(id.startsWith('E_')){
+      check(()=>assert.equal(c.cpResult.cp,250));
+      check(()=>assert.equal(c.cpResult.wprimeKJ,12));
+      check(()=>assert.equal(c.cpResult.dataQuality,'good'));
+      check(()=>assert.equal(prior.status,'experimental_arithmetic_only'));
+      check(()=>assert.equal(next.status,'experimental_arithmetic_only'));
+    }
+    const loss=!(c&&c.r30>0&&c.r60>0&&c.rfm>0)?'native_required_power_evidence_discarded':
+      Object.hasOwn(vals,'pmax_5s')&&!(c.r_pmax>0)?'native_optional_sprint_evidence_discarded':
+      c.cpResult?.dataQuality==='implausible'?'native_short_efforts_suppressed':null;
+    if(loss){
+      check(()=>assert.equal(next.status,'indeterminate'));
+      check(()=>assert.equal(next.reason,loss));
+      check(()=>assert.equal(next.profile,null));
+      check(()=>assert.equal(next.comparison,null));
+      check(()=>assert.equal(next.testingDecision??null,null));
+    } else check(()=>assert.deepEqual(next,prior));
+    check(()=>assert.deepEqual(next,replay(input)));
+    check(()=>{for(const [k,v] of Object.entries(LOCK))assert.equal(next[k],v);});
+    out.push({id,formula:native.formula,ratios:{r30:c?.r30,r60:c?.r60,rfm:c?.rfm,r_pmax:c?.r_pmax},
+      cp:c?.cpResult?.dataQuality??null,cpWatts:c?.cpResult?.cp??null,wprimeKJ:c?.cpResult?.wprimeKJ??null,diagnosticCodes:c?.cpResult?.diagnostics?.map(d=>d.code)??[],warnings:native.warnings,
+      prior:{status:prior.status,reason:prior.reason,point:prior.profile?.effective??null,range:prior.profile?.heuristicRange??null,category:prior.profile?.category??null},
+      next:{status:next.status,reason:next.reason,category:next.profile?.category??null,comparison:next.comparison!==null}});
+  }
+  const cap={sport:'cap',asOf:cut,snapshotDate:stamp,availableThrough:stamp,
+    metrics:Object.fromEntries(Object.entries({vma:18,pace_threshold_sec_per_km:245,sprint_15s_distance:100}).map(([k,value])=>{
+      const [unit,protocol]=SPECS.cap[k];return [k,{value,unit,protocol,observedDate:stamp,availableDate:stamp}];
+    })),context:{objective:'semi',ambition:'finisher',chronoSeconds:5400}};
+  const capOld=spawnSync(process.execPath,[oldPath,root],{encoding:'utf8',input:JSON.stringify(cap)});
+  check(()=>assert.equal(capOld.status,0,capOld.stderr));
+  check(()=>assert.equal(replay(cap).status,'experimental_arithmetic_only'));
+  check(()=>assert.deepEqual(replay(cap),JSON.parse(capOld.stdout)));
+  const oldSelf=spawnSync(process.execPath,[oldPath,root,'--self-test'],{encoding:'utf8'});
+  check(()=>assert.equal(oldSelf.status,0,oldSelf.stderr));
+  const baseline=JSON.parse(oldSelf.stdout);
+  check(()=>assert.equal(baseline.assertions,103));
+  return {kind:'synthetic_protection_only',individualEvidenceN:0,checks,lossCases:out.filter(x=>x.next.reason.startsWith('native_')&&x.next.status==='indeterminate').length,
+    unchangedCap:true,oldSelfTestAssertions:baseline.assertions,oldFocused:baseline.focused,rows:out};
+}
+if(process.argv[3]==='--retention-audit')console.log(JSON.stringify(retentionAudit(process.argv[4]),null,2));
+else if(process.argv[3]==='--self-test')console.log(JSON.stringify(selfTest(),null,2));
 else {
   let payload;try{payload=JSON.parse(readFileSync(0,'utf8'));}catch{console.log(JSON.stringify(refusal('invalid_json'),null,2));process.exitCode=2;}
   if(payload!==undefined)console.log(JSON.stringify(replay(payload),null,2));
