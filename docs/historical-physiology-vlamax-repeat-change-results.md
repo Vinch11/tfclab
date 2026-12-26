@@ -1,0 +1,35 @@
+# VLamax vélo : quelle variation entre deux tests de 15 s dans une cohorte indépendante ?
+
+**18 décembre 2026.** Les statistiques appariées d’Adam et al. permettent d’exclure, pour les 23 personnes étudiées, une différence absolue supérieure à la borne exploratoire dérivée de Harnish. Cette conclusion repose sur les statistiques de la figure publiée. Aucun taux individuel externe n’a été importé. Le critère de précision pour l’emploi de la règle chez d’autres cyclistes reste ouvert. Une variation inférieure à cette borne ne démontre ni stabilité de l’athlète ni absence d’adaptation.
+
+## Question et sources
+
+Le [protocole](historical-physiology-vlamax-repeat-change-protocol.md) a été gelé en ee1a0b30e3fab4d5827fe93957b1507e84b80db9 avant la recherche de nouveaux résultats. La question concerne la répétabilité d’une référence sanguine calculée à partir d’un sprint, indépendamment de la justesse du moteur historique. Le signal est déclenché uniquement lorsque la différence absolue dépasse le seuil.
+
+- **Dérivation.** Dans l’annexe A1 de Harnish, Swensen et King (2023), les 30 paires de visites donnent une borne symétrique de **0,409163 mmol/L/s**, recalculée sur le XML à empreinte verrouillée avec le prototype de l’étape 8. La borne provient des limites d’accord empiriques de cette cohorte, sans tolérance de coaching validée. [Annexe et méthode](https://doi.org/10.3390/physiologia3040040) · [Étape 8](historical-physiology-vlamax-transport-results.md)
+- **Évaluation sur agrégats indépendants.** Adam et al. (2015) ont testé 23 cyclistes amateurs adultes, dont six femmes, sur ergomètre isocinétique à 130 tr/min. Trois à six jours séparaient les visites, sans autre entraînement. Le sprint de 15 s précédait le test aérobie de la journée. Les auteurs prélèvent le lactate au terme du sprint puis chaque minute jusqu’à neuf minutes et déterminent le temps alactique par la chute de puissance de 3,5 %. Harnish utilise un autre équipement et une autre séquence de prélèvements. Les équipes et recrutements publiés sont distincts. Les dates individuelles ne figurent pas dans les données utilisées. [Publication](https://pubmed.ncbi.nlm.nih.gov/26028808/) · [PDF institutionnel, figure 1, p. 100](https://monarch.qucosa.de/api/qucosa%3A20237/attachment/ATT-0/)
+
+## Calcul sur les 23 premières paires
+
+Aucune visite de familiarisation explicitement étiquetée dans le protocole Adam. Le premier panneau de la figure 1 fournit pour T1 moins T2 un biais de −0,002 et des limites de −0,12 à +0,11, explicitement tracées à ±1,96 écart-type. Les étiquettes numériques, le multiplicateur, l’axe et l’effectif ont été vérifiés visuellement sur le PDF institutionnel SHA256 e3a1510ca6cd124bffc6ff875e1fa1ddd485d151b10243ed49ee32de27e75255. L’étiquette du biais comporte une incohérence d’unité typographique. L’axe, les limites et la méthode identifient la variable en mmol/L/s. Seules les annotations agrégées ont été utilisées.
+
+En accordant un demi-centième à chaque limite et un demi-millième au biais pour l’arrondi, l’écart-type des différences est au plus 0,061225 mmol/L/s. La somme des carrés est au plus 0,082610 (mmol/L/s)² pour les 23 différences. Même si toute cette somme était concentrée sur une seule personne, son écart absolu serait inférieur à **0,288 mmol/L/s**, sous 0,409163. Le nombre maximal de dépassements compatibles avec les agrégats est donc **zéro**. Il s’agit d’une borne mathématique, sans lecture des différences individuelles et sans hypothèse gaussienne.
+
+**Précision insuffisante pour décider.** Même avec zéro dépassement directement observé chez 23 personnes indépendantes, la borne supérieure unilatérale exacte à 95 % serait 12,21 %. L’objectif exploratoire gelé de 10 % nécessiterait au minimum 29 personnes avec zéro dépassement. Aucun calcul de réussite binomiale sur les moments. Une borne aussi large pourrait également manquer une adaptation réelle. Cette sensibilité nécessite une référence de changement longitudinal indépendante.
+
+## Autres sources examinées
+
+| Étude | Information vérifiée | Disposition |
+|---|---|---|
+| Meixner et al., 2024, 50 cyclistes, T2–T3 après familiarisation | Visites espacées d’au moins 48 h dans deux semaines. Même convention de chute de 3,5 %. Pour cette ligne exacte, biais publié −0,03, limites −0,23 et +0,17 mmol/L/s (tableau 3). | Dispersion externe descriptive. Le multiplicateur numérique des limites du tableau 3 n’est pas explicité dans la méthode consultée. Le SEM vient d’une ANOVA. Aucune conversion en nombre de dépassements. Données individuelles sur demande pour raisons éthiques. [Article](https://doi.org/10.14814/phy2.16086) |
+| Röhrs et al., 2026, 50 adultes sans entraînement cycliste spécifique | Trois tests séparés de 48 h, deux types d’ergomètres, même appareil par personne. Le temps alactique correspond au pic de puissance. | Référence différente de la chute de 3,5 %. Les résultats ne sont pas cumulés avec ceux d’Adam. Données sur demande. [Étude](https://pubmed.ncbi.nlm.nih.gov/42995653/) |
+| Sablain et al., 2025 ; Dai et al., manuscrit accepté le 15 décembre 2026 | Quatre tests chez 13 hommes pour la première étude ; deux tests à 7–14 jours chez 19 cyclistes pour la seconde. | Les résumés ICC, CV, SEM ou MDC ne donnent pas le décompte apparié. Aucun résultat de validation déduit. [Sablain](https://doi.org/10.1007/s00421-025-05751-z) · [Dai](https://doi.org/10.3389/fphys.2026.2074354) |
+| Quittmann et al., 2020/2021, 18 triathlètes, deux visites à une semaine | Le site éditeur identifie une annexe XLSX de 201,1 Ko. Le bras cycliste est distinct du handbike. | Droits de réutilisation du classeur non établis. La notice Crossref renvoie aux conditions de la version publiée ; les requêtes DataCite par titre et DOI associé n’ont trouvé aucun jeu lié. Classeur non ouvert. La licence du jeu CAP de ces auteurs ne se transfère pas. [Publication et annexe signalée](https://onlinelibrary.wiley.com/doi/10.1080/17461391.2020.1756420) |
+
+La recherche de sources est ciblée et non exhaustive. Les effectifs de ce tableau ne sont pas additionnés. Aucun auteur ni athlète contacté.
+
+## Reproduction et suite
+
+Depuis `research/historical-physiology`, lancer `python vlamax_repeat_change.py article.xml` sur le XML Harnish, puis `python -m unittest -v test_vlamax_repeat_change test_vlamax_transport`. Les trois nouveaux tests et les trois tests de dépendance réussissent. Ils contrôlent notamment les arrondis, l’identité de somme des carrés, le refus d’agrégats incohérents et le calcul exact de précision. Ils ne constituent pas une preuve physiologique.
+
+La prochaine validation reste le calcul direct sur des paires licitement accessibles, avec le même protocole et une taille suffisante, puis l’évaluation de la sensibilité à un changement réel. La calibration de la version publiée de TFCLab nécessite en plus des entrées terrain antérieures et datées, appariées au lactate. Ni la borne de changement ni la réussite des tests logiciels n’autorisent une priorité, une zone ou un plan.

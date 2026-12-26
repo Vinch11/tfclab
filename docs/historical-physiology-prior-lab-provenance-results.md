@@ -1,0 +1,26 @@
+# Étape 75 — fermeture de la piste documentaire déjà communiquée, reprise sur pièces réelles
+
+20/12/2026. [Gel avant requête](historical-physiology-prior-lab-provenance-protocol.md) f6b26d4478d4421d976bfcd2a3670f84bac1c6b9. Recherche ciblée du contexte historique de Vince, sans lecture des conversations générales, à la suite des inventaires Nolio (1 853 activités non restreintes, 0 paire) et du runner exact 74. Ce service retrouve des extraits, pas une archive exhaustive ni un original garanti. 3 requêtes : inventaire de provenance, puis deux vérifications ciblées des pistes précises qui pouvaient être confondues avec une référence mesurée — une mention dans un échange CAP et un exemple vélo dans un commentaire de la version publiée. Aucun texte individuel, identifiant ni valeur personnelle reproduits.
+
+| Contrôle | Résultat |
+|---|---:|
+| Requêtes de contexte ciblées réussies | 3/3 |
+| Pistes étiquetées ou suggérées comme bilan à vérifier spécifiquement | 2 |
+| Pistes avec pièce primaire originale localisée, date et convention vérifiables | 0/2 |
+| Paires historiques admissibles nouvelles | 0 |
+| Avis indépendants verrouillés présents dans les chemins locaux de revue 69/72 | 0/20 |
+
+**Rectification de provenance importante** : une ancienne mention de test CAP provient d'un assistant antérieur, et non d'une preuve primaire retrouvée fournie par Vince. L'autre piste est un exemple de comparaison à une valeur de labo dans le commentaire du modèle vélo : aucun compte rendu primaire daté et protocolé n'a été retrouvé dans la recherche ciblée. Les deux restent d'origine non vérifiée; ne pas les promouvoir en mesures ni compter un succès de calibration à partir de ces mentions. Le résultat ne signifie pas que les bilans n'existent pas.
+
+## Deuxième voie : index QA et dépôt international
+
+[Gel complémentaire](historical-physiology-prior-lab-provenance-qa-protocol.md) b783c6756bf105bc91bf9e398156c3d83f20c34e après identification du dépôt QA préexistant. README accessible et lecture autorisée, décrit une application d'estimation, pas un corpus primaire. 4 recherches d'index sur lactate / validation / dataset / laboratoire, 0 résultat ; contrôle positif du nom pourtant dans le README = 0 aussi. **Index non probant, pas preuve d'absence.** Aucun fichier individuel ouvert ni écrit dans ce dépôt. Aucun accès à l'application en ligne.
+
+Recherche internationale de sources nouvelles sans évaluation d'agrégats : [Zhou et al., 2026, PMC13836151](https://pmc.ncbi.nlm.nih.gov/articles/PMC13836151/), 25 sprinteurs 400 m masculins, 100 m avec lactate avant le chrono 400 m du lendemain. Déclaration disponibilité : résultats dans article, aucune donnée individuelle publiée; données mécaniques comparatives postérieures. Indépendamment des droits, 0 historique préalable admissible identifié dans ce protocole; aucune donnée acquise. Ne pas utiliser le chrono futur pour reconstruire le taux de la veille. [Autre piste de cas professionnel, 2025](https://www.researchgate.net/publication/390433269_Glycolytic_power_in_a_professional_road_cyclist_Seasonal_variation_in_calculated_glycolytic_power_in_a_professional_road_cyclist) : taux calculé à partir de VO2 et puissance à lactate fixe avec hypothèses, pas sprint/lactate mesuré; exclue, pas de calcul secondaire.
+
+## Reprise opérationnelle — les deux entrées non substituables
+
+1. **Bilan existant** : Vince doit indiquer l'emplacement privé autorisé (pas Git) d'un rapport primaire de sprint/lactate compatible, avec date de coupure, sport, durée, basal/pic ou série post-effort, convention alactique, provenance/laboratoire et droit d'exploitation. Relier pseudonymement les records strictement antérieurs en watts et leurs dates, masse et VO2 de bilan antérieures pour la grille vélo; plusieurs athlètes/centres indépendants nécessaires pour validation. Pas de nouveau test automatique si la pièce existe. [Contrat exact et commandes](historical-physiology-exact-grid-pair-runner-results.md). Pour CAP, même séparation, protocole propre et pas de transfert du runner vélo. L'historique déjà lu n'est pas le bilan.
+2. **Revue indépendante** : les 10 dossiers / 20 questions réels sont préparés. Digest du paquet reviewer vérifié inchangé (12dfe30f7d8ef6c1e522905bded1a9a048dc46aa1308a30696cea2191474247f), aucun fichier d'avis trouvé dans les chemins de sortie locaux; scellé non lu. Vince doit désigner un réviseur qualifié indépendant de la calibration, autoriser son accès local aux seuls cas aveugles (ou l'exécuter sous sa responsabilité si les conditions d'indépendance sont remplies), faire dater/verrouiller les avis **avant** de révéler le résultat. [Procédure locale séparée](historical-physiology-review-sandbox-results.md). Cinq groupes indépendants au maximum : revue initiale utile mais insuffisante pour admission. Aucune appréciation créée artificiellement.
+
+Aucune preuve de validation individuelle, aucune MAE/couverture nouvelle, aucun avis coach. L'architecture locale du Brief reste séparée; aucune consommation prescriptive ni isolation serveur de production revendiquée. Le programme peut être repris dès réception d'une des pièces ci-dessus; ne pas multiplier les étapes de littérature ou fixtures. Non candidat, aucune fusion, aucun déploiement, aucun transfert ni contact, aucune modification Nolio/stable.

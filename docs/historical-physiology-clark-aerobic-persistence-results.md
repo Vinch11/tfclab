@@ -1,0 +1,39 @@
+# Clark 2014 — report temporel de VO2peak et W4 (21/12/2026)
+
+**Deux nouvelles cibles analysées sur une cohorte déjà acquise ; pas 15 nouveaux athlètes.** Mécanique seule ne remplace pas le bilan gazeux existant, et ajouter la PPO à W4 n'améliore pas le report direct. Aucune admission, aucun test automatiquement requis/évité. [Gel avant erreurs](historical-physiology-clark-aerobic-persistence-protocol.md) commits 4db20602, f0be2692. [Runner v1](../research/historical-physiology/clarkAerobicPersistence.py) commit 0ad8b83e.
+
+## Source et population
+[Clark et al. 2014](https://doi.org/10.1371/journal.pone.0115308) · [S1 Data](https://doi.org/10.1371/journal.pone.0115308.s001), CC BY. Archive PDF déjà acquise 186114 octets, SHA256 2645bf86505f32908e43e044095720d30391fa9189b527978b0603ebeae2d2d8. 19 hommes compétitifs Océanie, interventions court/long, 76 visites et clés bijectives ; 4 mineurs exclus, 15/15 adultes complets (7/8), aucune exclusion de cette cohorte pour incohérence. Contrôle 10/9 et calendrier différent écarté avant score comme dans l'analyse TT précédente. 16/16 vérifications des moyennes publiées (TTPO, PPO, VO2 absolu, W4) concordantes avec arrondis préfixés, pré = moyenne T1/T2, post = T4. 
+GXT ergomètre 100 W, +40 W toutes les 4 min ; VO2peak max gazeux 30 s, L/min rapporté / masse kg de la même visite pour mL/kg/min ; PPO interpolée terminale, W4 puissance rapportée au lactate fixe 4 mmol/L (échantillonné dans les dernières 30 s de paliers). Pas PMA gazeuse indépendante, pas LT2/MLSS/FTP/CP, ni VLamax. 
+Primaire T3→T4 (environ J+7→J+14 après bloc) : T4 exclusivement vérité réservée. Chaque fold utilise T1→T2 d'autres personnes (7–10j pré-bloc) pour affine/calibration uniquement, aucune optimisation sur T3/T4 ; B1 et M sans ajustement, M formule fixe 7+10,8 PPO/kg étape 83. Les résultats VO2 et W4, le précédent essai TT et les répétitions partagent les mêmes 15 personnes. Aucune somme d'effectifs ni estimation de répétabilité pure. Le pilote affine Trinity ne s'applique pas strictement à cette PPO interpolée (dernier palier positif distinct) et n'est pas réexécuté ici.
+
+## Erreur individuelle 15 cas, VO2peak futur (mL/kg/min)
+| Modèle | MAE | RMSE | Biais | LOA descriptives | Max abs | ±5 | Couverts | Largeur médiane |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| B0 moyenne T2 autres | 5,350 | 6,465 | −1,718 | [−14,362;10,926] | 11,336 | 9/15 | 14/15 | 25,792 |
+| B1 dernier bilan gazeux | 3,240 | 3,771 | −0,145 | [−7,791;7,500] | 7,042 | 13/15 | 12/15 | 10,371 |
+| M coût mécanique PPO/kg | 7,202 | 7,916 | −7,149 | [−14,048;−0,250] | 11,156 | 4/15 | 14/15 | 22,701 |
+| B2 bilan affine | 3,125 | 3,760 | −0,586 | [−8,121;6,948] | 7,592 | 12/15 | 14/15 | 12,303 |
+| M2 B2+PPO/kg | 2,922 | 3,374 | +0,409 | [−6,385;7,204] | 7,053 | 13/15 | 14/15 | 11,630 |
+
+M est pire que B1 (+122,27 % MAE) et B0 (+34,60 %), 2/7 gates seulement. M2 améliore B1 de 9,80 % et B2 de 6,48 % (sous 10 % gelé), 4/7 gates ; deux erreurs >±5 et largeur >10, pas d'adoption M2. B1 seul 2/6 gates, aucun droit d'estimer un VO2peak actuel à partir de l'ancien bilan. Le contraste de biais mécanique diverge de Wagner étape 83 (+4,117 contre −7,149 ici) : cohorte/protocole différents, pas une correction causale et pas de pooling.
+
+## W4 futur (W), même n mais cible distincte
+| Modèle | MAE | RMSE | Biais | LOA descriptives | Max abs | ±10 | Couverts | Largeur médiane |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| B0 moyenne autres | 33,238 | 40,050 | −7,533 | [−87,336;72,269] | 81,357 | 1/15 | 14/15 | 153,077 |
+| B1 dernier W4 | 10,733 | 14,257 | −1,667 | [−30,393;27,060] | 34,000 | 9/15 | 15/15 | 96,000 |
+| B2 W4 affine | 15,687 | 18,164 | +0,699 | [−36,125;37,523] | 40,089 | 4/15 | 15/15 | 80,390 |
+| M2 B2+PPO | 13,633 | 16,970 | +2,723 | [−31,260;36,706] | 39,577 | 7/15 | 15/15 | 87,091 |
+M2 améliore B2 de 13,10 %, mais dégrade B1 de 27,02 %, 3/7 gates. B1 4/7 gates, largeur 96 W malgré couverture 15/15 : trop large pour la marge de 10 W. Conserver W4 mesuré et daté comme observation, pas remplacement d'un seuil ou d'un test.
+IC95% exact descriptif commun pour k/15 : 1 (0,17–31,95 %), 4 (7,79–55,10), 7 (21,27–73,41), 9 (32,29–83,66), 12 (51,91–95,67), 13 (59,54–98,34), 14 (68,05–99,83), 15 (78,20–100). Ces IC ne tiennent pas compte de la dépendance des folds, pas validation externe. Intervalles disponibles sur 15/15 par modèle, calibres T1→T2 d'autres participants; pas garantie conformale, aucune marge physiologique validée. 
+Pré-bloc T1→T2 descriptif : VO2peak MAE 2,568 mL/kg/min, biais T2−T1 −0,179, CV log approx 3,58%; W4 MAE 15,667 W, +5,800 W, CV approx 5,82%. Pas répétabilité en conditions identiques, pas de règle de péremption de bilan.
+
+## Reproduction et nouveauté coach
+`python research/historical-physiology/clarkAerobicPersistence.py /chemin/prive/source.pdf` sur archive exacte. Deux exécutions identiques puis reprise byte-identique des fichiers de branche : SHA256 JSON agrégé 426075e2e71b5a34383e3241a40899045e0b342cf2bfe0294c246746a704aaf5. Mauvaise empreinte (/dev/null) rejetée code 2, compilation OK. Pas d'identifiants ni valeurs individuelles dans Git.
+[Gel W4](historical-physiology-signature-w4-observation-protocol.md) 3def94bd; [module v4](../research/historical-physiology/signatureProfileReview.mjs) 966fb0b7; tests cdebdb26 (22 nouveaux contrôles, **341/341** ciblés, 22 modules et runners contrôlés par blob SHA; quatre fichiers avaient un LF supplémentaire puis resynchronisés, sorties de branche reproduites). Nouvelle entrée W4 rapporté, vélo uniquement, protocole lactate 4 mmol/L obligatoire, pas d'assimilation aux seuils, aucune demande automatique. Les quatre vues partagent la même observation canonique, les mesures du même GXT restent dépendantes. [Rejeu réel sans dates inventées](../research/historical-physiology/clarkW4ReviewReplay.py) 4f267d99 : 15/15 W4 et VO2 en revue source, zéro scalaire, test automatique, dispense, effet sur rang/plan ; 15/15 partage des quatre vues. Sortie agrégée identique deux fois et sur fichier exact, SHA256 3bdfd799e09c2a67420b842b3e67e9257acd4c1b35cf88cfc53a28e28ed0f1e7, mauvais hash rejeté. [Démo statique fictive](../research/historical-physiology/signature_source_demo.html) actualisée d4f7c468. Ce rejeu vérifie le verrou source, pas l'utilité ni une revue humaine. Pas d'essai application/serveur/déploiement.
+
+## Acquisition alternative et prochain point
+- Nouvelle piste natation adultes (10 hommes 19–23 ans Turquie), [article 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13673839/), [jeu](https://doi.org/10.6084/m9.figshare.32056185), CC BY 4.0 confirmée [DataCite](https://api.datacite.org/dois/10.6084/m9.figshare.32056185). API et téléchargement officiel HTTP 403, zéro donnée individuelle acquise. TT 200 m peu après DSIST, pas référence physiologique indépendante, même si fichier devient accessible. Réserver toute future analyse de test réduit et chrono à un futur gel spécifique.
+- Hebisz 2021 [HGE2PK](https://doi.org/10.18150/HGE2PK) CC0 et 2024 [O77ZL8](https://doi.org/10.18150/O77ZL8) (licence du dépôt non vérifiée; 17–20 ans, adultes identifiables requis), API RepOD 503; aucun fichier acquis ni contact. Les sources Gjerløw/Støren/Mountain Bike 2026 sur demande ne peuvent pas être évaluées sans autorisation; ne pas relancer auteurs, ni reprendre GoldenCheetah/Nolio.
+- Prochaine action : acquisition réelle d'un autre centre adulte avec sprint maximal isolé, ancre aérobie indépendante, performance ultérieure et calendrier; recherche VLamax histoire strictement avant sprint/lactate compatible, et qualification des décisions via juge humain. Les observations W4/VO2 ne servent pas à déduire G-Index/Goal Fit, CP/CS/PMA/VMA, LT1/LT2/MLSS, CSS, économie, TTE/durabilité, DQI. Aucune activation, fusion, modification du stable, IA/DET, Brief externe, zones/plans ou écriture Nolio.
