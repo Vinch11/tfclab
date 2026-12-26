@@ -92,7 +92,7 @@ export function makeHistoricalInput({sport,athleteId,referenceDate,rows}) {
   const ss=rows.flatMap(({snapshot:s,availableThrough})=>{
     if(!s||s.athlete_id!==athleteId||s.sport_main!==(sport==='velo'?'bike':'run')||
       !prior(s.date)||!prior(availableThrough)||availableThrough<s.date||
-      (s.created_at!=null&&(!prior(s.created_at.slice(0,10))||s.created_at.slice(0,10)>availableThrough))) return [];
+      (s.created_at!=null&&(typeof s.created_at!=='string'||!prior(s.created_at.slice(0,10))||s.created_at.slice(0,10)>availableThrough))) return [];
     return [Object.fromEntries(Object.entries(s).filter(([k])=>metadata.has(k)||allowedFields[sport].includes(k)))];
   });
   return {athleteId,asOf:referenceDate,sportOverride:sport,objectif:'',snapshots:ss,tests:[],previousEffective:null,raceRecords:null,activeSnapshotId:null};
@@ -123,6 +123,7 @@ for(const sport of ['velo','cap']){
     ['undated-previous',{previousEffective:0.9}],
     ['objective-5k',{objectif:'5k'}],
     ['objective-IM',{objectif:'IM'}],
+    ...(sport==='velo'?[['objective-ultra-trail',{objectif:'ultra trail'}]]:[]),
   ];
   const protectedBase=compute(makeHistoricalInput({sport,athleteId,referenceDate:cut,rows:[row(old)]}));
   assert(eq(baseline,protectedBase),'clean input differs');
@@ -138,12 +139,12 @@ for(const sport of ['velo','cap']){
   // An old snapshot carrying a newly acquired field must not slip through.
   const noHistory=compute(makeHistoricalInput({sport,athleteId,referenceDate:cut,rows:[row(old,future)]}));
   assert.equal(noHistory.source,'unknown');
-  const unknownDate=compute(makeHistoricalInput({sport,athleteId,referenceDate:cut,rows:[row(old,undefined),{snapshot:old,availableThrough:null}].slice(1)}));
+  const unknownDate=compute(makeHistoricalInput({sport,athleteId,referenceDate:cut,rows:[{snapshot:old,availableThrough:null}]}));
   assert.equal(unknownDate.source,'unknown');
   const oldRef=compute(makeHistoricalInput({sport,athleteId,referenceDate:cut,rows:[row({...old,...ref(ante),id:old.id})]}));
   assert(eq(oldRef,protectedBase));
   assert.equal(makeHistoricalInput({sport:null,athleteId,referenceDate:cut,rows:[row(old)]}),null);
 }
 const bikeFixture={ftp:240,pmax_5s:900,weight_kg:70,p30s_w:510,p60s_w:380,map5min_w:310,protocol_quality:3};
-const rawBike=['','5k','IM'].map(objectif=>{const r=bike({...bikeFixture,objectif});return {objectif,value:r.value,range:[r.rangeMin,r.rangeMax],confidence:r.confidence,isOutlier:r.isOutlier??null}});
+const rawBike=['','5k','IM','ultra trail'].map(objectif=>{const r=bike({...bikeFixture,objectif});return {objectif,value:r.value,range:[r.rangeMin,r.rangeMax],confidence:r.confidence,isOutlier:r.isOutlier??null,clusterId:r.cluster?.clusterId??null}});
 console.log(JSON.stringify({kind:'synthetic-software-audit-not-physiological-evidence',nativeRevision:'6921987fd14c43aa63943d45745623b30e43af8e',verifiedFiles:files.size,outputs,rawBike,guardAssertions:8},null,2));
