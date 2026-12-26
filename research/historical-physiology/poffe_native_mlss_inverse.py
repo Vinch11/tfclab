@@ -6,7 +6,7 @@ from collections import Counter
 import numpy as np
 from scipy.stats import beta
 SHA="2ce3b5b0443f00c23087cfce2510408265b71a6b167e775c3113a779062f1953"
-SPANS=dict(id=(0,8),group=(8,24),age=(24,29),mass=(29,36),pre=(109,117),post=(117,126),duration=(126,131),talac=(131,137),vo2=(144,155),target=(163,170),mlss=(170,175))
+SPANS=dict(id=(0,8),group=(8,24),age=(24,29),mass=(29,36),pre=(109,117),post=(117,126),duration=(126,131),talac=(131,137),vo2=(148,155),target=(163,170),mlss=(170,175))
 FIELDS=("age","mass","pre","post","duration","talac","vo2","target","mlss")
 GROUPS=("Kleinschmidt","Weber")
 MODELS={"B0":(),"B1":(0,),"B2":(1,),"B3":(2,),"B4":(1,2)}
