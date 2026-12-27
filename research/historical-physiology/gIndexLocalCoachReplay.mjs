@@ -102,10 +102,18 @@ function prepare(input){
       return {reason:'invalid_metric_value_unit_protocol_or_date'};
     vals[key]=m.value;
   }
-  if(sport==='cap'&&3600/vals.pace_threshold_sec_per_km>vals.vma)return {reason:'threshold_faster_than_vma'};
+  const orderProblem=valueOrderProblem(sport,vals);
+  if(orderProblem)return {reason:orderProblem};
+  return {sport,asOf,vals,snapshot:nativeSnapshot(sport,vals,snapshotDate,availableThrough)};
+}
+function valueOrderProblem(sport,vals){
+  if(sport==='cap'&&3600/vals.pace_threshold_sec_per_km>vals.vma)return 'threshold_faster_than_vma';
   if(sport==='velo'&&!(vals.p30s_w>=vals.p60s_w&&vals.p60s_w>=vals.map5min_w&&vals.map5min_w>vals.ftp&&
-     (!Object.hasOwn(vals,'pmax_5s')||vals.pmax_5s>=vals.p30s_w)))return {reason:'inconsistent_power_order'};
-  return {sport,asOf,vals,snapshot:{...vals,id:'local',athlete_id:'local',date:snapshotDate,created_at:availableThrough,sport_main:sport==='cap'?'run':'bike'}};
+     (!Object.hasOwn(vals,'pmax_5s')||vals.pmax_5s>=vals.p30s_w)))return 'inconsistent_power_order';
+  return null;
+}
+function nativeSnapshot(sport,vals,scenarioDate,availableThrough){
+  return {...vals,id:'local',athlete_id:'local',date:scenarioDate,created_at:availableThrough,sport_main:sport==='cap'?'run':'bike'};
 }
 const bounds={cap:{lo:0.20,hi:0.90},velo:{lo:0.20,hi:1.05}};
 const rangeOK=(r,x,sport)=>r&&finite(r.low)&&finite(r.high)&&finite(x)&&r.low<=x&&x<=r.high&&r.low>=bounds[sport].lo&&r.high<=bounds[sport].hi;
@@ -117,25 +125,32 @@ function nativeEvidenceLoss(a, vals) {
   if(c.cpResult?.dataQuality==='implausible')return 'native_short_efforts_suppressed';
   return null;
 }
-function replay(input) {
-  const clean=prepare(input);
-  if(clean.reason)return refusal(clean.reason);
+function computeNativePrepared(clean){
   const {sport,asOf,snapshot,vals}=clean;
   const w=compute({athleteId:'local',sportOverride:sport,asOf,objectif:'',snapshots:[snapshot],tests:[],previousEffective:null,raceRecords:null,activeSnapshotId:null});
   const v=w.v2;
   if(w.source!=='estimated'||v.source!=='estimation'||v.isLocked!==false||v.variationWarning!==false||v.sport!==sport||
-     !same(w.value,v.effective)||!rangeOK(v.range,v.effective,sport))return refusal('native_result_inadmissible');
+     !same(w.value,v.effective)||!rangeOK(v.range,v.effective,sport))return {reason:'native_result_inadmissible'};
   let upstream=null;
   const downstream={...v.range};
   if(sport==='velo'){
     const a=bike({...vals,objectif:'',protocol_quality:3});
     const loss=nativeEvidenceLoss(a,vals);
-    if(loss)return refusal(loss);
+    if(loss)return {reason:loss};
     upstream={low:a.rangeMin,high:a.rangeMax};
     if(a.formula==='insufficient'||w.details?.protocol!==a.formulaLabel||!finite(a.value)||!same(a.value,v.effective)||!rangeOK(upstream,v.effective,sport))
-      return refusal('native_upstream_mismatch');
-  } else if(!w.details?.protocol?.startsWith('CAP unifié — ')) return refusal('unsupported_native_branch');
+      return {reason:'native_upstream_mismatch'};
+  } else if(!w.details?.protocol?.startsWith('CAP unifié — ')) return {reason:'unsupported_native_branch'};
   const envelope=upstream?{low:Math.min(upstream.low,downstream.low),high:Math.max(upstream.high,downstream.high)}:downstream;
+  return {v,upstream,downstream,envelope};
+}
+function replay(input) {
+  const clean=prepare(input);
+  if(clean.reason)return refusal(clean.reason);
+  const {sport}=clean;
+  const native=computeNativePrepared(clean);
+  if(native.reason)return refusal(native.reason);
+  const {v,upstream,downstream,envelope}=native;
   const ctx=exact(input.context,['objective','ambition','chronoSeconds'])?input.context:null;
   // Do not accept free text, infer ambition, or pass context to the profile calculation.
   const c=ctx&&typeof ctx.objective==='string'&&typeof ctx.ambition==='string'?{sport,objective:ctx.objective,ambition:ctx.ambition}:null;
@@ -146,6 +161,100 @@ function replay(input) {
     profile:r.profile,originalHeuristicRanges:{upstream,downstream},nativePath:sport==='cap'?'C0':'C1',
     comparison:r.comparison,chronoSecondsDeclared:ctx&&finite(ctx.chronoSeconds)&&ctx.chronoSeconds>0?ctx.chronoSeconds:null,
     chronoUsed:false,validatedDesiredZone:null,testingDecision:null};
+}
+
+// Explicit separate R&D mode: the internal snapshot date is a scenario, NOT an
+// observation date. The local manifest keeps the true dates for every input.
+const declaredRef=x=>typeof x==='string'&&x.trim().length>0;
+function prepareMultiday(input){
+  if(!exact(input,['sport','asOf','availableThrough','batteryRef','metrics']))return {reason:'invalid_multiday_fields'};
+  const {sport,asOf,availableThrough,batteryRef,metrics}=input;
+  if(typeof sport!=='string'||!Object.hasOwn(SPECS,sport)||!date(asOf)||!date(availableThrough)||availableThrough>=asOf)
+    return {reason:'invalid_sport_or_cutoff'};
+  if(!declaredRef(batteryRef))return {reason:'missing_battery_reference'};
+  const specs=SPECS[sport];
+  if(!exact(metrics,Object.keys(specs)))return {reason:'unknown_metric'};
+  const vals={},retainedDates={};
+  for(const [key,[unit,protocol,required]] of Object.entries(specs)){
+    if(!Object.hasOwn(metrics,key)){if(required)return {reason:'missing_required_metric'};continue;}
+    const m=metrics[key];
+    if(!exact(m,['value','unit','protocol','observedDate','availableDate','batteryRef','sourceRef'])||!finite(m.value)||m.value<=0||m.unit!==unit||m.protocol!==protocol||
+      !date(m.observedDate)||!date(m.availableDate)||m.availableDate<m.observedDate||m.availableDate>availableThrough)
+      return {reason:'invalid_metric_value_unit_protocol_or_date'};
+    if(m.batteryRef!==batteryRef||!declaredRef(m.sourceRef))return {reason:'battery_mismatch_or_missing_source'};
+    vals[key]=m.value;
+    retainedDates[key]={observedDate:m.observedDate,availableDate:m.availableDate};
+  }
+  const orderProblem=valueOrderProblem(sport,vals);
+  if(orderProblem)return {reason:orderProblem};
+  const dates=[...new Set(Object.values(retainedDates).map(m=>m.observedDate))].sort();
+  if(dates.length<2)return {reason:'use_single_date_replay'};
+  return {sport,asOf,availableThrough,vals,retainedDates,dates};
+}
+const multidayLock={...LOCK,profile:null,comparison:null,validatedDesiredZone:null,testingDecision:null,rangeIsCalibrated:false,
+  provenanceStatus:'declared_multiday_battery_not_verified',temporalCompatibilityAdmitted:false,physiologicalCategoryAdmitted:false};
+function multidayAudit(input){
+  const clean=prepareMultiday(input);
+  if(clean.reason)return {...multidayLock,status:'indeterminate',reason:clean.reason,scenarios:null};
+  const {sport,asOf,availableThrough,vals,retainedDates,dates}=clean;
+  const scenarios=[];
+  for(const scenarioDate of dates){
+    const native=computeNativePrepared({sport,asOf,vals,snapshot:nativeSnapshot(sport,vals,scenarioDate,availableThrough)});
+    if(native.reason)return {...multidayLock,status:'indeterminate',reason:native.reason,retainedDates,scenarioDate,scenarios:null};
+    scenarios.push({scenarioDate,point:native.v.effective,heuristicRange:[native.envelope.low,native.envelope.high]});
+  }
+  const points=scenarios.map(x=>x.point);
+  return {...multidayLock,status:'experimental_snapshot_date_sensitivity_only',reason:'temporal_equivalence_not_validated',
+    nativeRevision:'6921987fd14c43aa63943d45745623b30e43af8e',verifiedNativeBlobs:files.size,nativePath:sport==='cap'?'C0':'C1',
+    asOf,availableThrough,retainedDates,scenarios,pointSpread:Math.max(...points)-Math.min(...points)};
+}
+function multidaySelfTest(){
+  const dates=['2026-05-01','2026-05-02','2026-05-03','2026-05-04'],availableThrough='2026-05-05',asOf='2026-06-01',batteryRef='fixture-batch';
+  const make=(sport,values)=>({sport,asOf,availableThrough,batteryRef,metrics:Object.fromEntries(values.map(([key,value,d],i)=>{
+    const [unit,protocol]=SPECS[sport][key];return [key,{value,unit,protocol,observedDate:dates[d],availableDate:dates[d],batteryRef,sourceRef:'fixture-source-'+i}];
+  }))});
+  const cap=make('cap',[['vma',18,0],['pace_threshold_sec_per_km',245,3],['sprint_15s_distance',100,1]]);
+  const bike=make('velo',[['ftp',240,0],['p30s_w',650,1],['p60s_w',450,2],['map5min_w',290,3],['pmax_5s',900,1]]);
+  const loss=make('velo',[['ftp',240,0],['p30s_w',510,1],['p60s_w',380,2],['map5min_w',310,3],['pmax_5s',900,1]]);
+  let assertions=0;const check=fn=>{fn();assertions++;};
+  const lock=(r)=>{for(const [k,v] of Object.entries(multidayLock))check(()=>assert.deepEqual(r[k],v));};
+  const summary=[];
+  for(const x of [cap,bike]){
+    const r=multidayAudit(x);
+    check(()=>assert.equal(r.status,'experimental_snapshot_date_sensitivity_only'));
+    check(()=>assert.equal(r.scenarios.length,new Set(Object.values(x.metrics).map(m=>m.observedDate)).size));
+    check(()=>assert.deepEqual(r.retainedDates,Object.fromEntries(Object.entries(x.metrics).map(([k,m])=>[k,{observedDate:m.observedDate,availableDate:m.availableDate}]))));
+    check(()=>assert.deepEqual(r,multidayAudit(x)));
+    check(()=>assert.equal(JSON.stringify(r).includes('fixture-source-'),false));check(()=>assert.equal(JSON.stringify(r).includes(batteryRef),false));
+    lock(r);
+    const prior={sport:x.sport,asOf,snapshotDate:dates[0],availableThrough,metrics:Object.fromEntries(Object.entries(x.metrics).map(([k,{batteryRef,sourceRef,...rest}])=>[k,rest]))};
+    check(()=>assert.equal(replay(prior).status,'indeterminate'));
+    check(()=>assert.equal(replay(prior).reason,'invalid_metric_value_unit_protocol_or_date'));
+    summary.push({sport:x.sport,prior:replay(prior).reason,scenarios:r.scenarios,pointSpread:r.pointSpread});
+  }
+  const rejected=multidayAudit(loss);
+  check(()=>assert.equal(rejected.status,'indeterminate'));check(()=>assert.equal(rejected.reason,'native_short_efforts_suppressed'));check(()=>assert.equal(rejected.scenarios,null));lock(rejected);
+  const change=(x,key,patch)=>({...x,metrics:{...x.metrics,[key]:{...x.metrics[key],...patch}}});
+  const noVma={...cap,metrics:{...cap.metrics}};delete noVma.metrics.vma;
+  const allSame={...cap,metrics:Object.fromEntries(Object.entries(cap.metrics).map(([k,m])=>[k,{...m,observedDate:dates[0],availableDate:dates[0]}]))};
+  const bad=[
+    [change(cap,'vma',{observedDate:'2026-06-02',availableDate:'2026-06-02'}),'invalid_metric_value_unit_protocol_or_date'],
+    [change(cap,'vma',{availableDate:'2026-05-06'}),'invalid_metric_value_unit_protocol_or_date'],
+    [change(cap,'vma',{observedDate:'2026-02-31'}),'invalid_metric_value_unit_protocol_or_date'],
+    [change(cap,'vma',{availableDate:'2026-04-30'}),'invalid_metric_value_unit_protocol_or_date'],
+    [change(cap,'vma',{unit:'m/s'}),'invalid_metric_value_unit_protocol_or_date'],
+    [change(cap,'vma',{protocol:'cs'}),'invalid_metric_value_unit_protocol_or_date'],
+    [noVma,'missing_required_metric'],
+    [{...cap,batteryRef:''},'missing_battery_reference'],
+    [change(cap,'vma',{sourceRef:''}),'battery_mismatch_or_missing_source'],
+    [change(cap,'vma',{batteryRef:'different'}),'battery_mismatch_or_missing_source'],
+    [allSame,'use_single_date_replay'],
+    [{...cap,context:{objective:'semi'}},'invalid_multiday_fields'],
+    [{...cap,availableThrough:asOf},'invalid_sport_or_cutoff'],
+    [change(bike,'map5min_w',{protocol:'pma_ramp'}),'invalid_metric_value_unit_protocol_or_date']
+  ];
+  for(const [x,reason] of bad){const r=multidayAudit(x);check(()=>assert.equal(r.status,'indeterminate'));check(()=>assert.equal(r.reason,reason));check(()=>assert.equal(r.scenarios,null));lock(r);}
+  return {kind:'synthetic_protection_only',individualEvidenceN:0,assertions,inputsRejected:bad.length+1,summary,nativeLoss:rejected.reason};
 }
 
 function selfTest(){
@@ -283,7 +392,9 @@ function retentionAudit(oldPath){
 }
 if(process.argv[3]==='--retention-audit')console.log(JSON.stringify(retentionAudit(process.argv[4]),null,2));
 else if(process.argv[3]==='--self-test')console.log(JSON.stringify(selfTest(),null,2));
+else if(process.argv[3]==='--multiday-self-test')console.log(JSON.stringify(multidaySelfTest(),null,2));
 else {
-  let payload;try{payload=JSON.parse(readFileSync(0,'utf8'));}catch{console.log(JSON.stringify(refusal('invalid_json'),null,2));process.exitCode=2;}
-  if(payload!==undefined)console.log(JSON.stringify(replay(payload),null,2));
+  const multiday=process.argv[3]==='--multiday-audit';
+  let payload;try{payload=JSON.parse(readFileSync(0,'utf8'));}catch{console.log(JSON.stringify(multiday?{...multidayLock,status:'indeterminate',reason:'invalid_json',scenarios:null}:refusal('invalid_json'),null,2));process.exitCode=2;}
+  if(payload!==undefined)console.log(JSON.stringify(multiday?multidayAudit(payload):replay(payload),null,2));
 }
