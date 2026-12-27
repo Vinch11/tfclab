@@ -96,7 +96,7 @@ export function generateCases(){
 export function projectGIndexHistoryReview(review){
  const contextNames={bike_route:"Vélo route",bike_trainer:"Home trainer",run_route:"Course à pied"};
  const comparisons={
-  mechanical_comparison_available:"Comparer les observations courtes et sur 5 min du même contexte ; maximalité et capteur non vérifiés. Hypothèse glycolytique à examiner, non établie.",
+  mechanical_comparison_available:"Comparer les records de durée du même contexte uniquement. Segment exact, maximalité, capteur et ancre aérobie indépendante non établis par cette vue ; hypothèse glycolytique indéterminée. Rechercher un bilan existant daté si nécessaire.",
   mechanical_source_conflict:"Revoir les sources : ordre mécanique des fenêtres contradictoire.",
   missing_comparable_observations:"Chercher uniquement les observations ou bilans déjà disponibles dans ce contexte ; hypothèse glycolytique indéterminée."
  };
@@ -118,7 +118,11 @@ export function projectGIndexHistoryReview(review){
     if(o&&(!num(o.value)||o.value<=0||o.unit!==(c.context==="run_route"?"s/km":"W")||o.durationSec!==a.durationSec||
       o.sensorStatus!=="not_verified"||o.maximalityStatus!=="not_verified"||o.origin!=="nolio_history"||
       o.context!==(c.context==="bike_trainer"?"trainer":"route")||typeof o.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(o.date)))throw Error("Invalid observation provenance");
-    return {durationSec:a.durationSec,state:a.state,stateLabel:stateLabels[a.state],observation:o?obsText(o):null};
+    // The generic formatter also accepts typed physiological observations. A historical
+    // record cannot acquire those meanings from extra metadata on the local object.
+    const record=o?{durationSec:o.durationSec,value:o.value,unit:o.unit,date:o.date,origin:o.origin,
+      context:o.context,sensorStatus:o.sensorStatus,maximalityStatus:o.maximalityStatus}:null;
+    return {durationSec:a.durationSec,state:a.state,stateLabel:stateLabels[a.state],observation:record?obsText(record):null};
   });
   const has300=c.cells.some(a=>a.durationSec===300&&a.observation),shorts=c.cells.filter(a=>a.durationSec<300&&a.observation);
   const observed=c.cells.flatMap(a=>a.observation?[a.observation]:[]);
