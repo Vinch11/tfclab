@@ -89,3 +89,49 @@ export function projectCoachPreview(result){
 export function generateCases(){
  return previewFixtures().map(f=>({id:f.id,label:f.label,...projectCoachPreview(buildSignatureShortPowerReview(f.input))}));
 }
+
+/** Separate manual research view, never part of projectCoachPreview/Brief export.
+ * Input from reviewGIndexHistory; sources retained locally, rendered without raw IDs.
+ */
+export function projectGIndexHistoryReview(review){
+ const contextNames={bike_route:"Vélo route",bike_trainer:"Home trainer",run_route:"Course à pied"};
+ const comparisons={
+  mechanical_comparison_available:"Comparer les observations courtes et sur 5 min du même contexte ; maximalité et capteur non vérifiés. Hypothèse glycolytique à examiner, non établie.",
+  mechanical_source_conflict:"Revoir les sources : ordre mécanique des fenêtres contradictoire.",
+  missing_comparable_observations:"Chercher uniquement les observations ou bilans déjà disponibles dans ce contexte ; hypothèse glycolytique indéterminée."
+ };
+ const deps={at_least_one_shared_activity:"Au moins une fenêtre courte et celle de 5 min proviennent de la même activité : preuves dépendantes.",
+    distinct_activities_not_independent_proof:"Activités distinctes : pas de preuve métabolique indépendante."};
+ if(!review||review.profile!=="indeterminate"||review.score!==null||review.goalFit!==null||review.scientificAdmission!==false||
+   review.rank!==null||review.prescriptionAllowed!==false||review.externalPayload!==null||
+   !Array.isArray(review.contexts)||review.contexts.length!==3||new Set(review.contexts.map(c=>c.context)).size!==3)
+    throw Error("Unlocked or divergent provisional review");
+ const rows=review.contexts.map(c=>{
+  if(!Object.hasOwn(contextNames,c.context)||c.sport!==(c.context==="run_route"?"run":"bike")||!Object.hasOwn(comparisons,c.comparison)||c.profile!=="indeterminate"||
+    c.goalFit!==null||c.rank!==null||c.scientificAdmission!==false||c.prescriptionAllowed!==false||c.testingWaived!==false||
+    c.externalPayload!==null||!Array.isArray(c.cells))throw Error("Unlocked provisional context");
+  const expected=c.context==="run_route"?[15,300]:[15,30,60,300];
+  if(c.cells.length!==expected.length||c.cells.some((a,i)=>a.durationSec!==expected[i]))throw Error("Invalid observation windows");
+  const cells=c.cells.map(a=>{
+    const o=a.observation;
+    if(!Object.hasOwn(stateLabels,a.state)||((a.state==="sourced_observation_only")!==!!o))throw Error("Invalid observation state");
+    if(o&&(!num(o.value)||o.value<=0||o.unit!==(c.context==="run_route"?"s/km":"W")||o.durationSec!==a.durationSec||
+      o.sensorStatus!=="not_verified"||o.maximalityStatus!=="not_verified"||o.origin!=="nolio_history"||
+      o.context!==(c.context==="bike_trainer"?"trainer":"route")||typeof o.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(o.date)))throw Error("Invalid observation provenance");
+    return {durationSec:a.durationSec,state:a.state,stateLabel:stateLabels[a.state],observation:o?obsText(o):null};
+  });
+  const has300=c.cells.some(a=>a.durationSec===300&&a.observation),shorts=c.cells.filter(a=>a.durationSec<300&&a.observation);
+  const observed=c.cells.flatMap(a=>a.observation?[a.observation]:[]);
+  const monotonic=observed.every((a,i)=>observed.slice(i+1).every(b=>c.context==="run_route"?a.value<=b.value:a.value>=b.value));
+  const compare=has300&&shorts.length?(monotonic?"mechanical_comparison_available":"mechanical_source_conflict"):"missing_comparable_observations";
+  const long=c.cells.find(a=>a.durationSec===300)?.observation;
+  if(observed.some(o=>typeof o.activityRef!=="string"||!/^activity-\d+$/.test(o.activityRef)))throw Error("Invalid local activity grouping");
+  const dependency=has300&&shorts.length?(shorts.some(a=>a.observation.activityRef===long.activityRef)?"at_least_one_shared_activity":"distinct_activities_not_independent_proof"):null;
+  if(c.comparison!==compare||c.dependency!==dependency)throw Error("Inconsistent comparison or dependency");
+  const sourceReview=c.cells.some(a=>["conflict","incomplete"].includes(a.state))?"Revoir les sources incomplètes ou contradictoires.":c.cells.some(a=>a.state==="unavailable")?"Vérifier l’accès aux sources concernées.":null;
+  return {context:contextNames[c.context],cells,review:comparisons[compare],sourceReview,dependency:dependency===null?null:deps[dependency]};
+ });
+ return {title:"G-Index TFCL — exploratoire",profile:"Indéterminé",objectiveFit:"Non évaluée",
+   uncertainty:"Non calibré ; observations mécaniques uniquement, pas de mesure glycolytique.",
+   manualReviewOnly:true,rows,prescriptionAllowed:false,externalPayload:null};
+}
