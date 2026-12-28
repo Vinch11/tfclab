@@ -3,13 +3,13 @@
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {reviewGIndexHistory,reviewGIndexHistoryCase,aggregateGIndexHistory} from "./gIndexProvisionalHistoryReview.mjs";
+import {reviewGIndexHistory,reviewGIndexHistoryCase,reviewCurrentGIndexHistoryCase,aggregateGIndexHistory} from "./gIndexProvisionalHistoryReview.mjs";
 import {projectGIndexHistoryReview} from "./signatureCoachPresentation.mjs";
 const args=process.argv.slice(2);
-if(args.length&&!(args.length===1&&args[0]==="--manual-case"))throw Error("Unknown arguments");
+if(args.length&&!(args.length===1&&["--manual-case","--current-manual-case"].includes(args[0])))throw Error("Unknown arguments");
 const input=JSON.parse(readFileSync(0,"utf8"));
 if(args.length){
- const p=projectGIndexHistoryReview(reviewGIndexHistoryCase(input));
+ const p=projectGIndexHistoryReview(args[0]==="--current-manual-case"?reviewCurrentGIndexHistoryCase(input):reviewGIndexHistoryCase(input));
  // Defensive output boundary; no raw identifiers, no prescription, no external payload.
  assert.ok(!/trn_|usr_|spt_/.test(JSON.stringify(p)));
  assert.equal(p.manualReviewOnly,true);assert.equal(p.externalPayload,null);assert.equal(p.prescriptionAllowed,false);
