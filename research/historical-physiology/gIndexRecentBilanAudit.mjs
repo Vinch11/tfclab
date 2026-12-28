@@ -30,7 +30,7 @@ export function selectRecent(pages){
 export function summarizeRecent(pages,details){
  const {stats,candidates}=selectRecent(pages);
  const expected=new Map(candidates.map(a=>[a.id,a])),seen=new Set(),accounts=new Set();
- const counts={candidateAccounts:new Set(candidates.map(x=>x.index)).size,nonBikeRunOrUnknown:0,detailsAttempted:0,detailsMatched:0,detailsUnavailable:0,detailsConflict:0,lapsRestricted:0,documentedNumericBySport:{cap:0,velo:0},strictCompleteBySport:{cap:0,velo:0}};
+ const counts={candidateAccounts:new Set(candidates.map(x=>x.index)).size,nonBikeRunOrUnknown:0,detailsAttempted:0,detailsMatched:0,detailsUnavailable:0,detailsConflict:0,lapsRestricted:0};
  // Only adjudicate after source has been inspected locally. A positive proof requires separate
  // evidence record, not a convenient boolean or a title/lap. This availability reducer
  // never returns an admissible dossier from declarations.
@@ -45,5 +45,5 @@ export function summarizeRecent(pages,details){
   counts.detailsMatched++;counts.lapsRestricted+=!!t.laps_restriction;
   accounts.add(c.index);
  }
- return {...stats,...counts,matchedDetailAccounts:accounts.size,incompleteCandidateDisposition:candidates.length-seen.size,scientificAdmission:false,diagnosticAllowed:false};
+ return {...stats,...counts,matchedDetailAccounts:accounts.size,incompleteCandidateDisposition:candidates.length-seen.size,numericAdjudication:null,scientificAdmission:false,diagnosticAllowed:false};
 }
