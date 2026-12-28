@@ -61,10 +61,10 @@ function contextReview(c,subject){
     hasShort:shorts.length>0,has300:!!long,profile:"indeterminate",goalFit:null,
     scientificAdmission:false,rank:null,prescriptionAllowed:false,testingWaived:false,externalPayload:null};
 }
-export function reviewGIndexHistory(input){
- if(!Array.isArray(input)||input.length!==5||new Set(input.map(x=>x.subject)).size!==5||
-    input.some(x=>typeof x.subject!=="string"||!/^usr_\w+$/.test(x.subject)||!Array.isArray(x.contexts)||x.contexts.length!==3||
-      new Set(x.contexts.map(c=>c.context)).size!==3||x.contexts.some(c=>!Object.hasOwn(config,c.context))))throw Error("Invalid frozen sample");
+function reviewScopedHistory(input,size){
+ if(!Array.isArray(input)||input.length!==size||new Set(input.map(x=>x?.subject)).size!==size||
+    input.some(x=>!x||typeof x.subject!=="string"||!/^usr_\w+$/.test(x.subject)||!Array.isArray(x.contexts)||x.contexts.length!==3||
+      new Set(x.contexts.map(c=>c?.context)).size!==3||x.contexts.some(c=>!c||!Object.hasOwn(config,c.context))))throw Error("Invalid frozen sample");
  // A single record/linked activity cannot be transferred across subjects or contexts.
  const links=new Map(), conflict=new Set();
  for(const x of input)for(const c of x.contexts)for(const r of c.response?.data??[]){
@@ -75,6 +75,12 @@ export function reviewGIndexHistory(input){
  }
  return input.map(x=>({contexts:x.contexts.map(c=>contextReview(conflict.has(x.subject+"|"+c.context)?{...c,scope:"conflict"}:c,x.subject)),
     profile:"indeterminate",score:null,goalFit:null,scientificAdmission:false,rank:null,prescriptionAllowed:false,externalPayload:null}));
+}
+// Preserve the frozen cohort audit. Individual review must not masquerade as that sample.
+export function reviewGIndexHistory(input){return reviewScopedHistory(input,5);}
+export function reviewGIndexHistoryCase(input){
+ if(!input||Array.isArray(input)||typeof input!=="object")throw Error("Invalid individual dossier");
+ return reviewScopedHistory([input],1)[0];
 }
 export function aggregateGIndexHistory(reviews){
  const groups={};
