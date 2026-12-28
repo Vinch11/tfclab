@@ -68,7 +68,9 @@ function safeCp(s){
 }
 `;
 function produce(){
-  for(const name of ['ref','cp','targets','ambition','vlamax','limiter','norm','discipline','repair'])write(name,src[paths[name]]);
+  for(const name of ['ref','cp','ambition','vlamax','limiter','norm','discipline','repair'])write(name,src[paths[name]]);
+  // Native TS imports a type without the type modifier; Node transform does not elide it.
+  write('targets',replace(src[paths.targets],'import { AmbitionLevel, DEFAULT_AMBITION }','import { type AmbitionLevel, DEFAULT_AMBITION }'));
   write('refs',ls.split(boundary)[0]);
   const pre='import { analyzeCriticalPower } from "./cp.mjs";\n'+safe;
   for(const [name,candidate] of [['native',false],['candidate',true]]){
