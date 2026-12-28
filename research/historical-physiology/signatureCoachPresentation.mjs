@@ -106,6 +106,12 @@ export function projectGIndexHistoryReview(review){
    review.rank!==null||review.prescriptionAllowed!==false||review.externalPayload!==null||
    !Array.isArray(review.contexts)||review.contexts.length!==3||new Set(review.contexts.map(c=>c.context)).size!==3)
     throw Error("Unlocked or divergent provisional review");
+ const window=review.reviewWindow;
+ const validDay=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+ if(Object.hasOwn(review,"reviewWindow")&&(!window||window.kind!=="live_declared_consultation"||
+   ![window.dateFrom,window.dateTo,window.reviewDate,window.retrievedDate].every(validDay)||
+   window.reviewDate!==window.retrievedDate||window.dateFrom>window.dateTo||window.dateTo>=window.reviewDate))
+  throw Error("Invalid consultation projection window");
  const rows=review.contexts.map(c=>{
   if(!Object.hasOwn(contextNames,c.context)||c.sport!==(c.context==="run_route"?"run":"bike")||!Object.hasOwn(comparisons,c.comparison)||c.profile!=="indeterminate"||
     c.goalFit!==null||c.rank!==null||c.scientificAdmission!==false||c.prescriptionAllowed!==false||c.testingWaived!==false||
@@ -118,6 +124,7 @@ export function projectGIndexHistoryReview(review){
     if(o&&(!num(o.value)||o.value<=0||o.unit!==(c.context==="run_route"?"s/km":"W")||o.durationSec!==a.durationSec||
       o.sensorStatus!=="not_verified"||o.maximalityStatus!=="not_verified"||o.origin!=="nolio_history"||
       o.context!==(c.context==="bike_trainer"?"trainer":"route")||typeof o.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(o.date)))throw Error("Invalid observation provenance");
+    if(o&&window&&(!validDay(o.date)||o.date<window.dateFrom||o.date>window.dateTo))throw Error("Observation outside consultation window");
     // The generic formatter also accepts typed physiological observations. A historical
     // record cannot acquire those meanings from extra metadata on the local object.
     const record=o?{durationSec:o.durationSec,value:o.value,unit:o.unit,date:o.date,origin:o.origin,
@@ -137,5 +144,7 @@ export function projectGIndexHistoryReview(review){
  });
  return {title:"G-Index TFCL — exploratoire",profile:"Indéterminé",objectiveFit:"Non évaluée",
    uncertainty:"Non calibré ; observations mécaniques uniquement, pas de mesure glycolytique.",
-   manualReviewOnly:true,rows,prescriptionAllowed:false,externalPayload:null};
+   manualReviewOnly:true,rows,prescriptionAllowed:false,externalPayload:null,
+   ...(window?{consultation:{dateFrom:window.dateFrom,dateTo:window.dateTo,declaredReviewDate:window.reviewDate,
+     note:"Consultation déclarée de données vivantes, pas une preuve de disponibilité à une date passée. La période ne constitue pas un critère de fraîcheur physiologique."}}:{})};
 }
