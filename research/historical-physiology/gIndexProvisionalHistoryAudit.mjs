@@ -1,11 +1,20 @@
-/** Local-only aggregate audit. Reads the minimized authorized sample via stdin.
- * Does not print individual records, IDs, dates, source labels, or projections.
+/** Local-only aggregate audit (default), or explicit --manual-case for confidential local review. Reads the minimized authorized sample via stdin.
+ * Default does not print individual records, IDs, dates, source labels or projections.
  */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {reviewGIndexHistory,aggregateGIndexHistory} from "./gIndexProvisionalHistoryReview.mjs";
+import {reviewGIndexHistory,reviewGIndexHistoryCase,aggregateGIndexHistory} from "./gIndexProvisionalHistoryReview.mjs";
 import {projectGIndexHistoryReview} from "./signatureCoachPresentation.mjs";
+const args=process.argv.slice(2);
+if(args.length&&!(args.length===1&&args[0]==="--manual-case"))throw Error("Unknown arguments");
 const input=JSON.parse(readFileSync(0,"utf8"));
+if(args.length){
+ const p=projectGIndexHistoryReview(reviewGIndexHistoryCase(input));
+ // Defensive output boundary; no raw identifiers, no prescription, no external payload.
+ assert.ok(!/trn_|usr_|spt_/.test(JSON.stringify(p)));
+ assert.equal(p.manualReviewOnly,true);assert.equal(p.externalPayload,null);assert.equal(p.prescriptionAllowed,false);
+ console.log(JSON.stringify(p,null,2));
+}else{
 const result=reviewGIndexHistory(input), projections=result.map(projectGIndexHistoryReview);
 const second=reviewGIndexHistory(input);
 assert.deepEqual(result,second);assert.deepEqual(projections,second.map(projectGIndexHistoryReview));
@@ -59,3 +68,5 @@ console.log(JSON.stringify({version:"g-index-provisional-history-v1",...aggregat
  exactObservations:exact,valuesForUnsourcedCells:unavailableValue,returnedCandidatesNotLinked:missingCandidate,
  allManualOnly:projections.every(p=>p.manualReviewOnly&&p.externalPayload===null&&!p.prescriptionAllowed),
  reproducible:true,adversarial},null,2));
+
+}
