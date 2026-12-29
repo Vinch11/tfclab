@@ -432,3 +432,16 @@ Aucun changement du Brief, aucun athlète ni export réel. Ces tests mesurent la
 | Refus si seuil absent ; aucune substitution implicite. | Triathlon Olympic : 4/4 essais avec rang FTP/kg + trace cohérente refusés S6 pour trop de doubles. 6 refus avec rang FTP absolue non nominal, à ne pas répéter. | Priorité vérification placement semaine course et compteur des doubles, sans modifier la disponibilité du coach. Aucune conclusion FTP/CP/CSS triathlon à ce stade. |
 
 Aucun changement de Brief, stable, plan réel ni envoi. Audit de qualité logiciel uniquement; la preuve sportive et l'admission scientifique restent ouvertes.
+
+
+### R23 — disponibilités DET et composition
+
+[Rapport natif](tfcl21-a2z-r23-det-race-calendar-results.md) · [Prototype et résultats](tfcl21-a2z-r23b-det-double-cap-results.md)
+
+| Constat vérifié | Risque concret | Action proposée |
+|---|---|---|
+| Le DET distribué perd le plafond de journées doubles au placement, puis le respecte au contrôle final en refusant le plan. 8/8 cas triathlon refusés, 6/6 contrôles finaux cohérents. | Refus tardif malgré disponibilités déclarées, 4 doubles S6 contre 2 chez C0. | Faire descendre le plafond dès le quota et placer avec cette contrainte, maintenir contrôle final. |
+| Candidat isolé : 6/8 plans vs 0/8 natif, 0/96 semaines tracées hors caps. Deux refus V3 inchangés. | Ce n'est pas encore un plan de qualité : certaines semaines perdent des créneaux, 4/6 S6 sans vélo autonome, 5/6 durées partielles signalées. | Essai réservé des quotas/planchers, récupération et validation de la composition par sport; refus si insuffisant. |
+| Les cibles absolues vélo/CAP présentes dans les six plans, 234 occurrences de composantes finies et ordonnées ; CSS renseignée mais 0/6 cibles absolues NAT inventoriées. | La transmission concrète des références FTP/CP/CSS jusqu'aux séances reste à établir. | Auditer CSS/FTP/CP et cibles structurées à révision, puis IA natif en local. |
+
+Aucun changement du Brief, stable, plan réel ni envoi. Prototype modifié en mémoire seulement; aucune revendication d'efficacité ni équivalence au parcours Brief.
