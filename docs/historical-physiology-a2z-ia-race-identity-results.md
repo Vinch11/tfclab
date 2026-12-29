@@ -1,0 +1,43 @@
+# R-A2Z-08 — IA JSON : identité des courses, calendrier et charge après réparation
+29/12/2026 — contrôle produit versionné, pas validation physiologique. [Protocole avant évaluation](../research/historical-physiology/tfcl_a2z_ia_race_identity_protocol.md) `1e04f580538d16e755da59751beb6600a08f9f9b`. PR #595 brouillon, branche de recherche initiale `4daf48b9ecd051580c8b80e81e65158fefee05e5`. **Main de référence courant : `ad01e92b6ba3635c85a87af1ceb7eef97c4941e7`**, 27 commits depuis `6921987f` (notamment changements diagnostic CAP / VLamax / Compass : relecture ciblée nécessaire, ne pas transférer automatiquement les preuves précédentes à ces modules). Les 22 blobs utilisés ou tracés dans le présent audit sont identiques main/brouillon ; vérification SHA1 Git avant exécution. Aucun rebase, aucune modification stable.
+ 
+## Vue coach / décision concrète
+| Priorité | Contrat | Résultat et implication |
+|---|---|---|
+| Solide sur ce périmètre | Schéma JSON, couverture semaines, ordre jours | 3/3 réponses structurellement invalides refusées par Zod/merge (durée négative, semaine double, semaine manquante). 14/14 plans de l'épreuve principale conservent 2 semaines ordonnées. |
+| Solide sur ce périmètre | Calendrier simple | 6/14 cas satisfont après réparation la déclaration du coach; 4 réparations utiles (course absente, doublon exact, bon événement mal positionné, entraînement ajouté le jour J). Zéro fausse alerte de calendrier/charge dans ces 6 plans conformes à l'oracle d'identité. |
+| Élevée, confirmée sur code réel | Identité course | 8/14 cas conservent ou introduisent un conflit calendrier/identité, **7/8 sans aucune alerte des contrôles calendrier/charge/livraison exercés**. Une course vélo ou un autre nom peut rester sur la date CAP, y compris un repos de 0 min portant le titre course. Deux courses dans la même semaine peuvent être fusionnées en une seule ; signal natif présent dans ce cas. |
+| Élevée, confirmée sur code réel | Date réelle quand le plan ne démarre pas lundi | Pour départ mardi 05/01 et course lundi 11/01, correctement présente en S2, réparation insère en plus une course en S1 lundi 04/01 (avant départ), sans alerte finale du calendrier testé. |
+| Élevée, interaction charge | Course fictive/non déclarée en S1 | Même avec 220 min d'entraînement hors compétition pour un plafond fictif de 200 min, aucune alerte ; le contrôle de budget saute la semaine dès qu'un titre est identifié comme événement sportif, même hors liste coach. |
+| Candidat isolé | Revue avant emploi | 14/14 décisions de revue conformes aux attendus gelés : 6 preview_only, 8 review_required, aucune prescription, pas de réécriture. Garde des alertes natives et expose anomalies d'identité. |
+
+**Recommandation au coach tant que correction non autorisée :** comparer date, semaine, nom, sport, nombre de courses et présence effective du Jour J au calendrier déclaré, particulièrement si deux événements même semaine, départ autre que lundi ou course absente. Ne pas considérer une semaine exempte de contrôle du volume sur la seule présence d'un titre « course ». Ce n'est pas une invalidation générale du moteur IA ni une mesure de fréquence réelle chez les athlètes.
+
+## Contrat / code et essais
+Le hook `useAITrainingPlan.ts` (1038, 1180–1397) valide les chunks par Zod, réconcilie (`runReconciler` → `protectRaceCalendarSessions`, dernière mutation), merge, ajuste plafonds, mappe vers ParsedPlan, exécute contrôles finaux, expose issues. La sonde exécute **les fonctions natives réellement concernées** : `zPlanChunk`, `protectRaceCalendarSessions`/ `ensureIntermediateRaceDays`, `mergePlanChunks`, `repairCoachLoadCeilings`, `enforceRaceProtectionCaps`, `jsonPlanToParsedPlan`, `validateRaceCalendar`, `validateCoachLoadIssues`, `planDeliveryIssues` et `assertPlanDeliverySafe` (toast capturé), plus complétude/sport↔objectif. Pas de génération IA ni réconciliateur complet, ni contrôle catalogue/B13–B15 exécuté ici. Le trajet testé utilise custom/rest exclusivement ; toutes les sources des fonctions exécutées sont vérifiées par hash. Les appels hors périmètre catalogue sont protégés par exception et n'ont pas eu lieu.
+
+`ensureIntermediateRaceDays` choisit `existing[0]` sur **toute la semaine**, puis ajuste jour sans contrôler identité/sport et supprime toutes les autres occurrences reconnues. `validateRaceCalendar` vérifie cardinalité du jour, mais pas l'identité/sport ni présence d'événement non déclaré dans une semaine sans goal, saute les semaines absentes (raison fenêtres) et `datedRaceGoals` filtre les dates invalides. Tous deux calculent la semaine via floor((date-start)/7j), tandis que `raceProtectionForDay` tient compte du décalage lundi. `validateCoachVolumeBudgets` saute toute semaine avec `some(isRaceDaySession)`. `planDeliverySafety` convertit les alertes race/charge en warnings visibles et n'interdit pas la livraison (politique coach existante, à ne pas modifier ici). Le candidat suggère une confirmation explicite, pas un refus global. 
+ 
+| # | Cas synthétique | Après réparation | Alerte native à la delivery analysée |
+|---:|---|---|---|
+| 1 | CAP correcte | conforme | non, approprié |
+| 2 | course sur bon jour mais bike | sport faux | non |
+| 3 | nom différent | autre événement gardé | non |
+| 4 | B samedi + A dimanche, deux événements en entrée | B déplacée dimanche, A perdue | oui, mauvais jour (1 warning) |
+| 5 | B S1 + A S2 | deux identités conservées | non, approprié sur identité seule |
+| 6 | course omise | insérée avec nom dans détails | non, approprié |
+| 7 | doublon exact | 1 occurrence | non |
+| 8 | bonne identité un jour trop tôt | repositionnée | non |
+| 9 | course non déclarée S1 + A S2 | événement supplémentaire, charge masquée | non |
+| 10 | course S3 pour plan S1–2 | absente, date hors horizon | non |
+| 11 | date 30/02/2027 | absente, date impossible | non |
+| 12 | départ mardi, course lundi suivant | occurrence avant départ en plus de la correcte | non |
+| 13 | titre course mais repos 0 min | accepté comme événement | non |
+| 14 | entraînement ajouté Jour J | séance superflue retirée | non |
+
+Avant réparation, en #4 deux courses distinctes correctes déclenchent déjà deux erreurs de mauvais jour ; en #12 la date correcte en S2 provoque une erreur. Après réparation, 6 identités correctes, 8 non conformes; 1/8 avec alerte pertinence identité, 7/8 sans alerte sur frontière exécutée. Le contrôle sport→objectif natif est consacré à la contamination trail, ne distingue pas ici un événement vélo nommé course CAP. Les autres contrôles UI / catalogue / plan entier pourraient ajouter des avertissements ; ne pas inférer qu'aucune interface réelle ne les verra jamais. Contrefactuel exploratoire #9 sur copie diagnostique uniquement (aucune correction de prescription) : retrait du faux événement rétablit `coach_load_violation` (warning) pour 220 vs 200 minutes. Le plafond fictif n'est pas une norme ni une recommandation de charge.
+
+## Reproduction et isolation
+`node research/historical-physiology/tfclA2ZIARaceIdentityAudit.mjs /chemin/checkout-reference /chemin/node_modules/zod` (Node 24.24.0, Zod 3.25.76 déjà installé localement, pas de download). [Runner](../research/historical-physiology/tfclA2ZIARaceIdentityAudit.mjs) `f16db4d08f223000ec4da7a689a173585f4d6e80`, blob `043651d3551c9102ea7b7633cb727c07e56f38ab`. Vérification Git SHA1 source, extraction bornée de `parseSessionDurationMin`, `RACE_DAY_SPEC`, `makeRaceSession`, `ensureIntermediateRaceDays`, `protectRaceCalendarSessions`, retrait types TS / remapping imports seulement ; carte catalogue vide pour custom, fonctions catalogue hors périmètre throws, toast simulé. Premier essai bloqué sur remapping extension .mjs avant toute évaluation ; corrigé harness. Deux exécutions finales exit 0 stdout identique SHA256 `717905d2a846110bdfd3e2df1b1bd9ae3e046bb748c750b37b2b4e6157cd8cce` (comparaison candidate explicite et contrefactuel ajoutés sans modifier cas ni résultats primaires). 14/14 inputs initiaux inchangés, lecture/validation non mutante, 3/3 rejets structuraux. Le candidat ne change pas la prescription ni les décisions coach.
+ 
+Suite : remonter l'identité calendrier IA jusqu'au contrat serveur (vérifier le miroir et ses règles, cas spécifiques tri/LCW et compilation d'événement sans envoi) ; proposer ensuite une correction isolée de l'appariement 1:1, garde explicite du volume et dates ancrées au lundi. Recontrôler les facteurs Compass/VLamax modifiés par main depuis la base précédente, uniquement si dépendance plan. Aucune étude humaine, pas de données réelles Nolio/Garmin, aucune écriture/activation/deploiement/fusion, aucun passage automatique stable. Critères scientifiques antérieurs inchangés.
