@@ -445,3 +445,17 @@ Aucun changement de Brief, stable, plan réel ni envoi. Audit de qualité logici
 | Les cibles absolues vélo/CAP présentes dans les six plans, 234 occurrences de composantes finies et ordonnées ; CSS renseignée mais 0/6 cibles absolues NAT inventoriées. | La transmission concrète des références FTP/CP/CSS jusqu'aux séances reste à établir. | Auditer CSS/FTP/CP et cibles structurées à révision, puis IA natif en local. |
 
 Aucun changement du Brief, stable, plan réel ni envoi. Prototype modifié en mémoire seulement; aucune revendication d'efficacité ni équivalence au parcours Brief.
+
+
+### R24 — composition et références DET
+
+[Essai sur dix cas réservés](tfcl21-a2z-r24-det-quota-reference-results.md) · [Garde de conflit nécessaire](tfcl21-a2z-r24b-det-capacity-results.md)
+
+| Constat vérifié | Risque concret | Action proposée |
+|---|---|---|
+| Le correctif R23b génère 10/10 contre 4/10 natif, 0/172 semaines hors caps ; 6/10 plans sous quota S8. | Une course hors quota ajoute un créneau impossible : 10 demandés pour 9 disponibles, ou 8 pour 7. Correctif de placement insuffisant. | Détecter et présenter conflit avant recherche des doses. Garde local 6/82 avant et après, 10 assertions. Aucun arbitrage automatique. |
+| FTP 250→225 W, 28/28 cibles vélo ×0,9 ; CP seule modifiée, 65/65 cibles inchangées. | FTP de doctrine ≠ CP retenue par grille possible ; risque de contradiction. | Tracer explicitement ancre de chaque séance, comparer à la grille et signaler conflit. |
+| 247 séances NAT autonomes dans 8/8 plans nage, zéro cible absolue de composante ; CSS modifiée ou retirée sans effet sur cibles. | Cartes qualitatives légitimes mais aucune transmission d'allure de domaine par l'action publique. | Tester référence de domaine explicite (pas convertir CSS en mesure MLSS), provenance et restitution. |
+| 4 plans comparables identiques en cibles/durées/audits, H7 vélo récupération natif malgré entretien désactivé ; 7/10 volumes partiels signalés. | L'agenda peut respecter caps sans préserver intention, tolérance ou volume total. | Clarifier quota CAP/entretien et activation de compétition, revoir récupération et quotas. 8/10 plans requièrent revue locale, 2 non bloqués par cette seule grille, aucun plan autorisé. |
+
+Prototypes hors production, main et Brief inchangés ; aucune validation physiologique ni équivalence au parcours Brief.
