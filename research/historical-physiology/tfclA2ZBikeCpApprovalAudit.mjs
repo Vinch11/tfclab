@@ -52,7 +52,7 @@ async function variant(candidate){
   if (Object.keys(critical).length) payload.critical_metrics = critical;`);
  }
  write('daySnapshot',day);
- const cpcode=L('BikeTrackDayPage',217,234);
+ const cpcode=L('BikeTrackDayPage',217,235);
  let calc=cpcode;
  if(candidate){
  calc=replace(calc,'fitCriticalEfforts(cpEfforts, "cycling", testDate)','fitCriticalEfforts(cpEfforts, "cycling", today)');
