@@ -407,3 +407,16 @@ Le candidat en revue n'altère ni date, séance, zone ni rang : 8/8 conflits sig
 | Correctif de texte local préserve 81/81 observations, tables et rendus. | Zéro fausse qualification/calibration dans le fragment proposé, 54/81 revues conservatrices (possiblement redondantes); pas encore un verrou réel de génération/export. | Proposition : garder le modèle en revue locale, annoncer explicitement l'ancre prévue et bloquer la décision Z5 en conflit jusqu'à revue. Aucun changement de zone ou plan stable. |
 
 Prochaine action à impact direct : cohérence d'une annotation absolue déjà présente après évolution de la référence et garde finale (IA/DET, texte, structure, rendu). R20 confirme l'ordre de correction A de la synthèse R01–19 ; ne change pas les fondements de TFCL 2.1, ni le périmètre d'admission scientifique.
+
+
+### R21 — révision des références du plan IA
+
+**P1 pour une réutilisation future du moteur IA**, sans changement du Brief que Vince utilise actuellement. [Rapport et test reproductible](tfcl21-a2z-r21-intensity-revision-results.md).
+
+| Résultat vérifiable | Risque concret | Action coach / proposition isolée |
+|---|---|---|
+| 18/21 annotations périmées disparaissent ou se recalculent après actualisation ; 33/33 durées compilées inchangées. | 12/21 cas nécessitant une actualisation sans alerte. Ex. CS 14 → 12,5 km/h avec Z5 archivée 4:17–4:36/km et Z5 active 4:48–5:10/km. | Contrôler à nouveau les cibles absolues après toute modification de référence, y compris si aucune alerte n'est affichée. Une référence perdue ne vaut pas permission de prescrire. |
+| Le rendu ouvert ne remplace pas toujours l'ancienne borne : 3/3 périmées ; le nettoyage supprime aussi 3/3 cibles absolues autonomes. | La consigne archivée peut diverger ou disparaître ; exemple FTP 250 → 225 W, Z7 >311 W conservée au lieu de >280 W. | Prototype : préserver l'archive et l'intention, exiger revue du conflit avant réemploi. 24/24 situations ciblées signalées, 9/9 contrôles non bloqués. Aucun changement de zones, pas un verrou du produit. |
+| DET : empreinte de révision modifiée 27/27 références changées et stable 6/6 contrôles ; reset dans le code. | La régénération réelle et son effet sur les doses et cibles restent à exécuter. Ne pas attribuer au DET les anomalies du plan IA. | Prochaine action directe : worker DET sur les mêmes principes de changement de référence et contraintes de disponibilité, avec contrôle du résultat et des refus. |
+
+Aucun changement du Brief, aucun athlète ni export réel. Ces tests mesurent la cohérence logicielle, pas l'efficacité physiologique ou la qualité de coaching observée. La branche de recherche est seule concernée ; décision d'intégration distincte nécessaire.
