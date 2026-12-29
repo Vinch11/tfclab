@@ -68,7 +68,7 @@ async function runCase(root, item){
  const now=Date.parse('2026-12-29T01:00:00Z');
  class FixedDate extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
  let reply;const self={postMessage:v=>{reply=v}};
- const context=vm.createContext({self,crypto:webcrypto,TextEncoder,TextDecoder,structuredClone,Date:FixedDate,performance,console:{log(){},warn(){},error(){},info(){},debug(){}},setTimeout,clearTimeout,URL,Blob,AbortController,DOMException});
+ const context=vm.createContext({self,crypto:webcrypto,TextEncoder,TextDecoder,structuredClone,Date:FixedDate,performance,console: new Proxy({}, {get:()=>()=>{}}),setTimeout,clearTimeout,URL,Blob,AbortController,DOMException});
  vm.runInContext(bytes.toString('utf8'),context,{filename:'checked-det-worker.js'});
  const {id,input}=item, initial=JSON.stringify(input);await self.onmessage({data:{action:'generate',input:structuredClone(input)}});
  if(!reply)throw Error('no reply');
@@ -85,7 +85,7 @@ async function runCase(root, item){
  return {id,native,primary,candidate,candidatePrimary:candidate.state!=='preview_only'||primary,inputUnchanged:initial===JSON.stringify(input),preview};
 }
 if(!isMainThread){
- try{parentPort.postMessage(await runCase(workerData.root,workerData.item));}catch(e){parentPort.postMessage({id:workerData.item.id,executionError:String(e.stack??e)});}
+ try{parentPort.postMessage(await runCase(workerData.root,workerData.item));}catch(e){parentPort.postMessage({id:workerData.item.id,executionError:String(e.message??e)});}
 }else{
  const root=path.resolve(process.argv[2]??'.');
  const run=item=>new Promise(resolve=>{let done=false;const w=new Worker(new URL(import.meta.url),{workerData:{root,item}});
