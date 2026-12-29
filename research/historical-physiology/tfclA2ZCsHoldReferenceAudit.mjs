@@ -29,8 +29,10 @@ const manifest={
   "src/components/CriticalSpeedTestPanel.tsx": "8612b08c678f0dfd120c9d9358c76db9c716a691",
   "src/pages/TrackDayPage.tsx": "1d1bce45d8f2cc6e66033eedd611f5c01feaae6d",
   "src/lib/tteEffectif.ts": "ce77bf52008fe85c553378e27bc199225f961345",
-  "research/historical-physiology/tfclA2ZCsConfirmationIntegrityAudit.mjs": "77963303d1dc14d9d844af4c851b39036c85e871"
+  "research/historical-physiology/tfclA2ZCsConfirmationIntegrityAudit.mjs": "77963303d1dc14d9d844af4c851b39036c85e871",
+  "src/lib/v2/runningEconomyModel.ts": "dc8e9b7a0fe16bc30c4289c953c4b0a7a93c2910"
 };
+// Missing import discovered before evaluation; pinned dependency added below.
 const root=resolve(process.argv[2]??'.'), src={};
 for(const [p,sha] of Object.entries(manifest)){
   const b=readFileSync(resolve(root,p));
@@ -62,7 +64,7 @@ async function variant(kind){
     });
     writeFileSync(join(dir,name+'.mjs'),js);
   };
-  for(const name of ['nolioV2Records','criticalEfforts','referenceSnapshot','trackDayCriticalSpeed','trackProtocol','trackAssessment','anchoredZoneGrid','thresholdOrigin','vo2maxCoherence','thresholdPaceLevels','maderMetabolicModel','testMeasurementReview','fieldHold'])write(name,S(name));
+  for(const name of ['nolioV2Records','criticalEfforts','referenceSnapshot','trackDayCriticalSpeed','trackProtocol','trackAssessment','anchoredZoneGrid','thresholdOrigin','vo2maxCoherence','thresholdPaceLevels','maderMetabolicModel','runningEconomyModel','testMeasurementReview','fieldHold'])write(name,S(name));
   write('deriveTrainingZones',[L('deriveTrainingZones',152,156),L('deriveTrainingZones',165),L('deriveTrainingZones',175)].join('\n'));
   write('criticalSpeedResults',L('criticalSpeedResults',1,2)+'\n'+L('criticalSpeedResults',28,31));
   let metrics=S('criticalMetrics');
