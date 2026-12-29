@@ -41,7 +41,7 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'tfcl-a2z11-'));
 function between(s,a,b){const i=s.indexOf(a),j=s.indexOf(b,i+1);assert(i>=0&&j>i,a);return s.slice(i,j);}
 const full=['raceDayIdentity','repairSportingEquivalence','raceCalendarProtection','specificPaceQuotas','planDiagnosticPrivacy','slFloorAudit','sessionQuotaAccounting','planAdvisoryPolicy','coachVolumeValidation','raceCalendarValidation','planDeliverySafety','planExportSafety','racePowerCap','raceBikePower','triathlonZones','raceAnalysis','deriveRaceTargets','ambitionLevel','nolioPrescription','resolveDurationRanges','nolioSessionStructure','planText','racePaceText'];
 const modules=[...full,'planValidator','workoutLibrary','repairCatalogMetadata','sonner','anchor','reconciler','compiler'];
-function write(n,ts){let js=stripTypeScriptTypes(ts,{mode:'transform'}).replace(/(\bfrom\s+)(['"])([^'"]+)\2/g,(m,p,q,k)=>{const b=path.basename(k).replace(/\.(ts|mjs)$/,'');assert(modules.includes(b),'unmapped import '+k);return p+'"./'+b+'.mjs"'});fs.writeFileSync(path.join(tmp,n+'.mjs'),js);}
+function write(n,ts){let js=stripTypeScriptTypes(ts,{mode:'transform'}).replace(/(\b(?:from|import)\s+)(['"])([^'"]+)\2/g,(m,p,q,k)=>{const b=path.basename(k).replace(/\.(ts|mjs)$/,'');assert(modules.includes(b),'unmapped import '+k);return p+'"./'+b+'.mjs"'});fs.writeFileSync(path.join(tmp,n+'.mjs'),js);}
 const get=n=>import(pathToFileURL(path.join(tmp,n+'.mjs')).href);
 try{
  for(const n of full)write(n,S(n));
