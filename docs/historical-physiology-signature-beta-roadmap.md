@@ -493,3 +493,11 @@ Prototypes hors production, main et Brief inchangés ; aucune validation physiol
 | 4 occurrences sans liste (2 blocs), B5 natif skip, aucune qualification fiable. 3/4 alertes contamination trail perdues du champ assemblé. | Absence de signal ≠ plan cohérent; vérifier provenance et cohérence objectif. | Indétermination séparée; réunir les alertes en semaines globales. Prototype 12/12 cas, 8/12 revues ciblées; zéro autorisation. |
 | 12/12 couvertures, 36/36 marqueurs quota correctement transportés, séances et texte préservés. | Le mécanisme de fusion des quotas fonctionne sur ce sous-ensemble, à préserver. | Revue remplacement partiel/réouverture, provenance réellement sérialisée et correction dose/contrats sur scénarios réservés. |
 [Rapport R28](tfcl21-a2z-r28-window-provenance-results.md) · [protocole](tfcl21-a2z-r28-window-provenance-protocol.md) · [runner](../research/historical-physiology/tfcl21WindowProvenanceAudit.mjs). Deux résultats identiques SHA256 92fa79ef…; preuves logicielles ciblées, sans LLM, sauvegarde effective ou validation scientifique. Brief et stable inchangés.
+
+
+### R29 — Régénération des semaines futures : fausse confirmation
+| Résultat vérifié localement | Conséquence coach | Suite |
+|---|---|---|
+| 14/15 faux succès, 1/6 remplacements admissibles effectifs ; 3/3 réductions ignorées. | Une mise à jour annoncée peut laisser les séances anciennes en place. | Remplacement structuré et contrôle d'intégrité avant confirmation. |
+| 9/9 retours invalides confirmés, 1/15 passé modifié. | Retour incomplet/mal numéroté ne doit pas écraser le plan. | Candidat de recherche : 6 admis pour revue, 9 refusés, 15/15 invariants et roundtrips. Revalidation complète et provenance encore requises. |
+[Rapport](tfcl21-a2z-r29-future-regeneration-results.md) · [protocole](tfcl21-a2z-r29-future-regeneration-protocol.md) · [runner](../research/historical-physiology/tfcl21FutureRegenerationAudit.mjs). Aucun changement de l'app ni preuve physiologique/efficacité. **Priorité Vince 29/12 : qualité des données et informations de référence de TFCL en amont des plans**, R01–R20 et audits de calcul acquis à réutiliser ; vérifier lien diagnostic/Compass/contrat de décision IA/DET sans modifier le Brief ni reconstituer des profils à partir d'historiques. Les réparations documentées R21–R29 restent à autoriser séparément.
