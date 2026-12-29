@@ -1,0 +1,32 @@
+# R24 — DET : quotas, composition sportive et références après correction des disponibilités (29/12/2026)
+
+Préenregistrement avant exécution sur nouveaux cas. Référence main vérifiée `ad01e92b6ba3635c85a87af1ceb7eef97c4941e7`, PR #595 brouillon tête `b40b24c535535395487089cb12925e557361c706`; manifest distribué DET version `det-ccd8cd85b659da80150ed70a469e4d4a01dfc7a097660e05a97d3db3dcfcb410` (R22/23). [R23a](tfcl21-a2z-r23-det-race-calendar-results.md) situe la perte de plafond ; [R23b](tfcl21-a2z-r23b-det-double-cap-results.md) 6/8 cas de développement générés, mais composition non vérifiée. Hypothèse : la correction de plafond peut éviter le refus tardif **et** réduire silencieusement les minima de composition. On teste la correction exactement telle que gelée, sans ajustement sur les résultats. Tous les cas sont fictifs, aucun athlète ni historique réel. 
+
+## Matrice réservée (non utilisée pour construire R23b)
+
+Même noyau synthetic R23 (masse 70 kg, VMA 17 km/h, seuil 250 s/km, VO2max 52, FTP et CP 250 W, CSS 95 s/100m), mêmes dates des références, niveau trained, objectif âge-groupe, zéro renfo, début lundi 04/01/2027, course A dimanche dernière semaine. Charge antérieure déclarée 80 % du volume choisi (simple entrée fictive, pas recommandation). Ancre et diagnostic nominal/trace exprimés dans unité respective; pas de reconstruction d'athlète. 
+
+| ID | Objectif | Semaines | Heures max coach | Séances/sem | Max/j | Max doubles | Limiteur; variation |
+|---|---|---:|---:|---:|---:|---:|---|
+| H0 | Olympic | 8 | 10 | 9 | 2 | 3 | FTP/kg, 250/70 vs 4 |
+| H1 | Olympic | 8 | 10 | 9 | 2 | 3 | H0 CSS=105 seulement |
+| H2 | Olympic | 8 | 10 | 9 | 2 | 3 | H0 FTP=225 + rang/trace cohérents ; CP 250 invariant |
+| H3 | Olympic | 8 | 10 | 9 | 2 | 3 | H0 CP=220 ; FTP 250 invariant |
+| H4 | Olympic | 8 | 10 | 9 | 2 | 3 | H0 CSS absente |
+| H5 | Sprint | 8 | 7 | 7 | 2 | 1 | FTP/kg |
+| H6 | 703 | 10 | 11 | 10 | 3 | 4 | FTP/kg |
+| H7 | 10K | 8 | 6 | 5 | 1 | 0 | VO2max, 52 vs 58 |
+| H8 | Natation CSS | 8 | 5 | 4 | 1 | 0 | CSS, 95 vs 85 s/100m |
+| H9 | Cyclisme FTP | 8 | 6 | 4 | 1 | 0 | FTP, 250 vs 280 W |
+
+Les refus hors contrat/dose/calendrier sont des résultats, ils ne seront pas remplacés. Aucune perturbation de l'objectif, des références réelles ou des limites pour obtenir des plans. H0–H4 sont des essais de sensibilité, pas des observations indépendantes. R23b est évalué sur dix entrées réservées au sens du développement logiciel uniquement.
+
+## Critères et observations préfixés
+
+1. Vérifier SHA256 des deux états du bundle d'origine et manifest ; exécuter deux copies VM locales (natif et R23b patch exact 4 substitutions uniques); wrappers passifs de pr/Rm/rm. Comparer pour H0/H7 l'identité de la réponse native avec/sans trace avant de se fier à son instrumentation. En cas de divergence, tracer comme incertain sans prétendre une équivalence. Sur candidat, aucune preview/export (version interne héritée non authentique), aucun accès réseau ni fichier de worker modifié dans Git.
+2. Capturer `pr(...).weeklyQuotas` (quotas, floors, layout et weekType), `Rm` slots et `rm` proposition; sur succès, `plan.weeklyQuotas` réellement restitué (peut intégrer transitions). Compter jours, doubles, sport, course à la date, volumes connus/inconnus. Zéro dépassement des caps du coach et zéro modification de course. Pour chaque semaine, comparer nombre de séances aux ranges et minima du moteur et floors explicites (natation, renfo, repos complet, SL vélo/CAP). Ne pas inventer de floor. Appliquer convention du moteur Vn : un brick déduit un vélo autonome et une séance du total; course officielle hors quota uniquement quand layout l'indique, et compter course excédentaire brick/run séparément conformément à Bn. Vérifier aussi la vue avec course incluse pour disponibilité, et les écarts de convention ; ne pas assimiler course à entraînement d'une discipline. Un brick sans durée vélo confirmée ne certifie pas un floor vélo autonome. Floor SL vélo/CAP en durée connue (pour brick non autonome, règle source IA durée total >= SL+20 est rapportée comme proxy, pas preuve vélo; comparer durée composante vélo si disponible). Les ranges min/max sont conventions du moteur, un écart de range appelle revue (pas une preuve physiologique). Distinction : zéro floor explicite violé requis pour tout candidat opérationnel et aucune admission si quota impossible, conflit ou inconnue déterminante non signalée. Aucune prescription n'est autorisée par cet audit.
+3. Décompter séparément cas acceptés, refusés et erreurs, semaines avec composition sous minima/hors range et floors non certifiés, traces dupliquées et plan restitué. Contrôler que les caps ne sont pas modifiés dans l'entrée, que le volume connu ne dépasse pas le maximum déclaré et qu'une durée inconnue est explicitement signalée. Une diminution du nombre de créneaux ne prouve pas une anomalie si quota ajusté selon règles documentées, mais un floor perdu ne doit pas être caché. Si la correction déplace le risque, proposer un garde de revue local, pas une modification du stable.
+4. Inventorier cibles structurées par discipline et unité (valeurs finies, positives, ordre min/max ; sec_per_100m, sec_per_km, watts; récupérer aussi métriques natives non reconnues au lieu de filtrer). Pour H0–H4, comparer sets et occurrences, empreinte et contenu, plus signalements d'ancre. H2/H3 distinguent FTP et CP, H1/H4 CSS renseignée/modifiée/absente. Ne pas exiger une variation des doses si le moteur utilise une autre référence légitime; établir la provenance et ne pas prétendre calibration. Si aucun plan, indiquer non-évaluable. 
+5. Rapporter résultats et limites, dont cas de non-régression CAP et mono-sport ; aucune déclaration de validation scientifique, pas d'IA externe. Règle de revue isolée : écart de floor, quota inférieur, volume inconnu, manque de cible pour discipline pertinente = expliciter au coach et verrouiller toute proposition d'intégration; aucune prétention que ce garde est déjà dans produit. 
+
+Sources internes : archive native Ya/Xs/Bn/Vn/pr/Rm/rm/Pm ; source main `supabase/functions/_shared/sessionQuotaAccounting.ts` (0cc7834c), `src/lib/plan/validateWeeklyQuotas.ts` (09be1abf), AGENTS plan (0e22d927). Le cadre source main projette les écarts de quotas en avis coach ; ne pas changer cette politique ni supposer que le DET archivé et moteur IA sont identiques. Critères scientifiques antérieurs conservés. Aucun accès Nolio/Garmin, écriture, fusion, activation, envoi ou déploiement. 
