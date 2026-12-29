@@ -2,6 +2,7 @@
 import {buildSignatureShortPowerReview} from "./signatureShortPowerReview.mjs";
 import {previewFixtures} from "./signatureCoachPreviewFixtures.mjs";
 import {gIndexReviewStatus,sampledLactatePeakProtocol} from "./signatureProfileReview.mjs";
+import {buildDifferentialReview} from "./differentialLimiterReview.mjs";
 export const VIEWS=Object.freeze(["compass","testing","briefLocal","hierarchy"]);
 const labels={record_pace_20min:"Record allure 20 min",speed_6min:"Vitesse moyenne 6 min",critical_speed:"Vitesse critique (CS)",
  d_prime:"D′",vma:"VMA gazeuse",mss:"Vitesse maximale de sprint (MSS)",vo2peak:"VO₂peak gazeux",
@@ -83,7 +84,7 @@ export function projectCoachPreview(result){
  const shortGroups=(p.shortPowerHistory??[]).map(c=>({context:label(contextLabels,c.context),groups:c.activityGroups.map(g=>g.windows.join(", ")+" s"),
   cells:c.cells.map(cell=>({duration:cell.seconds,state:label(stateLabels,cell.state)}))}));
  return {sport:p.sport,objective:p.objective,ambition:p.ambition?{kind:p.ambition.kind,value:p.ambition.value,unit:p.ambition.unit}:null,
-   rows,shortGroups,dependencies:p.derivedEvidenceDependencies.map(d=>({metric:labels[d.metric],from:d.from.map(m=>labels[m])})),
+   rows,shortGroups,differential:buildDifferentialReview(p.sport,rows),dependencies:p.derivedEvidenceDependencies.map(d=>({metric:labels[d.metric],from:d.from.map(m=>labels[m])})),
    shared:p.sharedDependencyMetricSets.map(g=>g.map(m=>labels[m]??m))};
 }
 export function generateCases(){

@@ -70,6 +70,28 @@ function ReviewPanel({ c, view }: { c: Scenario; view: string }) {
           <div className="h-full rounded-full bg-primary" style={{ width: `${100 * observed / c.rows.length}%` }} />
         </div>
       </div>
+      {c.differential && view !== "testing" && (
+        <Card data-differential="true">
+          <CardHeader><CardTitle>Lecture croisée des limiteurs · recherche</CardTitle></CardHeader>
+          <CardContent className="space-y-4 break-words">
+            <section><h3 className="font-semibold">{c.differential.gIndex.label}</h3>
+              <p className="text-sm">{c.differential.gIndex.note}</p></section>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {c.differential.axes.map((axis: NonNullable<Scenario["differential"]>["axes"][number]) =>
+                <section key={axis.label} className="rounded-lg border p-3 min-w-0">
+                  <h3 className="font-medium">{axis.label}</h3>
+                  {axis.metrics.map(m => <p key={m.id} className="text-sm tabular-nums">{m.label} : {m.value} · {m.status}</p>)}
+                  <p className="text-sm text-muted-foreground mt-2">{axis.explain}</p>
+                </section>)}
+            </div>
+            <p className="text-sm">{c.differential.testingText}</p>
+            {view === "briefLocal" && <div className="space-y-3">
+              <h3 className="font-semibold">Rapport coach · aperçu</h3><p className="text-sm">{c.differential.coachText}</p>
+              <h3 className="font-semibold">Rapport athlète · aperçu pédagogique</h3><p className="text-sm">{c.differential.athleteText}</p>
+            </div>}
+          </CardContent>
+        </Card>
+      )}
       {g && <MetricCard key={`${c.id}-g-index`} row={g} expanded={view === "briefLocal"} />}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {c.rows.filter((r: Row) => r.id !== "g_index").map((r: Row) => <MetricCard key={`${c.id}-${r.id}`} row={r} expanded={view === "briefLocal"} />)}
