@@ -48,6 +48,12 @@ function fixture(id){
  if(id==='S3')input.swimDomainPaces={mlss:{value:100,kind:'field_measurement'}};
  if(id==='S4')input.swimDomainPaces.recovery.value=-120;
  if(id==='S5')input.swimDomainPaces.recovery.kind='unknown';
+ if(id==='T2'){
+  input.config.weeksAvailable=12;input.config.weeklyHours=12;
+  input.config.raceDate=input.config.raceGoals[0].raceDate='2027-03-28';
+  input.config.loadHistory.recentWeeklyHours=input.config.loadHistory.chronicWeeklyHours=9.6;
+  input.swimDomainPaces=Object.fromEntries(Object.entries(values).map(([domain,value])=>[domain,{value:value+5,kind:'field_measurement'}]));
+ }
  return input;
 }
 const patch=['balancedMetrics:s},uf());return _s(u,a)}','balancedMetrics:s,swimDomainPaces:e.swimDomainPaces},uf());return _s(u,a)}'];
@@ -55,7 +61,8 @@ function load(root,mode,trace){
  const archive=fs.readFileSync(path.join(root,'public/__det/v1/worker.js.gz')),manifest=JSON.parse(fs.readFileSync(path.join(root,'public/__det/v1/manifest.json'),'utf8'));
  if(!eq(manifest,expected)||archive.length!==expected.bytes||digest(archive)!==expected.sha256)throw Error('wrong manifest or archive');
  const bytes=gunzipSync(archive);if(digest(bytes)!==expected.workerSha256)throw Error('wrong source');
- let code=bytes.toString('utf8');if(mode==='candidate'){if(code.split(patch[0]).length!==2)throw Error('patch not unique');code=code.replace(...patch);}
+ let code=bytes.toString('utf8');if(mode==='candidate'||mode==='mixed'){if(code.split(patch[0]).length!==2)throw Error('patch not unique');code=code.replace(...patch);}
+ if(mode==='mixed'){const a='J&&k.push(...zi.filter(';if(code.split(a).length!==2)throw Error('mixed patch not unique');code=code.replace(a,'(J||n.completeSessions)&&k.push(...zi.filter(');}
  const now=Date.parse('2026-12-29T12:00:00Z');
  class FixedDate extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
  let reply;const self={postMessage:v=>{reply=v}};
@@ -206,9 +213,10 @@ if(!isMainThread){
  try{parentPort.postMessage(await run(workerData.root,workerData.id,workerData.mode));}catch(e){parentPort.postMessage({id:workerData.id,mode:workerData.mode,executionError:String(e.stack??e)});}
 }else{
  const root=path.resolve(process.argv[2]??'.');
- const directRows=direct(root);
- const tasks=cases.flatMap(id=>['native','candidate'].map(mode=>({id,mode})));
+ const mixedAudit=process.argv.includes('--mixed-audit');
+ const directRows=mixedAudit?[]:direct(root);
+ const tasks=mixedAudit?[...['S0','T0','S1','T1'].map(id=>({id,mode:'mixed'})),...['native','candidate','mixed'].map(mode=>({id:'T2',mode}))]:cases.flatMap(id=>['native','candidate'].map(mode=>({id,mode})));
  const execute=({id,mode})=>new Promise(resolve=>{let done=false;const w=new Worker(new URL(import.meta.url),{workerData:{root,id,mode}});const finish=x=>{if(done)return;done=true;clearTimeout(t);void w.terminate();resolve(x)};const t=setTimeout(()=>finish({id,mode,executionError:'timeout 180s'}),180000);w.once('message',finish);w.once('error',e=>finish({id,mode,executionError:String(e)}));});
  const rows=[];for(let i=0;i<tasks.length;i+=4){rows.push(...await Promise.all(tasks.slice(i,i+4).map(execute)));process.stderr.write('Completed '+rows.length+'/'+tasks.length+'\n');}
- console.log(JSON.stringify({version:expected.version,candidate:'one-option transport, modified copy only',directRows,rows},null,2));if(rows.some(x=>x.executionError))process.exitCode=2;
+ console.log(JSON.stringify({version:expected.version,candidate:mixedAudit?'two substitutions, mixed catalogue, modified copy only':'one-option transport, modified copy only',directRows,rows},null,2));if(rows.some(x=>x.executionError))process.exitCode=2;
 }
