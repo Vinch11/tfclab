@@ -15,9 +15,9 @@ function base(tri=false){
  const athlete={nom:'Synthetic R22',age:35,sex:'M',weightKg:70,vma:17,vo2max:52,paceThresholdSecPerKm:250,tte:40,fcMax:185,ftp:250,css:95,map5min:330,gridSnapshot:{ftp:250,vma:17,pace_threshold_sec_per_km:250,map5min_w:330,field_sources:{pace_threshold_sec_per_km:{source:'lab'}},critical_metrics:{running:{status:'confirmed',critical:14/3.6,reserve:200,latestEffortDate:'2026-12-15',savedAt:'2026-12-15',efforts:[],warnings:[]},cycling:{status:'confirmed',critical:250,reserve:18000,latestEffortDate:'2026-12-15',savedAt:'2026-12-15',efforts:[],warnings:[]}}}};
  return {athleteId:'synthetic-r22',athlete,diagnostic:{athleteId:'synthetic-r22',objectif:objective,sportFocus:tri?'triathlon':'run',limiter:{primaryLimiter:metric,insufficientData:false,gapAnalysis:[{metric,value:val,target:tri?280:58,status:'limiting',weightedImpact:10,prescriptionApplicable:true}]}},config:{athleteId:'synthetic-r22',objective,raceName:'Synthetic '+objective,raceDate:'2027-02-14',raceGoals:[{objective,raceName:'Synthetic '+objective,priority:'A',raceDate:'2027-02-14',raceFormat:'continuous'}],planStartDate:'2027-01-04',weeksAvailable:6,weeklyHours:tri?9:6,weeklyHoursSource:'coach',sessionsPerWeek:tri?8:4,maxSessionsPerDay:tri?2:1,maxDoubleDaysPerWeek:tri?2:0,strengthSessionsPerWeek:0,ambition:'age_group',ambitionMeta:{saisie:'age_group',effective:'age_group',saisieLabel:'Age group',effectiveLabel:'Age group',downgraded:false,trainingLevel:'trained',trainingLevelSource:'manual',diagnosticNote:null},constraints:'',identifiedLimitersRaw:[metric],loadHistory:{recentWeeklyHours:tri?8:5,chronicWeeklyHours:tri?8:5,recentWeeksCount:6},crossTrainingMaintenance:{velo:false,natation:false}},pageLimiterOrder:[],coachPayload:null};
 }
-const ids=['R0','R1','R2','R3','R4','R5','R6','T0','T1','T2','T3','T4','T5'];
+const ids=process.argv.includes('--ftpkg-addendum')?['S0','S1','S2','S3']:['R0','R1','R2','R3','R4','R5','R6','T0','T1','T2','T3','T4','T5'];
 function item(id){
- const input=base(id.startsWith('T')),a=input.athlete,c=input.config,g=a.gridSnapshot;
+ const input=base(!id.startsWith('R')),a=input.athlete,c=input.config,g=a.gridSnapshot;
  switch(id){
  case 'R1':g.critical_metrics.running.critical=12.5/3.6;break;
  case 'R2':a.paceThresholdSecPerKm=g.pace_threshold_sec_per_km=275;break;
@@ -29,7 +29,11 @@ function item(id){
  case 'T3':a.css=105;break;
  case 'T4':delete a.ftp;g.ftp=null;break;
  case 'T5':c.weeklyHours=7;break;
+ case 'S1':a.ftp=g.ftp=225;break;
+ case 'S2':g.critical_metrics.cycling.critical=220;break;
+ case 'S3':a.css=105;break;
  }
+ if(id.startsWith('S')){const metric='FTP/kg', value=a.ftp/a.weightKg, target=4;const gap={metric,value,target,status:'limiting',weightedImpact:10,prescriptionApplicable:true};input.diagnostic.limiter.primaryLimiter=metric;input.diagnostic.limiter.gapAnalysis=[gap];c.identifiedLimitersRaw=[metric];c.physiologicalTrace={diagnostic:{limiters:[{...gap,priority:1}]}};}
  return {id,input};
 }
 function loadWorker(root){
@@ -107,7 +111,7 @@ async function runCase(root,{id,input}){
 function compare(rows){
  const out=[];
  for(const row of rows){
-  const b=rows.find(x=>x.id===row.id[0]+'0'),control=['R0','R6','T0'].includes(row.id);
+  const b=rows.find(x=>x.id===row.id[0]+'0'),control=['R0','R6','T0','S0'].includes(row.id);
   if(!b||!row.ref||!b.ref){out.push({id:row.id,status:'unavailable'});continue;}
   const changed=!eq(row.ref,b.ref);
   const review=changed?'review_required':row.state==='plan'?'preview_only':'native_refusal';
@@ -118,7 +122,7 @@ function compare(rows){
    comp.targetsBySport=Object.fromEntries(['run','bike','swim'].map(s=>[s,!eq(row.targetSet.filter(t=>t.sport===s),b.targetSet.filter(t=>t.sport===s))]));
    comp.previewOpsChanged=row.preview?.opsSha256!==b.preview?.opsSha256;
    comp.weekMinutes= row.rows.map(w=>w.minutes);
-   if(row.id==='T1'){
+   if(['T1','S1'].includes(row.id)){
     const a=row.targetSet.filter(t=>t.sport==='bike'&&!['vo2max','neuromuscular'].includes(t.domain));
     const pairs=a.filter(t=>b.targetSet.some(v=>v.sport==='bike'&&v.domain===t.domain&&v.metric===t.metric));
     comp.ftpPairMatches=[pairs.filter(t=>b.targetSet.some(v=>v.sport==='bike'&&v.domain===t.domain&&v.metric==='watts'&&near(t.min,v.min*225/250,.11)&&near(t.max,v.max*225/250,.11))).length,pairs.length];
