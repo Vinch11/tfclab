@@ -190,7 +190,7 @@ async function runIA(root){
   const b=fs.readFileSync(path.resolve(root,p));assert.equal(createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),sha,p);src[p]=b.toString();
  }
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'tfcl-r26-'));
- const logger=console.log;console.log=(...args)=>console.error(...args);
+ const logger=console.log,info=console.info;console.log=console.info=(...args)=>console.error(...args);
  try{
  const mjs=p=>p.replace(/\.tsx?$/,'.mjs');
  const traceOnly=new Set(['src/hooks/useAITrainingPlan.ts','src/pages/AITrainingPlanPage.tsx','src/components/AIPlanViewer.tsx','src/lib/plan/planDeliverySafety.ts','integrations/det/DetCoachPanel.tsx','supabase/functions/ai-training-plan/jsonPlanHandler.ts']);
@@ -242,7 +242,7 @@ async function runIA(root){
   rows.push({id,ftp,cp,status,grid,table:t,prompt,candidatePrompt,perZone,inputUnchanged:JSON.stringify(input)===snapshot,tableUnchanged:JSON.stringify(t)===tableBefore,projectionNoPrintedBikeEquivalence:!candidatePrompt.split('\n').some(x=>/^  • Z\d/.test(x)&&/%FTP\s+\d+-\d+/.test(x)),projectedMissingFtp:!ftp&&candidatePrompt.includes('FTP absente'),projectedSeparation:candidatePrompt.includes('zones et %FTP ne sont pas interchangeables')});
  }
  return rows;
- }finally{console.log=logger;fs.rmSync(tmp,{recursive:true,force:true});}
+ }finally{console.log=logger;console.info=info;fs.rmSync(tmp,{recursive:true,force:true});}
 }
 function mergeReview(ia,det){
  const p=det.plan;
