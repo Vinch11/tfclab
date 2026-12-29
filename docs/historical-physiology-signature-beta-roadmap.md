@@ -420,3 +420,15 @@ Prochaine action à impact direct : cohérence d'une annotation absolue déjà p
 | DET : empreinte de révision modifiée 27/27 références changées et stable 6/6 contrôles ; reset dans le code. | La régénération réelle et son effet sur les doses et cibles restent à exécuter. Ne pas attribuer au DET les anomalies du plan IA. | Prochaine action directe : worker DET sur les mêmes principes de changement de référence et contraintes de disponibilité, avec contrôle du résultat et des refus. |
 
 Aucun changement du Brief, aucun athlète ni export réel. Ces tests mesurent la cohérence logicielle, pas l'efficacité physiologique ou la qualité de coaching observée. La branche de recherche est seule concernée ; décision d'intégration distincte nécessaire.
+
+
+### R22 — révision effective du DET
+
+[Rapport et reproductibilité](tfcl21-a2z-r22-det-native-revision-results.md). Worker distribué exécuté localement sur 17 cas synthétiques, 6 plans CAP, 11 refus.
+
+| Solide sur ce périmètre | Prudence / blocage | Action coach |
+|---|---|---|
+| Révision seuil/VMA effectivement répercutée, disponibilité 6→4h : total 1102,5→933 min hors course, 6/6 plans respectent plafond et calendrier ; 132 ops locales, zéro refus. | 40 cibles de composantes identiques lorsque seule la CS baisse 14→12,5 km/h malgré nouveau fingerprint. | Comparer explicitement l'ancre utilisée par DET (seuil déclaré) et celle de grille (CS si admissible). Ne pas les assimiler. |
+| Refus si seuil absent ; aucune substitution implicite. | Triathlon Olympic : 4/4 essais avec rang FTP/kg + trace cohérente refusés S6 pour trop de doubles. 6 refus avec rang FTP absolue non nominal, à ne pas répéter. | Priorité vérification placement semaine course et compteur des doubles, sans modifier la disponibilité du coach. Aucune conclusion FTP/CP/CSS triathlon à ce stade. |
+
+Aucun changement de Brief, stable, plan réel ni envoi. Audit de qualité logiciel uniquement; la preuve sportive et l'admission scientifique restent ouvertes.
