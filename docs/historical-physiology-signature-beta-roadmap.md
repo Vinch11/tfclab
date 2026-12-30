@@ -692,3 +692,13 @@ Suite : contrat unique multi-consommateurs, puis tests ciblés IA/DET R20/R26/R2
 | 17 alias, 69 blobs, quatre sorties identiques SHA256 `2dcf43e0efd0744828d7a2b3dff1346fe2a445fb8cedfb9ba8ae6ffb272bced3`; 17/17 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
 
 Suite : contrat d'information objectif complet et garde de non-perte, puis reprise ciblée des risques IA/DET R20/R26/R27–R29. [Rapport R49](tfcl21-a2z-r49-objective-alias-preservation-results.md) · [protocole R49](tfcl21-a2z-r49-objective-alias-preservation-protocol.md) · [runner](../research/historical-physiology/tfcl21ObjectiveAliasPreservationAudit.mjs).
+
+
+### R50 — Les références effectives perdent provenance et contrôles de fraîcheur
+| Constat vérifié | Conséquence coach | Proposition de revue, isolée |
+|---|---|---|
+| `EffectiveRefs` réduit une mesure `field_sources` lab/watch + protocole à `sources.ftp: snapshot`; protocole, origine détaillée et qualité ne sont pas transmis par métrique. | **P1 référence** : le diagnostic peut utiliser une valeur sans savoir comment ni quand elle a été mesurée. | Enveloppe par métrique : valeur, unité, date, source, protocole, qualité, statut et éventuel report. |
+| Un FTP profil à 999 W est accepté alors que les bornes sont appliquées au snapshot; un snapshot futur (15/01/2027) devient la référence la plus récente. | **P1 sécurité** : fallback hors domaine ou future date peut contaminer les références et décisions. | Même validation pour snapshot/profil; rejet explicite des dates futures/invalides. |
+| 7 cas, quatre sorties identiques SHA256 `eb8a2a107d76e0c8f65a8fe67f4cf573270f4fc8574798d83ab85d24e598a522`; 7/7 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
+
+Suite : prototype isolé de l'enveloppe de provenance et garde de fraîcheur, puis vérification de sa transmission au diagnostic et aux moteurs; ne pas relancer les cribles Nolio. [Rapport R50](tfcl21-a2z-r50-effective-reference-provenance-results.md) · [protocole R50](tfcl21-a2z-r50-effective-reference-provenance-protocol.md) · [runner](../research/historical-physiology/tfcl21EffectiveReferenceProvenanceAudit.mjs).
