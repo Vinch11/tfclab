@@ -46,3 +46,19 @@ VMA 18 km/h, allure seuil 240 s/km, pas d'autres entrées, sprint 15 s : 85 m �
 ### Conséquence pour le développement
 
 Un nouveau Compass peut exposer ces différences, la provenance, la couverture partielle, les contraintes et les données écartées sans rendre le diagnostic prescriptif. Le G-Index doit rester une piste autonome et potentiellement prioritaire après admission ; aucun résultat arithmétique ne justifie à lui seul une hiérarchie. Les mêmes contrôles doivent être partagés par Compass, limiteurs, rapports et Brief. Aucun test supplémentaire, aucune écriture de dossier, aucune fusion/publication.
+
+
+## Contre-audit du brouillon bêta 86a4b654 — correctif à intégrer (30/12/2026)
+
+Le dernier code Lovable est `86a4b6548c386cffbb79a2ea3a896a8aed22fe68`, mais l'aperçu reste au commit `fcb1c260679504254c9159cf88954e30f84e29c2` et le message `umsg_01mb3027kff24artfxby58asxy` est en attente d'une intervention dans l'éditeur (sans carte d'approbation exposée). Aucun accès aux dossiers réels, aucune fusion ou publication.
+
+J'ai extrait les fichiers nécessaires de ce commit et exécuté les quatre suites de la bêta avec un adaptateur local Node 24/Assert des matchers Vitest (résolution des alias/extensions et importations type-only adaptés à Node). Ce n'est **pas** une exécution Vitest ni une compilation de l'app. Le code original a réussi 39 cas et échoué 2 : dossier sans P30 classé "technique" au lieu d'indéterminé, et test d'isolation textuel confondant des commentaires mentionnant Nolio avec un appel réseau. Les scénarios fictifs à FTP 270 W/P5 310 W montrent 0,34 [0,27;0,41] vs 0,56 [0,49;0,63] sur l'échelle héritée, pas de validation physiologique.
+
+Contre-exemples reproduits :
+- Provenance déclarée "unknown", records Nolio marqués non maximaux/estimés, et Pmax explicitement étiquetée sprint 10 s : tous pouvaient obtenir un rejeu strict avec comparaison au-dessus des deux repères.
+- Objectif inconnu : le lecteur TTE obtenait un repère 50 min par repli legacy ; FTP 320 W et P5 310 W affichaient 103,2 % d'utilisation.
+- Une valeur CP/CS/W′/D′ ajustée, même confirmée, reste une estimation ; un résultat bloqué ou périmé ne doit pas porter une étiquette de mesure confirmée.
+
+Correctif **isolé, non appliqué à Lovable** : `research/historical-physiology/beta-provenance-guard.patch` (commit 7d70524063071e96de0c751d14a5d84ff9333fe8). Il est construit pour le SHA Lovable 86a4b654 uniquement, `git apply --check` vérifié sur les fichiers exacts extraits. Il empêche les comparaisons issues de ces entrées, conserve les observations brutes non vérifiées comme telles, n'utilise aucun nouveau seuil glycogénique ni coefficient, et ajoute dix cas de régression. **51 tests réussis, zéro échec** avec l'adaptateur local Node (39 succès/2 échecs avant correctif). Aucun test réel de navigation, compilation TypeScript/Vite, PDF, écriture/lecture production ni validation scientifique n'en découle.
+
+À la reprise Lovable, intégrer les modifications de ce patch proprement dans le brouillon, en contrôlant les éventuels changements depuis 86a4b654 ; vérifier les sources/metadata réellement produites par Testing Days et la pertinence des gardes-fous, lancer Vitest et la compilation complète, valider les surfaces et le processus de bascule. Ne pas importer automatiquement dans main. Ne pas utiliser les données des athlètes pour calibrer de force ou modifier les coefficients. Statut final de hiérarchie : les rangs stables restent inchangés, les pistes beta distinctes et non classées jusqu'à admission scientifique et décision de coaching.
