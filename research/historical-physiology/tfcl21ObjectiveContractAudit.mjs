@@ -152,10 +152,12 @@ const ambitions=[
 function runGoal(goal,target,ambition){
  const valid=readPerformanceGoal(target);
  const input={objectif:goal,ambition:'age_group',sportFocus:'triathlon',athleteAge:40,athleteSex:'M',vma:null,paceThresholdSecPerKm:null,vo2max:null,performanceGoal:valid,performanceObservation:null,criticalMetrics:null};
- const perf=comparePerformance(input,valid);
- const view=buildProfileComparisons(input,{presentation:{sport:'triathlon',axes:[]}},today);
- const p=predictRaceDurationMin({objective:goal,ambition,raceChronos:null});
- return {distance:perf.distance,speed:perf.speed,validGoal:valid,prediction:p,viewCount:view.length};
+ const errors=[];
+ let perf=null,view=[],prediction=null;
+ try { perf=comparePerformance(input,valid); } catch(e) { errors.push({stage:'comparePerformance',message:String(e?.message||e)}); }
+ if(!errors.length) { try { view=buildProfileComparisons(input,{presentation:{sport:'triathlon',axes:[]}},today); } catch(e) { errors.push({stage:'buildProfileComparisons',message:String(e?.message||e)}); } }
+ try { prediction=predictRaceDurationMin({objective:goal,ambition,raceChronos:null}); } catch(e) { errors.push({stage:'predictRaceDurationMin',message:String(e?.message||e)}); }
+ return {distance:perf?.distance??null,speed:perf?.speed??null,validGoal:valid,prediction,viewCount:view.length,errors};
 }
 const cases=[
  ...aliases.map(x=>({id:x.id,kind:'alias',goal:x.goal,target:x.target,expected:x.expected,ambition:x.ambition})),
@@ -170,7 +172,7 @@ function testCase(c){
   else {assert.equal(native.distance,null,c.id+' unknown distance');}
  }
  if(c.kind==='invalid_target') assert.equal(native.validGoal,null,c.id+' invalid target');
- if(c.kind==='invalid_goal') assert.equal(native.distance,null,c.id+' invalid goal');
+ if(c.kind==='invalid_goal'){ if(c.goal==null) assert.ok(native.errors.some(e=>e.stage==='comparePerformance'),c.id+' should expose invalid null input'); else assert.equal(native.distance,null,c.id+' invalid goal'); }
  if(c.kind==='ambition') assert.equal(native.prediction?.targetRaceDurationMin,c.expected.targetRaceDurationMin,c.id+' ambition');
  return {id:c.id,kind:c.kind,goal:c.goal,target:c.target,native};
 }
