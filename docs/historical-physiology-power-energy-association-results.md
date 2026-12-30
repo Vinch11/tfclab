@@ -1,0 +1,29 @@
+# Étape 66 — Puissance mécanique et VLamax : erreur rétrospective, pas calibration historique
+
+19/12/2026. **Aucune admission.** [Protocole préalable](historical-physiology-power-energy-association-protocol.md) gel 87f03ef395cfdd93181211dffa20db022ffdcc3d, complément exploratoire 252cb5e181a21c66965c38398d59db7422042c2e après lecture du calendrier et avant extraction des 12 coefficients. Le repérage initial a retrouvé une publication déjà auditée en étape 20. Le résultat nouveau est la reconstruction quantitative ci-dessous et non le rejet chronologique déjà documenté.
+
+## Source, licence, cible
+Wang, Bi, Zeng et al., 14/12/2026, [DOI 10.1186/s13102-026-02316-1](https://doi.org/10.1186/s13102-026-02316-1), [PDF Article in Press](https://link.springer.com/content/pdf/10.1186/s13102-026-02316-1_reference.pdf), pp. 3–9 (numérotation PDF). 18 étudiants hommes fréquentant un club vélo, sans compétition cycliste, Shanghai. Données collectées sept.–oct. 2025, protocole éthique 102772025RT106. Même cohorte que l'étape 20 : pas 18 sujets supplémentaires. Licence [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) de l'article ; données individuelles sur demande seulement, aucun droit d'exploitation du jeu brut établi. Aucun contact, aucune donnée individuelle ou annexe individuelle acquise, seul calcul original à partir de faits statistiques publiés. Le PDF est une version provisoire; contrôler la version finale ultérieurement.
+
+Référence sanguine calculée visite 2 : sprint 15 s isocinétique 130 rpm, échantillonnage sur 10 min, correction au premier franchissement de −3,5% après pic de puissance. Moyenne 0,51 et SD 0,11 mmol/L/s (n=18). Lactate pré-sprint en moyenne 3,3 mmol/L; le protocole n'est pas interchangeable avec celui d'un autre centre. Taux sanguin et non flux musculaire directement mesuré. Les résultats mécaniques des trois sprints 10/30/75 s, en résistance fixe, sont postérieurs à la référence (visites 3–5). Aucun coefficient Pearson de puissance concomitante visite 2 vers le taux publié dans les tableaux 3–4. Aucune paire de puissance moyenne 15 s antérieure vérifiée. Le test historique principal est donc **non évaluable**, sans prétendre avoir exécuté le moteur stable ou une validation LOAO.
+
+## Résultat nouveau : erreur de régression affine rétrospective en échantillon
+
+Pour n=18, SD échantillonnale 0,11 et un Pearson simple r, le minimum de la somme des résidus au carré d'une régression affine avec constante donne RMSE = SD × sqrt((n−1)/n) × sqrt(1−r²). Référence descriptive constante = 0,10690 mmol/L/s. La sensibilité utilise les deux extrémités d'arrondi de SD et r, ±0,005. Les résultats du complément ne sont **pas** des performances hors échantillon ou antérieures. Les 12 modèles simples représentent les mêmes 18 personnes, des mesures dépendantes, aucun choix de meilleur modèle opérationnel.
+
+| Puissance (durée) | RMSE en W absolus comme prédicteur | RMSE en W/kg FFM comme prédicteur |
+|---|---:|---:|
+| Moyenne 10 s | 0,09888 | 0,10163 |
+| Crête 10 s | 0,09798 | 0,09888 |
+| Moyenne 30 s | 0,10688 | 0,10636 |
+| Crête 30 s | 0,08552 | 0,09319 |
+| Moyenne 75 s | 0,10351 | 0,10163 |
+| Crête 75 s | 0,10053 | 0,10403 |
+
+Toutes les RMSE sont exprimées en mmol/L/s du taux 15 s. Même dans ce contexte favorable et rétroactif, 12/12 dépassent 0,02. Le meilleur chiffre descriptif nominal est 0,08552 ; borne d'arrondi minimale tous modèles 0,08125, soit ≥4,06 fois le seuil. Pour la puissance moyenne 30 s absolue, la réduction nominale de RMSE par rapport à la constante n'est que 0,020 % (r²=0,0004). La meilleure réduction nominale est 20 %, insuffisante au critère retenu. Pour atteindre 0,02 dans ce même cadre, |r| requis 0,9806–0,9839 selon SD arrondie ; les 12 IC95% marginaux publiés plafonnent en valeur absolue à 0,83, même en incluant leur arrondi. Ce dernier contraste n'est ni un test formel d'équivalence ni un IC de performance. La MAE, la distribution et la proportion des erreurs individuelles à ±0,02 ne peuvent pas être reconstruites ; aucune couverture prédictive ni reproductibilité temporelle évaluée. Cela n'exclut pas mathématiquement tout modèle multivarié, non linéaire ou modèle à historique strictement antérieur.
+
+## Dépendance des critères
+Les 30 corrélations exploratoires de l'étude ne franchissent pas le FDR primaire à 5 %. Les associations aux estimations énergétiques dérivées du lactate ne constituent pas une référence glycolytique indépendante. Plus précisément E[Gly]/BM est une multiplication constante de ΔLa : leurs corrélations identiques ne peuvent compter comme deux confirmations indépendantes. La masse maigre DXA n'est pas le poids corporel Nolio ni la masse contractile active. Le coach ne doit pas déduire une VLamax d'une puissance moyenne de 30 s ni d'une crête de sprint à partir de ces données; conserver les watts documentés comme observations sans influence automatique sur rang ou plan. Pas d'obligation de nouveau test lorsqu'une décision est étayée autrement.
+
+## Reproduction et suite
+`node research/historical-physiology/powerEnergyAssociation.mjs`, exécuté localement : 7/7 assertions (cas analytiques, signe, bornes arrondis, non-équivalence, contrôle valeurs invalides). Code 76a9b11d334a17c48ff0eee84740864f7ed4f01f. Aucun appel réseau, aucune donnée brute, aucune validation scientifique déduite des assertions. Nolio et les dix archives GoldenCheetah inchangés. Le point de revue coach garde les décisions verrouillées et aucune modification du lecteur n'est nécessaire (droits inchangés). Prochaine piste non évaluée: Fischer et al. 2025, jeunes triathlètes, vérifier d'abord population, droits et chronologie; ne pas transposer les résultats à l'adulte si cohorte mineure. En parallèle, rechercher un corpus de décisions ex ante revues indépendamment, plutôt que réutiliser un historique prescrit comme jugement de pertinence. Pas de candidature ni de déploiement.

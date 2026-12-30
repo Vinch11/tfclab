@@ -1,0 +1,22 @@
+# R20 — Protocole gelé avant exécution : seuil CAP annoncé à l'IA et Z5 effectivement rendue
+
+29/12/2026. Référence main `ad01e92b6ba3635c85a87af1ceb7eef97c4941e7`, entrée recherche `01f0b9dd9e99da8b1ce384519d65e250d3c2edd6`. Extension distincte de R19 : risque d'instructions d'intensité incompatibles dans le même prompt, non d'inférence historique.
+
+## Hypothèse / contrat
+Le diagnostic `computeRunMLSSFromInput` et le transfert `buildPlanAthleteDataFromDiagnostic` exposent un proxy seuil/VMA ou une prédiction Modèle C. `promptHelpers.ts` annonce un seuil observé (sans vérifier la provenance) ou une estimation à utiliser pour calibrer Z5. `useAITrainingPlan.ts` construit pourtant `buildTargetTable` sans transmettre runMLSSEffectivePct, avec grille ancrée par défaut; `enrichWithAbsoluteValues` rend la zone Z5 depuis la table. Tester si l'allure annoncée est réellement contenue dans cette zone et si sa provenance justifie l'étiquette. Ne pas traiter Z5 de TFCL comme mesure MLSS ; le modèle C n'a pas d'intervalle de prédiction individuel attesté et utilise des entrées potentiellement estimées.
+
+## Échantillon synthétique fixé
+Date logique UTC 29/12/2026, objectif `semi_marathon` (sans temps cible), VMA 16 km/h sauf contrôles. Aucune donnée réelle. 
+* P : 3 VLamax CAP [0.25, 0.55, 0.80] × 3 CE [180, 200, 230] × 3 ambitions [finisher, age_group, elite], seuil absent, aucune CS : 27.
+* O : 7 provenances [lab, test_20min, watch, calculator, entered, track_day_cs, absente] × 3 allures seuil [225,260,300] s/km × 2 ambitions [finisher, elite], VLamax/CE absentes, aucune CS : 42.
+* C : CS synthétique 14 km/h, statut [confirmed, estimate] × provenance seuil [track_day_cs, lab] × allure [225,300] s/km, ambition age_group, date 2026-12-15 : 8. Réserve 200 m; enveloppe synthétique conforme, sans prétention de fit réel.
+* N : 4 cas de données absentes : (VMA16, seuil absent, aucun modèle), (VMA absente, seuil absent), (VMA absente, seuil260 lab), (VMA16, seuil absent, VLamax seule 0.55). Ambition age_group.
+
+81 cas. Aucune modification après résultats. Reproduire les modules natifs et leurs dépendances depuis blobs vérifiés; extraire uniquement les fonctions/blocs purs exacts du diagnostic, transfert, assemblage des arguments table et prompt, puis exécuter table et rendu natifs complets. Fixer Date pour répétabilité. Pas de LLM appelé. Vérifier la double exécution et un refus sur blob altéré.
+
+## Mesures et critères gelés
+1. Compter étiquettes « test de terrain observé » sans test terrain déclaré (y compris lab distinct), et prédictions présentées comme calibration. Critère : zéro étiquette fausse, zéro calibration prescriptive d'un modèle non admis. Distinguer test de terrain déclaré de MLSS mesurée.
+2. Sur chaque seuil annoncé comparer allure arrondie à la seconde à l'intervalle natif Z5 [rapide,lent] inclusif, aucun seuil physiologique inventé. Compter absences et écarts hors intervalle en s/km (distance au bord), maxima par groupe. Mesurer au sein des P les Z5 inchangées malgré variation de la prédiction, à ambition fixée. Contrat : une valeur prétendument utilisée au rendu doit être dans le même intervalle ou marquée comme autre repère/conflit; zéro contradiction silencieuse. 
+3. Vérifier que le rendu natif de « 3 × 8 min Z5 » contient exactement les deux bornes de la table si disponible (ou abstention explicite sans plage). Mesurer également annonces ambiguës d'allures sans VMA.
+4. Prototype de projection de texte isolé : aucune consigne de calibration issue de Modèle C ou du seul scalaire; texte prescriptif relatif uniquement, ancre de grille identifiée, signal QA si valeur différente/hors intervalle, pas de diagnostic physiologique certain. Observations/provenance, proxy et prédiction conservés localement, pas envoyés comme instruction. Si Z5 indisponible ou conflit, revue coach obligatoire avant usage de Z5. 81/81 tables et rendus natifs inchangés, zéro fausse étiquette, zéro calibration non admise, tous conflits explicites et toutes observations conservées. Aucun effet sur autres règles/plan; le prototype ne prouve pas une protection réelle du produit.
+5. Les divergences en s/km mesurent uniquement un défaut de cohérence logiciel, pas l'erreur physiologique ni la qualité d'un plan généré. Priorité P1 si des instructions de calibration contradictoires sont démontrées; ne pas généraliser à toute la méthode. Aucune intégration, modification de zones, appel IA, envoi ni déploiement.

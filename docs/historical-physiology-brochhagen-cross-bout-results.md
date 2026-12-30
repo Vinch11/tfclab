@@ -1,0 +1,24 @@
+# G-Index — réponse lactate d'un effort distinct : résultat négatif (22/12/2026)
+
+Protocole gelé [42bc55e1](../research/historical-physiology/brochhagen_cross_bout_protocol.md) et runner déposé avant évaluation [48afa17e](../research/historical-physiology/brochhagen_cross_bout.py). Source : [Brochhagen & Hoppe 2025](https://doi.org/10.3389/fspor.2025.1583313), supplément CC BY déjà acquis, hash vérifié. 12/12 adultes hommes, sports intermittents, zéro exclusion; J1 VO₂peak gaz, vitesse/accélération/décélération de l'effort RA sur une autre visite, cible lactate sanguin pic−pré de RS. RA 6×5+5 m et RS 3×4×20+20 m, demi-tour, récupération différente. Les visites RA/RS sont randomisées et leur ordre individuel n'est pas fourni : **0 paire strictement antérieure attestée**. Ce sont les mêmes 12 participants d'une étude déjà examinée, pas une réplication externe, ni une validation d'endurance/historique. Aucun résultat de RS n'est une entrée. La vitesse RA n'est pas une vraie Vmax sprint linéaire et VO₂peak n'est pas VMA : aucun ASR calculé. Le lactate sanguin est une réponse de concentration, non une mesure de flux ou de VLamax.
+
+## LOAO, mêmes 12 personnes
+| Modèle | MAE mmol/L | RMSE | Biais | ±1 | Couverture | Largeur médiane |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 moyenne train | 1,947 | 2,799 | 0,000 | 7/12 | 11/12 | 11,200 |
+| B1 RA vitesse | 1,986 | 2,837 | +0,088 | 6/12 | 12/12 | 11,273 |
+| B2 VO₂peak J1 | 1,954 | 2,846 | +0,053 | 7/12 | 11/12 | 11,160 |
+| B3 vitesse + VO₂peak | 2,134 | 2,935 | +0,183 | 6/12 | 12/12 | 11,262 |
+| M1 B3 + accélération + décélération | 2,459 | 3,257 | +0,247 | 5/12 | 12/12 | 11,982 |
+
+**M1 dégrade la MAE de 26,33 % vs B0**, de 15,23 % vs B3. 8/12 erreurs strictement réduites vs B0, mais la perte moyenne augmente (quelques erreurs importantes). 3/7 seuils exploratoires seulement (biais, améliorations individuelles, couverture). Couverture 12/12 avec intervalle descriptif exact 95 % [73,5 %,100 %] et très grande largeur ; plis dépendants, aucune garantie de couverture externe. Échecs du gain, MAE, fréquence ±1, largeur. Pas de sous-groupe choisi après coup ni d'ajustement; aucun score ou seuil de classification. Ce résultat exclut l'admission de cet assemblage pour ce protocole, pas toute possibilité de caractérisation glycolytique. Il diffère du test antérieur où les prédicteurs venaient de RS même.
+
+## Reproduction
+`python research/historical-physiology/brochhagen_cross_bout.py /chemin/prive/Datasheet1.xlsx`.
+Python 3.12.16, numpy 2.3.5, scipy 1.17.0, openpyxl 3.1.5. Deux exécutions identiques, SHA256 de JSON agrégé 344d1bbe7d7bba65a6fc5c0b4dbd671c493c370fec4ab01e784f65293a03a9a3; compilation OK et hash erroné rejeté. Pas de données ou prédictions individuelles dans Git. Ni test logiciel de production, ni avis indépendant, ni test-retest.
+
+## Piste d'acquisition distincte
+[Yilmaz et al. 2025](https://doi.org/10.1038/s41598-025-14797-0), 13 sprinteurs 400 m hommes, échauffements randomisés, lactate avant/après. DataCite [10.6084/m9.figshare.28783613.v1](https://doi.org/10.6084/m9.figshare.28783613.v1), métadonnées CC BY, fichier 53623961. [Protocole d'acquisition gelé](../research/historical-physiology/yilmaz400_lactate_protocol.md) avant téléchargement; les trois routes officielles ndownloader.figshare.com/files/53623961, figshare.com/ndownloader/files/53623961, api.figshare.com/v2/file/download/53623961 retournent HTTP 403. Aucune valeur acquise, âge individuel et ancre aérobie indépendante non attestés, 0 paire. Ne pas répéter sans nouvelle route licite. Crible DataCite API réellement accessible (Dataset, mots clés sprint+lactate, Wingate+lactate, glycolytic+sprint, anaerobic+lactate+power : 22, 10, 1, 14 résultats bruts non dédoublonnés). Nouveaux rejets au niveau métadonnées : 10.57995/3dw0-d534 sans référence glycolytique; 10.17632/2vhtc8hjz8.1 LDH et non lactate, sans sprint; 10.17632/2p7zw9kf89.1 lactate non attesté; 10.17632/w5ynnr8c2t.1 aviron et MAOD total non glycolytique; figshare 12094560 Wingate vélo et ancre CAP; 10.5281/zenodo.18184954 nage avec palmes sans ancre indépendante. Pas d'évaluation ni de récupération de données sous licence insuffisante. 
+
+## Décision de recherche
+G-Index non admis; abstention sur cet axe, aucune prescription/hiérarchisation, VLamax compatible documentée préservée; aucun changement aux autres métriques TFCL 2.1, UI ou plans. Prochain : cohorte adulte endurance, sport/protocole concordants, sprint maximal et ancre aérobie **datés avant** référence énergétique indépendante; évaluation contre ASR/APR et autres baselines standard, test-retest et avis coach daté. Pas de nouvelle comparaison sur ce même échantillon sauf nouvelle pièce indépendante. Aucun contact, transfert, accès Nolio/Garmin, écriture, activation, fusion ou déploiement.

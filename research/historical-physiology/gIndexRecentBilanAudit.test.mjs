@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {isBilanTitle,selectRecent,summarizeRecent} from './gIndexRecentBilanAudit.mjs';
+const sample=()=>Array.from({length:5},(_,index)=>({index,complete:true,pages:1,rows:[]}));
+const row=(name,patch={})=>({id:'local-fixture',name,date_start:'2026-12-20',sport:'bike',...patch});
+test('specific test titles only, no ordinary interval promotion',()=>{for(const t of ['Test VMA','Évaluation FTP','Bike Day','test 30 s','Bilan'])assert.equal(isBilanTitle(t),true);for(const t of ['VMA intervalles','Tempo seuil','sprints','Test matériel','FTP endurance'])assert.equal(isBilanTitle(t),false)});
+test('restricted row is ignored and not mistaken for candidate',()=>{let p=sample();p[0].rows=[row('Test FTP',{restriction:'denied'})];const a=selectRecent(p);assert.equal(a.stats.restricted,1);assert.equal(a.candidates.length,0)});
+test('old data never opened by the new selection',()=>{const p=sample();p[0].rows=[row('Test VMA',{date_start:'2026-12-17'})];assert.equal(selectRecent(p).stats.outsideWindow,1);assert.equal(selectRecent(p).candidates.length,0)});
+test('duplicates, partial access remain explicit',()=>{const p=sample();p[0].complete=false;p[0].rows=[row('Test FTP'),row('Test FTP')];const a=selectRecent(p);assert.equal(a.stats.completeAccounts,4);assert.equal(a.stats.duplicates,1);assert.equal(a.candidates.length,1)});
+test('unmatched ownership prevents detail admission',()=>{const p=sample(),r=row('Test FTP');p[0].rows=[r];const a=summarizeRecent(p,[{id:r.id,index:0,training:r,ownershipMatched:false}]);assert.equal(a.detailsConflict,1);assert.equal(a.numericAdjudication,null);assert.equal(a.diagnosticAllowed,false)});
+test('no title candidates is not numeric adjudication',()=>{const a=summarizeRecent(sample(),[]);assert.equal(a.matchedTitles,0);assert.equal(a.numericAdjudication,null);assert.equal(a.scientificAdmission,false);assert.equal(a.diagnosticAllowed,false)});

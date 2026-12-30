@@ -1,0 +1,27 @@
+# Étape 23 — Transport externe de modèles de sprint, avec critères gelés
+
+Le modèle de puissance ajusté sur Harnish à l’étape 10 surestime la moyenne du groupe indépendant de Clark et Macdermid d’environ **0,241 mmol/L/s**. Même la plus petite RMSE compatible avec les moments de Clark (0,263) dépasse celle de la moyenne constante de développement (0,230). La covariance individuelle manquante ne peut inverser cette comparaison aux valeurs imprimées.
+
+### Harnish → Clark, comparaison externe identifiable
+
+La droite de l’étape 10 est reprise sans aucun réajustement : dix sujets d’ajustement Harnish, puissance moyenne relative du sprint de 15 s en visite 1, référence sanguine en visite 2. Chez Clark et Macdermid, 11 cyclistes, le sprint isocinétique de 15 s donne la puissance et la référence sanguine lors de la même épreuve. Application aux moments publiés de la puissance moyenne sur **l’intégralité** du sprint. Le biais d’une droite est déterminé par les deux moyennes. Sa RMSE est bornée pour toute covariance compatible avec les écarts-types. Comparateur constant fixé aux mêmes dix sujets de développement. [Protocole complémentaire gelé](historical-physiology-external-bias-protocol.md) · [Modèle d’origine](historical-physiology-vlamax-prior-power-results.md) · [Clark et Macdermid, résultats et figure 1](https://doi.org/10.1080/02701367.2025.2481176)
+
+| Issue externe | Modèle de puissance | Moyenne de développement |
+|---|---:|---:|
+| Biais, mmol/L/s | +0,2406 | +0,1939 |
+| Plancher de la MAE, mmol/L/s | 0,2406 | 0,1939 |
+| RMSE compatible, mmol/L/s | 0,2630 à 0,2793 | 0,2301 |
+
+Aux 16 sommets des intervalles d’arrondi des quatre moments, le plancher de RMSE du modèle va de 0,2564 à 0,2696, la RMSE du comparateur de 0,2234 à 0,2369. Aucun comptage de couverture individuelle ni MAE ponctuelle inféré. La puissance mesurée, le matériel et la chronologie diffèrent. Aucune séance libre, colonnes individuelles externes, date individuelle ou décision coach dans ce calcul. Le stress test ne peut pas qualifier la VLamax historique de TFCLab. Les deux études sont distinctes sans rapprochement d’identités.
+
+**Sens Clark → Harnish.** Le texte annonce une corrélation 0,88 avec la puissance relative ; la légende de la figure 1 précise que cette puissance ne couvre que l’intervalle lactique. Les auteurs distinguent aussi la moyenne du sprint entier (12,63 W/kg) de la moyenne sur l’intervalle lactique (13,01 W/kg). La corrélation correspondant à la moyenne complète n’a donc pas été admise pour reconstruire une droite. [Article, dépôt universitaire, figure 1](https://mro.massey.ac.nz/server/api/core/bitstreams/b4e39d79-7a45-42b7-8333-b18a2e7de1c3/content)
+
+### Porter → Harnish, scénario conditionnel à partir de moments imprimés
+
+Porter et Langley, 13 hommes, bras vélo de 15 s, section 3.3 et tableau 3 : puissance moyenne 10,76 ± 0,97 W/kg, référence 0,67 ± 0,13 et coefficient signé 0,397. Le tableau abrège l’unité de la référence ; la méthode la définit par accumulation divisée par le temps corrigé. Les méthodes distinguent Pearson et Spearman ; la section 3.3 ne nomme pas explicitement le type de coefficient pour cette paire précise. La reconstruction est donc **conditionnelle à son interprétation comme Pearson**. Elle ne remplace ni le CSV à empreinte gelée ni sa sélection des cas complets. [Source de développement](https://doi.org/10.1002/ejsc.12242) · [Protocole](historical-physiology-external-moments-and-coach-protocol.md)
+
+Sur les 30 paires de Harnish A1 lues dans le XML CC BY 4.0 à empreinte vérifiée, entrée en visite 1, référence en visite 2, aucune exclusion. Dans ce scénario, la droite vaut 0,09750 + 0,05321 × puissance moyenne en W/kg. MAE 0,1978 contre 0,1937 pour la moyenne de développement et 0,1615 pour la persistance du premier lactate. RMSE 0,2568, biais −0,0725, limites descriptives −0,5636 à +0,4187 mmol/L/s. La bande individuelle OLS nominale à 90 % couvre 23/30 (76,7 %, IC binomial exact à 95 % 57,7–90,1 %), largeur médiane 0,5396 mmol/L/s. Les deux critères descriptifs échouent aux moments centraux. Aux 32 sommets d’arrondi, MAE 0,1944–0,2012, biais −0,0826 à −0,0624, couverture 22–23/30, largeur médiane 0,5177–0,5616. Ce sont des valeurs aux sommets et non une optimisation continue. L’intervalle OLS repose sur des hypothèses de résidus indépendants, gaussiens et homoscédastiques, non établies entre centres. Les visites, appareils, populations et prélèvements diffèrent. [Harnish A1](https://doi.org/10.3390/physiologia3040040) · [Comparabilité des protocoles](historical-physiology-vlamax-method-match-results.md)
+
+**Décision.** Aucune des deux droites n’est admise pour chiffrer la VLamax d’un athlète depuis son historique. Le résultat Clark apporte une comparaison externe défavorable malgré l’absence de covariance ; le résultat Porter décrit une hypothèse chiffrée, sans admission de sa reconstruction exacte. La voie stable de 100 % Lab est un autre modèle. Il lui faut encore une cohorte avec entrées ordinaires antérieures, ancrages datés et prélèvements ultérieurs. Ces calculs ne changent pas la grille.
+
+Reproduction : `python external_sprint_moments.py article.xml` depuis le répertoire de recherche avec le XML Harnish et ses dépendances. Vérification des identités sur des données de test par `python -m unittest -v test_external_and_coach`. [Programme](../research/historical-physiology/external_sprint_moments.py)

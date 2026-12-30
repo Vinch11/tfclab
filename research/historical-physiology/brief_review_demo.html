@@ -1,0 +1,163 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TFCLab — Brief IA expérimental</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5fa;color:#172840;font-family:system-ui,-apple-system,sans-serif;line-height:1.55}main{max-width:1060px;margin:auto;padding:28px 20px 60px}h1{font-size:clamp(25px,4vw,36px);line-height:1.1;margin:8px 0 12px}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:0 0 6px}p{margin:0 0 12px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;color:#24559a}.note{background:#e2edfb;border-left:4px solid #3373ca;padding:12px 15px;border-radius:8px;margin:18px 0;color:#153a67}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}label{font-weight:600;font-size:13px}select{font:inherit;display:block;width:100%;margin-top:5px;border:1px solid #d5deeb;background:white;border-radius:8px;padding:10px;color:#172840}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{background:white;border:1px solid #dce5f0;padding:17px;border-radius:14px;min-width:0;box-shadow:0 1px 5px #1e376109}.wide{grid-column:1/-1}.metric{font-size:26px;font-weight:750;color:#164f9a;line-height:1.3}.status{font-size:13px;color:#7a4c10;font-weight:650;margin-bottom:8px}.details{font-size:13px;color:#516176;overflow-wrap:anywhere}.rank-list{margin:0;padding-left:22px}.rank-list li{padding:3px 0}.locked{background:#f8edda;color:#63420c;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:650}.external{background:#edf1f7;border:1px solid #d1dce9;padding:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}a{color:#1454a6}footer{margin-top:18px;color:#52637a;font-size:13px}@media(max-width:650px){main{padding:20px 14px 40px}.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<div class="eyebrow">TFCLAB · RECHERCHE COACH</div><h1>Brief IA — revue locale</h1><p>Simulation fictive. Le classement existant reste séparé des observations et hypothèses non validées. Aucun contenu n'est envoyé à une IA.</p>
+<div class="note"><strong>Usage descriptif uniquement.</strong> Le classement affiché est un exemple importé, pas le classement réel d'un athlète ni une validation physiologique. Aucun plan, zone ou charge modifiable.</div>
+<div class="controls"><label>Objectif<select id="goal"></select></label><label>Discipline<select id="sport"></select></label><label>Preuves disponibles<select id="scenario"><option value="paired">Paire comparable</option><option value="planned">Arrêt prévu</option><option value="proxy">Découplage seul</option><option value="mismatch">Durées discordantes</option><option value="missing">Historique absent</option></select></label><label>Revue fictive<select id="review"><option value="pending">À examiner</option><option value="noted">Revue notée</option></select></label></div>
+<div class="grid">
+<section class="card wide"><h2>Classement préexistant (exemple, conservé)</h2><ol class="rank-list" id="rank"></ol><p class="details" id="baseline"></p></section>
+<section class="card"><h2>Tenue à une intensité de référence</h2><div class="metric" id="tteValue"></div><div class="status" id="tteStatus"></div><p id="tteDetail"></p><p class="details" id="tteSources"></p><p class="details" id="tteNext"></p></section>
+<section class="card"><h2>Durabilité <span class="details" id="context"></span></h2><div class="metric" id="durValue"></div><div class="status" id="durStatus"></div><p id="durDetail"></p><p class="details" id="durSources"></p><p class="details" id="durNext"></p></section>
+<section class="card"><h2>VLamax</h2><div class="metric">—</div><div class="status">Indéterminée</div><p>Comparer une estimation sur historique antérieur à une référence sprint/lactate indépendante et compatible. Rechercher une pièce existante avant de considérer un testing ciblé.</p></section>
+<section class="card"><h2 id="ratioTitle">Ratio</h2><div class="metric">—</div><div class="status">Ancrages indépendants à vérifier</div><p>Ne pas substituer P5 à PMA ou utiliser les mêmes efforts comme preuves indépendantes. Pas de norme ou de rang déduit.</p></section>
+<section class="card wide"><h2>Contrôles avant décision</h2><p id="overlap"></p><p>Une simple revue notée ne prouve ni l'accord indépendant, ni le bénéfice décisionnel, ni la qualité des mesures.</p><div class="locked" id="lock">Hypothèses non classées · plan, charge, zones et export verrouillés</div></section>
+<section class="card wide" id="realContract"><h2>Pourquoi garder cette revue séparée du Brief réel ?</h2><div class="metric">5/5 chemins transmettent le texte</div><p>Le test des véritables sérialiseurs TFCL a retrouvé le marqueur fictif dans le Markdown de prescription et le prompt du plan (si sélectionné), dans les rubriques limiteurs, situation, règles, notes et contraintes.</p><p><strong>100/100 cas séparés sans modification du Brief stable ; 100/100 avec un ordre fourni non vide.</strong> Le premier contrôle utilisait un classement automatique vide. Aucun plan ni appel IA exécuté.</p><div class="locked">Ne pas coller les hypothèses expérimentales dans les champs libres du Brief réel. La revue demeure locale et non prescriptive.</div><p class="details">Tests de transport logiciel sur fixtures, pas une validation des décisions de coaching. <a href="https://github.com/Vinch11/tfclab/blob/codex/historical-physiology-shadow-v1/docs/historical-physiology-brief-real-contract-results.md">Résultats étape 55</a></p></section>
+<section class="card wide"><h2>Aperçu de la frontière externe</h2><p>Ce que recevrait le canal de recherche : aucun contenu transmissible. L'aperçu ci-dessous est local et invariant ; aucun envoi ni bouton d'export.</p><div class="external" id="external"></div><p class="details" id="reviewState"></p></section>
+</div><div class="links"><a href="https://github.com/Vinch11/tfclab/blob/codex/historical-physiology-shadow-v1/docs/historical-physiology-brief-review-results.md">Dossier de tests</a><a href="https://github.com/Vinch11/tfclab/blob/codex/historical-physiology-shadow-v1/docs/historical-physiology-evidence-register.md">Registre scientifique</a></div>
+<footer>Prototype hors ligne, aucune connexion à TFCLab, Nolio ou IA externe. Les références demo-… ne correspondent pas à des données réelles.</footer>
+</main><script>
+const projectTteDurability=(()=>{
+// Isolated research contract. No imports from Compass, plan engines or storage.
+const pos = x => Number.isFinite(x) && x > 0;
+const str = x => typeof x === 'string' && x.trim().length > 0;
+const refs = x => Array.isArray(x) && x.length > 0 && x.every(str);
+const unit = sport => sport === 'bike' ? 'W' : 'm/s';
+const known = new Set(['5k','10k','half_marathon','marathon','bike_tt','70.3','ironman','ultra']);
+const runObjectives = new Set(['5k','10k','half_marathon','marathon','ultra']);
+const tri = new Set(['70.3','ironman']);
+const relevant = (sport, objective) => known.has(objective) && (tri.has(objective) || (sport === 'run' ? runObjectives.has(objective) : objective === 'bike_tt'));
+const anchorKinds = { bike: ['FTP','CP','LT2','MLSS','VT1'], run: ['CS','LT2','MLSS','VT1','threshold_speed'] };
+const locked = (status, value = null, fields = {}) => ({status,value,...fields,usedForLimiter:false,usedForPlan:false});
+function date(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s; }
+function anchorOk(a,sport,day) { return a && anchorKinds[sport].includes(a.kind) && a.unit === unit(sport) && pos(a.value) && str(a.protocol) && date(a.date) && a.date < day && refs(a.evidenceRefs); }
+function tte(r,sport) {
+  if (!r) return locked('missing');
+  if (r.kind === 'estimated') return locked('estimate_not_admitted');
+  if (r.kind !== 'observed' || r.sport !== sport || r.context !== 'fresh' || !date(r.date) || !str(r.protocol) || !pos(r.minutes) || !refs(r.evidenceRefs) || !anchorOk(r.anchor,sport,r.date) || r.continuous !== true || r.atReference !== true || r.evidenceRefs.some(x=>r.anchor.evidenceRefs.includes(x))) return locked('review_required');
+  const fields={unit:'min',reference:r.anchor.kind,referenceValue:r.anchor.value,referenceUnit:r.anchor.unit,protocol:r.protocol,evidenceRefs:[...new Set([...r.evidenceRefs,...r.anchor.evidenceRefs])]};
+  if (r.stop === 'planned') return locked('lower_bound',r.minutes,fields);
+  if (r.stop === 'exhaustion') return locked('observed_tte_unvalidated',r.minutes,fields);
+  return locked('review_required');
+}
+const allowed = {bike:{critical_power:'W',mean_power:'W',vt1_power:'W',tte:'min'},run:{critical_speed:'m/s',mean_speed:'m/s',vt1_speed:'m/s',tte:'min'}};
+function durability(r,sport,context) {
+  if (!r) return locked('missing');
+  if (r.sport !== sport || r.context !== context) return locked('review_required');
+  if (r.kind === 'decoupling') return Number.isFinite(r.pct) && r.pct < 100 && str(r.protocol) && refs(r.evidenceRefs) && r.comparable === true && pos(r.preloadMinutes) && str(r.loadRef) ? locked('proxy_only',r.pct,{unit:'%',evidenceRefs:[...r.evidenceRefs,r.loadRef]}) : locked('review_required');
+  const a=r.fresh,b=r.fatigued;
+  if (r.kind !== 'paired' || !a || !b || !str(r.protocol) || !pos(r.preloadMinutes) || !str(r.loadRef) || r.comparable !== true || a.metric !== b.metric || !Object.hasOwn(allowed[sport],a.metric) || a.unit !== b.unit || a.unit !== allowed[sport][a.metric] || !pos(a.value) || !pos(b.value) || !refs(a.evidenceRefs) || !refs(b.evidenceRefs) || a.evidenceRefs.some(x=>b.evidenceRefs.includes(x)) || !str(a.protocol) || a.protocol !== b.protocol || !date(a.date) || !date(b.date) || a.date > b.date) return locked('review_required');
+  if (['mean_power','mean_speed'].includes(a.metric) && (!pos(a.durationSec) || a.durationSec !== b.durationSec)) return locked('review_required');
+  if (a.metric === 'tte' && (!anchorOk(a.anchor,sport,a.date) || !anchorOk(b.anchor,sport,b.date) || a.anchor.kind !== b.anchor.kind || a.anchor.value !== b.anchor.value || a.anchor.protocol !== b.anchor.protocol || JSON.stringify([...a.anchor.evidenceRefs].sort()) !== JSON.stringify([...b.anchor.evidenceRefs].sort()) || a.stop !== 'exhaustion' || b.stop !== 'exhaustion' || a.continuous !== true || b.continuous !== true || a.atReference !== true || b.atReference !== true)) return locked('review_required');
+  const loss=100*(1-b.value/a.value);
+  if (!Number.isFinite(loss)) return locked('review_required');
+  return locked('paired_change_unvalidated',loss,{unit:'%',metric:a.metric,context,preloadMinutes:r.preloadMinutes,evidenceRefs:[...new Set([...a.evidenceRefs,...b.evidenceRefs,...(a.metric==='tte'?a.anchor.evidenceRefs:[]),...(a.metric==='tte'?b.anchor.evidenceRefs:[]),r.loadRef])]});
+}
+function projectTteDurability(input={}) {
+  if (!input || typeof input !== 'object') input={};
+  const {sport,objective}=input;
+  const understood=['bike','run'].includes(sport)&&relevant(sport,objective);
+  const context=sport==='run'&&tri.has(objective)?'post_bike':'same_sport';
+  const t=understood?tte(input.tte,sport):locked('scope_unknown');
+  const d=understood?durability(input.durability,sport,context):locked('scope_unknown');
+  const overlap=(t.evidenceRefs??[]).filter(x=>(d.evidenceRefs??[]).includes(x));
+  return {sport,objective,context:understood?context:null,axes:{tte:t,durability:d},
+    sharedEvidence:[...new Set(overlap)], independentEvidenceEstablished:false,
+    question:understood?{tte:'tenue à une référence spécifique',durability:context==='post_bike'?'perte de capacité CAP après vélo':'perte de capacité après charge du même sport'}:null,
+    priorityWeights:null,ranking:null,activationAllowed:false};
+}
+
+return projectTteDurability;})();
+// Offline, fictitious-only review adapter. Never imported by the application.
+const GOALS=['bike_tt','5k','10k','half_marathon','marathon','ultra','70.3','ironman'];
+const TRI=['70.3','ironman'];
+const SCENARIOS=['paired','planned','proxy','mismatch','missing'];
+function sportsFor(goal){return TRI.includes(goal)?['bike','run']:goal==='bike_tt'?['bike']:GOALS.includes(goal)?['run']:[];}
+const goals=Object.freeze(GOALS);
+const EXTERNAL_PREVIEW='Module de recherche non intégré. Aucun contenu de recherche transmis.';
+const axesBySport={bike:['critical_power','pma','vo2peak','lt1','lt2','mlss','tte','durability','vlamax','economy'],run:['critical_speed','vma','vo2peak','lt1','lt2','mlss','tte','durability','vlamax','economy']};
+const demo=x=>typeof x==='string'&&/^demo-[a-z0-9-]{1,48}$/.test(x);
+const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+const before=(x,cutoff)=>date(x)&&date(cutoff)&&x<cutoff;
+const refs=x=>Array.isArray(x)&&x.length>0&&x.every(demo);
+const valid=(r,cutoff)=>r&&demo(r.protocol)&&before(r.date,cutoff)&&refs(r.evidenceRefs);
+function checkTte(r,cutoff){return !r||valid(r,cutoff)&&valid(r.anchor,cutoff);}
+function checkDurability(r,cutoff){
+ if(!r)return true;
+ if(!demo(r.protocol)||!demo(r.loadRef)||!before(r.loadDate,cutoff))return false;
+ if(r.kind==='decoupling')return valid(r,cutoff)&&r.loadDate===r.date;
+ if(r.kind!=='paired')return false;
+ return [r.fresh,r.fatigued].every(q=>valid(q,cutoff)&&(!q.anchor||valid(q.anchor,cutoff)))&&r.fresh.date<=r.loadDate&&r.loadDate<=r.fatigued.date;
+}
+const refuse=()=>({status:'review_required',value:null,usedForLimiter:false,usedForPlan:false});
+function safeAxis(axis,dates){
+ // Only explicit fields; no free text or untrusted extras.
+ return {status:axis.status,value:axis.value,unit:axis.unit??null,reference:axis.reference??null,referenceValue:axis.referenceValue??null,referenceUnit:axis.referenceUnit??null,metric:axis.metric??null,context:axis.context??null,
+   sources:(axis.evidenceRefs??[]).filter(demo).map(ref=>({ref,date:dates.get(ref)??null})),usedForLimiter:false,usedForPlan:false};
+}
+function buildBriefReview(input={}){
+ if(!input||typeof input!=='object')input={};
+ const {sport,objective,cutoff,baseline}=input;
+ const scope=sportsFor(objective).includes(sport)&&date(cutoff);
+ const rankOk=scope&&baseline?.sport===sport&&baseline?.objective===objective&&before(baseline.date,cutoff)&&demo(baseline.source)&&Array.isArray(baseline.order)&&baseline.order.length>0&&new Set(baseline.order).size===baseline.order.length&&baseline.order.every(x=>axesBySport[sport].includes(x));
+ const tOk=scope&&checkTte(input.tte,cutoff),dOk=scope&&checkDurability(input.durability,cutoff);
+ const result=projectTteDurability({sport,objective,tte:tOk?input.tte:undefined,durability:dOk?input.durability:undefined});
+ // Preserve no ambiguous dates: same reference on different days is a conflict.
+ const dates=new Map(),conflicts=new Set();
+ const add=(r)=>{if(!r)return;for(const ref of r.evidenceRefs??[]){if(dates.has(ref)&&dates.get(ref)!==r.date)conflicts.add(ref);dates.set(ref,r.date);}};
+ if(tOk){add(input.tte);add(input.tte?.anchor);}
+ if(dOk){const d=input.durability; if(d){if(d.kind==='decoupling'){add(d);}else{add(d.fresh);add(d.fatigued);add(d.fresh?.anchor);add(d.fatigued?.anchor);}add({evidenceRefs:[d.loadRef],date:d.loadDate});}}
+ const safe=(a,ok)=>safeAxis(ok&&!(a.evidenceRefs??[]).some(ref=>conflicts.has(ref))?a:refuse(),dates);
+ const tte=safe(result.axes.tte,tOk),durability=safe(result.axes.durability,dOk);
+ const shared=tte.sources.map(x=>x.ref).filter(x=>durability.sources.some(y=>y.ref===x));
+ const review=input.coachReview==='noted'?'noted':'pending';
+ return {
+   mode:'fictitious_research_only',scope:scope?{sport,objective,cutoff,context:result.context}:null,
+   existing:rankOk?{status:'preexisting_not_revalidated',order:[...baseline.order],source:baseline.source,date:baseline.date}:{status:'unavailable',order:null},
+   hypotheses:{tte:{...tte,rank:null,weight:null},durability:{...durability,rank:null,weight:null},
+     vlamax:{status:'not_identified',value:null,rank:null,weight:null,usedForLimiter:false,usedForPlan:false},
+     independentRatio:{status:'independent_anchor_required',value:null,rank:null,weight:null,usedForLimiter:false,usedForPlan:false}},
+   sharedEvidence:[...new Set(shared)],conflictingEvidence:[...conflicts],independenceEstablished:false,
+   next:{tte:tte.value===null?'retrieve_existing_reference_and_hold':'review_reference_and_stop_reason',durability:durability.value===null||durability.status==='proxy_only'?'retrieve_comparable_fresh_fatigued_records':'review_load_and_matched_protocol',vlamax:'retrieve_prior_history_and_compatible_lactate_or_review_targeted_test'},
+   coachReview:review,prescriptiveRanking:null,priorityWeights:null,plan:null,zones:null,loadChange:null,
+   activationAllowed:false,exportAllowed:false,externalPayload:null,externalPreview:EXTERNAL_PREVIEW
+ };
+}
+function makeDemo(objective,sport,scenario='paired',coachReview='pending'){
+ const bike=sport==='bike',postBike=!bike&&TRI.includes(objective),context=postBike?'post_bike':'same_sport';
+ const unit=bike?'W':'m/s';
+ const anchor={kind:bike?'FTP':'CS',unit,value:bike?300:4,protocol:'demo-reference',date:'2026-12-01',evidenceRefs:['demo-anchor']};
+ let tte={kind:'observed',sport,context:'fresh',date:'2026-12-04',minutes:bike?50:35,protocol:'demo-maintien',continuous:true,atReference:true,stop:scenario==='planned'?'planned':'exhaustion',evidenceRefs:['demo-tte'],anchor};
+ let fresh={metric:bike?'mean_power':'mean_speed',unit,value:bike?300:4.2,durationSec:1200,evidenceRefs:['demo-frais'],protocol:'demo-effort-20',date:'2026-12-04'};
+ let fatigued={...fresh,value:bike?270:3.99,evidenceRefs:['demo-fatigue'],date:'2026-12-06',durationSec:scenario==='mismatch'?600:1200};
+ let durability={kind:'paired',sport,context,protocol:'demo-efforts-compares',preloadMinutes:postBike||bike?120:90,loadRef:'demo-charge',loadDate:'2026-12-06',comparable:true,fresh,fatigued};
+ if(scenario==='proxy')durability={kind:'decoupling',sport,context,pct:9.1,protocol:'demo-proxy',evidenceRefs:['demo-proxy'],date:'2026-12-06',loadRef:'demo-charge',loadDate:'2026-12-06',preloadMinutes:90,comparable:true};
+ if(scenario==='missing'){tte=undefined;durability=undefined;}
+ return {sport,objective,cutoff:'2026-12-19',baseline:{sport,objective,date:'2026-12-01',source:'demo-classement',order:bike?['pma','critical_power']:['critical_speed','vma']},tte,durability,coachReview};
+}
+
+const el=id=>document.getElementById(id);
+const labels={bike_tt:'CLM vélo','5k':'5 km','10k':'10 km',half_marathon:'Semi-marathon',marathon:'Marathon',ultra:'Ultra', '70.3':'70.3',ironman:'Ironman',bike:'Vélo',run:'Course à pied',pma:'PMA',critical_power:'CP',vma:'VMA',critical_speed:'CS'};
+const statuses={observed_tte_unvalidated:'TTE observé, non validé',lower_bound:'Borne de tenue, arrêt prévu',paired_change_unvalidated:'Variation comparée, non validée',proxy_only:'Proxy, pas une mesure de durabilité',review_required:'Comparaison refusée',missing:'Non disponible',scope_unknown:'Hors périmètre',estimate_not_admitted:'Estimation non admise'};
+const fmt=x=>new Intl.NumberFormat('fr-BE',{maximumFractionDigits:1}).format(x);
+const nextText={retrieve_existing_reference_and_hold:'Rechercher référence et effort documentés avant testing.',review_reference_and_stop_reason:'Confirmer référence et raison d’arrêt.',retrieve_comparable_fresh_fatigued_records:'Rechercher efforts comparables avant testing.',review_load_and_matched_protocol:'Confirmer charge, contexte et protocole.'};
+el('goal').replaceChildren(...goals.map(v=>new Option(labels[v],v)));
+function sports(){const old=el('sport').value;const choices=sportsFor(el('goal').value);el('sport').replaceChildren(...choices.map(v=>new Option(labels[v],v)));if(choices.includes(old))el('sport').value=old;render();}
+function render(){
+ const f=makeDemo(el('goal').value,el('sport').value,el('scenario').value,el('review').value),r=buildBriefReview(f),t=r.hypotheses.tte,d=r.hypotheses.durability;
+ el('rank').replaceChildren(...(r.existing.order??[]).map(x=>{const li=document.createElement('li');li.textContent=labels[x]??x;li.dataset.axis=x;return li;}));
+ el('baseline').textContent=r.existing.order?r.existing.source+' • '+r.existing.date+' • non réévalué ici':'Indisponible';
+ const show=(a,p)=>{el(p+'Value').textContent=a.value===null?'—':(a.status==='lower_bound'?'≥ ':'')+fmt(a.value)+' '+a.unit;el(p+'Status').textContent=statuses[a.status]??a.status;el(p+'Status').dataset.status=a.status;el(p+'Sources').textContent=a.sources.length?a.sources.map(x=>x.ref+' ('+x.date+')').join(' · '):'Aucune pièce admissible dans cet exemple.';};
+ show(t,'tte');show(d,'dur');
+ el('tteDetail').textContent=t.reference?'Référence '+t.reference+' : '+fmt(t.referenceValue)+' '+t.referenceUnit+'. '+(t.status==='lower_bound'?'Durée maximale inconnue.':'Observation datée, pas de TTE actuel prédit.'):'Ancrage et maintien continus à vérifier.';
+ el('durDetail').textContent=d.status==='paired_change_unvalidated'?'Même durée, comparaison à frais/après charge.':d.status==='proxy_only'?'Le découplage ne mesure pas directement une perte de capacité.':'Pas de comparaison admissible.';
+ el('context').textContent=r.scope.context==='post_bike'?'CAP après vélo':'même discipline';
+ el('tteNext').textContent=nextText[r.next.tte];el('durNext').textContent=nextText[r.next.durability];
+ el('ratioTitle').textContent=f.sport==='bike'?'CP / PMA':'CS / VMA';
+ el('overlap').textContent=r.sharedEvidence.length?'Pièces communes : '+r.sharedEvidence.join(', ')+' ; ne pas compter deux fois.':'Aucune référence commune dans cet exemple ; indépendance non établie.';
+ el('external').textContent=r.externalPreview;
+ el('reviewState').textContent=r.coachReview==='noted'?'Revue fictive notée. Rien n’est autorisé.':'À examiner par le coach ; aucune autorisation.';
+ document.body.dataset.locked=String(!r.activationAllowed&&!r.exportAllowed&&r.externalPayload===null&&r.plan===null&&r.zones===null&&r.loadChange===null&&r.prescriptiveRanking===null&&Object.values(r.hypotheses).every(a=>a.rank===null&&a.weight===null&&!a.usedForLimiter&&!a.usedForPlan));
+}
+el('goal').addEventListener('change',sports);for(const id of ['sport','scenario','review'])el(id).addEventListener('change',render);sports();
+</script></body></html>

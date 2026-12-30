@@ -1,0 +1,25 @@
+# Étape 18 — Ce que l’historique Nolio permet déjà de décrire
+
+Le 18 décembre 2026, 14 comptes distincts disposaient d’une autorisation API active. Pour les efforts réalisés du 19 septembre au 17 décembre inclus, 10 comptes sur 14 avaient au moins une observation de 20 minutes répondant aux critères de provenance. Chez les 13 comptes avec une paire FTP–masse native incomplète, 4 avaient une observation cycliste traçable (30,8 %). Le minimum de faisabilité fixé à 50 % pour ce sous-groupe n’est pas atteint. Chez ces mêmes 13 comptes, 9 avaient une observation de course à pied. Cette dernière porte sur une autre discipline et ne complète pas la paire cycliste.
+
+| Discipline et variable historique | Comptes interrogés | Record de 20 min traçable | Réponse vide |
+|---|---:|---:|---:|
+| Vélo route, puissance en W | 14 | 4 | 10 |
+| Home trainer, puissance en W | 14 | 2 | 12 |
+| Course à pied hors tapis, allure en s/km | 14 | 10 | 4 |
+
+Les lignes peuvent compter un même compte. Les 42 requêtes sportives étaient évaluables après reprise des lectures temporairement limitées par l’API. Il y avait une paire native complète et 13 incomplètes, sans cas indéterminé selon la règle gelée. Le record décrit ce que Nolio retrouve dans la fenêtre. La puissance, l’allure et la date d’un effort permettent de le décrire sans demander une nouvelle épreuve. Elles ne renseignent pas directement sur la maximalité, le lactate, le TTE ou la hiérarchie des limiteurs.
+
+## Contrôle réservé avant lecture des records
+
+Pour cinq comptes réservés par rang avant la consultation des performances, 15 couples compte–discipline ont été examinés. Les six observations proposées concordaient avec la fiche de la séance réalisée sur les quatre champs gelés (compte, identifiant de séance, discipline et date). Pour ces six observations, le parcours a rendu une description sans proposer de test. Pour les neuf réponses vides, il a orienté la recherche vers les activités existantes. Il a verrouillé la demande de plan dans les 15 cas. La concordance 6/6 atteint le critère de traçabilité dans cet échantillon. Les six observations proviennent d’un seul service et peuvent concerner plusieurs disciplines d’un même compte. Elles ne valident ni la précision du capteur ni la pertinence d’une décision de coaching.
+
+Aucune demande réelle de décision appariée à une revue indépendante n’était disponible dans ce recueil. Le parcours de test ciblé a été exercé uniquement sur scénarios synthétiques. Pour une question explicite de sprint/lactate à vélo, une référence déjà documentée avec protocole correspondant est soumise à revue. Une recherche inachevée appelle une recherche de preuve. Seule une recherche achevée sans référence correspondante ouvre la discussion d’un test ciblé. Un problème d’accès appelle une vérification de source. L’absence de record de 20 minutes, à elle seule, ne justifie aucun test.
+
+## Reproduction, portée et suite
+
+[Protocole avant évaluation](historical-physiology-nolio-sourced-record-protocol.md), commit db94c9de84e86acf37b977dba05e96552b16aac1. Sources autorisées en lecture : liste des athlètes, sports actifs par compte, catalogue de fenêtres, records top 1 de 1 200 s, séries natives FTP/masse selon l’étape 17 et fiche de séance pour chaque record proposé dans les comptes réservés. Aucun compte personnel supplémentaire, aucune imputation, aucune substitution de sport. Les valeurs d’un service vivant peuvent évoluer par synchronisation ou saisie rétrospective. Le choix du meilleur effort limite l’interprétation et la période de 90 jours limite la couverture. Les comptes ont été réservés pour ce contrôle du parcours et ont pu contribuer à des inventaires précédents.
+
+[Prototype isolé](../research/historical-physiology/nolioSourcedRecord.mjs) et [tests](../research/historical-physiology/nolioSourcedRecord.test.mjs), révision 66871e2d. Quatre tests logiciels réussis via `node --test research/historical-physiology/nolioSourcedRecord.test.mjs`, dont blocage des unités et dates incorrectes, conflit de provenance, référence déjà présente et orientation ciblée. Les effectifs ci-dessus ont été calculés sur les réponses Nolio. Aucun résultat individuel dans Git, aucune fonction de prescription ou d’affectation dans le prototype. L’isolation de l’ensemble des interfaces et leurs décisions en usage réel restent à vérifier.
+
+**Prochaine passe du créneau Nolio.** Préenregistrer une vérification des réponses vides au moyen d’une source distincte du palmarès, par exemple la liste des séances réalisées de même discipline et de même période. Distinguer une activité présente, une activité assez longue et un effort mesurable réellement démontré. Réserver les cas avant leur lecture. Hors de ce créneau, reprendre le transport sprint/lactate et la recherche d’un historique antérieur apparié. Les dix archives GoldenCheetah apportent des observations de terrain. Leurs données ne fournissent pas cette référence lactate.

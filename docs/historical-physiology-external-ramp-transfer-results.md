@@ -1,0 +1,30 @@
+# Étape 76 — test individuel CAP sur une nouvelle source ouverte, et contre-expertise
+20/12/2026, Bruxelles. **NO-GO pour diagnostic, rang, prescription ou déploiement.** Source nouvelle par rapport au registre 75, non Nolio, non GoldenCheetah. [Protocole gelé](historical-physiology-external-ramp-transfer-protocol.md) commit 0cfde6dd026fe8c03818557d5e829e4b806f51a8, [runner gelé avant score](../research/historical-physiology/external_ramp_transfer.py) e1b6303e6d1484175f30795e12e282bb781cadbd.
+
+## Nouvelle acquisition effective
+Nolte S., Rein R., Quittmann O.J., Sports Medicine (2023), doi:10.1007/s40279-023-01903-3. [Publication](https://link.springer.com/article/10.1007/s40279-023-01903-3) · [Dépôt source exact](https://github.com/smnnlt/vo2max-processing/tree/4ac52e608e131f7da3c6d0f40ac7abd17ef458b4) · [Licence des données explicite CC BY 4.0](https://github.com/smnnlt/vo2max-processing/blob/4ac52e608e131f7da3c6d0f40ac7abd17ef458b4/README.md).
+74/74 fichiers effectivement téléchargés depuis le dépôt officiel, taille et blob Git SHA1 contrôlés auprès de l'arbre de la révision exacte. 72 séries de rampe, participants.csv et results.csv; manifeste SHA256 des 74 fichiers triés (hash SHA256, deux espaces, chemin relatif et LF) `6e9cb9034253fab08e16bec7a60c4223e3255bfd242ec9d1bea6d45cda7743f8`. 72 tests, 69 personnes (3 répétitions déclarées et corroborées par le groupement source), CAP sur tapis à 1 %, coureurs expérimentés, Allemagne 2019/2021; indépendance de centre vs Trinity, pas d'indépendance présumée des autres études Quittmann. Les lignes sont appariées par l'ordre du script d'origine `scripts/comparison.Rmd` (fichiers lexicaux, masse et résultats même indice); identifiant p concordant 72/72. `tm_30` est une moyenne mobile de VO2 relatif calculée sur les mesures respiratoires, pas une prédiction d'après la vitesse; aucun contrôle indépendant du maximum vrai. Après gel, canal ZAN 354 (Geschw., diviseur 1000), premières vitesses 10,079 km/h concordantes avec 2,8 m/s et pas de rampe correspondants à +0,54 km/h; tous les ordres vitesse-active monotones; dernière vitesse positive = maximum de vitesse active 72/72. Pas d'ajustement à la pente du tapis.
+
+## Résultat individuel (critères gelés avant analyse)
+L'archive Trinity a été recherchée aux trois routes officielles (download, API content, URL version actuelle/ancienne), accès HTTP 403, donc coefficient/rayon **non recalculés**; aucune estimation affine du pilote et aucune couverture probabiliste calculables. Ne pas redéfinir le modèle sur les données test. Comparateur préfixé de l'étape 4 (ACSM à plat : 3,5 + 0,2 × vitesse m/min) seul exécuté sur 72/72 tests réels. Ce comparateur de coût n'est pas le moteur TFCL publié. Le tapis à 1 % et le palier terminal non nécessairement complet font de cette comparaison un stress test de transfert, pas une mesure de VMA ou de VO2max.
+
+| Mesure (mL/kg/min sauf indiqué) | Observé | Critère exploratoire gelé |
+|---|---:|---|
+| MAE | 7,3772 | ≤3 : échec |
+| RMSE | 8,2270 | rapportée |
+| Biais estimation − référence | +7,3666 | absolu ≤1 : échec |
+| Limites descriptives moyenne ±1,96 écart-type | +0,1369 à +14,5962 | descriptives, pas intervalle de prédiction |
+| Dans ±5 | 19/72 (26,4 %) | ≥90 % : échec |
+| Hors ±5 | 53/72 (73,6 %) | erreurs individuelles |
+| Groupes entièrement dans ±5 | 17/69 (24,6 %) | descriptif, 3 répétitions dépendantes |
+| Couverture d'intervalle de prédiction affine | non évaluée | pas de résultat |
+
+0/72 exclus après contrôles de schéma/chronologie. 3/3 critères de tri applicables au comparateur échouent. Ne pas confondre 26,4 % dans la tolérance fixe avec couverture d'un intervalle probabiliste. Aucun réétalonnage réalisé sur cette cohorte, aucune preuve d'erreur historique, aucune décision coach testée. Conséquence pour Brief/Compass : ne pas remplacer une VO2peak de référence par cette conversion mécanique ni la faire peser dans la hiérarchie. La consultation descriptive reste inchangée.
+
+## Reproduction
+1. Télécharger hors Git uniquement les 72 fichiers `data/ramptests/01…72`, `data/participants.csv`, `data/results.csv` du commit source, vérifier leurs blobs en comparant taille et SHA1 Git (préfixe blob + taille + NUL); le runner verrouille ensuite le SHA256 de manifeste.
+2. `python research/historical-physiology/external_ramp_transfer.py /chemin/source` (NumPy). Si archive exacte Trinity disponible : ajouter `--trinity /chemin/data_v2.zip` (le chargeur original vérifie le SHA). Pas d'éventuel autre fichier ou entraînement sur le test.
+3. Exécution réelle réussie, rejouée deux fois : fichier agrégé strictement identique, SHA256 `4fef7342c88a278c37934aaabd970d0706219fa40616869dd69a0377ed0e1471` (sortie CLI Python locale). Compilation py_compile OK. Aucun fichier individuel ou identifiant en Git, ni transfert de données, ni écriture Nolio. Données de recherche publiques conservées seulement dans le répertoire temporaire de cette exécution puis supprimées après calcul.
+
+## Reprise après décision Vince
+Vince ne dispose pas des bilans demandés ni du réviseur. Deux [missions indépendantes prêtes à copier](historical-physiology-independent-ai-audit-missions.md) : Gemini = acquisition de fichiers réels et licences, Claude = examen contradictoire du cadre décisionnel à l'aveugle des sorties. Aucun accès direct à ces IA identifié dans les connecteurs disponibles; aucun envoi effectué. Les réponses d'IA peuvent guider une acquisition et un audit, **pas** remplacer les paires réelles ni les jugements humains qualifiés. Poursuivre la recherche de paires et l'exécution des modèles existants sur jeux ouverts; collecter les avis humains seulement dans le cadre autorisé. L'original de Trinity déjà acquis à l'étape 4 reste à retrouver dans un stockage local autorisé ou par une route officielle, pas d'essais répétés à l'identique. Les 10 archives GoldenCheetah restent acquises historiquement, ne pas les réacquérir. Le Brief de consultation expérimentale et hors ligne (70/72) reste distinct d'une candidature scientifique: 0/20 avis indépendants, 0 paire VLamax admissible nouvelle, ancrages et admission ouverts. Aucun déploiement sans Vince.

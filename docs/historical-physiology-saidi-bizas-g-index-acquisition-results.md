@@ -1,0 +1,28 @@
+# G-Index CAP intermittente — deux nouvelles acquisitions, aucun appariement admissible
+21/12/2026 — reprise PR #595, tête initiale fe46dad0c3128fb64cd6e549479f87ef49a917bd. Recherche seulement, aucune calibration ni décision coach. Ne pas répéter Archacki/Zagatto/Sousa/Haller ou réacquérir les archives GoldenCheetah.
+
+## A. Saidi et al. (2019), Tunisie : temporel T1 → T2
+- Article [DOI 10.1371/journal.pone.0219692](https://doi.org/10.1371/journal.pone.0219692) et [S1 XLSX CC BY](https://doi.org/10.1371/journal.pone.0219692.s001). 18 footballeurs, six semaines, 6×40 m navette maximal, lactate en fin de protocole et test Yo-Yo IR1 distinct. Pas VMA continue, ni flux glycolytique. [Protocole](../research/historical-physiology/saidi_longitudinal_lactate_protocol.md) gelé **09daf7df3bb286c336fa8d7fa91a94eb0e864edc** avant acquisition.
+- Téléchargement PLOS effectif, 27300 octets, SHA256 `5f7313bc447cfdfebc515225153c88863ca011d1a932d78c4f32a62fffb8c274`.
+- Trois feuilles (20×9, 26×25, 62×21), quatre en-têtes JOUEURS mais **0 cellule d'identifiant non-en-tête** ; aucune colonne d'âge individuel. Le bloc Yo-Yo et le bloc de sprint ne sont pas reliés par identifiant. Le résumé d'âge moyen 20,1 ± 0,4 ans ne donne ni âge par personne ni inclusion explicite ≥18. Le rapprochement par position ne répond pas au gel.
+- **0/18 paires admissibles** ; pas de modèle, d'erreur ni d'intervalle mesurés. Ne pas interpréter comme un résultat nul de la relation sprint-lactate. Ne réexaminer qu'en cas de nouvelle version explicitement appariable et adulte.
+
+## B. Bizas et al. (2026), Grèce : prétests → séance indépendante
+- [Article PMC13030311](https://pmc.ncbi.nlm.nih.gov/articles/PMC13030311/), 13 professionnels, sprint 40 m chronométré (vitesse 30–40 m), puis tests de seuil et Yo-Yo IR1 à des jours séparés, puis 2×6×30 m avec trois conditions de récupération, jours séparés et ordre randomisé. Le test aérobie intermittent est un proxy, pas VMA mesurée; la lactatémie post-série n'est pas le flux ni une VLamax.
+- [Dépôt version 1](https://doi.org/10.6084/m9.figshare.30953789.v1), DataCite rightsIdentifier CC-BY-4.0, droits vérifiés (API DataCite 200). API Figshare 200, manifeste 8 entrées dont doublons; aucun doublon acquis. [Gel](../research/historical-physiology/bizas_lactate_pretest_protocol.md) **2bc6dacfa61d28c19d96ada95bacdbb74c6eeee2** avant téléchargement, amendement acquisition ZIP **b68eb0fc4f73188cf899343bd3c5666461e494ae** avant cet essai, aucun changement de modèle/seuil.
+- Fichier 60636257 blood_lactate.csv **acquis**, 1485 octets, MD5 `197f67abec2205853d5750234e4447f5` conforme au manifeste; SHA256 `2d3c9641485ef8be34f0fa3c283455047e30bbba834a39f16ac755802d0af650`. **13/13 clés pseudonymes distinctes, 13/13 lignes ont 12 valeurs lactatées finies**. Trois blocs Lac1–Lac4 avec suffixes de colonnes, mais condition de chaque bloc non documentée dans cet en-tête : ne pas inférer l'ordre des conditions à partir des moyennes.
+- Fichier prétests 60636266 Bizas_et_al_preliminary_tests.csv, manifeste 1760 octets, MD5 `f7ea5e14b076e2179f6b985954854f65`, **non acquis** : ndownloader et API officielle HTTP 403, endpoint figshare.com zéro octet, ZIP officiel v1 HTTP 403. Pas d'accès contourné. Âge moyen publié 22,5 ±1,8, pas d'âge individuel vérifiable en l'absence de prétests. **0/13 paires complètes** et aucune évaluation du modèle. La future passe peut reprendre seulement si ce fichier exact (ou version officielle documentée) devient accessible et si le codebook définit conditions et âges. Le gel prévoit B0, sprint, Yo-Yo, ratio et combinaison, critères absolus et incrémentaux avant évaluation, sans prétendre ASR/VMA véritable.
+
+## Contrôle reproductible sur les deux fichiers effectivement acquis
+[Script](../research/historical-physiology/saidi_bizas_acquisition_qc.py), commit `a00e190779acd1cc4336aa1d611f91710fb2d0b1`. Python 3 + openpyxl, entrée privée locale. Le script ne sort aucune ligne individuelle, vérifie les empreintes exactes, dénombre les clés et valeurs présentes et refuse de traiter une nouvelle version dans ce contrôle figé (nouveau fichier préliminaire → protocole d'évaluation gelé à reprendre).
+```sh
+python -m py_compile research/historical-physiology/saidi_bizas_acquisition_qc.py
+python research/historical-physiology/saidi_bizas_acquisition_qc.py \\
+  --saidi /private/s1.xlsx \\
+  --bizas-lactate /private/blood_lactate.csv \\
+  --bizas-preliminary /private/Bizas_et_al_preliminary_tests.csv
+```
+Deux exécutions identiques, SHA256 agrégat `2d5dac314449f63840efb31213d81a851dcb1aa07850423cf0e41df4be25fe2a`; compilation OK; mauvaise empreinte refusée (test effectif). Résultat = arrêt QC avant fit, **pas** de calibration, erreur/couverture/reproductibilité physiologique non évaluables. Ces deux fichiers et aucun identifiant n'ont été ajoutés à Git.
+
+## Décision de reprise
+Ces acquisitions permettent de distinguer deux blocages réels : source complète en volume mais sans liaison (Saidi), et source identifiée seulement partiellement acquise (Bizas). Ne pas élargir le jeu après constat ni appeler ces sportifs une cohorte d'endurance. Aucune admission G-Index, ni modification du score, classement, parcours, plans ou tests imposés. G-Index vise uniquement le rôle diagnostique de VLamax, qui reste distincte ; autres facteurs TFCL 2.1 préservés. Le but reste une référence glycolytique indépendante, jointe à des performances courtes vérifiées et une ancre aérobie même sport strictement antérieure ; données de terrain priorisées, testing ciblé non invasif si nécessaire, revue humaine indépendante exigée. Aucune prétention de bêta finalisée. Aucun accès Nolio, transfert, contact ou déploiement.

@@ -1,0 +1,50 @@
+# G-Index CAP — épreuve de la composante native « record 1 km » (26/12/2026)
+
+**Résultat négatif sur les deux voies candidates étudiées.** Cette expérience teste l'autre méthode native TFCL, M3, seule ou fusionnée à VMA/Seuil; elle n'ajuste pas les modèles antérieurement réfutés. Le record 1 km seul (M3) donne 20/22 discordances ordinales non adjacentes sur les points centraux. Même après abstention lorsque la plage numérique franchit une coupure, **13/15 classes mathématiquement déterminées restent non adjacentes** au marqueur sanguin. La fusion native 15% ne franchit pas les critères préfixés, ni face à son ablation native, ni face à une médiane d'apprentissage. Cette expérience ne permet pas la catégorisation physiologique ni la zone souhaitable par ambition.
+
+## Gel, source et périmètre
+
+- [Protocole avant évaluation](../research/historical-physiology/simprorun_native_records_protocol.md) `a45cc63cca7508cc20140d5d70aabaf74f72da1c`; [adaptateur natif](../research/historical-physiology/simprorunNativeRecordsAdapter.mjs) `4e16bef6a8926f1a8a88a7c3f8f1759545f2a3cc`; [runner](../research/historical-physiology/simprorun_native_records.py) `ae5168a917a046fd810483756a289fb8527ad49a`, tous gelés avant lecture des valeurs pour cette nouvelle question. Blobs des deux fichiers exécutés identiques aux commits. Aucune modification après évaluation.
+- [Sondermann 2026](https://doi.org/10.3389/fphys.2026.1912310), [données d'origine, CC BY 4.0, révision d113606e8b93412146da068b8c435ea7081f6142](https://github.com/yannickmaxschwarz/SimProRun/tree/d113606e8b93412146da068b8c435ea7081f6142). Original `alldata.xlsx` déjà acquis, SHA256 fixé `6e5fa994a6359659f68a88c5b279a9a4fb668d52fb86dcafe8ed58950d9cb135`. Pas de nouveau téléchargement. 29 entrants, **22/29** quatre champs valides (18 endurance, 4 sprint; âge individuel non attesté chez ces hommes entraînés), 7 exclus pour champs requis manquants/invalides; aucun filtre sur amplitude/résidu du marqueur, autres TT non utilisés. Même cohorte Cologne que les autres études SimProRun; question nouvelle : 1 km distinct comme entrée du modèle existant, non prédiction du TT. Aucune réplication indépendante.
+- Référence G = taux d'accumulation sanguine lactate sur sprint 100 m (pré–pic / durée moins délai alactique interpolé), semaine 1. A = vitesse de rampe à VO₂max après sprint et repos une heure, L = vMLSS semaine 2, t = TT 1 km semaine 3 ; références de laboratoire et TT sur efforts distincts, pas de variable de G dans les entrées. **Chronologie inverse de la validation historique**, pas de sprint 15 s, ancre pas à frais et MLSS seulement adaptation expérimentale du pace seuil. Cette échelle de marqueur n'est pas le flux glycolytique musculaire ou la VLamax compatible. Les différences en mmol/L/s sont des discordances exploratoires, pas une calibration VLamax au sens d'admission. Absence de champs lactate brut pré/pic du 100 m, pas de reconstruction. Aucun chrono ambition déclaré ou jugement coach indépendant.
+
+## Comparaisons gelées : 22 mêmes cas
+
+P0 = composant enhanced VMA/Seuil seul (à distinguer du chemin unifié précédemment étudié, coefficients différents). P1 = enhanced VMA/Seuil + M3 (85%/15% natifs, fusion `records+pace`); P2 = `calibrateVLamaxFromRaceRecords` seul (`1km_only`). Post-traitement natif computeVLamaxV2, source estimation, sans précédent/facteurs. B0 médiane LOAO, B1 OLS R=L/A, B2 OLS J=(1000/t−A)/A, B3 OLS R+J; train n−1 par athlète, intervalle interne 80% via résidus LOAO imbriqués. Aucun ajustement du natif. Catégories historiques arithmétiques non validées à seuils 0,30/0,40/0,50/0,60. Deux marqueurs G>0,90, non tronqués; bandes G (bas→haut): 0/0/2/3/17, déséquilibre majeur.
+
+| Méthode | MAE | RMSE | Biais | Max abs. | Exact/adjacent/non adjacent (centre) | Couverture numérique | Largeur médiane | Classes déterminées exact/adjacent/non adjacent |
+|---|---:|---:|---:|---:|---|---|---:|---|
+| P0 enhanced ratio seul | 0,135 | 0,167 | +0,035 | 0,410 | 14/6/2 | 6/22 | 0,120 | 17 (14/2/1) |
+| **P1 enhanced ratio+record** | **0,122** | **0,154** | **−0,034** | **0,430** | **15/6/1** | **7/22** | **0,120** | **13 (12/1/0)** |
+| P2 record seul | 0,431 | 0,457 | −0,428 | 0,760 | 2/0/20 | 1/22 | 0,060 | 15 (2/0/13) |
+| **B0 médiane** | **0,116** | 0,164 | +0,003 | 0,474 | 17/3/2 | 18/22 | 0,458 | — |
+| B1 ratio R | 0,120 | 0,158 | −0,001 | 0,501 | 17/3/2 | 18/22 | 0,409 | — |
+| B2 excès J | 0,119 | 0,158 | +0,001 | 0,389 | 17/3/2 | 19/22 | 0,461 | — |
+| B3 R+J | 0,121 | 0,153 | −0,002 | 0,414 | 16/4/2 | 18/22 | 0,409 | — |
+
+P1 vs P0 exact MAE 0,12160257 contre 0,13491832, gain 9,8695% (**inférieur aux 10% préfixés**) ; 12/22 améliorés (54,55%, <70%), gain absolu 0,01332, IC95% bootstrap descriptif apparié [−0,01637; +0,04188]. P1 vs B0 gain −4,57% (erreur supérieure), 10/22 améliorés, IC [−0,04842; +0,03551]. P2 vs B2 erreur +263,15%, 2/22 améliorés, IC gain [−0,38600; −0,23400]; vs B0 erreur +270,36%, 2/22 améliorés. L'amélioration ponctuelle de l'ablation P0 ne justifie aucun changement de poids. Les folds LOAO sont dépendants, IC descriptifs et non validation externe.
+
+Couvertures P0/P1/P2 27,3%/31,8%/4,5% (IC exact 95% P1 [13,9%;54,9%]), toutes sous 80%. Plages natives heuristiques, P2 particulièrement étroite à cause du bornage, **11/22 points M3 au plancher** 0,20 et 1/22 au plafond 0,90; aucune correction a posteriori. Les intervalles internes B0-B3 couvrent 18 ou 19/22 mais sont larges (0,409–0,461) et non admis. P1 change 22/22 points, médiane du changement absolu 0,07, 2/22 catégories centrales, 4/22 dispositions déterminée/indéterminée. 9/22 indéterminés; 12/22 simultanément déterminés et concordants, contre 14/22 P0. Zéro discordance non adjacente parmi les 13 déterminés P1 ne suffit pas à valider une décision (12/13 concordance IC95% exact 64,0–99,8%). P2 : 7/22 indéterminés, mais 13/15 déterminés non adjacents, seulement 2/22 déterminés et concordants; catégorie univoque numériquement **n'implique pas** fiabilité. Une classe majoritaire élevée fournit déjà 17/22 exacts chez B0. Spearman descriptif P0/P1/P2 = 0,478/0,528/0,405; aucune corrélation ne valide les catégories. Pas de sous-groupe sélectionné.
+
+**P1 ne passe aucun des quatre critères gain/améliorés vs P0 et meilleur B0–B3, ni couverture; seul le filtre ordinal parmi déterminés ne montre pas de non-adjacences ici. P2 ne passe ni les gains, ni la couverture, ni l'ordinalité déterminée.** Nature exploratoire, seuils d'admission antérieurs inchangés.
+
+## Portée dans TFCL et vérification
+
+Socle natif fixe 6921987fd14c43aa63943d45745623b30e43af8e. Vérification du blob de `src/lib/vlamaxEffectif.ts` 96f93c5ac724978434ef3255e139617fd8a6d887 et des quatre dépendances fixées au protocole. Avec les entrées A,L de ce jeu, 22/22 appels à `estimateVLamaxCap` produisent une valeur positive et une méthode non insufficient; source du wrapper confirme qu'il retourne alors l'estimation unifiée **avant** le fallback enhanced avec les records. Les valeurs P1/P2 sont donc des **composants natifs isolés exploratoires**, pas les sorties du moteur effectif actuel dans ce contexte. Ce constat est une vérification d'ordre du code et du retour de la branche unifiée, non un test d'incident en production. Ne pas réactiver M3 dans ce parcours ni prétendre que le moteur stable a émis cette classe. Cette composante est une transformation de J (et R, pour P1), pas un nouveau groupe de preuve distinct de ses entrées.
+
+Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0, openpyxl 3.1.5, Node 24.24.0. Dans répertoire privé (données et sources natives hors Git) :
+```sh
+python -m py_compile research/historical-physiology/simprorun_native_records.py
+node --check research/historical-physiology/simprorunNativeRecordsAdapter.mjs
+python research/historical-physiology/simprorun_native_records.py /prive/alldata.xlsx /prive/native > /prive/result.json
+python research/historical-physiology/simprorun_native_records.py /prive/alldata.xlsx /prive/native > /prive/result2.json
+cmp /prive/result.json /prive/result2.json
+sha256sum /prive/result.json
+```
+Deux exécutions identiques, SHA256 `ec9d8ac977c940516e2ab43dd7cc43c60dd49ad773611d1d2922bfe84a56ed7e`. Trois tests de refus : fichier de données altéré, blob enhanced altéré, blob wrapper altéré, tous rejetés sans résultat ; syntaxe Python/Node OK. Les sorties privées inter-processus n'ont pas d'id; stdout rapport agrégé, aucun résultat individuel déposé. Aucun changement de code application.
+
+## Suite
+
+Exclure M3 1 km seul comme preuve suffisante d'un profil glycolytique, ne pas promouvoir sa fusion testée ni recalibrer ce jeu. Le chemin M3 400 m, le sprint 15 s CAP réel et les chemins puissance vélo complets restent non éprouvés par cette expérience. Admettre seulement sur nouvelles pièces compatibles, historique strictement antérieur, essais répétés, erreurs/couverture et validation indépendante, puis zone souhaitable objective/ambition et décision coach séparées. Recherche d'accès complémentaire dans cette passe : Bennett [10.1371/journal.pone.0260959](https://doi.org/10.1371/journal.pone.0260959) a des tests répétés 1/5/20 min et FTP, mais l'article ouvert indique données dans le texte, résultats individuels sous points graphiques, aucune table appariée brute attestée et pas de lactate distinct; ne pas numériser. [10.3389/fspor.2025.1530162](https://doi.org/10.3389/fspor.2025.1530162), 5/20 min frais/fatigué, et [10.3389/fphys.2020.613151](https://doi.org/10.3389/fphys.2020.613151), CP vs FTP20, données promises par auteurs sans dépôt ouvert attesté; pas de contact. Pas de réacquisition GoldenCheetah/Nolio, pas de nouvelle voie pour la référence strictement compatible. Ne pas rouvrir ces sources sans nouvelle pièce primaire.
+
+**G-Index non admis, aucun verdict objectif/ambition, aucune mise à jour des autres facteurs TFCL 2.1, aucune intégration/fusion, activation, envoi externe, contact, modification stable/Nolio/classement/zones/plans/séances ou déploiement.**

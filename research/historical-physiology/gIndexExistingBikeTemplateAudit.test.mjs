@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditBikeTemplate} from './gIndexExistingBikeTemplateAudit.mjs';
+const m=(workout,description='')=>({scope:'perso',has_structured_workout:true,workout,description});
+const s=(value,intensity,comment='')=>({kind:'step',duration:{value,unit:'s'},intensity,comment});
+test('nested repeat multiplies efforts; 10s is not 5s or 30s',()=>{let a=auditBikeTemplate(m([{kind:'repeat',times:3,steps:[s(10,'max_effort','noter puissance pic et moyenne')]}]));assert.equal(a.expandedSteps,3);assert.equal(a.durations[10].maximalMeanRequested,3);assert.equal(a.plannedCoverage.pmax_5s,'C');assert.equal(a.plannedCoverage.p30s_w,'C')});
+test('nonmaximal 60s and rest do not qualify; longer effort does not fill P60',()=>{let a=auditBikeTemplate(m([s(60,'work'),s(60,'rest'),s(300,'max_effort','noter la puissance moyenne')]));assert.equal(a.plannedCoverage.p60s_w,'B');assert.equal(a.plannedCoverage.map5min_w,'A')});
+test('maximal duration with no documented average is B',()=>{let a=auditBikeTemplate(m([s(30,'max_effort','pic seulement')]));assert.equal(a.plannedCoverage.p30s_w,'B')});
+test('CP does not substitute FTP; FTP mention itself cannot establish protocol',()=>{assert.equal(auditBikeTemplate(m([],'Puissance critique')).plannedCoverage.ftp,'C');assert.equal(auditBikeTemplate(m([],'FTP')).plannedCoverage.ftp,'indeterminate')});
+test('unknown unit and unsupported scope fail closed',()=>{let a=auditBikeTemplate(m([{kind:'step',duration:{value:60,unit:'min'},intensity:'max_effort'}]));assert.equal(a.plannedCoverage.p60s_w,'indeterminate');assert.throws(()=>auditBikeTemplate({scope:'team',has_structured_workout:true,workout:[]}));assert.throws(()=>auditBikeTemplate(m([{kind:'repeat',times:0,steps:[]}])));assert.equal(a.numericAdjudication,null);assert.equal(a.scientificAdmission,false);assert.equal(a.diagnosticAllowed,false)});

@@ -6,6 +6,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { ownsPersonalConnection, validPeriod, canReadTestSession, withOwnNolioProfile } from "./recordContract.ts";
 import { handleCycles } from "./cycles.ts";
 import { summarizeStreamsByMinute } from "./streamSummary.ts";
+import { selectProtocolStreams } from "./protocolStreams.ts";
 import { historyCompetitions, historyPeriodAllowed, historySessions } from "./trainingHistory.ts";
 import { knownTrainingIds, readTemplateDetails, structuredTrainingIds, templateContent, templateSummaries } from "./planTemplate.ts";
 import { readTerrainProfile } from "./terrainProfile.ts";
@@ -226,11 +227,8 @@ Deno.serve(async (req) => {
           return json({error:'session_streams_unavailable',status:response.status,reason:typeof code === 'string' ? code : null},502);
         }
         // Never expose file URLs, GPS, access tokens or arbitrary metadata. Units are coach-confirmed.
-        const payload = response.data as Record<string,unknown>;
-        const measured = Object.fromEntries(Object.entries(payload ?? {}).filter(([key,value]) =>
-          /^stream_(time|watts|power|speed|velocity)$/.test(key) && Array.isArray(value)
-        ).map(([key,value]) => [key,(value as unknown[]).map(v => typeof v === 'number' && Number.isFinite(v) ? v : null)]));
         const minuteSummary = body.resolution === 'minute';
+        const measured = selectProtocolStreams(response.data, body.includeHeartRate === true && !minuteSummary);
         const streams = minuteSummary ? summarizeStreamsByMinute(measured) : measured;
         return json({available:Object.keys(streams).length > 0,streams,resolution:minuteSummary ? 'minute' : 'original'});
       }
@@ -376,3 +374,4 @@ Deno.serve(async (req) => {
     return json({ error: "internal_error" }, 500);
   }
 });
+

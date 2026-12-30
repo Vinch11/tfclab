@@ -1,0 +1,22 @@
+# Étape 77 — contre-expertise Claude intégrée : accord entre réviseurs avant dévoilement
+20/12/2026, Bruxelles. [Gel préalable 9241bdfc](historical-physiology-dual-coach-review-protocol.md). Retour méthodologique Claude transmis par Vince (modèle/version et date de réponse non vérifiés, aucune étude de cas soumise). Il ne s'agit pas d'une revue indépendante des décisions. Cinq références bibliographiques vérifiées (DOI dans le protocole) ; aucune nouvelle cohorte issue de ces références.
+
+## Changement concret
+Le paquet existant de 10 cas / 20 questions et le score original 69 restent inchangés. Nouveau `dualCoachReview.py` : deux avis distincts scellés séparément, accord, désaccord, non-évaluable, tableau des cinq actions et κ par question/total **sans accès au modèle**. Un accord sur « avis impossible » ne suffit pas. Le premier score conjoint n'est autorisé qu'avec 20/20 avis évaluables identiques; sinon préserver les désaccords, ne pas dévoiler le modèle, aucune auto-adjudication. Le score original compare alors l'un des vrais avis (les deux sont identiques) au modèle scellé et à la baseline. Pas de nouveau seuil physiologique, pas de pondération. Étape avant recrutement/revue, pas une obligation de contacter quelqu'un ni de transférer des données.
+
+## Vérification exécutée
+- Fichiers d'origine directCoachReview, ses dépendances et tests exacts relus et chargés localement. Nouveau module commit 09e27cf36e8c85f0741e5b5e49098ccb0bad4288, tests commit 45f0c7184c3366da0524a00b08c26c5d92daabb1.
+- `python -B -m unittest -v test_dualCoachReview test_directCoachReview` : **16/16 tests logiciels** réussis (9 nouveaux, 7 anciens). Cas synthétiques strictement pour les nouveaux risques : un seul désaccord ou un « non évaluable » conjoint ferme le score, aucun accès au chemin du modèle dans ce cas ; κ indéfini en catégorie constante ; codes identiques, lock/paquet/reçu modifiés ou incomplets, ordre et fuseau incorrects refusés. Accord total sur fixture : score identique au score original et fichier modèle inchangé octet à octet. **Ces faits ne sont pas un score sur les 10 vrais cas** ; le répertoire temporaire réel précédent n'est pas disponible dans cette session et aucune archive n'a été reprise. Aucun vote fictif sur les cas réels. Pas de nouveau test navigateur ou d'isolation serveur.
+- Cas réservés : 10 / 20 questions (artefact de l'étape 69) ; avis réels reçus **0/40** pour deux réviseurs, soit 0/20 pour le protocole initial. Accord/κ, faux affichages, tests inutiles et bénéfice réels : inconnus. Même zéro erreur sur les 5 groupes n'atteint pas le critère préfixé (borne unilatérale 95% de 45,07 % >10%). Codes et empreintes ne garantissent pas l'indépendance ou l'absence de consultation hors processus. Le protocole est gelé dans la branche, pas un enregistrement public OSF. Ne pas présenter le retour Claude comme un juge ni comme preuve.
+
+## Parcours local prêt (pas de données dans Git)
+Depuis `research/historical-physiology`, avec le même paquet conservé localement 69 et deux avis humains obtenus de manière autorisée, à l'aveugle et indépendamment (sandbox 72), codes distincts :
+```sh
+python directCoachReview.py lock /prive/reviewer/packet.json /prive/avis-A.json /prive/lock-A.json
+python directCoachReview.py lock /prive/reviewer/packet.json /prive/avis-B.json /prive/lock-B.json
+# Phase aveugle : aucun argument ou fichier du modèle.
+python dualCoachReview.py agreement /prive/reviewer/packet.json /prive/lock-A.json /prive/lock-B.json /prive/accord.json
+# Uniquement après concordance évaluable complète et contrôle humain de l'aveuglement :
+python dualCoachReview.py score /prive/reviewer/packet.json /prive/lock-A.json /prive/lock-B.json /prive/accord.json /prive/sealed/model.json --model-sha "$(cat /prive/sealed/model.sha256)"
+```
+Le reçu agrégé et les locks restent locaux; seules statistiques autorisées et agrégées seront rapportées. Ne pas solliciter Vince pour des bilans/réviseurs qu'il a déclaré ne pas posséder. Prochaine priorité concrète : nouvelle acquisition admissible de paires sprint/lactate + historique strictement antérieur ou cohorte de référence CP/CS/VO2 ; si Gemini propose des fichiers, vérifier leur licence, accès, chronologie et identifiants de recherche puis exécuter. Ne pas multiplier les tests fictifs. L'état du verrou scientificAcceptance et le Brief de consultation expérimentale sont inchangés. **NON CANDIDAT** ; aucune activation/fusion/déploiement, ni changement Nolio/IA/DET/plans/zones.
