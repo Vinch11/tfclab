@@ -10,7 +10,7 @@ Périmètre : comparaison brute/canonique pour Compass, sport principal, prédic
 |---|---:|
 | Alias synthétiques | 17/17 |
 | Blobs du manifeste | 69 |
-| Source catalogue embarquée et contrôlée | SHA1 Git `a43a0c6585d411322e0cba05cf22fa38c7c...` |
+| Source catalogue embarquée et contrôlée | SHA1 Git `a43a0c6585d411322e0cba05cf22fae7fbe1773c` |
 | Exécutions stable/branche × répétition | 4 |
 | Sorties identiques | 4/4 |
 | Non-mutation | 17/17 |
