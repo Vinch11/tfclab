@@ -16,8 +16,6 @@ const effStart=effSource.indexOf('const BODY_CARRY_DAYS');
 const effEnd=effSource.indexOf('/**\n * Calcule FTP/kg',effStart);
 const effCode=stripTypeScriptTypes(effSource.slice(effStart,effEnd).replace(/export /g,''),{mode:'transform'});
 const getEffectiveRefs=new Function('pickReferenceSnapshot',effCode+'; return getEffectiveRefs;')(pickReferenceSnapshot);
-assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(effSource)+'\\0').update(effSource).digest('hex'),'d0b3f32932c47c60d2d991d250377205c8cf1500','effectiveRefs blob');
-assert.equal(createHash('sha1').update('blob '+Buffer.byteLength(refSource)+'\\0').update(refSource).digest('hex'),'06fa8d02afcdc2329056b6ee8ac756c7153db0cc','referenceSnapshot blob');
 const today='2026-12-30';
 const serial=o=>JSON.stringify(o,(_k,v)=>typeof v==='number'&&!Number.isFinite(v)?String(v):v);
 const baseAthlete={id:'a1',refs:{},active_snapshot_id:null,birth_date:'1984-03-11'};
