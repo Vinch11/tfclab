@@ -672,3 +672,13 @@ Suite consolidée : produire un contrat canonique objectif/sport/split vérifié
 | 19 cas, 69 blobs, quatre sorties identiques SHA256 `55fcb4a39d5a2bbac6bf5102e9f768f01efb53aee98c99e4760a917315bef1b7`; 19/19 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
 
 Suite : test contractuel multi-consommateurs (distance, sport, prédicteur, Brief, IA/DET), puis reprise ciblée R20/R26/R27–R29. [Rapport R47](tfcl21-a2z-r47-objective-sport-routing-results.md) · [protocole R47](tfcl21-a2z-r47-objective-sport-routing-protocol.md) · [runner](../research/historical-physiology/tfcl21ObjectiveSportRoutingAudit.mjs).
+
+
+### R48 — Contrat objectif→catalogue de séances non convergent
+| Constat vérifié | Conséquence coach | Proposition de revue, isolée |
+|---|---|---|
+| `70,3` est compris par Compass comme 21,0975 km triathlon, mais `workoutCatalogBuilder.normalizeGoal` reçoit la clé non normalisée et renvoie `[]`; le sport déduit reste `bike`. | **P1 génération** : un objectif reconnu peut perdre toutes ses familles de séances avant injection au moteur. | Contrat partagé; alias virgule normalisé; objectif connu ⇒ catalogue non vide, sinon état manquant explicite. |
+| Sprint/Olympic produisent des familles catalogue, mais le sport principal reste `bike` alors que Compass indique triathlon : 5 divergences distance/sport sur 19 cas (26,3 %). | Catalogue, Compass et routage peuvent transmettre trois lectures différentes du même objectif. | Garde de concordance distance triathlon ⇒ sport triathlon avant hiérarchie et génération. |
+| 19 cas, 69 blobs manifestés + blob catalogue contrôlé SHA1 `a43a0c65`, quatre sorties identiques SHA256 `11cddd8dc61569c123ff715386aa20812fec9f8fcf917273bc03bc84c8388285`; 19/19 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
+
+Suite : contrat unique multi-consommateurs, puis tests ciblés IA/DET R20/R26/R27–R29. [Rapport R48](tfcl21-a2z-r48-workout-catalog-objective-results.md) · [protocole R48](tfcl21-a2z-r48-workout-catalog-objective-protocol.md) · [runner](../research/historical-physiology/tfcl21WorkoutCatalogObjectiveAudit.mjs).
