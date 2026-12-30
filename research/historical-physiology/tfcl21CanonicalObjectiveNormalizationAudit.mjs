@@ -131,7 +131,7 @@ const rows=cases.map(c=>{const before=serial(c);const out=evaluate(c.raw);assert
 const by=id=>rows.find(r=>r.id===id);
 assert.equal(by('R1').out.distanceRaw,null);
 assert.equal(by('R1').out.distanceCanonical.km,21.0975);
-assert.equal(by('R1').out.prediction.source,'triathlon_baseline');
+assert.equal(by('R1').out.prediction,null);
 assert.equal(by('R4').out.canonical,'70,3');
 assert.equal(by('R4').out.distanceCanonical,null);
 assert.equal(by('R15').out.prediction,null);
