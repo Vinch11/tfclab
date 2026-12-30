@@ -1,0 +1,81 @@
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index 9d3e25f..6510fc1 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -279,14 +279,18 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+   const rejected = all.filter((x) => x.entry.verdict === "ecartee");
+   if (rejected.length) reasons.push(`Entrées déclarées, écartées avant calcul : ${rejected.map((x) => x.entry.label).join(", ")}.`);
+   if (fallback || dropped || rejected.length || unknown.length || dateNotes.length) status = "technique";
+-  else if (used(a.p30) && used(a.p60) && used(a.p5)) {
++  else if (used(a.p30) && used(a.p60) && used(a.p5) && used(a.pmax)) {
+     // The existing estimator has already flagged CP quality; keep its arithmetic, not a directional classification.
+     status = cpQuality === "suspect" ? "technique" : "rejeu_strict";
+     if (cpQuality === "suspect") reasons.push("Comparaison suspendue : puissance critique à vérifier selon le diagnostic natif.");
+   }
+-  else if (a.p60.entry.verdict === "absente" && used(a.p30) && used(a.p5)) {
++  else if ((a.p60.entry.verdict === "absente" || a.pmax.entry.verdict === "absente") && used(a.p30) && used(a.p5)) {
+     status = "exploratoire";
+-    reasons.push("Puissance 60 s absente du bilan : couverture partielle. Aucune catégorie, aucune adéquation et aucun classement n'en sont tirés ; un test de 60 s n'est pas exigé.");
++    // Changing the components changes their effective fusion weights, even for the same athlete.
++    // Preserve the estimate without interpreting differently covered observations as one comparable scale.
++    if (a.p60.entry.verdict === "absente") reasons.push("Puissance 60 s absente du bilan : couverture partielle. Aucune catégorie, aucune adéquation et aucun classement n'en sont tirés ; un test de 60 s n'est pas exigé.");
++    if (a.pmax.entry.verdict === "absente") reasons.push("Puissance 5 s absente du bilan : couverture partielle. Ne pas substituer une puissance 10 s ni exiger un nouveau test.");
++    reasons.push("Les entrées absentes modifient la combinaison native : ne pas comparer cette valeur à un bilan de couverture différente.");
+   } else {
+     status = "technique";
+     reasons.push("Couverture insuffisante pour un rejeu : il manque la puissance 30 s ou la puissance 5 min.");
+@@ -302,7 +306,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+     envelopeNote: `Enveloppe heuristique = union de l'intervalle amont (${fr2(up.low)}–${fr2(up.high)})${down ? ` et de l'intervalle aval (${fr2(down.low)}–${fr2(down.high)})` : " ; intervalle aval indisponible"}. Ce n'est pas un intervalle de confiance statistique.`,
+     scale: { min: 0.2, max: 1.05 }, formula: `${res.formulaLabel} — ${SCALE_NOTE}. VO₂max, poids, TTE et objectif ne sont pas transmis à l'estimateur.`,
+     entries, reasons, nativeWarnings: res.warnings, lactateReference: lactate,
+-    comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
++    comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères ni à un bilan de couverture différente, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
+   };
+   if (status === "rejeu_strict" && envelope) g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
+   return g;
+diff --git a/src/lib/beta/__tests__/gIndexCoverage.test.ts b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+new file mode 100644
+index 0000000..974965e
+--- /dev/null
++++ b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from "vitest";
++import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
++import { betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection } from "../betaProjection";
++
++const context = { goal: "703", ambition: "competitor", today: "2026-12-30" };
++const complete: NativeSnapshot = {
++  source: "bike_track_day", date: "2026-12-20", ftp: 270, map5min_w: 310,
++  p30s_w: 760, p60s_w: 500, pmax_5s: 1050,
++  field_sources: { ftp: { source: "cp_test" }, pmax_5s: { source: "bike_track_day", durationSec: 5 } },
++};
++const read = (s: NativeSnapshot) => readNativeGIndex(s, "bike", context);
++describe("comparabilité de la couverture du G-Index", () => {
++  it("sans puissance 5 s la sortie reste lisible mais ne reçoit pas le même statut que la couverture complète", () => {
++    const full = read(complete), partial = read({ ...complete, pmax_5s: null });
++    expect(full.status).toBe("rejeu_strict");
++    expect(partial.value).not.toBeNull();
++    expect(partial.value).not.toBe(full.value);
++    expect(partial.status).toBe("exploratoire");
++    expect(partial.comparison.relation).toBe("non_evalue");
++    expect(partial.reasons.join(" ")).toContain("Puissance 5 s");
++    expect(partial.comparison.line).toContain("couverture différente");
++  });
++  it("sans 5 s et 60 s le lecteur cite les deux absences, sans imposer de nouveaux tests", () => {
++    const partial = read({ ...complete, pmax_5s: null, p60s_w: null });
++    expect(partial.status).toBe("exploratoire");
++    expect(partial.reasons.join(" ")).toContain("Puissance 5 s");
++    expect(partial.reasons.join(" ")).toContain("Puissance 60 s");
++    expect(partial.reasons.join(" ")).toContain("test de 60 s n'est pas exigé");
++    expect(partial.comparison.relation).toBe("non_evalue");
++  });
++  it("le Brief et rapport coach expliquent la même couverture et n'ouvrent aucune piste directionnelle", () => {
++    const p = buildBetaProjection({ ...complete, pmax_5s: null }, context);
++    expect(p.readings[0].reading.gIndex.status).toBe("exploratoire");
++    expect(p.readings[0].reading.gIndex.rank).toBeNull();
++    for (const rendered of [betaBriefMarkdown("STABLE", p, "Synthétique"), betaReportChapterHTML(p, "coach")]) {
++      expect(rendered).toContain("Puissance 5 s");
++      expect(rendered).toContain("couverture différente");
++    }
++  });
++});
