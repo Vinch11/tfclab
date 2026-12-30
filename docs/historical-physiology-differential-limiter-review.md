@@ -257,3 +257,5 @@ Reprendre les mécanismes natifs de complétion/consolidation et vérifier que, 
 | 6. Rapports/Brief | VO₂max expliquée en termes simples, Brief B et PDF cohérents ; intégré seulement dans chapitre Bêta actuel, pas encore dans les sections natives de tous les rapports, Brief B non prescriptif. |
 | 7. Validation | 115/115 local ciblé, final build/rejeu navigateur à confirmer ; preview réelle et dossier réel toujours à vérifier en lecture seule. Pas de publication ni fusion ni migration. |
 
+
+**31/12 00h00 CET : TypeScript final exécuté après le garde-fou d'import CAP : exit 0** (`tsc-tenth-import-final.log`). Le build exact et la recette Chromium après ce dernier changement restent à faire après la fin des tests lourds ; aucun changement de statut Lovable ou données réelles.
