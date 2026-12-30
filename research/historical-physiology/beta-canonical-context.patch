@@ -1,0 +1,486 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 0d608d3..95af502 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -18,7 +18,7 @@ import { AppErrorBoundary } from "@/components/AppErrorBoundary";
+ import AuthPage from "./pages/AuthPage";
+ import OnboardingPage from "./pages/OnboardingPage";
+ import Index from "./pages/Index";
+-import { VersionModeProvider } from "@/components/beta/VersionSwitch";
++import { BetaCoachGate, VersionModeProvider } from "@/components/beta/VersionSwitch";
+ 
+ 
+ 
+@@ -181,7 +181,7 @@ export default function App() {
+                   <Route path="/planning/fiche-coach" element={<ProtectedRoute><CoachSheetPage /></ProtectedRoute>} />
+                   <Route path="/planning/nolio-plan" element={<ProtectedRoute><NolioPlanPage /></ProtectedRoute>} />
+                   {/* Bêta scientifique : coach uniquement, sans fiche athlète ni moteur (voir src/lib/beta/AGENTS.md) */}
+-                  <Route path="/beta" element={<AuthGate><CoachOnlyGate><BetaPage /></CoachOnlyGate></AuthGate>} />
++                  <Route path="/beta" element={<AuthGate><BetaCoachGate><BetaPage /></BetaCoachGate></AuthGate>} />
+                   <Route path="/debug/plan-qa" element={<ProtectedRoute><CoachOnlyGate><PlanQAPage /></CoachOnlyGate></ProtectedRoute>} />
+                   {/* Dev-only — harness Playwright, jamais dans un build de prod (import.meta.env.DEV statiquement false). Pas de ProtectedRoute : exprès, voir MobileNavHarness.tsx. */}
+                   {import.meta.env.DEV && <Route path="/__e2e/mobile-nav" element={<MobileNavHarness />} />}
+diff --git a/src/components/ExportTools.tsx b/src/components/ExportTools.tsx
+index 020298f..1d9326d 100644
+--- a/src/components/ExportTools.tsx
++++ b/src/components/ExportTools.tsx
+@@ -60,7 +60,7 @@ import { SEANCES } from "@/types/seances";
+ import { computeNutritionEstimateSimple, type NutritionEstimateSimpleResult } from "@/lib/v2/nutritionUnified";
+ import { computeFullDRE, type DecisionReliabilityResult } from "@/lib/v2/decisionReliabilityEngine";
+ import { computeCAPInjuryRiskIndex, getCAPRiskIcon } from "@/lib/capInjuryRisk";
+-import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
++import type { BetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+ import { DossierBetaReading, useBetaProjection } from "@/components/beta/DossierBetaReading";
+ import { withBetaChapter } from "@/lib/beta/betaProjection";
+ import { calculateAge, computeAgeAdjustmentIndex, type AgeAdjustmentIndex, interpretVLamaxByAge, getAgeNutritionAdjustment, getAgeAdjustedVLamaxProfil, getVLamaxAgeStatus, type VLamaxProfil } from "@/lib/ageAdjustment";
+@@ -144,6 +144,7 @@ import { REPORT_KIT_FONT_LINK, REPORT_KIT_SKIN_CSS } from "@/lib/reportKit";
+ // =============================================
+ 
+ interface ExportToolsProps {
++  betaDossier?: BetaDossierContext | null;
+   dashboardInput?: CoachingCompassInput | null;
+   athlete: DbAthlete;
+   snapshots: DbSnapshot[];
+@@ -9708,7 +9709,7 @@ export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[],
+   return { nextBilan, raceIntensity: reportRaceIntensity(athlete, snapshots, tests, raceGoals, { lcwManual }) };
+ }
+ 
+-export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
++export function ExportTools({ betaDossier, dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
+   const { logoUrl } = useAppLogo();
+   const calibration = useCalibrationEvidence(athlete.id);
+   const calendar = useQuery({queryKey: ['report-calendar', athlete.id, format(new Date(), "yyyy-MM-dd")],
+@@ -9775,11 +9776,9 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
+   const exportCheck = canExport(payload);
+ 
+   const [isExporting, setIsExporting] = useState(false);
+-  // Bêta : même bilan de référence que le rapport ; null en TFCL 2.1, où le rapport reste inchangé.
+-  const betaSnapshot = pickReferenceSnapshot(snapshots, athlete.id, athlete.active_snapshot_id);
+-  // Priorités de TFCL 2.1 telles que le rapport les écrit, reprises sans recalcul.
+-  const betaStableHierarchy = payload.effectiveSnapshot?.source === "finisher-express" ? [] : [payload.unifiedLimiter?.limiterLabel, payload.unifiedLimiter?.secondaryLimiterLabel].filter((l): l is string => !!l);
+-  const betaProjection = useBetaProjection({ goal: athlete.goal, ambition, age: athlete.birth_date ? calculateAge(athlete.birth_date) : null, snapshot: betaSnapshot, stableHierarchy: betaStableHierarchy });
++  // Same canonical context as the Compass. Never append a different athlete's diagnostic.
++  const betaInput = betaDossier?.athleteId === athlete.id ? betaDossier : null;
++  const betaProjection = useBetaProjection(betaInput);
+ 
+   const preparing = logo.isLoading || goalsLoading || externalRoadmap.isLoading;
+   function exportReport(kind: "coach" | "athlete" | "performance") {
+@@ -9933,9 +9932,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
+             </TabsList>
+           </div>
+           {/* Lecture bêta : blocs d'interprétation affichés à part, les rapports ci-dessous restent ceux de TFCL 2.1. */}
+-          <DossierBetaReading className="px-5 pt-4" view="reports" athleteId={athlete.id} athleteName={athlete.name} goal={athlete.goal} ambition={ambition}
+-            age={athlete.birth_date ? calculateAge(athlete.birth_date) : null}
+-            snapshot={betaSnapshot} stableHierarchy={betaStableHierarchy} />
++          {betaInput && <DossierBetaReading className="px-5 pt-4" view="reports" {...betaInput} />}
+           
+           <TabsContent value="preview" className="m-0 space-y-3 p-4 sm:p-5">
+             {([
+diff --git a/src/components/__tests__/betaVersionMode.test.tsx b/src/components/__tests__/betaVersionMode.test.tsx
+new file mode 100644
+index 0000000..b7c69de
+--- /dev/null
++++ b/src/components/__tests__/betaVersionMode.test.tsx
+@@ -0,0 +1,54 @@
++import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
++import { afterEach, describe, expect, it, vi } from "vitest";
++import type { ContextType } from "react";
++import { AuthContext } from "@/contexts/AuthContext";
++import { BetaCoachGate, CoachVersionSwitch, VersionModeProvider, useVersionMode } from "@/components/beta/VersionSwitch";
++import { readBetaFlag } from "@/lib/beta/versionMode";
++
++const roles = vi.hoisted(() => ({ read: vi.fn() }));
++vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: () => ({ eq: (_: string, id: string) => ({ maybeSingle: () => roles.read(id) }) }) }) } }));
++const auth = (id: string | null, loading = false) => ({ user: id ? { id } : null, loading } as ContextType<typeof AuthContext>);
++const renders: { id: string | null; coach: boolean; beta: boolean }[] = [];
++function Probe({ id }: { id: string | null }) {
++  const v = useVersionMode();
++  renders.push({ id, coach: v.coach, beta: v.beta });
++  return <><CoachVersionSwitch /><button onClick={() => v.setBeta(true)}>activation directe</button><span data-testid="state">{v.coach ? "coach" : "non-coach"}/{v.beta ? "beta" : "stable"}</span><BetaCoachGate><span>contenu privé bêta</span></BetaCoachGate></>;
++}
++const scene = (id: string | null, loading = false) => <AuthContext.Provider value={auth(id, loading)}><VersionModeProvider><Probe id={id} /></VersionModeProvider></AuthContext.Provider>;
++afterEach(() => { cleanup(); sessionStorage.clear(); renders.length = 0; roles.read.mockReset(); });
++
++describe("bascule et rôle vérifié (aucun service réel)", () => {
++  it("stable au départ, beta pour coach, retour immédiat et aucun rendu beta du compte suivant", async () => {
++    let nextRole: (value: unknown) => void = () => {};
++    roles.read.mockImplementation((id: string) => id === "a" ? Promise.resolve({ data: { role: "STAFF_COACH" }, error: null }) : new Promise(resolve => { nextRole = resolve; }));
++    const view = render(scene("a"));
++    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("coach/stable"));
++    act(() => screen.getByRole("button", { name: "Bêta" }).click());
++    expect(screen.getByTestId("state")).toHaveTextContent("coach/beta");
++    act(() => screen.getByRole("button", { name: "TFCL 2.1" }).click());
++    expect(screen.getByTestId("state")).toHaveTextContent("coach/stable");
++    act(() => screen.getByRole("button", { name: "Bêta" }).click());
++    view.rerender(scene("b"));
++    expect(renders.filter(r => r.id === "b").every(r => !r.coach && !r.beta)).toBe(true);
++    expect(screen.queryByText("contenu privé bêta")).toBeNull();
++    expect(readBetaFlag()).toBe(false);
++    act(() => screen.getByText("activation directe").click());
++    expect(readBetaFlag()).toBe(false);
++    await act(async () => nextRole({ data: { role: "ATHLETE" }, error: null }));
++    expect(screen.queryByTestId("version-switch")).toBeNull();
++    expect(screen.getByTestId("state")).toHaveTextContent("non-coach/stable");
++  });
++  it("le logout efface le choix; erreur de vérification ferme l'accès", async () => {
++    roles.read.mockResolvedValueOnce({ data: { role: "STAFF_COACH" }, error: null }).mockRejectedValueOnce(new Error("simulation"));
++    const view = render(scene("a"));
++    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("coach/stable"));
++    act(() => screen.getByRole("button", { name: "Bêta" }).click());
++    view.rerender(scene(null));
++    expect(readBetaFlag()).toBe(false);
++    expect(screen.queryByText("contenu privé bêta")).toBeNull();
++    view.rerender(scene("b"));
++    await waitFor(() => expect(roles.read).toHaveBeenCalledWith("b"));
++    expect(screen.queryByText("contenu privé bêta")).toBeNull();
++    expect(screen.getByTestId("state")).toHaveTextContent("non-coach/stable");
++  });
++});
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index a32760b..06134c5 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -17,18 +17,21 @@ export interface DossierBetaInput {
+   age?: number | null;
+   /** Le bilan de référence déjà utilisé par l'écran stable : le même objet, jamais une copie. */
+   snapshot: DossierSnapshot | null;
+-  /** Priorités affichées par TFCL 2.1, reprises telles quelles. */
++  /** Rangs structurés de référence du Brief IA TFCL 2.1 (ordre/exclusions validés du coach). */
+   stableHierarchy?: string[];
+   /** Date de lecture ; seulement fixée par les scénarios d'essai, pour des résultats reproductibles. */
+   today?: string;
+ }
+ 
+ /** Projection bêta du dossier ouvert ; null en TFCL 2.1, pour que rien de bêta ne soit calculé ni utilisé. */
+-export function useBetaProjection({ goal, ambition, age, snapshot, stableHierarchy, today }: DossierBetaInput): BetaProjection | null {
++export function useBetaProjection(input: DossierBetaInput | null): BetaProjection | null {
+   const { beta } = useVersionMode();
+-  const key = (stableHierarchy ?? []).join("|");
+-  return useMemo(() => beta ? buildBetaProjection(snapshot, { goal, ambition, age, today, stableHierarchy: key ? key.split("|") : [] }) : null,
+-    [beta, goal, ambition, age, snapshot, key, today]);
++  const goal = input?.goal, ambition = input?.ambition, age = input?.age, snapshot = input?.snapshot, today = input?.today;
++  const key = JSON.stringify(input?.stableHierarchy ?? []);
++  const enabled = beta && input !== null;
++  return useMemo(() => enabled && ambition && snapshot !== undefined
++    ? buildBetaProjection(snapshot, { goal, ambition, age, today, stableHierarchy: JSON.parse(key) }) : null,
++    [enabled, goal, ambition, age, snapshot, key, today]);
+ }
+ 
+ interface Props extends DossierBetaInput {
+@@ -69,7 +72,7 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
+     <div data-testid="dossier-beta-hierarchy" className="rounded-2xl bg-card p-3 sm:p-4">
+       <p className="text-sm font-medium text-foreground">Hiérarchie bêta des limiteurs</p>
+       <div className="mt-2 grid gap-4 md:grid-cols-2">
+-        {group("Rangs stables de référence · TFCL 2.1", rows.filter((r) => r.kind === "stable"), "dossier-beta-stable-ranks", note)}
++        {group("Rangs stables de référence · Brief IA TFCL 2.1", rows.filter((r) => r.kind === "stable"), "dossier-beta-stable-ranks", note)}
+         {group("Nouvelles pistes à examiner · non classées", rows.filter((r) => r.kind !== "stable"), "dossier-beta-pistes", null)}
+       </div>
+       <p className="mt-3 text-xs leading-snug text-muted-foreground" data-testid="dossier-beta-rerank-note">{rerankNote}</p>
+diff --git a/src/components/beta/VersionSwitch.tsx b/src/components/beta/VersionSwitch.tsx
+index 67e6acf..455f506 100644
+--- a/src/components/beta/VersionSwitch.tsx
++++ b/src/components/beta/VersionSwitch.tsx
+@@ -34,6 +34,12 @@ export function VersionModeProvider({ children }: { children: ReactNode }) {
+ 
+ export const useVersionMode = () => useContext(VersionModeContext);
+ 
++/** Read-only gate for the beta route: verified current server role only; never creates a profile. */
++export function BetaCoachGate({ children }: { children: ReactNode }) {
++  const { coach } = useVersionMode();
++  return coach ? <>{children}</> : <main role="alert" className="p-6 text-sm text-muted-foreground">Accès bêta réservé aux coachs autorisés.</main>;
++}
++
+ /** Discreet segmented selector « TFCL 2.1 | Bêta » : switches the reading in place, on the same screen. */
+ export function VersionSwitch({ className }: { className?: string }) {
+   const { beta, setBeta } = useVersionMode();
+diff --git a/src/hooks/useIsStaffCoach.ts b/src/hooks/useIsStaffCoach.ts
+index c67a8e5..4441c51 100644
+--- a/src/hooks/useIsStaffCoach.ts
++++ b/src/hooks/useIsStaffCoach.ts
+@@ -15,7 +15,7 @@ export function useIsStaffCoach(): boolean {
+     let alive = true;
+     setVerifiedUserId(null);
+     if (!userId) return;
+-    supabase.from("profiles").select("role").eq("user_id", userId).maybeSingle()
++    Promise.resolve(supabase.from("profiles").select("role").eq("user_id", userId).maybeSingle())
+       .then(({ data, error }) => { if (alive) setVerifiedUserId(!error && data?.role === "STAFF_COACH" ? userId : null); })
+       .catch(() => { if (alive) setVerifiedUserId(null); });
+     return () => { alive = false; };
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 1c5c383..0c64613 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -9,3 +9,5 @@
+ - An observation derived from another one is displayed but not counted as independent; a planned-stop TTE is a lower bound, decoupling a proxy, ASR/APR and W′/D′ are not glycolysis, and a mechanical utilisation fraction is not a fraction of VO₂max. Why: avoid double counting and unsupported causal readings.
+ 
+ - Use the **raw** reference snapshot on every beta surface, including the Compass (not the stable Dashboard’s sanitised copy). The beta reader applies the existing critical-speed admissibility rule to a derived threshold; it cannot reintroduce a stale or divergent reference through another export path. Role approval is bound to the current account and the beta preference is reset on logout/account change; no account ID is persisted.
++
++- `lib/diagnostic/betaDossierContext` is the stable boundary adapter: it scopes existing cloud data to the selected raw athlete, picks the raw reference bilan, and reads canonical structured Brief ranks through the existing `briefLimiters` outside beta. Index passes the same context to Compass and reports; Brief calls the same adapter. It runs only in beta; stable UI and prescriptions stay unchanged. Manual Brief text may override the structured reference and remains authoritative.
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index b995056..b9711bf 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -14,7 +14,7 @@ export const BETA_MARK = "Bêta scientifique · lecture expérimentale non valid
+ export const ACTIONS_NOTE = "Plans IA et DET, zones et envois Nolio utilisent toujours les entrées validées de TFCL 2.1 : la lecture bêta n'y ajoute aucune priorité.";
+ export const RANK_TO_CONFIRM = "Rang à confirmer";
+ 
+-export const RERANK_NOTE = "Aucun reclassement n'est proposé : il n'est pas scientifiquement possible aujourd'hui de reclasser les limiteurs à partir de ces lectures. Les rangs de TFCL 2.1 restent la référence ; les pistes ci-dessous sont à examiner, pas des priorités.";
++export const RERANK_NOTE = "Aucun reclassement n'est proposé : il n'est pas scientifiquement possible aujourd'hui de reclasser les limiteurs à partir de ces lectures. Les rangs structurés du Brief IA TFCL 2.1 (ordre et exclusions enregistrés du coach) restent la référence ; les pistes ci-dessous sont à examiner, pas des priorités.";
+ export const VERDICT_LABEL: Record<EntryVerdict, string> = { utilisee: "utilisée", ecartee: "écartée", ecartee_natif: "écartée par l'estimateur", absente: "absente", non_transmise: "non transmise" };
+ 
+ const signed = (v: number) => (v === 0 ? "dans la plage" : `${v > 0 ? "+" : "−"}${Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+@@ -60,7 +60,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+   const stable = ctx.stableHierarchy ?? [];
+   const readings = sportsForGoal(ctx.goal).map((sport) => ({ sport, reading: buildCrossReading(dossierInput(snapshot, sport, ctx)) }));
+   const hierarchy: BetaHierarchyRow[] = stable.map((label, i) => ({
+-    kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang de référence de TFCL 2.1, repris sans changement.",
++    kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent.",
+   }));
+   // Nouvelles pistes à examiner. Le G-Index y figure toujours, pour chaque discipline lue, sans rang tant que sa validité n'est pas admise.
+   for (const { sport, reading } of readings) {
+@@ -76,7 +76,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+     }
+   }
+   return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", readings, hierarchy, rerankNote: RERANK_NOTE,
+-    stableNote: stable.length ? null : "TFCL 2.1 n'affiche aucune priorité classée ici pour ce dossier : rien n'est ajouté à sa place." };
++    stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+ const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.detail}`;
+@@ -97,7 +97,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+     "- Ne tire de cette partie aucune séance, aucun blocage, aucun ordre de priorité et aucun changement de dose.",
+     "- La hiérarchie des limiteurs à appliquer reste celle de la partie A.",
+     "- Tu peux seulement signaler au coach les points « à confirmer » listés ci-dessous.", "",
+-    "## B.2 Hiérarchie bêta des limiteurs", "", "### Rangs stables de référence (TFCL 2.1)", "", ...(p.stableNote ? [`- ${p.stableNote}`] : []),
++    "## B.2 Hiérarchie bêta des limiteurs", "", "### Rangs stables de référence (Brief IA TFCL 2.1)", "", ...(p.stableNote ? [`- ${p.stableNote}`] : []),
+     ...p.hierarchy.filter((r) => r.kind === "stable").map((r) => `- ${hierarchyLine(r)}`), "", "### Nouvelles pistes à examiner (non classées)", "",
+     ...p.hierarchy.filter((r) => r.kind !== "stable").map((r) => `- ${hierarchyLine(r)}`), "", `> ${p.rerankNote}`, "");
+   for (const { sport, reading } of p.readings) {
+diff --git a/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
+new file mode 100644
+index 0000000..3482478
+--- /dev/null
++++ b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
+@@ -0,0 +1,29 @@
++import { describe, expect, it } from "vitest";
++import { readBetaDossierContext } from "../betaDossierContext";
++import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
++import { writeCommittedLimiterPolicy } from "@/lib/plan/coachLimiterPolicyStorage";
++import type { DbAthlete, DbSnapshot } from "@/hooks/useCloudData";
++
++// Synthetic inputs only. Real stable diagnostic and committed-policy readers, no backend.
++const today = new Date().toISOString().slice(0, 10);
++const athlete = { id: "fictif-order", name: "Fictif", goal: "IM", refs: { ambition: "competitor" }, birth_date: "1985-01-01", sex: "M", active_snapshot_id: "bike" } as DbAthlete;
++const snapshot = { id: "bike", athlete_id: athlete.id, date: today, source: "bike_track_day", weight_kg: 85, ftp: 150, map5min_w: 240, p30s_w: 670, p60s_w: 450, pmax_5s: 1050, vo2max: 35, vlamax: 0.8, vlamax_source: "test_labo", tte_observed_min: 20, vma: 13, pace_threshold_sec_per_km: 380 } as DbSnapshot;
++
++describe("la bêta reprend le vrai ordre structuré du Brief", () => {
++  it("respecte le reclassement et l'exclusion enregistrés par le coach", () => {
++    const memory = new Map<string, string>();
++    const storage = { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => { memory.set(key, value); } };
++    const initial = readBetaDossierContext(athlete, [snapshot], [], [], storage)!;
++    expect(initial.stableHierarchy.length).toBeGreaterThanOrEqual(2);
++    const [excluded, ...remaining] = initial.stableHierarchy;
++    const promoted = remaining[remaining.length - 1];
++    expect(writeCommittedLimiterPolicy(storage, athlete.id, athlete.goal!, { limiterOrder: [promoted, ...remaining], excludedLimiterMetrics: [excluded] })).toBe(true);
++    const before = JSON.stringify([...memory]);
++    const context = readBetaDossierContext(athlete, [snapshot], [], [], storage)!;
++    expect(context.stableHierarchy[0]).toBe(promoted);
++    expect(context.stableHierarchy).not.toContain(excluded);
++    const stable = briefLimiters({ athlete, snapshots: [snapshot], tests: [], checkins: [] }, storage);
++    expect(context.stableHierarchy).toEqual(stable.limiters.filter(l => l.status === "limiting").map(l => l.metric));
++    expect(JSON.stringify([...memory])).toBe(before);
++  });
++});
+diff --git a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+new file mode 100644
+index 0000000..4586b9a
+--- /dev/null
++++ b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+@@ -0,0 +1,41 @@
++import { describe, expect, it, vi } from "vitest";
++import { readBetaDossierContext } from "../betaDossierContext";
++import { buildBetaProjection, betaBriefMarkdown, betaReportChapterHTML } from "@/lib/beta/betaProjection";
++import type { DbAthlete, DbSnapshot, DbTest, DbCheckin } from "@/hooks/useCloudData";
++const reader = vi.hoisted(() => ({ read: vi.fn() }));
++vi.mock("@/lib/aiBrief/briefLimiters", () => ({ briefLimiters: reader.read }));
++const athlete = { id: "fictif-a", name: "Fictif", goal: "IM", active_snapshot_id: "old", refs: null, birth_date: null } as DbAthlete;
++const old = { id: "old", athlete_id: athlete.id, date: "2026-11-02", ftp: 250, map5min_w: 320 } as DbSnapshot;
++const recent = { ...old, id: "new", date: "2026-11-10", ftp: 270 };
++const other = { ...recent, id: "other", athlete_id: "fictif-b" };
++const tests = [{ athlete_id: athlete.id }, { athlete_id: "fictif-b" }] as DbTest[];
++const checkins = [{ athlete_id: athlete.id }, { athlete_id: "fictif-b" }] as DbCheckin[];
++const storage = { getItem: vi.fn(() => null) };
++
++describe("contexte canonique en lecture seule", () => {
++  it("même athlète et bilan actif brut, références structurées dans l'ordre retourné par le Brief", () => {
++    reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }, { metric: "VMA", status: "ok" }, { metric: "VO₂max", status: "limiting" }] });
++    const context = readBetaDossierContext(athlete, [other, recent, old], tests, checkins, storage)!;
++    expect(context.snapshot).toBe(old);
++    expect(context.stableHierarchy).toEqual(["TTE", "VO₂max"]);
++    expect(reader.read).toHaveBeenLastCalledWith({ athlete, snapshots: [recent, old], tests: [tests[0]], checkins: [checkins[0]] }, storage);
++    const p = buildBetaProjection(context.snapshot, { ...context, today: "2026-11-12" });
++    expect(p.hierarchy.filter(r => r.kind === "stable").map(r => r.label)).toEqual(context.stableHierarchy);
++    const brief = betaBriefMarkdown("Aucun changement du Brief stable", p, "Fictif");
++    const report = betaReportChapterHTML(p, "coach");
++    expect(brief).toContain("Rang 1 — TTE");
++    expect(brief).toContain("Rang 2 — VO₂max");
++    expect(report.indexOf("TTE")).toBeLessThan(report.indexOf("VO₂max"));
++  });
++  it("nouvelle référence ou nouvel objectif visibles sans modifier les bilans; aucune contamination autre athlète", () => {
++    reader.read.mockReturnValue({ limiters: [] });
++    const updated = { ...athlete, active_snapshot_id: "new", goal: "Marathon" };
++    const context = readBetaDossierContext(updated, [other, old, recent], tests, checkins, storage)!;
++    expect(context.snapshot).toBe(recent);
++    expect(context.goal).toBe("Marathon");
++    expect(context.stableHierarchy).toEqual([]);
++    expect(old.ftp).toBe(250);
++    expect(readBetaDossierContext(null, [other], tests, checkins, storage)).toBeNull();
++    expect(readBetaDossierContext(updated, [other], tests, checkins, storage)?.snapshot).toBeNull();
++  });
++});
+diff --git a/src/lib/diagnostic/betaDossierContext.ts b/src/lib/diagnostic/betaDossierContext.ts
+new file mode 100644
+index 0000000..462f09d
+--- /dev/null
++++ b/src/lib/diagnostic/betaDossierContext.ts
+@@ -0,0 +1,29 @@
++/** Read-only adapter at the stable diagnostic boundary. Beta readers do not fetch or invoke engines. */
++import type { DbAthlete, DbSnapshot, DbTest, DbCheckin } from "@/hooks/useCloudData";
++import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
++import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
++import { calculateAge } from "@/lib/ageAdjustment";
++import { getAthleteAmbition } from "@/types/ambitionLevel";
++
++/** Canonical reference ranks are the structured Brief diagnostic, with the committed coach order/exclusions.
++ * Manual free-text overrides remain authoritative in the stable Brief; no experimental rank modifies them.
++ * Every beta surface receives the same raw, athlete-scoped snapshot and same scope for the stable reader.
++ */
++export function readBetaDossierContext(athlete: DbAthlete | null | undefined, snapshots: DbSnapshot[],
++  tests: DbTest[], checkins: DbCheckin[], storage: Pick<Storage, "getItem">) {
++  if (!athlete) return null;
++  const scoped = {
++    athlete,
++    snapshots: snapshots.filter(s => s.athlete_id === athlete.id),
++    tests: tests.filter(t => t.athlete_id === athlete.id),
++    checkins: checkins.filter(c => c.athlete_id === athlete.id),
++  };
++  const { limiters } = briefLimiters(scoped, storage);
++  return {
++    athleteId: athlete.id, athleteName: athlete.name, goal: athlete.goal,
++    ambition: getAthleteAmbition(athlete), age: calculateAge(athlete.birth_date),
++    snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
++    stableHierarchy: limiters.filter(l => l.status === "limiting").map(l => l.metric),
++  };
++}
++export type BetaDossierContext = NonNullable<ReturnType<typeof readBetaDossierContext>>;
+diff --git a/src/pages/AiBriefPage.tsx b/src/pages/AiBriefPage.tsx
+index 824b2bb..3cad41f 100644
+--- a/src/pages/AiBriefPage.tsx
++++ b/src/pages/AiBriefPage.tsx
+@@ -15,8 +15,8 @@ import { toast } from "sonner";
+ import { SidebarLayout } from "@/components/SidebarLayout";
+ import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
+ import { betaBriefMarkdown, type BetaProjection } from "@/lib/beta/betaProjection";
+-import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
+-import { calculateAge } from "@/lib/ageAdjustment";
++import { useVersionMode } from "@/components/beta/VersionSwitch";
++import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+ import { getAthleteAmbition } from "@/types/ambitionLevel";
+ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+ import { Button } from "@/components/ui/button";
+@@ -66,6 +66,9 @@ export default function AiBriefPage() {
+   const athleteTests = useMemo(() => (tests ?? []).filter(t => t.athlete_id === athleteId), [tests, athleteId]);
+   const athleteCheckins = useMemo(() => (checkins ?? []).filter(c => c.athlete_id === athleteId), [checkins, athleteId]);
+   const today = new Date().toISOString().slice(0, 10);
++  const { beta } = useVersionMode();
++  const betaDossier = useMemo(() => beta ? readBetaDossierContext(athlete, athleteSnapshots, athleteTests, athleteCheckins, localStorage) : null,
++    [beta, athlete, athleteSnapshots, athleteTests, athleteCheckins]);
+ 
+   // Limiteurs : même diagnostic que le plan IA, ordre validé par le coach s'il existe.
+   const { limiters, sprintPolicy } = useMemo(
+@@ -149,10 +152,7 @@ export default function AiBriefPage() {
+         ) : (
+           <>
+             {/* Brief bêta : conclusions expérimentales séparées ; le Brief de TFCL 2.1 et ses limiteurs restent inchangés. */}
+-            <DossierBetaReading view="brief" onCopyBetaBrief={copyBeta} onDownloadBetaBrief={downloadBeta} athleteId={athlete.id} athleteName={athlete.name} goal={athlete.goal} ambition={getAthleteAmbition(athlete)}
+-              age={athlete.birth_date ? calculateAge(athlete.birth_date) : null}
+-              snapshot={pickReferenceSnapshot(athleteSnapshots, athlete.id, athlete.active_snapshot_id)}
+-              stableHierarchy={limiters.filter(l => l.status === "limiting").map(l => l.metric)} />
++            {betaDossier && <DossierBetaReading view="brief" onCopyBetaBrief={copyBeta} onDownloadBetaBrief={downloadBeta} {...betaDossier} />}
+             <Completeness filled={brief.completeness.filled} total={brief.completeness.total} missing={brief.completeness.missing} />
+ 
+             <div className="flex flex-wrap gap-2">
+diff --git a/src/pages/Index.tsx b/src/pages/Index.tsx
+index f19b4fd..085b9ca 100644
+--- a/src/pages/Index.tsx
++++ b/src/pages/Index.tsx
+@@ -12,6 +12,8 @@ import { computeCoachingCompass } from '@/lib/coachingCompass';
+ import { getVo2maxTarget } from '@/lib/v2/unifiedLimiterDetection';
+ import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
+ import { BetaCompassView } from "@/components/beta/DossierBetaReading";
++import { useVersionMode } from "@/components/beta/VersionSwitch";
++import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+ import { useState, useEffect, useMemo, useCallback } from "react";
+ import { usePersistedDialogState } from "@/hooks/usePersistedFormState";
+ import { SidebarLayout } from "@/components/SidebarLayout";
+@@ -238,7 +240,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
+   const location = useLocation();
+ 
+   // ✅ Cloud data pour les données brutes (snapshots, tests, checkins)
+-  const { snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, plans, getPlan } = useCloudDataContext();
++  const { athletes: cloudAthletes, snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, plans, getPlan } = useCloudDataContext();
+   
+   // ✅ Plan Sync — détecte les changements de métriques clés
+   const { pendingSync, isAlertVisible, detectKeyMetricChanges, dismissSync } = usePlanSnapshotSync();
+@@ -277,6 +279,10 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
+     vlamaxEffectif, tteEffectif, tteEffectifRun, cpResultForLimiter, wprimeKjForLimiter,
+     targetRaceDurationMin, dashDiagnostic, profileInput, dashboardCompleteness: coverage,
+   } = useDashboardAnalysis();
++  const { beta } = useVersionMode();
++  const betaAthlete = cloudAthletes.find(a => a.id === currentAthlete?.id);
++  const betaDossier = useMemo(() => beta ? readBetaDossierContext(betaAthlete, snapshots, tests, checkins, localStorage) : null,
++    [beta, betaAthlete, snapshots, tests, checkins]);
+   const dashboardCompleteness = coverage ?? { score: 0, manquants: ["Bilan de référence"] };
+ 
+   // ✅ Race Goals - Gestion des objectifs de course (après currentAthlete)
+@@ -1521,10 +1527,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
+           states={!isExpress && dashboardInput && dashboardCompass ? buildFactorStates(dashboardInput, dashboardCompass) : null}
+           factors={!isExpress && dashboardInput && dashboardCompass ? <DashboardFactorStates input={dashboardInput} compass={dashboardCompass} /> : null}
+           profileChip={!isExpress ? to => <ProfileCompletenessChip athleteId={currentAthlete.id} to={to} showLine /> : undefined}
+-          compass={fullCompass ? <><BetaCompassView stable={fullCompass} athleteId={currentAthlete.id} athleteName={currentAthlete.name}
+-            goal={currentAthlete.goal} ambition={currentAmbition} age={currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null}
+-            snapshot={effectiveRefs.snapshotUsed}
+-            stableHierarchy={isExpress || !alignedLimiterResult ? [] : [alignedLimiterResult.limiterLabel, alignedLimiterResult.secondaryLimiterLabel].filter((l): l is string => !!l)} /></> : fullCompass}
++          compass={betaDossier ? <BetaCompassView stable={fullCompass} {...betaDossier} /> : fullCompass}
+           bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"}
+             priorities={readRacePriorities(currentAthlete.refs)}
+             onPriority={(raceId, priority) => updateAthlete(currentAthlete.id, { refs: withRacePriority(currentAthlete.refs, raceId, priority) as Parameters<typeof updateAthlete>[1]["refs"] })} /><SnapshotManager athleteId={currentAthlete.id} athleteName={currentAthlete.name}
+@@ -2171,6 +2174,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
+       {/* Export Tools - triggered from sidebar */}
+       {exportOpen && currentAthlete && (
+         <ExportTools key={currentAthlete.id}
++          betaDossier={betaDossier}
+           dashboardInput={dashboardInput}
+           checkins={checkins}
+           athlete={currentAthlete}
+diff --git a/supabase/functions/_shared/planReleaseManifest.ts b/supabase/functions/_shared/planReleaseManifest.ts
+index 2815092..1a5d2c2 100644
+--- a/supabase/functions/_shared/planReleaseManifest.ts
++++ b/supabase/functions/_shared/planReleaseManifest.ts
+@@ -2,14 +2,14 @@
+ export const CHECKED_IN_PLAN_RELEASE_INFO = {
+   "manifestVersion": 2,
+   "components": {
+-    "frontend": "0c8e9c3ede3d767d6ee8188bc67a5efece051a71039f11d69ab49941dc5a7432",
++    "frontend": "db56ede59ec90f0b9f2249893803c3edb294c3c84647ee614890f42f61c8dc7b",
+     "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
+     "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
+   },
+   "contractHash": "bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392",
+   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
+   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
+-  "releaseId": "d65f8741a722d331684db22b0d13ce2546faf4cfba8c1ef89faa82746cd92d19",
++  "releaseId": "1f4a59a593080d50f8e22fe33556b7ba84aa03c8e10a576d494eb3ae15f29eb8",
+   "attested": false,
+   "deploymentAttested": false,
+   "provenance": "declared-source",
