@@ -132,6 +132,7 @@ const aliases=[
  {id:'R5',goal:'Ironman 70.3',expected:null,target:{minutes:330,runMinutes:110},ambition:'perf'},
  {id:'R5b',goal:'Triathlon 70.3',expected:null,target:{minutes:330,runMinutes:110},ambition:'perf'},
  {id:'R6',goal:'70,3',expected:{km:21.0975,tri:true},target:{minutes:330,runMinutes:110},ambition:'perf'},
+ {id:'R6c',goal:'70.3',expected:{km:21.0975,tri:true},target:{minutes:330,runMinutes:110},ambition:'perf'},
  {id:'R7',goal:'Ironman',expected:{km:42.195,tri:true},target:{minutes:660,runMinutes:240},ambition:'finish'},
  {id:'R8',goal:'IM',expected:{km:42.195,tri:true},target:{minutes:660,runMinutes:240},ambition:'finish'},
  {id:'R9',goal:'Olympique',expected:{km:10,tri:true},target:{minutes:145,runMinutes:50},ambition:'perf'},
@@ -179,7 +180,7 @@ function testCase(c){
 const rows=cases.map(testCase);
 const by=id=>rows.find(r=>r.id===id);
 assert.ok(Math.abs(by('R6').native.speed-11.507727272727273)<1e-10);
-assert.equal(by('R6').native.prediction.source,'triathlon_baseline');
+assert.equal(by('R6c').native.prediction.source,'triathlon_baseline');
 assert.equal(by('R11').native.prediction,null);
 assert.equal(by('I4').native.validGoal,null);
 assert.ok(rows.every(r=>r.native.viewCount===0));
