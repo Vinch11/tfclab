@@ -682,3 +682,13 @@ Suite : test contractuel multi-consommateurs (distance, sport, prédicteur, Brie
 | 19 cas, 69 blobs manifestés + blob catalogue contrôlé SHA1 `a43a0c65`, quatre sorties identiques SHA256 `11cddd8dc61569c123ff715386aa20812fec9f8fcf917273bc03bc84c8388285`; 19/19 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
 
 Suite : contrat unique multi-consommateurs, puis tests ciblés IA/DET R20/R26/R27–R29. [Rapport R48](tfcl21-a2z-r48-workout-catalog-objective-results.md) · [protocole R48](tfcl21-a2z-r48-workout-catalog-objective-protocol.md) · [runner](../research/historical-physiology/tfcl21WorkoutCatalogObjectiveAudit.mjs).
+
+
+### R49 — Les alias changent encore de sens entre brut et canonique
+| Constat vérifié | Conséquence coach | Proposition de revue, isolée |
+|---|---|---|
+| Le passage brut → canonique fait perdre la prédiction chrono pour `Ironman 70.3`, `Triathlon 70.3` et `70.3` : 3 pertes sur 17 alias. | **P1 référence** : la canonicalisation peut supprimer une information disponible avant transmission aux moteurs. | Bloquer toute canonicalisation qui perd une durée, distance ou source; conserver brut, canonique et provenance. |
+| Sur la forme canonique, `70,3`, Sprint et Olympic restent distance triathlon mais sport `bike` : 3 divergences. Le catalogue garde les familles Sprint/Olympic mais `70,3` reste vide (R48). | Les consommateurs ne voient toujours pas le même objectif; l'individualisation des séances peut être faussée en amont. | Table de compatibilité exécutée pour Compass, sport, prédicteur et catalogue; état `ambiguous` si non-convergence. |
+| 17 alias, 69 blobs, quatre sorties identiques SHA256 `2dcf43e0efd0744828d7a2b3dff1346fe2a445fb8cedfb9ba8ae6ffb272bced3`; 17/17 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
+
+Suite : contrat d'information objectif complet et garde de non-perte, puis reprise ciblée des risques IA/DET R20/R26/R27–R29. [Rapport R49](tfcl21-a2z-r49-objective-alias-preservation-results.md) · [protocole R49](tfcl21-a2z-r49-objective-alias-preservation-protocol.md) · [runner](../research/historical-physiology/tfcl21ObjectiveAliasPreservationAudit.mjs).
