@@ -133,7 +133,7 @@ assert.equal(by('R1').out.distanceRaw,null);
 assert.equal(by('R1').out.distanceCanonical.km,21.0975);
 assert.deepEqual(by('R1').out.prediction,{source:null,duration:null});
 assert.equal(by('R4').out.canonical,'70,3');
-assert.equal(by('R4').out.distanceCanonical,null);
+assert.equal(by('R4').out.distanceCanonical.km,21.0975);
 assert.equal(by('R15').out.prediction,null);
 assert.ok(rows.every(r=>r.out.error==null));
 console.log(serial({fixtureDate:today,rows,checks:{filter:rows.length,nonMutation:rows.length,authorityAllowed:0,blobs:Object.keys(manifest).length}}));
