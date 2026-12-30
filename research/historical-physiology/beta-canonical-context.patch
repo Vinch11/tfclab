@@ -258,7 +258,7 @@ index b995056..b9711bf 100644
    for (const { sport, reading } of p.readings) {
 diff --git a/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
 new file mode 100644
-index 0000000..3482478
+index 0000000..6c7e06b
 --- /dev/null
 +++ b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
 @@ -0,0 +1,29 @@
@@ -270,7 +270,7 @@ index 0000000..3482478
 +
 +// Synthetic inputs only. Real stable diagnostic and committed-policy readers, no backend.
 +const today = new Date().toISOString().slice(0, 10);
-+const athlete = { id: "fictif-order", name: "Fictif", goal: "IM", refs: { ambition: "competitor" }, birth_date: "1985-01-01", sex: "M", active_snapshot_id: "bike" } as DbAthlete;
++const athlete: DbAthlete = { coach_id: "fictif-coach", vo2max: null, is_hidden: false, created_at: today, id: "fictif-order", name: "Fictif", goal: "IM", refs: { ambition: "competitor" }, birth_date: "1985-01-01", sex: "M", active_snapshot_id: "bike" };
 +const snapshot = { id: "bike", athlete_id: athlete.id, date: today, source: "bike_track_day", weight_kg: 85, ftp: 150, map5min_w: 240, p30s_w: 670, p60s_w: 450, pmax_5s: 1050, vo2max: 35, vlamax: 0.8, vlamax_source: "test_labo", tte_observed_min: 20, vma: 13, pace_threshold_sec_per_km: 380 } as DbSnapshot;
 +
 +describe("la bêta reprend le vrai ordre structuré du Brief", () => {
