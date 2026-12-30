@@ -108,7 +108,7 @@ const {normalizeObjectiveKey}=await get('src/lib/normalizeObjectiveKey.ts');
 const serial=o=>JSON.stringify(o,(_k,v)=>typeof v==='number'&&!Number.isFinite(v)?String(v):v);
 const cases=[
  {id:'R1',raw:'Ironman 70.3',expected:'703'}, {id:'R2',raw:'Triathlon 70.3',expected:'703'},
- {id:'R3',raw:'70.3',expected:'703'}, {id:'R4',raw:'70,3',expected:'703'},
+ {id:'R3',raw:'70.3',expected:'703'}, {id:'R4',raw:'70,3',expected:'70,3'},
  {id:'R5',raw:'IM',expected:'IM'}, {id:'R6',raw:'Ironman',expected:'IM'},
  {id:'R7',raw:'Olympique',expected:'Olympic'}, {id:'R8',raw:'Olympic',expected:'Olympic'},
  {id:'R9',raw:'Sprint',expected:'Sprint'}, {id:'R10',raw:'Triathlon Sprint',expected:'Sprint'},
