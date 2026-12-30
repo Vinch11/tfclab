@@ -13,3 +13,6 @@ Préenregistrement le 30/12/2026, avant exécution des cas R43. Stable ad01e92b6
  
 ## Frontières
 Exécution Node/VM du gzip worker natif et fonctions pures de restitution; pas UI React, pas IA externe, aucune action de livraison, Nolio, Garmin ou historique, aucune modification stable/Brief, aucun changement des critères scientifiques. Ni étude physiologique ni jugement d'efficacité coach. Pas de plan réel. Seul dépôt de documentation et runner isolé dans branche de recherche.
+
+## Addendum ciblé H2, préfixé avant exécution additionnelle
+Après la première série, la différence de format d'annotation mérite un contrôle complémentaire (ne modifie aucun critère de la série primaire). Pour les deux sports et les seuls états B/C, fixer deux textes : "30 min à 72% FCmax (130 bpm)" puis "30 min Z2 (130 bpm)". 8 contrôles supplémentaires. Mesurer si refresh retire le bpm et si enrichisseur le recalcule vraiment; une disparition sans recalcul n'est pas une fausse valeur mais contredit la promesse affichée de recalcul et peut perdre une information utile. Pour C, absence de nouveau bpm attendue. Aucune valeur physiologique de référence créée.
