@@ -1,0 +1,563 @@
+diff --git a/src/components/__tests__/testingDaySelector.test.tsx b/src/components/__tests__/testingDaySelector.test.tsx
+new file mode 100644
+index 0000000..a1809a3
+--- /dev/null
++++ b/src/components/__tests__/testingDaySelector.test.tsx
+@@ -0,0 +1,66 @@
++import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
++import { afterEach, describe, expect, it, vi } from "vitest";
++import type { ContextType } from "react";
++import { MemoryRouter } from "react-router-dom";
++import { AuthContext } from "@/contexts/AuthContext";
++import { CoachVersionSwitch, VersionModeProvider, useVersionMode } from "@/components/beta/VersionSwitch";
++import { DossierBetaReading, type DossierBetaView } from "@/components/beta/DossierBetaReading";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "@/lib/beta/scenarios";
++import type { PairSnapshot } from "@/lib/beta/testingDayPair";
++vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { role: "STAFF_COACH" }, error: null }) }) }) }) } }));
++const mk=(id:string,date:string,high=false):PairSnapshot=>({id,athlete_id:"fiction",date,source:"bike_track_day",ftp:270,map5min_w:310,
++  p60s_w:high?500:420,p30s_w:high?760:550,pmax_5s:high?1050:850,
++  field_sources:Object.fromEntries(Object.entries({...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,270)}).map(([field,m])=>[field,{...m,protocol:"test fictif "+field,conditions:"Ergomètre fictif A"}]))});
++const before=mk("first","2026-08-20"),after=mk("second","2026-12-20",true);
++const other={...before,id:"other",athlete_id:"autre"};
++const copied=vi.fn();
++function Screen({view,athleteId}:{view:DossierBetaView;athleteId:string}){
++ const {testingDaySelection}=useVersionMode();
++ return <><CoachVersionSwitch/><span data-testid="selection-state">{testingDaySelection?.firstId??"aucune"}</span><DossierBetaReading view={view} athleteId={athleteId} athleteName="Fictif" goal="IM" ambition="competitor" snapshot={athleteId==="fiction"?after:other} comparisonSnapshots={[before,after,other]} today="2026-12-30" stableHierarchy={["FTP/kg"]} onCopyBetaBrief={copied}/></>;
++}
++const scene=(view:DossierBetaView,athleteId="fiction",account="coach")=><AuthContext.Provider value={{user:{id:account},loading:false} as ContextType<typeof AuthContext>}><MemoryRouter><VersionModeProvider><Screen view={view} athleteId={athleteId}/></VersionModeProvider></MemoryRouter></AuthContext.Provider>;
++afterEach(()=>{cleanup();sessionStorage.clear();copied.mockReset()});
++describe("choix coach explicite de deux bilans",()=>{
++ it("propagation Compass, rapports, Brief et retour stable, sans conserver d'identifiants en stockage",async()=>{
++  const v=render(scene("compass"));
++  await waitFor(()=>expect(screen.getByRole("button",{name:"Bêta"})).toBeTruthy());
++  expect(screen.queryByTestId("testing-day-selector")).toBeNull();
++  act(()=>screen.getByRole("button",{name:"Bêta"}).click());
++  expect(screen.queryByTestId("testing-day-result")).toBeNull();
++  const btn=screen.getByRole("button",{name:"Relire les deux bilans"});
++  expect(btn).toBeDisabled();
++  fireEvent.change(screen.getByLabelText("Premier bilan"),{target:{value:"first"}});
++  fireEvent.change(screen.getByLabelText("Second bilan"),{target:{value:"second"}});
++  expect(screen.getByLabelText("Premier bilan").querySelector('option[value="other"]')).toBeNull();
++  fireEvent.click(btn);
++  const result=screen.getByTestId("testing-day-result").textContent;
++  expect(result).toContain("Écart arithmétique");
++  expect(screen.getByTestId("dossier-beta").dataset.snapshotId).toBe("second");
++  v.rerender(scene("reports"));
++  expect(screen.getByTestId("testing-day-result").textContent).toBe(result);
++  v.rerender(scene("brief"));
++  expect(screen.getByTestId("testing-day-result").textContent).toBe(result);
++  fireEvent.click(screen.getByTestId("beta-brief-copy"));
++  expect(copied.mock.calls[0][0].testingDayPair.coachLines.join(" ")).toContain("Écart arithmétique");
++  expect(Object.values(sessionStorage).join(" ")).not.toMatch(/first|second|fiction/);
++  fireEvent.click(screen.getByRole("button",{name:"TFCL 2.1"}));
++  expect(screen.queryByTestId("testing-day-result")).toBeNull();
++  expect(screen.getByTestId("selection-state")).toHaveTextContent("aucune");
++  fireEvent.click(screen.getByRole("button",{name:"Bêta"}));
++  expect(screen.queryByTestId("testing-day-result")).toBeNull();
++ });
++ it("réinitialise le choix à un changement d'athlète et n'en restaure pas l'ancien au retour",async()=>{
++  const v=render(scene("compass"));
++  await waitFor(()=>expect(screen.getByRole("button",{name:"Bêta"})).toBeTruthy());
++  fireEvent.click(screen.getByRole("button",{name:"Bêta"}));
++  fireEvent.change(screen.getByLabelText("Premier bilan"),{target:{value:"first"}});
++  fireEvent.change(screen.getByLabelText("Second bilan"),{target:{value:"second"}});
++  fireEvent.click(screen.getByRole("button",{name:"Relire les deux bilans"}));
++  expect(screen.getByTestId("testing-day-result")).toBeTruthy();
++  v.rerender(scene("compass","autre"));
++  expect(screen.queryByTestId("testing-day-result")).toBeNull();
++  expect(screen.getByTestId("selection-state")).toHaveTextContent("aucune");
++  v.rerender(scene("compass"));
++  expect(screen.queryByTestId("testing-day-result")).toBeNull();
++ });
++});
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index b32c7a3..11fabb9 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -1,4 +1,4 @@
+-import { useMemo, type ReactNode } from "react";
++import { useEffect, useMemo, type ReactNode } from "react";
+ import { Link, useSearchParams } from "react-router-dom";
+ import { ClipboardCopy, Download } from "lucide-react";
+ import { Button } from "@/components/ui/button";
+@@ -7,6 +7,9 @@ import { BETA_ROUTE, useVersionMode } from "@/components/beta/VersionSwitch";
+ import { BetaCompassChart, BetaSources, ExperimentalZone, GIndexPanel, ObservationsPanel } from "@/components/beta/CrossReadingPanel";
+ import { athleteInterpretation, coachInterpretation } from "@/lib/beta/crossReading";
+ import { ACTIONS_NOTE, PROFILE_CONTEXT_NOTE, SPORT_LABEL, buildBetaProjection, type BetaHierarchyRow, type BetaProjection } from "@/lib/beta/betaProjection";
++import {readTestingDayPair,type PairSnapshot} from "@/lib/beta/testingDayPair";
++import {TestingDaySelector} from "@/components/beta/TestingDaySelector";
++import {validTestDate} from "@/lib/testMeasurementReview";
+ import type { DossierSnapshot } from "@/lib/beta/fromDossier";
+ 
+ export type DossierBetaView = "compass" | "brief" | "reports";
+@@ -17,6 +20,8 @@ export interface DossierBetaInput {
+   age?: number | null;
+   /** Le bilan de référence déjà utilisé par l'écran stable : le même objet, jamais une copie. */
+   snapshot: DossierSnapshot | null;
++  athleteId?:string;
++  comparisonSnapshots?:readonly PairSnapshot[];
+   /** Rangs structurés de référence du Brief IA TFCL 2.1 (ordre/exclusions validés du coach). */
+   stableHierarchy?: string[];
+   /** Date de lecture ; seulement fixée par les scénarios d'essai, pour des résultats reproductibles. */
+@@ -25,13 +30,15 @@ export interface DossierBetaInput {
+ 
+ /** Projection bêta du dossier ouvert ; null en TFCL 2.1, pour que rien de bêta ne soit calculé ni utilisé. */
+ export function useBetaProjection(input: DossierBetaInput | null): BetaProjection | null {
+-  const { beta } = useVersionMode();
++  const { beta,testingDaySelection } = useVersionMode();
++  const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots;
+   const goal = input?.goal, ambition = input?.ambition, age = input?.age, snapshot = input?.snapshot, today = input?.today;
+   const key = JSON.stringify(input?.stableHierarchy ?? []);
+   const enabled = beta && input !== null;
+   return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
+-    ? buildBetaProjection(snapshot, { goal, ambition, age, today, stableHierarchy: JSON.parse(key) }) : null,
+-    [enabled, goal, ambition, age, snapshot, key, today]);
++    ? buildBetaProjection(snapshot, { goal, ambition, age, today, stableHierarchy: JSON.parse(key) },
++      athleteId&&comparisonSnapshots ? readTestingDayPair(testingDaySelection,comparisonSnapshots,athleteId,validTestDate(today)?today:new Date().toISOString().slice(0,10)):null) : null,
++    [enabled, goal, ambition, age, snapshot, key, today,athleteId,comparisonSnapshots,testingDaySelection]);
+ }
+ 
+ interface Props extends DossierBetaInput {
+@@ -124,6 +131,10 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+           )}
+         </section>
+       ))}
++      {projection.testingDayPair&&<section data-testid="testing-day-result" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
++        <h4 className="text-sm font-medium">Deux Testing Days choisis · {SPORT_LABEL[projection.testingDayPair.sport]}</h4>
++        <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">{projection.testingDayPair.coachLines.map(l=><li key={l}>{l}</li>)}</ul>
++      </section>}
+       <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+       {view === "brief" && (
+         <>
+@@ -148,14 +159,20 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+ }
+ 
+ export function DossierBetaReading({ view, athleteId, athleteName, className, onCopyBetaBrief, onDownloadBetaBrief, ...input }: Props) {
+-  const { setBeta } = useVersionMode();
+-  const projection = useBetaProjection(input);
++  const { setBeta,testingDaySelection,setTestingDaySelection } = useVersionMode();
++  const projection = useBetaProjection({...input,athleteId});
++  useEffect(()=>{
++    // Another athlete never inherits the prior selection, even on return.
++    if(testingDaySelection&&testingDaySelection.athleteId!==athleteId)setTestingDaySelection?.(null);
++  },[athleteId,testingDaySelection,setTestingDaySelection]);
+   if (!projection) return null;
+ 
+   const body = (
+     <div className={view === "reports" ? undefined : className} data-testid="dossier-beta" data-view={view} data-athlete-id={athleteId} data-snapshot-id={input.snapshot?.id ?? ""}>
+       <ExperimentalZone title={TITLE[view]} testId="dossier-beta-zone">
+         <div className="space-y-3">
++          {view==="compass"&&input.comparisonSnapshots&&setTestingDaySelection&&<TestingDaySelector key={athleteId} athleteId={athleteId} snapshots={input.comparisonSnapshots}
++            selection={testingDaySelection??null} onSelect={setTestingDaySelection}/>}
+           <BetaReadingBody projection={projection} view={view} athleteName={athleteName} onCopyBetaBrief={onCopyBetaBrief} onDownloadBetaBrief={onDownloadBetaBrief} />
+           <div className="flex flex-wrap items-center gap-2 print:hidden">
+             <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setBeta(false)} data-testid="dossier-beta-back">Revenir à TFCL 2.1</Button>
+@@ -186,7 +203,8 @@ export function DossierBetaReading({ view, athleteId, athleteName, className, on
+  * inchangé. En TFCL 2.1, seul le Compass stable est rendu. Le choix d'onglet vit dans l'adresse, rien n'est enregistré.
+  */
+ export function BetaCompassView({ stable, ...props }: Omit<Props, "view" | "className"> & { stable: ReactNode }) {
+-  const { beta } = useVersionMode();
++  const { beta,testingDaySelection,setTestingDaySelection } = useVersionMode();
++  useEffect(()=>{if(testingDaySelection&&testingDaySelection.athleteId!==props.athleteId)setTestingDaySelection?.(null);},[props.athleteId,testingDaySelection,setTestingDaySelection]);
+   const [params, setParams] = useSearchParams();
+   if (!beta) return <>{stable}</>;
+   const showStable = params.get("compass") === "stable";
+diff --git a/src/components/beta/TestingDaySelector.tsx b/src/components/beta/TestingDaySelector.tsx
+new file mode 100644
+index 0000000..8ae5456
+--- /dev/null
++++ b/src/components/beta/TestingDaySelector.tsx
+@@ -0,0 +1,31 @@
++import {useState} from "react";
++import {Button} from "@/components/ui/button";
++import {validTestDate} from "@/lib/testMeasurementReview";
++import type {PairSnapshot,PairSport,TestingDaySelection} from "@/lib/beta/testingDayPair";
++
++export function TestingDaySelector({athleteId,snapshots,selection,onSelect}:{athleteId:string;snapshots:readonly PairSnapshot[];selection:TestingDaySelection|null;onSelect:(s:TestingDaySelection|null)=>void}){
++  // No default choice or automatic comparison. Only user-selected IDs in memory.
++  const initial=selection?.athleteId===athleteId?selection:null;
++  const [before,setBefore]=useState(initial?.firstId??"");
++  const [after,setAfter]=useState(initial?.secondId??"");
++  const [sport,setSport]=useState<PairSport>(initial?.sport??"bike");
++  const eligible=snapshots.filter(s=>s.athlete_id===athleteId&&validTestDate(s.date)&&snapshots.filter(other=>other.id===s.id&&other.athlete_id===athleteId).length===1).slice().sort((a,b)=>a.date!.localeCompare(b.date!));
++  const options=eligible.map((s,i)=><option value={s.id} key={s.id}>{s.date!.split("-").reverse().join("/")} · Bilan {i+1}</option>);
++  const valid=before!==after&&eligible.some(s=>s.id===before)&&eligible.some(s=>s.id===after);
++  const input="min-h-11 w-full rounded-lg border border-input bg-background px-2 text-sm";
++  return <section data-testid="testing-day-selector" className="rounded-2xl bg-card p-3 space-y-3 print:hidden">
++    <h4 className="text-sm font-medium text-foreground">Comparer deux Testing Days</h4>
++    <p className="text-xs text-muted-foreground">Choisis deux bilans de cet athlète. Aucun choix automatique ; cette lecture ne change ni le bilan de référence ni le plan.</p>
++    {eligible.length<2?<p className="text-xs text-muted-foreground">Moins de deux bilans datés disponibles. Aucun nouveau test exigé.</p>:<>
++      <div className="grid gap-2 sm:grid-cols-2">
++        <label className="text-xs space-y-1">Premier bilan<select className={input} value={before} onChange={e=>setBefore(e.target.value)} aria-label="Premier bilan"><option value="">Choisir…</option>{options}</select></label>
++        <label className="text-xs space-y-1">Second bilan<select className={input} value={after} onChange={e=>setAfter(e.target.value)} aria-label="Second bilan"><option value="">Choisir…</option>{options}</select></label>
++      </div>
++      <label className="block text-xs space-y-1">Discipline<select className={input} value={sport} onChange={e=>setSport(e.target.value === "run" ? "run" : "bike")} aria-label="Discipline"><option value="bike">Vélo</option><option value="run">Course à pied</option></select></label>
++      <div className="flex flex-wrap gap-2">
++        <Button type="button" className="min-h-11" disabled={!valid} onClick={()=>onSelect({athleteId,firstId:before,secondId:after,sport})}>Relire les deux bilans</Button>
++        {initial&&<Button type="button" variant="ghost" className="min-h-11" onClick={()=>{onSelect(null);setBefore("");setAfter("");}}>Effacer la comparaison</Button>}
++      </div>
++    </>}
++  </section>;
++}
+diff --git a/src/components/beta/VersionSwitch.tsx b/src/components/beta/VersionSwitch.tsx
+index 455f506..2584084 100644
+--- a/src/components/beta/VersionSwitch.tsx
++++ b/src/components/beta/VersionSwitch.tsx
+@@ -1,14 +1,17 @@
+-import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
++import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+ import { FlaskConical } from "lucide-react";
+ import { cn } from "@/lib/utils";
+ import { useIsStaffCoach } from "@/hooks/useIsStaffCoach";
+ import { AuthContext } from "@/contexts/AuthContext";
+ import { readBetaFlag, subscribeBetaFlag, writeBetaFlag } from "@/lib/beta/versionMode";
+ 
++import type { TestingDaySelection } from "@/lib/beta/testingDayPair";
++
+ export const BETA_ROUTE = "/beta";
+ 
+-interface VersionMode { coach: boolean; beta: boolean; setBeta: (on: boolean) => void }
+-const VersionModeContext = createContext<VersionMode>({ coach: false, beta: false, setBeta: () => {} });
++interface VersionMode { coach: boolean; beta: boolean; setBeta: (on: boolean) => void;
++  testingDaySelection:TestingDaySelection|null; setTestingDaySelection:(selection:TestingDaySelection|null)=>void }
++const VersionModeContext = createContext<VersionMode>({ coach: false, beta: false, setBeta: () => {}, testingDaySelection:null, setTestingDaySelection:()=>{} });
+ 
+ /**
+  * Version d'affichage partagée par tous les écrans. Elle ne touche ni la navigation, ni l'athlète
+@@ -19,16 +22,27 @@ export function VersionModeProvider({ children }: { children: ReactNode }) {
+   const auth = useContext(AuthContext);
+   const userId = auth?.user?.id ?? null;
+   const loading = auth?.loading ?? true;
++  // Explicit coach choice, memory-only, scoped to the verified account.
++  const [pair,setPair] = useState<{accountId:string; selection:TestingDaySelection}|null>(null);
+   const previousAccount = useRef<string | null | undefined>(undefined);
+   const stored = useSyncExternalStore(subscribeBetaFlag, readBetaFlag, () => false);
+   // Refresh within the same tab/session keeps the choice. Logout or another account
+   // invalidates it. The ID is only kept in memory, never written to session storage.
+   useEffect(() => {
+     if (loading) return;
+-    if (userId == null || (previousAccount.current !== undefined && previousAccount.current !== userId)) writeBetaFlag(false);
++    if (userId == null || (previousAccount.current !== undefined && previousAccount.current !== userId)) { writeBetaFlag(false); setPair(null); }
+     previousAccount.current = userId;
+   }, [loading, userId]);
+-  const value = useMemo(() => ({ coach, beta: coach && !loading && stored, setBeta: (on: boolean) => { if (coach || !on) writeBetaFlag(on); } }), [coach, loading, stored]);
++  const beta=coach&&!loading&&stored;
++  useEffect(()=>{if(!beta)setPair(null)},[beta]);
++  const value = useMemo(() => ({
++    coach,beta,
++    setBeta: (on:boolean)=>{if(coach||!on)writeBetaFlag(on);if(!on)setPair(null);},
++    testingDaySelection:beta&&pair&&pair.accountId===userId?pair.selection:null,
++    setTestingDaySelection:(selection:TestingDaySelection|null)=>{
++      if(!selection)setPair(null);else if(beta&&userId)setPair({accountId:userId,selection});
++    },
++  }),[coach,beta,userId,pair]);
+   return <VersionModeContext.Provider value={value}>{children}</VersionModeContext.Provider>;
+ }
+ 
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 4a67afe..4bd537c 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -20,3 +20,4 @@
+ 
+ - CAP: reuse the existing `critical_metrics.trackVma` (6-min / 20-min raw distances) only when the declared method, date and native arithmetic match the stored fields. The `trackSprints` archive alone is not proof of actual 15-s date/maximality: Nolio records can prefill the sprint but the page stores the selected Day date. Require explicit proof of actual effort date, measurement, duration and maximality before counting this input as qualified. The 20-min speed is not directly measured MLSS; the 6-min VMA is a field calculation, not measured VO₂max. A derived CS threshold requires the confirmed reproducible CP/CS fit, including coach restrictions; an empty or conflicting fit cannot establish threshold. Legacy unknown origins preserve recorded values and technical arithmetic without comparative gauges; the existing 140 m G-Index research guard remains. No new test, capture or stable change.
+ - VO₂max is a shared snapshot observation, displayed once per source (watch separate), never silently assigned to both sports. A matching declared Track Day calculation is explicitly dependent on its 6-min test; the Bike Day formula and source label alone cannot establish the origin of a carried VO₂max. A declared lab value needs independent protocol, gas measurement, discipline and date to be labelled as such. Stable ranks are quoted unchanged, with the provenance warning only in beta, and no new directional claim or prescription.
++- Two Testing Days are reread only after an explicit coach selection of two athlete-scoped existing dossiers; no automatic pairing, no inference of a current profile, no writing identifiers to storage. Native arithmetic differences require equal retained coverage, replay path and declared source/protocol/conditions, valid nonoverlapping effort dates and admissible outputs; CAP discontinuity and suspect CP remain excluded, except the native FEW_POINTS warning alone on two identical partial replays, explicitly labelled arithmetic-only with reduced native weights and no confirmed CP/W′. Never call this change a physiological progression or use it to rank or prescribe. The pair is cleared on stable/account/athlete switch and is rendered in the same projection across the optional coach comparison, reports and Brief part B.
+diff --git a/src/lib/beta/__tests__/testingDayPair.test.ts b/src/lib/beta/__tests__/testingDayPair.test.ts
+new file mode 100644
+index 0000000..9bc0611
+--- /dev/null
++++ b/src/lib/beta/__tests__/testingDayPair.test.ts
+@@ -0,0 +1,74 @@
++import {describe,it,expect} from "vitest";
++import {readTestingDayPair,type PairSnapshot,type TestingDaySelection} from "../testingDayPair";
++import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
++import {syntheticBikePowerEvidence,syntheticFtpEvidence} from "../scenarios";
++const today="2026-12-30";
++const build=(id:string,date:string,high=false):PairSnapshot=>{
++  const sources={...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,270)};
++  return {id,athlete_id:"fiction",date,source:"bike_track_day",ftp:270,map5min_w:310,
++    p60s_w:high?500:420,p30s_w:high?760:550,pmax_5s:high?1050:850,
++    field_sources:Object.fromEntries(Object.entries(sources).map(([field,m])=>[field,{...m,protocol:"test fictif "+field,conditions:"Ergomètre fictif A, conditions déclarées"}]))};
++};
++const a=build("A","2026-08-20"), b=build("B","2026-12-20",true);
++const selection:TestingDaySelection={athleteId:"fiction",firstId:"A",secondId:"B",sport:"bike"};
++const read=(before=a,after=b,sel=selection)=>readTestingDayPair(sel,[before,after],"fiction",today);
++describe("relecture de deux Testing Days explicitement choisis",()=>{
++  it("rejoue deux anciens/nouveaux bilans séparément, sans sexe objectif ambition ni inférence de profil",()=>{
++    const r=read()!;
++    expect(r.delta).toBeGreaterThan(0);
++    expect(r.reasons).toEqual([]);
++    expect(r.first.date).toContain("20/08/2026");
++    expect(r.second.date).toContain("20/12/2026");
++    expect(r.coachLines.join(" ")).toContain("ne démontre ni une adaptation physiologique ni une amélioration");
++    expect(r.athleteLines.join(" ")).toContain("ne prouve pas une progression physiologique");
++  });
++  it("couverture égale sans 60 s : écart arithmétique seulement ; couverture différente suspendue",()=>{
++    const partial=read({...a,p60s_w:null,p30s_w:650},{...b,p60s_w:null,p30s_w:690})!; expect(partial.delta,JSON.stringify(partial.reasons)).not.toBeNull();
++    expect(partial.coachLines.join(" ")).toContain("seulement deux points de régression CP");
++    expect(read({...a,p60s_w:null,p30s_w:400},{...b,p60s_w:null})!.delta).toBeNull(); // CP natif incohérente
++    expect(read({...a,p60s_w:null},b)!.delta).toBeNull();
++    expect(read({...a,p60s_w:null},b)!.reasons.join(" ")).toContain("Couverture différente");
++  });
++  it("source, conditions ou protocole absents ou discordants : ne pas inventer une équivalence",()=>{
++    const meta=b.field_sources as Record<string,object>;
++    for(const bad of [{conditions:"Route fictive B"},{protocol:"autre protocole"},{conditions:undefined},{source:"manual"}]){
++      const r=read(a,{...b,field_sources:{...meta,p30s_w:{...meta.p30s_w,...bad}}})!;
++      expect(r.delta).toBeNull();
++      expect(r.reasons.join(" ")).toMatch(/conditions|protocole|source/i);
++    }
++  });
++  it("un effort réutilisé d'un bilan antérieur ou dates inversées bloque tout écart",()=>{
++    const meta=b.field_sources as Record<string,object>;
++    expect(read(a,{...b,field_sources:{...meta,p30s_w:{...meta.p30s_w,testDate:a.date}}})!.delta).toBeNull();
++    expect(read(a,b,{...selection,firstId:"B",secondId:"A"})!.reasons.join(" ")).toContain("non successives");
++  });
++  it("ne compare jamais un futur, un garde-fou CAP ou une sortie technique",()=>{
++    expect(read(a,build("B","2027-01-03",true))!.delta).toBeNull();
++    expect(read(a,{...b,pmax_5s:1150})!.delta).toBeNull();
++    expect(read(a,b,{...selection,sport:"run"})!.reasons.join(" ")).toContain("Garde-fou CAP");
++  });
++  it("aucune comparaison automatique ni croisée autre athlète ou IDs ambigus",()=>{
++    expect(readTestingDayPair(null,[a,b],"fiction",today)).toBeNull();
++    expect(read(a,{...b,athlete_id:"autre"})).toBeNull();
++    expect(read(a,b,{...selection,athleteId:"autre"})).toBeNull();
++    expect(readTestingDayPair(selection,[a,b,{...b}],"fiction",today)).toBeNull();
++    expect(read(a,b,{...selection,secondId:"A"})).toBeNull();
++  });
++});
++
++it("expose le même résultat à la projection, Brief B et aux deux rapports, sans changer l'ordre stable",()=>{
++  const ctx={goal:"IM",ambition:"competitor",today,stableHierarchy:["FTP/kg","VO₂max"]};
++  const pair=read()!;
++  const base=buildBetaProjection(b,ctx);
++  const expanded=buildBetaProjection(b,ctx,pair);
++  expect(expanded.testingDayPair).toBe(pair);
++  expect(expanded.hierarchy).toEqual(base.hierarchy);
++  expect(expanded.readings).toEqual(base.readings);
++  expect(expanded.bilanLabel).toBe(base.bilanLabel);
++  const stable="Brief stable intact";
++  const md=betaBriefMarkdown(stable,expanded,"Fictif");
++  expect(md.split("# Partie B")[0]).toBe(betaBriefMarkdown(stable,base,"Fictif").split("# Partie B")[0]);
++  expect(md.split("# Partie B")[1]).toContain("Écart arithmétique sur la même échelle native");
++  expect(betaReportChapterHTML(expanded,"coach")).toContain("Écart arithmétique sur la même échelle native");
++  expect(betaReportChapterHTML(expanded,"athlete")).toContain("ne prouve pas une progression physiologique");
++});
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index 0e1b46e..3f29792 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -8,6 +8,7 @@ import {
+ } from "./crossReading";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
++import type { TestingDayPair } from "./testingDayPair";
+ import type { EntryVerdict } from "./nativeGIndex";
+ import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
+ import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
+@@ -54,6 +55,7 @@ export interface BetaProjection {
+   /** Contexte affiché, distinct du choix de course A et sans ambition supposée. */
+   profileContextLabel: string;
+   vo2Evidence: Vo2Evidence[];
++  testingDayPair:TestingDayPair|null;
+   readings: { sport: DossierSport; reading: CrossReading }[];
+   /** Rangs stables de référence, puis nouvelles pistes à examiner (jamais classées). */
+   hierarchy: BetaHierarchyRow[];
+@@ -64,7 +66,7 @@ export interface BetaProjection {
+ 
+ const dayLabel = (iso?: string | null) => validTestDate(iso) ? iso.split("-").reverse().join("/") : null;
+ 
+-export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: DossierContext): BetaProjection {
++export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: DossierContext, testingDayPair:TestingDayPair|null=null): BetaProjection {
+   const goal = ctx.goal?.trim().replace(/\s+/g, " ");
+   const goalLabel = goal ? getObjectifLabel(goal as ObjectifType) : "non renseigné";
+   const ambitionLabel = Object.prototype.hasOwnProperty.call(AMBITION_DEFINITIONS, ctx.ambition)
+@@ -92,7 +94,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+         detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : `${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
+     }
+   }
+-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, readings, hierarchy, rerankNote: RERANK_NOTE,
++  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, testingDayPair, readings, hierarchy, rerankNote: RERANK_NOTE,
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+@@ -126,6 +128,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+       ...reading.rows.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
+       "", ...coachInterpretation(reading).map((l) => `- ${l}`), "");
+   }
++  if(p.testingDayPair)L.push("### Deux Testing Days choisis — "+SPORT_LABEL[p.testingDayPair.sport], "", ...p.testingDayPair.coachLines.map(l=>"- "+mdLiteral(l)), "");
+   const missing = p.readings.flatMap(({ sport, reading }) => [
+     ...(reading.gIndex.status === "indetermine" ? [`${SPORT_LABEL[sport]} : G-Index indéterminé — ${reading.gIndex.native.reasons[0] ?? "entrées manquantes"}`] : []),
+     ...(reading.gIndex.status === "technique" || reading.gIndex.status === "exploratoire" || reading.gIndex.status === "garde_fou" ? [`${SPORT_LABEL[sport]} : G-Index non interprétable en l'état — ${reading.gIndex.native.reasons[0] ?? ""}`] : []),
+@@ -152,6 +155,7 @@ export function betaReportChapterHTML(p: BetaProjection, audience: "coach" | "at
+ <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones.</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+ ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
++${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}
+ <p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>
+@@ -162,6 +166,7 @@ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LAB
+ <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(ACTIONS_NOTE)}</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
+ ${p.vo2Evidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">VO₂max : provenance du bilan</h3>${ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail))}` : ""}
++${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}` : ""}
+ <h3 style="font-size:14px;margin:14px 0 4px">Hiérarchie bêta des limiteurs</h3>
+ <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
+ <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index 5c2ffbc..7710192 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -72,6 +72,8 @@ export interface NativeGIndex {
+   /** Bornes de l'échelle héritée de l'estimateur (ses propres limites de sortie). */
+   scale: { min: number; max: number } | null;
+   formula: string | null;
++  /** Native replay path for explicitly selected, like-for-like dossier comparisons. */
++  replayMethod?: { formula:string; fusion:string|null; cpQuality:string|null; cpDiagnostics:string[]; components:string[] };
+   entries: NativeEntry[];
+   reasons: string[];
+   nativeWarnings: string[];
+@@ -375,6 +377,8 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+     sport: "bike", status, statusLabel: NATIVE_STATUS_LABEL[status], value: res.value, envelope,
+     envelopeNote: `Enveloppe heuristique = union de l'intervalle amont (${fr2(up.low)}–${fr2(up.high)})${down ? ` et de l'intervalle aval (${fr2(down.low)}–${fr2(down.high)})` : " ; intervalle aval indisponible"}. Ce n'est pas un intervalle de confiance statistique.`,
+     scale: { min: 0.2, max: 1.05 }, formula: `${res.formulaLabel} — ${SCALE_NOTE}. VO₂max, poids, TTE et objectif ne sont pas transmis à l'estimateur.`,
++    replayMethod: { formula:res.formula, fusion:res.components?.fusion_method??null, cpQuality, cpDiagnostics:(res.components?.cpResult?.diagnostics??[]).map(d=>d.code).sort(),
++      components:(["S_pmax","S30","S60","E","D","W"] as const).filter(k=>res.components?.[k]!=null) },
+     entries, reasons, nativeWarnings: res.warnings, lactateReference: lactate,
+     comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères ni à un bilan de couverture différente, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
+   };
+diff --git a/src/lib/beta/testingDayPair.ts b/src/lib/beta/testingDayPair.ts
+new file mode 100644
+index 0000000..442aebf
+--- /dev/null
++++ b/src/lib/beta/testingDayPair.ts
+@@ -0,0 +1,102 @@
++/** Two coach-selected testing dossiers, never automatic historical profiling.
++ * No latest/nearest lookup, no imputation, no effect on the current dossier or plans. */
++import { validTestDate } from "@/lib/testMeasurementReview";
++import { criticalEnvelope, parseStoredCriticalMetrics } from "@/lib/criticalMetrics";
++import { readNativeGIndex, nativeDisplay, envelopeDisplay, type NativeGIndex } from "./nativeGIndex";
++import type { DossierSnapshot } from "./fromDossier";
++
++export type PairSport = "bike" | "run";
++export interface PairSnapshot extends DossierSnapshot { id:string; athlete_id:string; }
++export interface TestingDaySelection { athleteId:string; firstId:string; secondId:string; sport:PairSport; }
++export interface TestingDayPair {
++  sport:PairSport;
++  first:{date:string; value:string; envelope:string; status:string; coverage:string};
++  second:{date:string; value:string; envelope:string; status:string; coverage:string};
++  /** A difference on the unchanged native scale, not a physiological progression. */
++  delta:number|null;
++  envelopeOverlap:boolean|null;
++  reasons:string[];
++  coachLines:string[];
++  athleteLines:string[];
++}
++const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
++const normalized=(v:unknown)=>typeof v==="string"?v.trim().toLowerCase().replace(/\s+/g," "):"";
++const day=(v:string)=>v.split("-").reverse().join("/");
++const fields:Record<PairSport,string[]>={bike:["ftp","pmax_5s","p30s_w","p60s_w","map5min_w"],run:["vma","pace_threshold_sec_per_km","sprint_15s_distance"]};
++const metas=(s:PairSnapshot,field:string)=>obj(obj(s.field_sources)[field]);
++const cpDates=(s:PairSnapshot)=>normalized(metas(s,"ftp").source)==="cp_test"
++  ? (parseStoredCriticalMetrics(s.critical_metrics).cycling?.efforts??[]).map(e=>e?.date).filter(validTestDate):[];
++/** Replay each explicitly selected dossier as of its declared test window, not
++ * "today's" freshness. Future dates never qualify. This is not a current profile. */
++function replay(s:PairSnapshot,sport:PairSport,today:string) {
++  const critical=criticalEnvelope(s.critical_metrics);
++  const candidates=[s.date,...fields[sport].map(f=>metas(s,f).testDate),
++    ...(sport==="bike"?cpDates(s):[obj(critical.trackVma).date,obj(critical.trackSprints).date,
++      parseStoredCriticalMetrics(s.critical_metrics).running?.latestEffortDate])].filter(validTestDate);
++  const asOf=candidates.filter(d=>d<=today).sort().at(-1)??today;
++  const g=readNativeGIndex(s,sport,{today:asOf});
++  const dates=[...g.entries.filter(e=>e.verdict==="utilisee").map(e=>e.date).filter(validTestDate),...(sport==="bike"?cpDates(s):[])].sort();
++  const coverage=g.entries.filter(e=>e.verdict==="utilisee").map(e=>e.field).sort();
++  return {g,dates,coverage,asOf};
++}
++type Replay=ReturnType<typeof replay>;
++function display(s:PairSnapshot,r:Replay) {
++  const date=r.dates.length?day(r.dates[0])+(r.dates[0]===r.dates.at(-1)?"":" – "+day(r.dates.at(-1)!)):"dates d'effort non établies";
++  return {date:`Bilan du ${day(s.date!)} · efforts : ${date}`,value:nativeDisplay(r.g),envelope:envelopeDisplay(r.g),status:r.g.statusLabel,
++    coverage:r.g.entries.filter(e=>e.verdict==="utilisee").map(e=>e.label).join(", ")||"aucune entrée retenue"};
++}
++function methodSignature(s:PairSnapshot,field:string):string|null {
++  const m=metas(s,field), source=normalized(m.source), protocol=normalized(m.protocol), conditions=normalized(m.conditions);
++  // A duration label, a nominal Day and even matching watt values do not prove
++  // comparable test conditions. Explicit declaration, not automatic equivalence.
++  if(!source||!protocol||!conditions)return null;
++  let fitSignature:unknown=null;
++  if(field==="ftp"&&source==="cp_test") {
++    const fit=parseStoredCriticalMetrics(s.critical_metrics).cycling;
++    if(!fit||!fit.efforts.length||fit.efforts.some(e=>!e||!normalized(e.conditions)))return null;
++    fitSignature=fit.efforts.map(e=>[e.durationSec,normalized(e.conditions),e.source,e.measurement]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
++  }
++  return JSON.stringify([source,protocol,conditions,normalized(m.measurement),m.durationSec??m.duration_s??null,fitSignature]);
++}
++// The only allowed "suspect" path is a like-for-like partial coverage with
++// the native FEW_POINTS warning alone: both identical reduced-weight replays,
++// no claim about the fitted CP/W′ or the physiological change. Other warnings block.
++function partialTwoPoints(g:NativeGIndex){return g.status==="exploratoire"&&g.replayMethod?.cpQuality==="suspect"&&g.replayMethod.cpDiagnostics.length===1&&g.replayMethod.cpDiagnostics[0]==="FEW_POINTS";}
++function eligible(g:NativeGIndex){return (g.status==="rejeu_strict"||g.status==="exploratoire")&&g.value!==null&&g.envelope!==null&&!!g.replayMethod&&
++  (!["suspect","implausible"].includes(g.replayMethod.cpQuality??"")||partialTwoPoints(g));}
++const fmt=(v:number)=>v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
++export function readTestingDayPair(selection:TestingDaySelection|null|undefined,snapshots:readonly PairSnapshot[],athleteId:string,today:string):TestingDayPair|null {
++  if(!selection||!athleteId||selection.athleteId!==athleteId||selection.firstId===selection.secondId||
++    !["bike","run"].includes(selection.sport)||!validTestDate(today))return null;
++  const lookup=(id:string)=>snapshots.filter(s=>s.id===id&&s.athlete_id===athleteId);
++  const a=lookup(selection.firstId),b=lookup(selection.secondId);
++  if(a.length!==1||b.length!==1||!validTestDate(a[0].date)||!validTestDate(b[0].date))return null;
++  const [first,second]=[a[0],b[0]],sport=selection.sport;
++  const r1=replay(first,sport,today),r2=replay(second,sport,today);
++  const reasons:string[]=[];
++  if(sport==="run")reasons.push("Garde-fou CAP : les sorties natives ne sont pas interprétables comme progression glycolytique (discontinuité au sprint 140 m).");
++  if(first.date>today||second.date>today)reasons.push("Bilan daté dans le futur.");
++  if(first.date>=second.date)reasons.push("Dates de bilans non successives.");
++  if(!eligible(r1.g)||!eligible(r2.g))reasons.push("Les deux rejeux ne sont pas admissibles au même calcul technique documenté.");
++  if(JSON.stringify(r1.coverage)!==JSON.stringify(r2.coverage))reasons.push("Couverture différente : les mêmes entrées n'ont pas été retenues. Pas de reconstitution de P60 ou de P5.");
++  if(r1.g.formula!==r2.g.formula||r1.g.status!==r2.g.status||JSON.stringify(r1.g.replayMethod)!==JSON.stringify(r2.g.replayMethod))reasons.push("Méthode ou niveau de rejeu différent.");
++  if(!r1.dates.length||!r2.dates.length||r1.dates.at(-1)!>=r2.dates[0]||r2.dates.at(-1)!>today)
++    reasons.push("Fenêtres d'efforts non successives ou chevauchantes : une ancienne mesure peut avoir été reprise dans les deux bilans.");
++  if(sport==="bike")for(const f of r1.coverage.filter(f=>r2.coverage.includes(f))){
++    const x=methodSignature(first,f),y=methodSignature(second,f);
++    if(!x||!y)reasons.push(`${r1.g.entries.find(e=>e.field===f)?.label??f} : protocole ou conditions non déclarés.`);
++    else if(x!==y)reasons.push(`${r1.g.entries.find(e=>e.field===f)?.label??f} : protocole, source ou conditions différents.`);
++  }
++  const one=display(first,r1),two=display(second,r2);
++  const delta=reasons.length?null:(Math.round((r2.g.value!-r1.g.value!)*100)/100||0);
++  const envelopeOverlap=delta==null?null:Math.max(r1.g.envelope!.low,r2.g.envelope!.low)<=Math.min(r1.g.envelope!.high,r2.g.envelope!.high);
++  const firstLine=`Avant — ${one.date} : ${one.value} (enveloppe ${one.envelope}, ${one.status}) ; entrées : ${one.coverage}.`;
++  const secondLine=`Après — ${two.date} : ${two.value} (enveloppe ${two.envelope}, ${two.status}) ; entrées : ${two.coverage}.`;
++  const summary=delta==null?"Écart non évalué : "+reasons.join(" "):
++    `Écart arithmétique sur la même échelle native : ${delta>0?"+":""}${fmt(delta)} ; enveloppes heuristiques ${envelopeOverlap?"se recouvrent":"ne se recouvrent pas"}. Cela ne démontre ni une adaptation physiologique ni une amélioration.${partialTwoPoints(r1.g)?" Couverture partielle identique : seulement deux points de régression CP, poids natifs réduits ; CP/W′ non confirmés.":""}`;
++  return {sport,first:one,second:two,delta,envelopeOverlap,reasons,
++    coachLines:[firstLine,secondLine,summary,"Deux bilans sélectionnés explicitement. Aucun effet sur le profil actuel, le classement, l'objectif ou les prescriptions ; aucun test supplémentaire imposé."],
++    athleteLines:[`Ton coach compare deux bilans choisis, sans modifier ton profil actuel : ${one.date} et ${two.date}.`,
++      delta==null?"Les conditions ou données ne permettent pas de conclure à un changement de ton profil avec cet indice.":"Les deux calculs peuvent être relus sur la même échelle, mais leur différence ne prouve pas une progression physiologique.",
++      "Aucun nouveau test n'est imposé et cette observation ne change pas ton plan."]};
++}
+diff --git a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+index d95d5aa..e300f0b 100644
+--- a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
++++ b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+@@ -18,6 +18,8 @@ describe("contexte canonique en lecture seule", () => {
+     reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }, { metric: "VMA", status: "ok" }, { metric: "VO₂max", status: "limiting" }] });
+     const context = readBetaDossierContext(athlete, [other, recent, old], tests, checkins, storage)!;
+     expect(context.snapshot).toBe(old);
++    expect(context.comparisonSnapshots).toEqual([recent,old]);
++    expect(context.comparisonSnapshots[1]).toBe(old);
+     expect(context.stableHierarchy).toEqual(["TTE", "VO₂max"]);
+     expect(reader.read).toHaveBeenLastCalledWith({ athlete, snapshots: [recent, old], tests: [tests[0]], checkins: [checkins[0]] }, storage);
+     const p = buildBetaProjection(context.snapshot, { ...context, today: "2026-11-12" });
+diff --git a/src/lib/diagnostic/betaDossierContext.ts b/src/lib/diagnostic/betaDossierContext.ts
+index a555e75..87cadf4 100644
+--- a/src/lib/diagnostic/betaDossierContext.ts
++++ b/src/lib/diagnostic/betaDossierContext.ts
+@@ -26,6 +26,8 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
+     athleteId: athlete.id, athleteName: athlete.name, goal: athlete.goal,
+     ambition: readExplicitAmbitionLevel(declaredAmbition) ?? "", age: calculateAge(athlete.birth_date),
+     snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
++    // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
++    comparisonSnapshots: scoped.snapshots,
+     stableHierarchy: limiters.filter(l => l.status === "limiting").map(l => l.metric),
+   };
+ }
