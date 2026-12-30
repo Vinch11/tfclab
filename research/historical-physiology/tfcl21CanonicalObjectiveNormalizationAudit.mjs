@@ -105,6 +105,7 @@ const get=p=>import(pathToFileURL(path.join(dir,mjs(p))).href);
 const {predictRaceDurationMin}=await get('src/lib/raceTimePredictor.ts');
 const {goalDistance}=await get('src/lib/coachingCompass/performanceComparison.ts');
 const {normalizeObjectiveKey}=await get('src/lib/normalizeObjectiveKey.ts');
+const serial=o=>JSON.stringify(o,(_k,v)=>typeof v==='number'&&!Number.isFinite(v)?String(v):v);
 const cases=[
  {id:'R1',raw:'Ironman 70.3',expected:'703'}, {id:'R2',raw:'Triathlon 70.3',expected:'703'},
  {id:'R3',raw:'70.3',expected:'703'}, {id:'R4',raw:'70,3',expected:'703'},
