@@ -34,7 +34,7 @@ index 4db325f..b32c7a3 100644
          <section key={sport} data-testid={`dossier-beta-${sport}`} className="space-y-2">
            {several && <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{SPORT_LABEL[sport]}</h4>}
 diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
-index e20abef..27161cb 100644
+index e20abef..4a67afe 100644
 --- a/src/lib/beta/AGENTS.md
 +++ b/src/lib/beta/AGENTS.md
 @@ -17,3 +17,6 @@
@@ -42,7 +42,7 @@ index e20abef..27161cb 100644
  
  - A Bike Day FTP derived from CP or a 20-min test is a stored calculation, not a direct threshold measurement. A strict technical replay requires the actual confirmed CP fit and reproducible stored parameters, or explicit date, 1200 s measured maximal effort and raw 20-min power in field provenance. Legacy method-only declarations preserve their watts for transparency, but no comparison/gauge. CP conversion reads the existing pure convention and never sets zones. A shared 5-min effort is not two independent capacities. No auto-fill or change to stable capture; optional metadata contract needs its own approved capture integration.
 +
-+- CAP: reuse the existing `critical_metrics.trackVma` (6-min / 20-min raw distances) and `trackSprints` (15-s distance, declared surface/date) only when their original dates, declared method and native arithmetic match the stored fields. The 20-min speed is not directly measured MLSS; the 6-min VMA is a field calculation, not measured VO₂max. A derived CS threshold requires the confirmed reproducible CP/CS fit, including coach restrictions; an empty or conflicting fit cannot establish threshold. Legacy unknown origins preserve recorded values and technical arithmetic without comparative gauges; the existing 140 m G-Index research guard remains. No new test, capture or stable change.
++- CAP: reuse the existing `critical_metrics.trackVma` (6-min / 20-min raw distances) only when the declared method, date and native arithmetic match the stored fields. The `trackSprints` archive alone is not proof of actual 15-s date/maximality: Nolio records can prefill the sprint but the page stores the selected Day date. Require explicit proof of actual effort date, measurement, duration and maximality before counting this input as qualified. The 20-min speed is not directly measured MLSS; the 6-min VMA is a field calculation, not measured VO₂max. A derived CS threshold requires the confirmed reproducible CP/CS fit, including coach restrictions; an empty or conflicting fit cannot establish threshold. Legacy unknown origins preserve recorded values and technical arithmetic without comparative gauges; the existing 140 m G-Index research guard remains. No new test, capture or stable change.
 +- VO₂max is a shared snapshot observation, displayed once per source (watch separate), never silently assigned to both sports. A matching declared Track Day calculation is explicitly dependent on its 6-min test; the Bike Day formula and source label alone cannot establish the origin of a carried VO₂max. A declared lab value needs independent protocol, gas measurement, discipline and date to be labelled as such. Stable ranks are quoted unchanged, with the provenance warning only in beta, and no new directional claim or prescription.
 diff --git a/src/lib/beta/__tests__/nativeGIndex.test.ts b/src/lib/beta/__tests__/nativeGIndex.test.ts
 index d301e06..860217f 100644
@@ -76,7 +76,7 @@ index d301e06..860217f 100644
        trackDay({ ...fields, critical_metrics: critical("2026-11-31") }),
        trackDay({ ...fields, critical_metrics: { running: { ...critical("2026-12-20").running, latestEffortDate: 123 } } }),
 diff --git a/src/lib/beta/__tests__/observationCompatibility.test.ts b/src/lib/beta/__tests__/observationCompatibility.test.ts
-index a6826a5..687351f 100644
+index a6826a5..12044b9 100644
 --- a/src/lib/beta/__tests__/observationCompatibility.test.ts
 +++ b/src/lib/beta/__tests__/observationCompatibility.test.ts
 @@ -119,7 +119,7 @@ describe("protocoles natifs et réserves de calcul", () => {
@@ -84,16 +84,16 @@ index a6826a5..687351f 100644
  describe("décompte des observations qualifiables", () => {
    it("une lecture bloquée ne consomme pas la preuve indépendante d'une autre lecture", () => {
 -    const input = dossierInput(run, "run", ctx);
-+    const input = dossierInput({...run,critical_metrics:{trackSprints:{date:run.date,flying15Metres:run.sprint_15s_distance,surface:"piste"}}}, "run", ctx);
++    const input = dossierInput({...run,field_sources:{...run.field_sources as object,sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:run.date,measurement:"distance",estimate:false,maximal:true}}}, "run", ctx);
      input.aerobic = { value: null };
      input.utilisation = { value: 85, quality: "calcul", inputs: ["efforts de vitesse critique", "VMA"], limitations: ["VMA ancienne"] };
      input.capacity = { value: 200, quality: "estimation", inputs: ["efforts de vitesse critique"] };
 diff --git a/src/lib/beta/__tests__/trackDayEvidence.test.ts b/src/lib/beta/__tests__/trackDayEvidence.test.ts
 new file mode 100644
-index 0000000..75f7c47
+index 0000000..5ed68e1
 --- /dev/null
 +++ b/src/lib/beta/__tests__/trackDayEvidence.test.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,65 @@
 +import {describe,it,expect} from "vitest";
 +import {readNativeGIndex,type NativeSnapshot} from "../nativeGIndex";
 +import {dossierInput} from "../fromDossier";
@@ -105,7 +105,7 @@ index 0000000..75f7c47
 +const ctx={goal:"Marathon",ambition:"competitor",today};
 +const effort:CriticalEffort[]=[720,300,180].map((durationSec,i)=>({id:"fictif-"+i,sport:"running",durationSec,value:4*durationSec+200,date,session:"Protocole fictif",conditions:"piste",source:"manual",confirmed:true,measurement:"distance"}));
 +const running=toStoredCritical(fitCriticalEfforts(effort,"running",date),effort,true,date)!;
-+const s:NativeSnapshot={date:"2026-12-26",source:"bike_track_day",vma:17,pace_threshold_sec_per_km:250,sprint_15s_distance:110,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}},critical_metrics:{trackSprints:{date,flying15Metres:110,surface:"piste"},trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800},running}};
++const s:NativeSnapshot={date:"2026-12-26",source:"bike_track_day",vma:17,pace_threshold_sec_per_km:250,sprint_15s_distance:110,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"},sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:date,measurement:"distance",estimate:false,maximal:true}},critical_metrics:{trackSprints:{date,flying15Metres:110,surface:"piste"},trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800},running}};
 +const read=(snap:NativeSnapshot)=>readNativeGIndex(snap,"run",ctx);
 +const entry=(snap:NativeSnapshot,field:string)=>read(snap).entries.find(e=>e.field===field)!;
 +const rows=(snap:NativeSnapshot)=>buildCrossReading(dossierInput(snap,"run",ctx)).rows;
@@ -121,7 +121,7 @@ index 0000000..75f7c47
 +    expect(read(s).status).toBe("garde_fou");
 +  });
 +  it("l'étiquette Track Day ne suffit pas à documenter VMA, sprint ou allure de 20 min",()=>{
-+    const old={...s,source:"track_day",critical_metrics:{running}};
++    const old={...s,source:"track_day",critical_metrics:{running},field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
 +    for(const f of ["vma","pace_threshold_sec_per_km","sprint_15s_distance"]) {
 +      expect(entry(old,f).date).toBeNull();
 +      expect(entry(old,f).provenance).toContain("non vérifiée");
@@ -129,7 +129,7 @@ index 0000000..75f7c47
 +    expect(rows(old).find(r=>r.key==="utilisation")?.gauge).toBeNull();
 +  });
 +  it("archive divergente ou date de champ contradictoire ne constitue pas un test courant",()=>{
-+    const bad={...s,vma:18,pace_threshold_sec_per_km:245,sprint_15s_distance:115};
++    const bad={...s,vma:18,pace_threshold_sec_per_km:245,sprint_15s_distance:115,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
 +    for(const f of ["vma","pace_threshold_sec_per_km","sprint_15s_distance"]) expect(entry(bad,f).provenance).toContain("non vérifiée");
 +    expect(rows(bad).find(r=>r.key==="utilisation")?.gauge).toBeNull();
 +    const conflict={...s,field_sources:{...s.field_sources as object,vma:{source:"vma_test",testDate:"2026-12-25"}}};
@@ -144,6 +144,15 @@ index 0000000..75f7c47
 +    }
 +    const p=buildBetaProjection(cs({efforts:[]}),ctx);
 +    for(const t of [p.hierarchy.find(h=>h.kind==="gindex")!.detail,betaBriefMarkdown("STABLE",p,"Fictif"),betaReportChapterHTML(p,"coach")]) expect(t).toContain("Efforts critiques non documentés");
++  });
++  it("une archive 15 s concordante ne prouve pas l'origine du sprint : import Nolio possible sur une autre date",()=>{
++    const legacy={...s,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
++    expect(entry(legacy,"sprint_15s_distance").date).toBeNull();
++    expect(entry(legacy,"sprint_15s_distance").provenance).toContain("non vérifiée");
++    expect(entry(legacy,"sprint_15s_distance").reason).toContain("Nolio");
++    expect(rows(legacy).find(r=>r.key==="sprint")?.limitations.join(" ")).toContain("import Nolio possible");
++    expect(buildCrossReading(dossierInput(legacy,"run",ctx)).independentCount).toBe(buildCrossReading(dossierInput(s,"run",ctx)).independentCount-1);
++    expect(entry({...legacy,field_sources:{...legacy.field_sources,sprint_15s_distance:{testDate:date}}},"sprint_15s_distance").date).toBeNull();
 +  });
 +  it("un sprint explicitement non maximal est écarté même si les mètres correspondent",()=>{
 +    const bad={...s,field_sources:{...s.field_sources as object,sprint_15s_distance:{maximal:false}}};
@@ -286,7 +295,7 @@ index 24d1686..7449c5e 100644
    tte_observed_min_run?: number | null;
    run_hr_drift_pct?: number | null;
 diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
-index cca5ead..3f752b8 100644
+index cca5ead..5c2ffbc 100644
 --- a/src/lib/beta/nativeGIndex.ts
 +++ b/src/lib/beta/nativeGIndex.ts
 @@ -9,7 +9,7 @@
@@ -307,7 +316,7 @@ index cca5ead..3f752b8 100644
      return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
    }
    const expected = EFFORT_SECONDS[field];
-@@ -382,33 +382,86 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+@@ -382,33 +382,90 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
    return g;
  }
  
@@ -324,7 +333,7 @@ index cca5ead..3f752b8 100644
 +  const records = criticalEnvelope(s.critical_metrics);
 +  const sameDate = (date: unknown): date is string => validTestDate(date) && date <= today && (meta.testDate == null || meta.testDate === date);
 +  const unknown = (reason: string): Admitted => ({ ...admitted, unknownSource: true, entry: {
-+    ...admitted.entry, date: validTestDate(meta.testDate) ? meta.testDate : null, provenance: `Provenance non vérifiée (${source || "saisie"}) · valeur enregistrée`, reason,
++    ...admitted.entry, date: field !== "sprint_15s_distance" && validTestDate(meta.testDate) ? meta.testDate : null, provenance: `Provenance non vérifiée (${source || "saisie"}) · valeur enregistrée`, reason,
 +  } });
 +  const verified = (date: string, method: string, calculated = false): Admitted => ({
 +    ...admitted, unknownSource: false, entry: { ...admitted.entry, date, calculated, reason: null, provenance: `Provenance déclarée : ${method} · ${frDay(date)}` },
@@ -356,10 +365,10 @@ index cca5ead..3f752b8 100644
 +  if (field === "pace_threshold_sec_per_km" && source === "test_20min" && timed.protocol === "6min_20min" &&
 +      sameDate(timed.date) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
 +    return verified(timed.date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true);
-+  if (field === "sprint_15s_distance" && ["","track_day","manual"].includes(source) &&
-+      sameDate(sprint.date) && finite(sprint.flying15Metres) && sprint.flying15Metres === admitted.value &&
-+      typeof sprint.surface === "string" && sprint.surface.trim())
-+    return verified(sprint.date, "saisie du protocole sprint maximal déclaré 15 s du Track Day (distance en m)");
++  // Track Day can prefill the 15-s distance from a Nolio record; the saved
++  // archive contains the selected Day date, not necessarily the actual record
++  // date or an independently confirmed maximal effort. Never promote it alone.
++  const sprintArchiveMatches = finite(sprint.flying15Metres) && sprint.flying15Metres === admitted.value;
 +  // Additional explicitly documented observations may be independently
 +  // declared, but a legacy laboratory / test label alone does not establish a measurement.
 +  const explicitDate = validTestDate(meta.testDate) && sameDate(meta.testDate) ? meta.testDate : null;
@@ -371,10 +380,14 @@ index cca5ead..3f752b8 100644
 +        timed.protocol !== "6min_20min") return verified(explicitDate, "test VMA indépendant, protocole et maximalité déclarés");
 +    if (field === "sprint_15s_distance" && ["track_day","manual","nolio","lab"].includes(source) &&
 +        meta.measurement === "distance" && meta.maximal === true &&
-+        (meta.durationSec === 15 || meta.duration_s === 15)) return verified(explicitDate,"distance sur 15 s et maximalité déclarées");
++        (meta.durationSec === 15 || meta.duration_s === 15) &&
++        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprint.date))))
++      return verified(explicitDate,"distance sur 15 s et maximalité déclarées");
 +  }
 +  return unknown(field === "sprint_15s_distance"
-+    ? "Distance 15 s : archive datée et concordante ou protocole maximal documenté manquant."
++    ? sprintArchiveMatches
++      ? "Distance 15 s enregistrée dans le Track Day : import Nolio possible ; date réelle de l'effort, mesure et maximalité à documenter."
++      : "Distance 15 s : protocole maximal et provenance documentée manquants ou archive divergente."
 +    : field === "vma" ? "VMA : test indépendant daté et concordant non documenté."
 +    : "Allure seuil : test daté et concordant non documenté.");
 +}
@@ -413,7 +426,7 @@ index cca5ead..3f752b8 100644
    const thresholdKmh = 3600 / (a.pace.value as number);
    if (thresholdKmh > (a.vma.value as number)) {
      return base("run", "indetermine", [`Entrées incohérentes : l'allure soutenue (${thresholdKmh.toFixed(1)} km/h) dépasse la VMA (${a.vma.entry.display}).`], entries, lactate);
-@@ -424,7 +477,7 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
+@@ -424,7 +481,7 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
    const derived = all.filter((x) => x.derived);
    if (derived.length) reasons.push(`Entrée dérivée d'un autre test : ${derived.map((x) => `${x.entry.label} (${x.entry.provenance})`).join(", ")}.`);
    const unknown = all.filter((x) => x.unknownSource);
@@ -504,7 +517,7 @@ index 0000000..915a929
 +  return rows;
 +}
 diff --git a/supabase/functions/_shared/planReleaseManifest.ts b/supabase/functions/_shared/planReleaseManifest.ts
-index c9deb2c..0cd7c0c 100644
+index c9deb2c..9dcff93 100644
 --- a/supabase/functions/_shared/planReleaseManifest.ts
 +++ b/supabase/functions/_shared/planReleaseManifest.ts
 @@ -2,14 +2,14 @@
@@ -512,7 +525,7 @@ index c9deb2c..0cd7c0c 100644
    "manifestVersion": 2,
    "components": {
 -    "frontend": "35f27f6ef046315f01f37814a7688fd1a7c86cbc908c4219b139a36601ae6ff3",
-+    "frontend": "eafc8e5e982d731829e5421af59b3ca79fd2e405b97254198783720c0b61e750",
++    "frontend": "5a968084c7de5bc811eb56a760a0dc5cb3175f4c02e27d319d8aa725eb7445fe",
      "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
      "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
    },
@@ -520,7 +533,7 @@ index c9deb2c..0cd7c0c 100644
    "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
    "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
 -  "releaseId": "3db958733b681384fb8c2a541e6ed09223dbe194868cd47859c126284973e2fe",
-+  "releaseId": "ba7f18450bb4a7bd88d397316cd385d0cde55746e2e68f0c9de0974396a75194",
++  "releaseId": "749b435a0e33dae5470b5420d84a342bbd23d06de031b37cd9a8a2474d36a888",
    "attested": false,
    "deploymentAttested": false,
    "provenance": "declared-source",
