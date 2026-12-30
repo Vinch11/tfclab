@@ -1,0 +1,260 @@
+diff --git a/src/components/beta/CrossReadingPanel.tsx b/src/components/beta/CrossReadingPanel.tsx
+index 5297346..27c314f 100644
+--- a/src/components/beta/CrossReadingPanel.tsx
++++ b/src/components/beta/CrossReadingPanel.tsx
+@@ -20,7 +20,7 @@ export function ExperimentalZone({ title, children, testId }: { title: string; c
+ }
+ 
+ const stateTone = (state: ObsRow["state"]) =>
+-  state === "indetermine" || state === "non_applicable" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary";
++  state === "indetermine" || state === "non_applicable" || state === "enregistre" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary";
+ 
+ function ObservationCard({ row }: { row: ObsRow }) {
+   return (
+diff --git a/src/lib/beta/__tests__/fromDossier.test.ts b/src/lib/beta/__tests__/fromDossier.test.ts
+index 6509e20..1367ade 100644
+--- a/src/lib/beta/__tests__/fromDossier.test.ts
++++ b/src/lib/beta/__tests__/fromDossier.test.ts
+@@ -88,7 +88,7 @@ describe("garde-fous de provenance et repères", () => {
+ describe("qualité des observations", () => {
+   it("n'appelle pas une puissance de source inconnue une mesure vérifiée", () => {
+     const input=dossierInput({...snapshot,field_sources:{map5min_w:{source:"unknown"}}},"bike",ctx);
+-    expect(input.aerobic.quality).toBe("estimation");
++    expect(input.aerobic.quality).toBe("enregistre");
+     expect(input.aerobic.provenance).toContain("Provenance non vérifiée");
+   });
+   it("une réserve issue d'un ajustement est une estimation, même confirmée", () => {
+diff --git a/src/lib/beta/crossReading.ts b/src/lib/beta/crossReading.ts
+index 71e7274..e7796b8 100644
+--- a/src/lib/beta/crossReading.ts
++++ b/src/lib/beta/crossReading.ts
+@@ -16,7 +16,7 @@ export const BETA_SOURCES = [
+ 
+ export type BetaSport = "bike" | "run" | "swim";
+ export type ObsKey = "aerobic" | "utilisation" | "tte" | "durability" | "sprint" | "reserve" | "capacity";
+-export type MeasureQuality = "mesure" | "estimation";
++export type MeasureQuality = "mesure" | "estimation" | "enregistre";
+ 
+ /** Jauge sur une échelle naturelle de l'observation (jamais un score) ; absente quand aucune échelle n'existe. */
+ export interface ObsGauge { min: number; max: number; value: number; caption: string; marker?: { value: number; label: string } }
+@@ -61,7 +61,7 @@ export interface BetaInput {
+   capacity: ObsInput;
+ }
+ 
+-export type ObsState = "mesure" | "estimation" | "proxy" | "borne" | "duree_observee" | "indetermine" | "non_applicable";
++export type ObsState = "mesure" | "estimation" | "enregistre" | "proxy" | "borne" | "duree_observee" | "indetermine" | "non_applicable";
+ 
+ export interface ObsRow {
+   key: ObsKey;
+@@ -107,6 +107,7 @@ export interface CrossReading {
+ const STATE_LABEL: Record<ObsState, string> = {
+   mesure: "Mesuré",
+   estimation: "Estimé",
++  enregistre: "Enregistré · provenance à vérifier",
+   proxy: "Indicateur indirect",
+   borne: "Borne inférieure",
+   duree_observee: "Durée observée · arrêt inconnu",
+@@ -128,7 +129,7 @@ const LABELS: Record<Exclude<BetaSport, "swim">, Record<ObsKey, string>> = {
+     aerobic: "VMA",
+     utilisation: "Vitesse critique / VMA",
+     tte: "Durée tenue à l'allure seuil (TTE)",
+-    durability: "Durabilité (découplage vitesse / FC)",
++    durability: "Durabilité (dérive cardiaque)",
+     sprint: "Sprint 15 s",
+     reserve: "Réserve anaérobie de vitesse (ASR)",
+     capacity: "D′",
+@@ -165,7 +166,7 @@ function fixedNotes(key: ObsKey, sport: "bike" | "run"): string[] {
+     case "utilisation":
+       return ["Fraction mécanique (puissance ou vitesse) : ce n'est pas une fraction directe de VO₂max."];
+     case "durability":
+-      return ["Le découplage est un indicateur indirect de durabilité, pas une mesure de celle-ci."];
++      return [sport === "bike" ? "Le découplage est un indicateur indirect de durabilité, pas une mesure de celle-ci." : "La dérive cardiaque enregistrée est un indicateur indirect : sans protocole documenté, elle ne suffit pas à établir un découplage vitesse / FC."];
+     case "reserve":
+       return [`${sport === "bike" ? "L'APR" : "L'ASR"} décrit une réserve mécanique ; elle ne mesure pas la glycolyse.`];
+     case "capacity":
+@@ -230,7 +231,7 @@ export function buildCrossReading(input: BetaInput): CrossReading {
+         provenance: obs.provenance?.trim() || "Donnée absente", notes, independent: false, inputs: obs.inputs ?? [], gauge: null, gap: null,
+       };
+     }
+-    let state: ObsState = obs.quality === "estimation" ? "estimation" : "mesure";
++    let state: ObsState = obs.quality === "estimation" ? "estimation" : obs.quality === "enregistre" ? "enregistre" : "mesure";
+     let display = `${fr(obs.value)} ${unit}`;
+     let gap: string | null = null;
+     if (key === "durability") state = "proxy";
+@@ -305,7 +306,7 @@ export function coachInterpretation(r: CrossReading): string[] {
+   if (dur) {
+     out.push(dur.state === "indetermine"
+       ? "Durabilité indéterminée."
+-      : `Découplage ${dur.display} : indicateur indirect de durabilité, qualité distincte de la TTE et du G-Index.`);
++      : `${r.sport === "run" ? "Dérive cardiaque" : "Découplage"} ${dur.display} : indicateur indirect de durabilité, qualité distincte de la TTE et du G-Index.`);
+   }
+   const dependent = r.rows.filter((x) => x.state !== "indetermine" && !x.independent);
+   out.push(`${r.independentCount} observation${r.independentCount > 1 ? "s" : ""} indépendante${r.independentCount > 1 ? "s" : ""}`
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index 21beeec..c229769 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -69,17 +69,33 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   const bilan = dayLabel(s.date) ? `Bilan du ${dayLabel(s.date)}` : "Bilan";
+   const metrics = parseStoredCriticalMetrics(s.critical_metrics);
+   const gIndex = readNativeGIndex(snapshot, sport, { goal: ctx.goal, ambition: ctx.ambition, today: ctx.today });
+-  // Raw observations remain visible, but do not claim a measured protocol when the source is unknown,
+-  // estimated, non-maximal, or rejected by the field-level reader.
++  // Distinguish an explicitly rejected protocol, a documented estimate and an entry
++  // whose origin is simply unknown. Rejection must propagate to dependent observations,
++  // not merely remove the field from the glycolytic estimate.
++  const entryOf = (field: string) => gIndex.entries.find(e => e.field === field);
+   const rawQuality = (field: string): NonNullable<ObsInput["quality"]> => {
+-    const entry = gIndex.entries.find(e => e.field === field);
+-    return entry && entry.verdict === "utilisee" && (entry.provenance.startsWith("Provenance déclarée :") || /^(Bike Day|Track Day|Tri Day) du bilan/.test(entry.provenance)) ? "mesure" : "estimation";
++    const entry = entryOf(field);
++    if (entry?.verdict === "utilisee" && (entry.provenance.startsWith("Provenance déclarée :") || /^(Bike Day|Track Day|Tri Day) du bilan/.test(entry.provenance))) return "mesure";
++    if (entry?.provenance.startsWith("Valeur estimée")) return "estimation";
++    return "enregistre";
+   };
+   const rawSource = (field: string, label: string): string => {
+-    const entry = gIndex.entries.find(e => e.field === field);
++    const entry = entryOf(field);
+     return entry ? `${bilan} · ${label} · ${entry.provenance}${entry.reason ? " · " + entry.reason : ""}` : `${bilan} · ${label} · provenance non vérifiée`;
+   };
+-
++  const rejected = (field: string) => {
++    const verdict = entryOf(field)?.verdict;
++    return verdict === "ecartee" || verdict === "absente";
++  };
++  const blockedDerived = (field: string) => rejected(field) || entryOf(field)?.verdict === "ecartee_natif";
++  const rawObservation = (field: string, value: number | null, label: string, input: string, missing: string): ObsInput =>
++    value == null ? absent(missing)
++      : rejected(field) ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
++      : { value, quality: rawQuality(field), provenance: rawSource(field, label), inputs: [input] };
++  const blockedBy = (...fields: string[]) => fields.filter(blockedDerived).map(field => {
++    const e = entryOf(field);
++    return `${e?.label ?? field} : ${e?.reason ?? e?.provenance ?? "entrée non admissible"}`;
++  }).join(" ; ");
+ 
+   let reference: number | null = null;
+   if (ctx.goal && isKnownPhysiologicalObjective(ctx.goal) && ["finisher", "age_group", "competitor", "elite", "world_class"].includes(ctx.ambition)) {
+@@ -111,31 +127,34 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   let utilisation: ObsInput, durability: ObsInput, reserve: ObsInput, aerobic: ObsInput, sprint: ObsInput;
+   if (sport === "bike") {
+     const ftp = num(s.ftp), p5min = num(s.map5min_w), p5s = num(s.pmax_5s);
+-    aerobic = p5min != null ? { value: p5min, quality: rawQuality("map5min_w"), provenance: rawSource("map5min_w", "puissance tenue 5 min"), inputs: ["puissance 5 min"] } : absent("Puissance sur 5 min absente du bilan");
+-    sprint = p5s != null ? { value: p5s, quality: rawQuality("pmax_5s"), provenance: rawSource("pmax_5s", "puissance sur 5 s"), inputs: ["puissance 5 s"] } : absent("Puissance sur 5 s absente du bilan");
+-    utilisation = ftp != null && p5min != null && ftp > 0 && p5min > ftp
+-      ? { value: round1(ftp / p5min * 100), quality: "estimation", provenance: `${bilan} · FTP ÷ puissance sur 5 min`, inputs: ["FTP", "puissance 5 min"],
++    aerobic = rawObservation("map5min_w", p5min, "puissance tenue 5 min", "puissance 5 min", "Puissance sur 5 min absente du bilan");
++    sprint = rawObservation("pmax_5s", p5s, "puissance sur 5 s", "puissance 5 s", "Puissance sur 5 s absente du bilan");
++    const invalidUtilisation = blockedBy("ftp", "map5min_w");
++    utilisation = ftp != null && p5min != null && !invalidUtilisation && ftp > 0 && p5min > ftp
++      ? { value: round1(ftp / p5min * 100), quality: "estimation", provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min"],
+           caveat: "La puissance 5 min n'est pas une PMA mesurée : ce rapport approche seulement FTP / PMA.",
+           gauge: { min: 50, max: 100, value: round1(ftp / p5min * 100), caption: "FTP en % de la puissance 5 min (fenêtre d'affichage 50–100 %)" } }
+-      : absent(ftp != null && p5min != null ? "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan");
++      : absent(ftp != null && p5min != null ? invalidUtilisation ? `Rapport non admissible : ${invalidUtilisation}` : "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan");
+     durability = absent("Découplage puissance / FC non enregistré dans le bilan");
+-    reserve = p5s != null && p5min != null && p5s > p5min
+-      ? { value: Math.round(p5s - p5min), quality: "estimation", provenance: `${bilan} · puissance sur 5 s − puissance sur 5 min`, inputs: ["puissance 5 s", "puissance 5 min"],
++    const invalidReserve = blockedBy("pmax_5s", "map5min_w");
++    reserve = p5s != null && p5min != null && !invalidReserve && p5s > p5min
++      ? { value: Math.round(p5s - p5min), quality: "estimation", provenance: `${bilan} · puissance sur 5 s − puissance sur 5 min · ${rawSource("pmax_5s", "puissance 5 s")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["puissance 5 s", "puissance 5 min"],
+           gauge: { min: 0, max: p5s, value: p5min, caption: "Puissance 5 min dans la puissance 5 s : la réserve est la partie restante" } }
+-      : absent("Puissance sur 5 s ou sur 5 min absente du bilan");
++      : absent(p5s != null && p5min != null ? invalidReserve ? `Réserve non admissible : ${invalidReserve}` : "Puissance sur 5 s et sur 5 min incohérentes" : "Puissance sur 5 s ou sur 5 min absente du bilan");
+   } else {
+     const vma = num(s.vma), dist = num(s.sprint_15s_distance);
+-    aerobic = vma != null ? { value: vma, quality: rawQuality("vma"), provenance: rawSource("vma", "VMA du bilan"), inputs: ["VMA"] } : absent("VMA absente du bilan");
+-    sprint = dist != null ? { value: dist, quality: rawQuality("sprint_15s_distance"), provenance: rawSource("sprint_15s_distance", "distance parcourue en 15 s"), inputs: ["sprint 15 s"] } : absent("Sprint 15 s absent du bilan");
+-    const cs = readRunningCriticalSpeed(s.critical_metrics, vma, s.date ?? null, ctx.today, sourceOf(s, "vma"));
++    aerobic = rawObservation("vma", vma, "VMA du bilan", "VMA", "VMA absente du bilan");
++    sprint = rawObservation("sprint_15s_distance", dist, "distance parcourue en 15 s", "sprint 15 s", "Sprint 15 s absent du bilan");
++    const invalidVma = blockedBy("vma");
++    const cs = invalidVma ? null : readRunningCriticalSpeed(s.critical_metrics, vma, entryOf("vma")?.date ?? s.date ?? null, ctx.today, sourceOf(s, "vma"));
+     utilisation = cs
+       ? { value: cs.ratioPct, quality: "estimation", inputs: ["efforts de vitesse critique", "VMA"],
+           provenance: `${bilan} · vitesse critique ÷ VMA${cs.blocking.length ? ` · non admissible : ${cs.blocking[0]}` : ""}`,
+-          gauge: { min: 50, max: 100, value: cs.ratioPct, caption: "Vitesse critique en % de la VMA (fenêtre d'affichage 50–100 %)" } }
+-      : absent("Vitesse critique ou VMA absente du bilan");
++          ...(cs.usable ? { gauge: { min: 50, max: 100, value: cs.ratioPct, caption: "Vitesse critique en % de la VMA (fenêtre d'affichage 50–100 %)" } } : {}) }
++      : absent(vma != null && invalidVma ? `Rapport non admissible : ${invalidVma}` : "Vitesse critique ou VMA absente du bilan");
+     const drift = num(s.run_hr_drift_pct);
+     durability = drift != null
+-      ? { value: drift, quality: "mesure", provenance: `${bilan} · dérive cardiaque en course`, inputs: ["dérive cardiaque"] }
++      ? { value: drift, quality: "enregistre", provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
+       : absent("Dérive cardiaque en course non enregistrée dans le bilan");
+     reserve = absent("Vitesse maximale de sprint non enregistrée : la moyenne sur 15 s ne la remplace pas");
+   }
+diff --git a/src/lib/beta/__tests__/observationProvenance.test.ts b/src/lib/beta/__tests__/observationProvenance.test.ts
+new file mode 100644
+index 0000000..221f649
+--- /dev/null
++++ b/src/lib/beta/__tests__/observationProvenance.test.ts
+@@ -0,0 +1,69 @@
++import { describe, expect, it } from "vitest";
++import { buildCrossReading } from "../crossReading";
++import { dossierInput, type DossierSnapshot } from "../fromDossier";
++
++const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-20" };
++const bike: DossierSnapshot = {
++  source: "bike_track_day", date: "2026-12-15",
++  ftp: 250, map5min_w: 320, p30s_w: 620, p60s_w: 430, pmax_5s: 950,
++  field_sources: { ftp: { source: "test_20min" } },
++};
++const run: DossierSnapshot = {
++  source: "track_day", date: "2026-12-15", vma: 17,
++  sprint_15s_distance: 110, pace_threshold_sec_per_km: 260,
++  field_sources: { vma: { source: "vma_test" } },
++  critical_metrics: { running: { critical: 4.1, reserve: 210, status: "confirmed",
++    efforts: [], r2: 0.99, residualPct: 1, sensitivityPct: 1, warnings: [],
++    savedAt: "2026-12-15", latestEffortDate: "2026-12-15" } },
++};
++const read = (s: DossierSnapshot, sport: "bike" | "run") => buildCrossReading(dossierInput(s, sport, ctx));
++const row = (r: ReturnType<typeof read>, k: string) => r.rows.find(x => x.key === k)!;
++
++describe("provenance des observations et propagation aux dérivés", () => {
++  it("n'affiche pas un sprint 10 s sous le libellé 5 s ni dans la réserve", () => {
++    const s = { ...bike, field_sources: { ...bike.field_sources as object, pmax_5s: { source: "bike_track_day", durationSec: 10 } } };
++    const r = read(s, "bike");
++    expect(r.gIndex.native.entries.find(x => x.field === "pmax_5s")?.verdict).toBe("ecartee");
++    expect(row(r, "sprint").state).toBe("indetermine");
++    expect(row(r, "sprint").provenance).toContain("10 s");
++    expect(row(r, "reserve").state).toBe("indetermine");
++    expect(row(r, "reserve").gauge).toBeNull();
++    expect(row(r, "utilisation").display).toBe("78,1 %");
++  });
++  it("ne calcule ni réserve ni ratio à partir d'une puissance 5 min déclarée non maximale", () => {
++    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, map5min_w: { source: "bike_track_day", nonMaximal: true } } }, "bike");
++    expect(row(r, "aerobic").state).toBe("indetermine");
++    expect(row(r, "reserve").state).toBe("indetermine");
++    expect(row(r, "utilisation").state).toBe("indetermine");
++    expect(row(r, "utilisation").gauge).toBeNull();
++  });
++  it("n'utilise pas dans un ratio la FTP explicitement rejetée comme estimée", () => {
++    const r = read({ ...bike, field_sources: { ftp: { source: "watch" } } }, "bike");
++    expect(row(r, "utilisation").state).toBe("indetermine");
++    expect(row(r, "aerobic").state).toBe("mesure");
++    expect(row(r, "reserve").display).toBe("630 W");
++  });
++  it("ne dérive pas VC/VMA d'une VMA explicitement rejetée", () => {
++    const r = read({ ...run, field_sources: { vma: { source: "watch" } } }, "run");
++    expect(row(r, "aerobic").state).toBe("indetermine");
++    expect(row(r, "utilisation").state).toBe("indetermine");
++    expect(row(r, "utilisation").gauge).toBeNull();
++  });
++  it("distingue une valeur enregistrée sans provenance d'une estimation, sans masquer le nombre", () => {
++    const r = read({ ...run, source: "manual", field_sources: {} }, "run");
++    expect(row(r, "aerobic").display).toBe("17 km/h");
++    expect(row(r, "aerobic").state).toBe("enregistre");
++    expect(row(r, "aerobic").provenance).toContain("Provenance non vérifiée");
++  });
++  it("respecte la date spécifique de VMA pour une lecture du ratio VC/VMA", () => {
++    const r = read({ ...run, field_sources: { vma: { source: "vma_test", testDate: "2026-08-01" } } }, "run");
++    expect(row(r, "utilisation").provenance).toContain("de forme");
++    expect(row(r, "utilisation").gauge).toBeNull();
++  });
++  it("ne présente pas la dérive de FC enregistrée comme un découplage vitesse/FC établi", () => {
++    const r = read({ ...run, run_hr_drift_pct: 4.2 }, "run");
++    expect(row(r, "durability").state).toBe("proxy");
++    expect(row(r, "durability").label).toContain("dérive cardiaque");
++    expect(row(r, "durability").provenance).toContain("protocole");
++  });
++});
