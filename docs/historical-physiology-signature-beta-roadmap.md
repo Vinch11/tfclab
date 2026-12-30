@@ -652,3 +652,13 @@ Priorité **qualité des informations avant génération**. Complète la synthè
 
 Suite consolidée : le prochain paquet d'information est le contrat canonique objectif/sport/split et la propagation aux consommateurs, avant de reprendre R20/R26/R27–R29. 
 [Rapport R45](tfcl21-a2z-r45-objective-contract-results.md) · [protocole R45](tfcl21-a2z-r45-objective-contract-protocol.md) · [runner](../research/historical-physiology/tfcl21ObjectiveContractAudit.mjs).
+
+
+### R46 — Normalisation canonique : la clé centrale n'est pas encore un contrat commun
+| Constat vérifié | Conséquence coach | Proposition de revue, isolée |
+|---|---|---|
+| Le normaliseur transforme `Ironman 70.3`, `Triathlon 70.3` et `70.3` en `703`, mais le prédicteur n'accepte pas cette clé et renvoie `source:null/duration:null`; Compass reconnaît `703` comme 21,0975 km triathlon. | **P1 qualité de référence** : une canonicalisation naïve peut supprimer une baseline chrono tout en laissant une distance Compass, donc transmettre deux objectifs différents. | Définir une clé commune ou un adaptateur explicite par consommateur; tester Compass, prédicteur, sport, Brief et moteurs avant intégration. |
+| `70,3` reste `70,3` : Compass donne 21,0975 km triathlon, le prédicteur ne donne aucune durée. `IM`/`Ironman` convergent positivement vers `IM` (581 min dans le cas testé). | La branche 70.3 est non convergente; le cas IM ne suffit pas à valider le contrat. | Normaliser aussi la virgule, conserver libellé original/source/date et distinguer known/missing/ambiguous. |
+| 20 cas, 69 blobs, quatre sorties identiques SHA256 `a0cb99f9cbf5d9271f48fa38ac6cc8956928a0cc20b5bc6fce5a7a91f930e856`; 20/20 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype de recherche seulement; aucun changement Brief/stable/plans. |
+
+Suite consolidée : produire un contrat canonique objectif/sport/split vérifié par chaque consommateur, puis reprendre R20/R26/R27–R29. [Rapport R46](tfcl21-a2z-r46-canonical-objective-results.md) · [protocole R46](tfcl21-a2z-r46-canonical-objective-protocol.md) · [runner](../research/historical-physiology/tfcl21CanonicalObjectiveNormalizationAudit.mjs).
