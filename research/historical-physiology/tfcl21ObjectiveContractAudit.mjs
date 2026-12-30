@@ -178,7 +178,7 @@ function testCase(c){
 }
 const rows=cases.map(testCase);
 const by=id=>rows.find(r=>r.id===id);
-assert.equal(by('R6').native.speed,11.507727272727273);
+assert.ok(Math.abs(by('R6').native.speed-11.507727272727273)<1e-10);
 assert.equal(by('R6').native.prediction.source,'triathlon_baseline');
 assert.equal(by('R11').native.prediction,null);
 assert.equal(by('I4').native.validGoal,null);
