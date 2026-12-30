@@ -662,3 +662,13 @@ Suite consolidée : le prochain paquet d'information est le contrat canonique ob
 | 20 cas, 69 blobs, quatre sorties identiques SHA256 `a0cb99f9cbf5d9271f48fa38ac6cc8956928a0cc20b5bc6fce5a7a91f930e856`; 20/20 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype de recherche seulement; aucun changement Brief/stable/plans. |
 
 Suite consolidée : produire un contrat canonique objectif/sport/split vérifié par chaque consommateur, puis reprendre R20/R26/R27–R29. [Rapport R46](tfcl21-a2z-r46-canonical-objective-results.md) · [protocole R46](tfcl21-a2z-r46-canonical-objective-protocol.md) · [runner](../research/historical-physiology/tfcl21CanonicalObjectiveNormalizationAudit.mjs).
+
+
+### R47 — Routage sport principal divergent après canonicalisation
+| Constat vérifié | Conséquence coach | Proposition de revue, isolée |
+|---|---|---|
+| `70,3` donne une distance triathlon mais `deduceSportMainFromGoal` renvoie `bike`; Sprint et Olympic triathlon ont la même divergence. 5/19 cas (26,3 %) sont incohérents. | **P1 transmission** : Compass peut afficher une référence triathlon pendant que badges, hiérarchie ou moteurs reçoivent le sport vélo. | Résolveur unique objectif→sport; Sprint/Olympic→tri; virgule normalisée; aucune hiérarchie si état ambigu. |
+| `Ironman 70.3`, `70.3`, `703`, `IM` et `Ironman` sont routés triathlon, mais R46 a montré que `703` perd la durée du prédicteur. `unknown event` retombe sur `bike`. | Les alias reconnus et inconnus n'ont pas le même niveau de sûreté; un fallback silencieux peut contaminer la référence. | États `known/missing/ambiguous`, libellé original et provenance conservés; refus contrôlé avant moteur. |
+| 19 cas, 69 blobs, quatre sorties identiques SHA256 `55fcb4a39d5a2bbac6bf5102e9f768f01efb53aee98c99e4760a917315bef1b7`; 19/19 non-mutation, 0 autorisation. | Résultat logiciel reproductible; aucune validation physiologique ni effet de plan démontré. | Prototype uniquement, sans changement Brief/stable/plans. |
+
+Suite : test contractuel multi-consommateurs (distance, sport, prédicteur, Brief, IA/DET), puis reprise ciblée R20/R26/R27–R29. [Rapport R47](tfcl21-a2z-r47-objective-sport-routing-results.md) · [protocole R47](tfcl21-a2z-r47-objective-sport-routing-protocol.md) · [runner](../research/historical-physiology/tfcl21ObjectiveSportRoutingAudit.mjs).
