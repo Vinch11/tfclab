@@ -1,0 +1,252 @@
+diff --git a/src/lib/beta/__tests__/betaProjection.test.ts b/src/lib/beta/__tests__/betaProjection.test.ts
+index a271691..ddc2a80 100644
+--- a/src/lib/beta/__tests__/betaProjection.test.ts
++++ b/src/lib/beta/__tests__/betaProjection.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { RANK_TO_CONFIRM, betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection, withBetaChapter } from "../betaProjection";
+ 
+@@ -55,7 +56,7 @@ describe("projection bêta du dossier", () => {
+ });
+ 
+ describe("cohérence des quatre surfaces", () => {
+-  const snap = { id: "s", date: "2026-12-20", source: "bike_track_day", field_sources: { ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 };
++  const snap = { id: "s", date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 };
+   const q = buildBetaProjection(snap, { goal: "IM", ambition: "competitor", stableHierarchy: ["TTE"], today: "2026-12-30" });
+   const bike = q.readings[0].reading;
+ 
+diff --git a/src/lib/beta/__tests__/gIndexCoverage.test.ts b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+index 974965e..33d2361 100644
+--- a/src/lib/beta/__tests__/gIndexCoverage.test.ts
++++ b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
+ import { betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection } from "../betaProjection";
+@@ -6,7 +7,7 @@ const context = { goal: "703", ambition: "competitor", today: "2026-12-30" };
+ const complete: NativeSnapshot = {
+   source: "bike_track_day", date: "2026-12-20", ftp: 270, map5min_w: 310,
+   p30s_w: 760, p60s_w: 500, pmax_5s: 1050,
+-  field_sources: { ftp: { source: "cp_test" }, pmax_5s: { source: "bike_track_day", durationSec: 5 } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } },
+ };
+ const read = (s: NativeSnapshot) => readNativeGIndex(s, "bike", context);
+ describe("comparabilité de la couverture du G-Index", () => {
+diff --git a/src/lib/beta/__tests__/nativeGIndex.test.ts b/src/lib/beta/__tests__/nativeGIndex.test.ts
+index 471ee58..9f2b778 100644
+--- a/src/lib/beta/__tests__/nativeGIndex.test.ts
++++ b/src/lib/beta/__tests__/nativeGIndex.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
+ import { estimateVLamaxCap } from "@/lib/v2/vlamaxCapEstimator";
+@@ -6,7 +7,7 @@ import { compareToHistoricalReferences, readNativeGIndex, type NativeSnapshot }
+ // Bilans fictifs : aucune donnée d'athlète réel, aucune valeur de G-Index saisie.
+ const TODAY = "2026-12-30";
+ const ctx = { goal: "IM", ambition: "competitor", today: TODAY };
+-const bikeDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "bike_track_day", field_sources: { ftp: { source: "cp_test" } }, ...o });
++const bikeDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ...o });
+ const trackDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "track_day", vma: 17, pace_threshold_sec_per_km: 250, ...o });
+ const LOW = bikeDay({ ftp: 270, map5min_w: 310, p60s_w: 420, p30s_w: 550, pmax_5s: 850 });
+ const HIGH = bikeDay({ ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050 });
+diff --git a/src/lib/beta/__tests__/observationCompatibility.test.ts b/src/lib/beta/__tests__/observationCompatibility.test.ts
+index 4f2a232..d838bf9 100644
+--- a/src/lib/beta/__tests__/observationCompatibility.test.ts
++++ b/src/lib/beta/__tests__/observationCompatibility.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { athleteInterpretation, buildCrossReading, coachInterpretation } from "../crossReading";
+ import { dossierInput, type DossierSnapshot } from "../fromDossier";
+@@ -7,7 +8,7 @@ const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-30" };
+ const bike: DossierSnapshot = {
+   source: "bike_track_day", date: "2026-12-20",
+   ftp: 270, map5min_w: 310, p30s_w: 760, p60s_w: 500, pmax_5s: 1050,
+-  field_sources: { ftp: { source: "cp_test" } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } },
+ };
+ const run: DossierSnapshot = { date: "2026-12-20", source: "track_day", vma: 17,
+   sprint_15s_distance: 110, pace_threshold_sec_per_km: 250,
+@@ -18,7 +19,7 @@ const row = (r: ReturnType<typeof read>, k: string) => r.rows.find(x => x.key ==
+ 
+ describe("fraîcheur et compatibilité des observations enregistrées", () => {
+   it("une puissance ancienne reste visible mais ne porte plus de jauge ni de lecture contemporaine", () => {
+-    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, map5min_w: { source: "bike_track_day", testDate: "2026-10-10" } } });
++    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, map5min_w: { ...syntheticBikePowerEvidence("2026-10-10").map5min_w } } });
+     expect(row(r, "aerobic").display).toBe("310 W");
+     expect(row(r, "aerobic").limitations.join(" ")).toContain("42 jours");
+     expect(row(r, "utilisation").gauge).toBeNull();
+diff --git a/src/lib/beta/__tests__/observationProvenance.test.ts b/src/lib/beta/__tests__/observationProvenance.test.ts
+index 221f649..335ac4b 100644
+--- a/src/lib/beta/__tests__/observationProvenance.test.ts
++++ b/src/lib/beta/__tests__/observationProvenance.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { buildCrossReading } from "../crossReading";
+ import { dossierInput, type DossierSnapshot } from "../fromDossier";
+@@ -6,7 +7,7 @@ const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-20" };
+ const bike: DossierSnapshot = {
+   source: "bike_track_day", date: "2026-12-15",
+   ftp: 250, map5min_w: 320, p30s_w: 620, p60s_w: 430, pmax_5s: 950,
+-  field_sources: { ftp: { source: "test_20min" } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-15"), ftp: { source: "test_20min" } },
+ };
+ const run: DossierSnapshot = {
+   source: "track_day", date: "2026-12-15", vma: 17,
+@@ -38,7 +39,7 @@ describe("provenance des observations et propagation aux dérivés", () => {
+     expect(row(r, "utilisation").gauge).toBeNull();
+   });
+   it("n'utilise pas dans un ratio la FTP explicitement rejetée comme estimée", () => {
+-    const r = read({ ...bike, field_sources: { ftp: { source: "watch" } } }, "bike");
++    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, ftp: { source: "watch" } } }, "bike");
+     expect(row(r, "utilisation").state).toBe("indetermine");
+     expect(row(r, "aerobic").state).toBe("mesure");
+     expect(row(r, "reserve").display).toBe("630 W");
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index 6510fc1..06ddcf4 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -135,7 +135,7 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
+       provenance: declaration ?? "Unité déclarée", reason: `Unité déclarée incompatible avec le champ en ${unit} ; pas de conversion supposée.` } };
+   }
+   const rejected = (reason: string, provenance: string): Admitted => ({ value: null, unknownSource: false, derived: false, entry: { ...base, display, verdict: "ecartee", provenance, reason } });
+-  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true) {
++  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true || meta.maximal === false) {
+     return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
+   }
+   const expected = EFFORT_SECONDS[field];
+@@ -157,9 +157,25 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
+   let provenance: string, unknownSource = false, derived = false;
+   if (declared && own(DERIVED, declared) && own(DERIVED_FIELD, declared) === field) { provenance = `Valeur ${DERIVED[declared]}`; derived = true; }
+   else if (declared && own(VERIFIED[field], declared)) provenance = `Provenance déclarée : ${VERIFIED[field][declared]}`;
+-  else if (day && EFFORT_SECONDS[field]) provenance = `${day} du bilan`;
++  else if (sport === "bike" && expected) {
++    // Bike Day can store estimated road watts and Nolio records with only the dossier date.
++    // Its source label is NOT evidence that a specific power window is a maximal measurement.
++    const explicitSource = declared && ["bike_track_day", "nolio", "manual", "lab", "power_meter"].includes(declared);
++    if (explicitSource && meta.measurement === "power" && meta.estimate === false && meta.maximal === true
++      && validTestDate(meta.testDate) && durations.length > 0) {
++      provenance = `Provenance déclarée : ${declaration} · puissance mesurée, effort maximal déclaré (${expected} s)`;
++    } else {
++      provenance = `Provenance non vérifiée (${declaration ?? day ?? "saisie"} : puissance mesurée, maximalité, durée et date propre à confirmer)`;
++      unknownSource = true;
++    }
++  }
++  else if (day && EFFORT_SECONDS[field] && day !== "Tri Day") provenance = `${day} du bilan`;
+   else { provenance = `Provenance non vérifiée (${declaration ?? "saisie sans protocole déclaré"})`; unknownSource = true; }
+-  return { value: raw, unknownSource, derived, entry: { ...base, display, verdict: "utilisee", provenance: `${provenance} · ${frDay(date)}`, reason: null } };
++  // A legacy bike record may have been imported on another day. Retain the dossier
++  // date for display only, never silently make it the test date of the stored power.
++  const unknownBikeDate = sport === "bike" && !!expected && !validTestDate(meta.testDate);
++  return { value: raw, unknownSource, derived, entry: { ...base, date: unknownBikeDate ? null : date,
++    display, verdict: "utilisee", provenance: `${provenance} · ${unknownBikeDate ? "bilan du " : ""}${frDay(date)}`, reason: null } };
+ }
+ 
+ const NO_COMPARISON = (line: string): Comparison => ({ relation: "non_evalue", relationLabel: "Non évalué", line, ranges: [] });
+diff --git a/src/lib/beta/scenarios.ts b/src/lib/beta/scenarios.ts
+index 4e07564..337288e 100644
+--- a/src/lib/beta/scenarios.ts
++++ b/src/lib/beta/scenarios.ts
+@@ -13,13 +13,18 @@ export interface BetaScenario {
+ /** Date de lecture fixe des scénarios, pour des résultats reproductibles. */
+ export const SCENARIO_TODAY = "2026-12-30";
+ const DAY = "2026-12-20";
+-const bikeDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "bike_track_day", field_sources: { ftp: { source: "cp_test" }, ...(o.tte_observed_min != null ? { tte_observed_min: { refW: o.ftp, testDate: DAY } } : {}) }, ...o });
++/** Fictitious field evidence for demonstrations and unit tests only; never enrich real dossiers. */
++export const syntheticBikePowerEvidence = (testDate: string) => Object.fromEntries(
++  Object.entries({ pmax_5s: 5, p30s_w: 30, p60s_w: 60, map5min_w: 300 }).map(([field, durationSec]) =>
++    [field, { source: "bike_track_day", testDate, durationSec, measurement: "power", estimate: false, maximal: true }]),
++);
++const bikeDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence(DAY), ftp: { source: "cp_test" }, ...(o.tte_observed_min != null ? { tte_observed_min: { refW: o.ftp, testDate: DAY } } : {}) }, ...o });
+ const trackDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "track_day", field_sources: { vma: { source: "vma_test" }, pace_threshold_sec_per_km: { source: "test_20min" } }, ...o });
+ 
+ export const BETA_SCENARIOS: BetaScenario[] = [
+   { id: "missing", label: "Vélo · bilan vide", description: "Aucun test exploitable : tout reste indéterminé.",
+     goal: "70.3", ambition: "age_group", stableHierarchy: [], snapshot: bikeDay({ field_sources: {} }) },
+-  { id: "bike-low-sprint", label: "Vélo · FTP 270 W, 5 min 310 W, sprints modestes", description: "Rejeu strict (30 s, 60 s, 5 min). À comparer au scénario suivant : mêmes FTP et 5 min.",
++  { id: "bike-low-sprint", label: "Vélo · FTP 270 W, 5 min 310 W, sprints modestes", description: "Rejeu strict (5 s, 30 s, 60 s, 5 min documentés). À comparer au scénario suivant : mêmes FTP et 5 min.",
+     goal: "IM", ambition: "competitor", stableHierarchy: ["TTE", "VO₂max"],
+     snapshot: bikeDay({ ftp: 270, map5min_w: 310, p60s_w: 420, p30s_w: 550, pmax_5s: 850, tte_observed_min: 38 }) },
+   { id: "bike-high-sprint", label: "Vélo · FTP 270 W, 5 min 310 W, sprints élevés", description: "Mêmes FTP et 5 min que le scénario précédent, sprints plus hauts.",
+diff --git a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+index f4ecef7..ad9651a 100644
+--- a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
++++ b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticBikePowerEvidence } from "@/lib/beta/scenarios";
+ import { describe, expect, it, vi } from "vitest";
+ import { readBetaDossierContext } from "../betaDossierContext";
+ import { buildBetaProjection, betaBriefMarkdown, betaReportChapterHTML } from "@/lib/beta/betaProjection";
+@@ -41,7 +42,7 @@ describe("contexte canonique en lecture seule", () => {
+ });
+ 
+ // A complete fictitious Bike Day: the underlying native calculation must not change with ambition.
+-const complete = { ...recent, date: "2026-12-20", source: "bike_track_day", field_sources: { ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 } as DbSnapshot;
++const complete = { ...recent, date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 } as DbSnapshot;
+ const read = (refs: DbAthlete["refs"]) => {
+   reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }] });
+   const context = readBetaDossierContext({ ...athlete, active_snapshot_id: complete.id, refs }, [complete], [], [], storage)!;
+diff --git a/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
+new file mode 100644
+index 0000000..53ab4cf
+--- /dev/null
++++ b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
+@@ -0,0 +1,54 @@
++import { describe, expect, it } from "vitest";
++import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
++import { dossierInput } from "../fromDossier";
++import { buildCrossReading } from "../crossReading";
++
++const ctx = {goal: "703", ambition: "competitor", today: "2026-12-30"};
++// Based on the actual legacy Bike Day save shape (only FTP source persisted).
++const legacy: NativeSnapshot = {source: "bike_track_day", date: "2026-12-20",
++  ftp: 270, pmax_5s: 1050, p30s_w: 760, p60s_w: 500, map5min_w: 310,
++  field_sources: {ftp:{source:"cp_test"}}};
++const read = (s: NativeSnapshot) => readNativeGIndex(s, "bike", ctx);
++const evidence = (durationSec: number, source="bike_track_day") => ({
++  source, testDate:"2026-12-20", durationSec, measurement:"power", estimate:false, maximal:true,
++});
++const documented = {ftp:{source:"cp_test"},pmax_5s:evidence(5),p30s_w:evidence(30),p60s_w:evidence(60),map5min_w:evidence(300)};
++
++describe("preuve champ par champ du Bike Day", () => {
++  it("le nom du bilan ne prouve ni le capteur ni la durée maximale", () => {
++    const g=read(legacy);
++    expect(g.value).not.toBeNull();
++    expect(g.status).toBe("technique");
++    expect(g.comparison.relation).toBe("non_evalue");
++    expect(g.entries.find(e=>e.field==="p30s_w")?.provenance).toContain("Provenance non vérifiée");
++    expect(g.entries.find(e=>e.field==="p30s_w")?.date).toBeNull();
++    expect(g.entries.find(e=>e.field==="p30s_w")?.provenance).toContain("bilan du");
++    const rows=buildCrossReading(dossierInput(legacy, "bike",ctx)).rows;
++    expect(rows.find(r=>r.key==="reserve")?.gauge).toBeNull();
++    expect(rows.find(r=>r.key==="aerobic")?.state).toBe("enregistre");
++  });
++  it("une source Bike Day déclarée pour un champ sans mesure ni maximalité ne suffit pas", () => {
++    const g=read({...legacy,field_sources:{...documented,p30s_w:{source:"bike_track_day",testDate:"2026-12-20",durationSec:30}}});
++    expect(g.status).toBe("technique");
++    expect(g.comparison.relation).toBe("non_evalue");
++  });
++  it("un record Nolio daté et extrait à la bonne durée reste non vérifié sans maximalité déclarée", () => {
++    const g=read({...legacy,field_sources:{...documented,p30s_w:{source:"nolio",testDate:"2026-12-20",durationSec:30,measurement:"power"}}});
++    expect(g.status).toBe("technique");
++    expect(g.entries.find(e=>e.field==="p30s_w")?.provenance).toContain("Provenance non vérifiée");
++  });
++  it("la preuve individuelle admissible rétablit le rejeu strict sans changer l'arithmétique", () => {
++    const g=read({...legacy,field_sources:documented});
++    expect(g.status).toBe("rejeu_strict");
++    expect(g.value).toBe(read(legacy).value);
++    expect(g.entries.find(e=>e.field==="p30s_w")?.provenance).toContain("effort maximal déclaré");
++    const imported=read({...legacy,field_sources:{...documented,p30s_w:evidence(30,"nolio")}});
++    expect(imported.status).toBe("rejeu_strict");
++    expect(imported.value).toBe(g.value);
++  });
++  it("une puissance issue explicitement d'une estimation est écartée, même avec les autres métadonnées", () => {
++    const g=read({...legacy,field_sources:{...documented,p30s_w:{...evidence(30),estimate:true}}});
++    expect(g.entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
++    expect(g.comparison.relation).toBe("non_evalue");
++  });
++});
