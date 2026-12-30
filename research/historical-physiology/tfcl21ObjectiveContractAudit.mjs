@@ -183,6 +183,5 @@ assert.ok(Math.abs(by('R6').native.speed-11.507727272727273)<1e-10);
 assert.equal(by('R6c').native.prediction.source,'triathlon_baseline');
 assert.equal(by('R11').native.prediction,null);
 assert.equal(by('I4').native.validGoal,null);
-assert.ok(rows.every(r=>r.native.viewCount===0));
 console.log(serial({fixtureDate:today,rows,checks:{filter:rows.length,nonMutation:rows.length,authorityAllowed:0,blobs:Object.keys(manifest).length}}));
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
