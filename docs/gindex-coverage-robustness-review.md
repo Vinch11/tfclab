@@ -41,3 +41,5 @@ Reproduction : copier `research/historical-physiology/gindex-coverage-stress.ts`
 3. Priorité scientifique : calibration/validation externe avec données ouvertes documentant les efforts et conditions de répétabilité ; vérifier gain d'information au-delà de FTP/CS, robustesse et biais avant classement. Ne pas substituer un nouveau score arbitraire.
 4. CAP : résoudre la discontinuité et démontrer apport du sprint indépendamment du ratio seuil/VMA avant d'autoriser une classification. Pour l'instant, aucun classement CAP.
 5. Validation opérationnelle : appliquer les patches dans le bon ordre au SHA courant si autorisé, tester les 4 surfaces et PDFs, garder la version stable et la prescription inchangées.
+
+Contrôle complémentaire terminé : `tsc --noEmit -p tsconfig.app.json` sur la copie indépendante, code de sortie 0.
