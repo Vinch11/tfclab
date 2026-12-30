@@ -107,7 +107,7 @@ index 221f649..335ac4b 100644
      expect(row(r, "aerobic").state).toBe("mesure");
      expect(row(r, "reserve").display).toBe("630 W");
 diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
-index 6510fc1..06ddcf4 100644
+index 6510fc1..fa52909 100644
 --- a/src/lib/beta/nativeGIndex.ts
 +++ b/src/lib/beta/nativeGIndex.ts
 @@ -135,7 +135,7 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
@@ -115,7 +115,7 @@ index 6510fc1..06ddcf4 100644
    }
    const rejected = (reason: string, provenance: string): Admitted => ({ value: null, unknownSource: false, derived: false, entry: { ...base, display, verdict: "ecartee", provenance, reason } });
 -  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true) {
-+  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true || meta.maximal === false) {
++  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true || (sport === "bike" && !!EFFORT_SECONDS[field] && meta.maximal === false)) {
      return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
    }
    const expected = EFFORT_SECONDS[field];
@@ -192,10 +192,10 @@ index f4ecef7..ad9651a 100644
    const context = readBetaDossierContext({ ...athlete, active_snapshot_id: complete.id, refs }, [complete], [], [], storage)!;
 diff --git a/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
 new file mode 100644
-index 0000000..53ab4cf
+index 0000000..47492dd
 --- /dev/null
 +++ b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,56 @@
 +import { describe, expect, it } from "vitest";
 +import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
 +import { dossierInput } from "../fromDossier";
@@ -248,5 +248,7 @@ index 0000000..53ab4cf
 +    const g=read({...legacy,field_sources:{...documented,p30s_w:{...evidence(30),estimate:true}}});
 +    expect(g.entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
 +    expect(g.comparison.relation).toBe("non_evalue");
++    const nonMax=read({...legacy,field_sources:{...documented,p30s_w:{...evidence(30),maximal:false}}});
++    expect(nonMax.entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
 +  });
 +});
