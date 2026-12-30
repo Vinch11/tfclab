@@ -1,0 +1,548 @@
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index b4293e3..e20abef 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -15,3 +15,5 @@
+ 
+ 
+ - Observation limits remain explicit through Compass, hierarchy, both reports and Brief B. An old, blocked or undocumented value remains a recorded number (or an arithmetic calculation), not a current capacity assessment. No comparison, gauge or independent-evidence count for blocked observations. The date/spacing guard reuses the native technical policy, and a critical fit is replayed only with structurally complete existing efforts. The historical duration-at-threshold record is shown separately; the date of the current bilan is not a test date for carried TTE or HR drift, and the existing TTE reference tolerance applies to the actual recorded reference. Unknown stop type never constitutes measured TTE. Suspect native CP quality suspends directional comparison while leaving arithmetic intact. No new physiological cutoff, no testing mandate, no stable write.
++
++- A Bike Day FTP derived from CP or a 20-min test is a stored calculation, not a direct threshold measurement. A strict technical replay requires the actual confirmed CP fit and reproducible stored parameters, or explicit date, 1200 s measured maximal effort and raw 20-min power in field provenance. Legacy method-only declarations preserve their watts for transparency, but no comparison/gauge. CP conversion reads the existing pure convention and never sets zones. A shared 5-min effort is not two independent capacities. No auto-fill or change to stable capture; optional metadata contract needs its own approved capture integration.
+diff --git a/src/lib/beta/__tests__/betaProjection.test.ts b/src/lib/beta/__tests__/betaProjection.test.ts
+index ddc2a80..971c834 100644
+--- a/src/lib/beta/__tests__/betaProjection.test.ts
++++ b/src/lib/beta/__tests__/betaProjection.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "../scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { RANK_TO_CONFIRM, betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection, withBetaChapter } from "../betaProjection";
+ 
+@@ -56,7 +56,7 @@ describe("projection bêta du dossier", () => {
+ });
+ 
+ describe("cohérence des quatre surfaces", () => {
+-  const snap = { id: "s", date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 };
++  const snap = { id: "s", date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: syntheticFtpEvidence("2026-12-20", 270) }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 };
+   const q = buildBetaProjection(snap, { goal: "IM", ambition: "competitor", stableHierarchy: ["TTE"], today: "2026-12-30" });
+   const bike = q.readings[0].reading;
+ 
+diff --git a/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
+index 47492dd..b2d3d41 100644
+--- a/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
++++ b/src/lib/beta/__tests__/bikeDayRecordedEvidence.test.ts
+@@ -1,3 +1,4 @@
++import { syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
+ import { dossierInput } from "../fromDossier";
+@@ -12,7 +13,7 @@ const read = (s: NativeSnapshot) => readNativeGIndex(s, "bike", ctx);
+ const evidence = (durationSec: number, source="bike_track_day") => ({
+   source, testDate:"2026-12-20", durationSec, measurement:"power", estimate:false, maximal:true,
+ });
+-const documented = {ftp:{source:"cp_test"},pmax_5s:evidence(5),p30s_w:evidence(30),p60s_w:evidence(60),map5min_w:evidence(300)};
++const documented = {ftp:syntheticFtpEvidence("2026-12-20",270),pmax_5s:evidence(5),p30s_w:evidence(30),p60s_w:evidence(60),map5min_w:evidence(300)};
+ 
+ describe("preuve champ par champ du Bike Day", () => {
+   it("le nom du bilan ne prouve ni le capteur ni la durée maximale", () => {
+diff --git a/src/lib/beta/__tests__/crossReading.test.ts b/src/lib/beta/__tests__/crossReading.test.ts
+index da08a12..7e55bca 100644
+--- a/src/lib/beta/__tests__/crossReading.test.ts
++++ b/src/lib/beta/__tests__/crossReading.test.ts
+@@ -117,7 +117,7 @@ describe("isolation de la bêta", () => {
+ 
+   it("n'importe ni backend, ni Nolio, ni fiche athlète, ni moteur de diagnostic ou de plan", () => {
+     // Seuls lecteurs et estimateurs purs existants : jamais @/engines, @/integrations, @/hooks de données ni Nolio.
+-    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/types\/(athlete|ambitionLevel)|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/snapshotTestDays|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
++    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/types\/(athlete|ambitionLevel)|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/snapshotTestDays|@\/lib\/zones\/anchoredZoneGrid|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
+     for (const file of files) {
+       const src = readFileSync(file, "utf8");
+       for (const m of src.matchAll(/from\s+"([^"]+)"/g)) expect(`${file}: ${m[1]}`).toMatch(new RegExp(`: ${allowed.source.slice(1, -1)}$`));
+diff --git a/src/lib/beta/__tests__/ftpCriticalEvidence.test.ts b/src/lib/beta/__tests__/ftpCriticalEvidence.test.ts
+new file mode 100644
+index 0000000..f4f7072
+--- /dev/null
++++ b/src/lib/beta/__tests__/ftpCriticalEvidence.test.ts
+@@ -0,0 +1,79 @@
++import { describe, expect, it } from "vitest";
++import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
++import { dossierInput } from "../fromDossier";
++import { buildCrossReading } from "../crossReading";
++import { betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection } from "../betaProjection";
++import { fitCriticalEfforts, type CriticalEffort } from "@/lib/criticalEfforts";
++import { toStoredCritical } from "@/lib/criticalMetrics";
++import { syntheticBikePowerEvidence } from "../scenarios";
++
++const date = "2026-12-20";
++const ctx = {goal: "IM", ambition: "competitor", today: "2026-12-30"};
++// Strictly fictitious linear work-time fit, no empirical or biological claim.
++const efforts: CriticalEffort[] = [720,300,180].map((durationSec,i) => ({
++  id: "fictif-"+i, sport:"cycling", durationSec, value: 280+9000/durationSec,
++  date, session:"Protocole fictif",conditions:"home-trainer",source:"manual",confirmed:true,measurement:"power",
++}));
++const fit = fitCriticalEfforts(efforts,"cycling", date);
++const cycling = toStoredCritical(fit,efforts,true,date)!;
++const s: NativeSnapshot = {source:"bike_track_day",date,ftp:270,pmax_5s:1050,p30s_w:760,p60s_w:500,map5min_w:310,
++  field_sources:{...syntheticBikePowerEvidence(date),ftp:{source:"cp_test"}},
++};
++const read = (snap: NativeSnapshot) => readNativeGIndex(snap,"bike",ctx);
++const row = (snap: NativeSnapshot) => buildCrossReading(dossierInput(snap,"bike",ctx)).rows;
++const cp = (overrides = {}) => ({...s,critical_metrics:{cycling:{...cycling,...overrides}}});
++const p20 = (overrides = {}) => ({...s,field_sources:{...syntheticBikePowerEvidence(date),ftp:{source:"test_20min",testDate:date,durationSec:1200,measurement:"power",maximal:true,estimate:false,testPowerW:284,...overrides}}});
++describe("preuve du seuil vélo, sans transformer une étiquette en résultat validé",()=>{
++  it("CP déclarée sans ajustement : sortie technique et ratio sans interprétation",()=>{
++    expect(read(s).status).toBe("technique");
++    expect(read(s).entries.find(e=>e.field==="ftp")?.date).toBeNull();
++    expect(row(s).find(r=>r.key==="utilisation")?.gauge).toBeNull();
++    const p=buildBetaProjection(s,ctx);
++    for(const text of [betaBriefMarkdown("",p,"Fictif"),betaReportChapterHTML(p,"coach"),p.hierarchy.find(h=>h.kind==="gindex")!.detail]) expect(text).toContain("ajustement");
++    expect(betaReportChapterHTML(p,"athlete")).toContain("le test qui a déterminé ton seuil vélo");
++  });
++  it("rejeu CP documenté confirmé : même arithmétique, seuil calculé et dépendance au P5",()=>{
++    expect(fit.status).toBe("eligible");
++    const g=read(cp());
++    expect(g.status).toBe("rejeu_strict");
++    expect(g.value).toBe(read(s).value);
++    expect(g.entries.find(e=>e.field==="ftp")).toMatchObject({date,calculated:true});
++    const rows=row(cp());
++    expect(rows.find(r=>r.key==="utilisation")?.gauge).not.toBeNull();
++    expect(rows.find(r=>r.key==="capacity")?.independent).toBe(false);
++  });
++  it("confirmation sans fit reproductible, CP modifiée, refus ou mauvais domaine ne suffisent pas",()=>{
++    for(const bad of [{efforts:[]},{critical:290},{status:"estimate"},{coachReview:{verdict:"reserve"}},{coachReview:{verdict:"reject"}},{efforts:[{...efforts[0],measurement:"distance"},...efforts.slice(1)]}]) {
++      expect(read(cp(bad)).status).toBe("technique");
++      expect(row(cp(bad)).find(r=>r.key==="utilisation")?.gauge).toBeNull();
++    }
++  });
++  it("CP valide mais FTP incohérente : conserve les watts enregistrés, pas de comparaison",()=>{
++    const g=read({...cp(),ftp:265});
++    expect(g.status).toBe("technique");
++    expect(g.entries.find(e=>e.field==="ftp")?.reason).toContain("FTP");
++  });
++  it("test 20 min déclaré sans puissance brute ou date : aucune preuve de seuil",()=>{
++    for(const bad of [{testPowerW:undefined},{testDate:undefined},{durationSec:600},{maximal:false},{testPowerW:300}]) {
++      expect(read(p20(bad)).comparison.relation).toBe("non_evalue");
++      expect(row(p20(bad)).find(r=>r.key==="utilisation")?.gauge).toBeNull();
++    }
++  });
++  it("test 20 min documenté avec calcul natif cohérent : même valeur et pas mesure directe de FTP",()=>{
++    const g=read(p20());
++    expect(g.status).toBe("rejeu_strict");
++    expect(g.value).toBe(read(cp()).value);
++    expect(g.entries.find(e=>e.field==="ftp")).toMatchObject({calculated:true,date});
++  });
++  it("CP périmée ou date de FTP incompatible : aucune comparaison",()=>{
++    const oldEfforts=efforts.map(e=>({...e,date:"2026-09-20"}));
++    const old=toStoredCritical(fitCriticalEfforts(oldEfforts,"cycling","2026-09-20"),oldEfforts,true,"2026-09-20")!;
++    expect(read({...s,critical_metrics:{cycling:old}}).status).toBe("technique");
++    expect(read({...cp(),field_sources:{...syntheticBikePowerEvidence(date),ftp:{source:"cp_test",testDate:"2026-12-19"}}}).status).toBe("technique");
++  });
++  it("laboratoire : l’étiquette seule n’est pas une preuve de seuil",()=>{
++    const lab=(meta:object)=>({...s,field_sources:{...syntheticBikePowerEvidence(date),ftp:{source:"lab",...meta}}});
++    expect(read(lab({})).status).toBe("technique");
++    expect(read(lab({testDate:date,protocol:"test fictif de seuil déclaré",measurement:"power",estimate:false})).status).toBe("rejeu_strict");
++  });
++});
+diff --git a/src/lib/beta/__tests__/gIndexCoverage.test.ts b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+index 33d2361..265e490 100644
+--- a/src/lib/beta/__tests__/gIndexCoverage.test.ts
++++ b/src/lib/beta/__tests__/gIndexCoverage.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "../scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
+ import { betaBriefMarkdown, betaReportChapterHTML, buildBetaProjection } from "../betaProjection";
+@@ -7,7 +7,7 @@ const context = { goal: "703", ambition: "competitor", today: "2026-12-30" };
+ const complete: NativeSnapshot = {
+   source: "bike_track_day", date: "2026-12-20", ftp: 270, map5min_w: 310,
+   p30s_w: 760, p60s_w: 500, pmax_5s: 1050,
+-  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: syntheticFtpEvidence("2026-12-20", 270) },
+ };
+ const read = (s: NativeSnapshot) => readNativeGIndex(s, "bike", context);
+ describe("comparabilité de la couverture du G-Index", () => {
+diff --git a/src/lib/beta/__tests__/nativeGIndex.test.ts b/src/lib/beta/__tests__/nativeGIndex.test.ts
+index 9f2b778..d301e06 100644
+--- a/src/lib/beta/__tests__/nativeGIndex.test.ts
++++ b/src/lib/beta/__tests__/nativeGIndex.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "../scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
+ import { estimateVLamaxCap } from "@/lib/v2/vlamaxCapEstimator";
+@@ -7,7 +7,7 @@ import { compareToHistoricalReferences, readNativeGIndex, type NativeSnapshot }
+ // Bilans fictifs : aucune donnée d'athlète réel, aucune valeur de G-Index saisie.
+ const TODAY = "2026-12-30";
+ const ctx = { goal: "IM", ambition: "competitor", today: TODAY };
+-const bikeDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ...o });
++const bikeDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: syntheticFtpEvidence("2026-12-20", o.ftp ?? 0) }, ...o });
+ const trackDay = (o: Partial<NativeSnapshot>): NativeSnapshot => ({ date: "2026-12-20", source: "track_day", vma: 17, pace_threshold_sec_per_km: 250, ...o });
+ const LOW = bikeDay({ ftp: 270, map5min_w: 310, p60s_w: 420, p30s_w: 550, pmax_5s: 850 });
+ const HIGH = bikeDay({ ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050 });
+@@ -94,8 +94,8 @@ describe("lecteur natif du G-Index — vélo", () => {
+   });
+ 
+   it("bilan ancien, daté dans le futur ou absent : jamais de valeur par défaut", () => {
+-    expect(readNativeGIndex({ ...HIGH, date: "2026-09-01" }, "bike", ctx).status).toBe("technique");
+-    expect(readNativeGIndex({ ...HIGH, date: "2027-02-01" }, "bike", ctx).status).toBe("indetermine");
++    expect(readNativeGIndex({ ...HIGH, date: "2026-09-01", field_sources:{...syntheticBikePowerEvidence("2026-09-01"),ftp:syntheticFtpEvidence("2026-09-01",270)} }, "bike", ctx).status).toBe("technique");
++    expect(readNativeGIndex({ ...HIGH, date: "2027-02-01",field_sources:{...syntheticBikePowerEvidence("2027-02-01"),ftp:syntheticFtpEvidence("2027-02-01",270)} }, "bike", ctx).status).toBe("indetermine");
+     expect(readNativeGIndex(null, "bike", ctx).value).toBeNull();
+     // FTP seule, ou FTP + une seule puissance : rien (pas de FTP/kg, pas de repli).
+     expect(readNativeGIndex(bikeDay({ ftp: 270 }), "bike", ctx).status).toBe("indetermine");
+diff --git a/src/lib/beta/__tests__/observationCompatibility.test.ts b/src/lib/beta/__tests__/observationCompatibility.test.ts
+index d838bf9..a6826a5 100644
+--- a/src/lib/beta/__tests__/observationCompatibility.test.ts
++++ b/src/lib/beta/__tests__/observationCompatibility.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "../scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { athleteInterpretation, buildCrossReading, coachInterpretation } from "../crossReading";
+ import { dossierInput, type DossierSnapshot } from "../fromDossier";
+@@ -8,7 +8,7 @@ const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-30" };
+ const bike: DossierSnapshot = {
+   source: "bike_track_day", date: "2026-12-20",
+   ftp: 270, map5min_w: 310, p30s_w: 760, p60s_w: 500, pmax_5s: 1050,
+-  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: syntheticFtpEvidence("2026-12-20", 270) },
+ };
+ const run: DossierSnapshot = { date: "2026-12-20", source: "track_day", vma: 17,
+   sprint_15s_distance: 110, pace_threshold_sec_per_km: 250,
+diff --git a/src/lib/beta/__tests__/observationProvenance.test.ts b/src/lib/beta/__tests__/observationProvenance.test.ts
+index 335ac4b..d46eab4 100644
+--- a/src/lib/beta/__tests__/observationProvenance.test.ts
++++ b/src/lib/beta/__tests__/observationProvenance.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "../scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { buildCrossReading } from "../crossReading";
+ import { dossierInput, type DossierSnapshot } from "../fromDossier";
+@@ -7,7 +7,7 @@ const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-20" };
+ const bike: DossierSnapshot = {
+   source: "bike_track_day", date: "2026-12-15",
+   ftp: 250, map5min_w: 320, p30s_w: 620, p60s_w: 430, pmax_5s: 950,
+-  field_sources: { ...syntheticBikePowerEvidence("2026-12-15"), ftp: { source: "test_20min" } },
++  field_sources: { ...syntheticBikePowerEvidence("2026-12-15"), ftp: syntheticFtpEvidence("2026-12-15", 250) },
+ };
+ const run: DossierSnapshot = {
+   source: "track_day", date: "2026-12-15", vma: 17,
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index 6af1372..c36cd78 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -77,9 +77,11 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+   // Nouvelles pistes à examiner. Le G-Index y figure toujours, pour chaque discipline lue, sans rang tant que sa validité n'est pas admise.
+   for (const { sport, reading } of readings) {
+     const g = reading.gIndex;
++    const verification = ["technique", "indetermine", "exploratoire", "garde_fou"].includes(g.status)
++      ? [...new Set([g.native.entries.find(e => e.field === "ftp")?.reason, g.native.reasons[0]].filter(Boolean))].join(" ") : "";
+     hierarchy.push({
+       kind: "gindex", label: readings.length > 1 ? `G-Index · ${SPORT_LABEL[sport]}` : "G-Index", rank: null, rankLabel: RANK_TO_CONFIRM,
+-      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine} Limiteur potentiel indépendant : ni classé ni retiré tant que sa validité n'est pas établie.`,
++      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} Limiteur potentiel indépendant : ni classé ni retiré tant que sa validité n'est pas établie.`,
+     });
+     const tte = reading.rows.find((r) => r.key === "tte");
+     if (tte?.state === "duree_observee") {
+diff --git a/src/lib/beta/criticalFitReview.ts b/src/lib/beta/criticalFitReview.ts
+new file mode 100644
+index 0000000..aba6bdc
+--- /dev/null
++++ b/src/lib/beta/criticalFitReview.ts
+@@ -0,0 +1,38 @@
++/** Relecture technique d'un ajustement déjà enregistré, sans nouveau seuil physiologique. */
++import { CRITICAL_POLICY, fitCriticalEfforts, type CriticalFit } from "@/lib/criticalEfforts";
++import type { StoredCriticalSport } from "@/lib/criticalMetrics";
++import { validTestDate } from "@/lib/testMeasurementReview";
++
++export function dateLimits(date: unknown, today: string, label: string): string[] {
++  if (!validTestDate(date)) return [`Date du test ${label} absente ou invalide.`];
++  if (date > today) return [`Date du test ${label} dans le futur.`];
++  if ((Date.parse(today) - Date.parse(date))/86400000 > CRITICAL_POLICY.maxAgeDays)
++    return [`${label} : plus de ${CRITICAL_POLICY.maxAgeDays} jours (garde technique de fraîcheur existante).`];
++  return [];
++}
++
++// StoredCriticalSport stores both fit outputs at full precision. Only floating point
++// round-off from evaluation order is allowed here, not a physiological tolerance.
++const sameFitNumber = (a: number,b: number) => Number.isFinite(a) && Number.isFinite(b)
++  && Math.abs(a-b) <= 32*Number.EPSILON*Math.max(1,Math.abs(a),Math.abs(b));
++
++export function reviewCriticalFit(m: StoredCriticalSport, today: string, sport: "bike"|"run"): {limits:string[];fit:CriticalFit|null} {
++  const limits = dateLimits(m.latestEffortDate,today,"critique");
++  let fit: CriticalFit|null = null;
++  if (!m.efforts.length) limits.push("Efforts critiques non documentés dans le bilan.");
++  else if (m.efforts.some(e => !e || typeof e !== "object" || Array.isArray(e) || typeof e.id !== "string" || !e.id.trim()
++    || typeof e.session !== "string" || typeof e.conditions !== "string" || !validTestDate(e.date) || !Number.isFinite(e.durationSec)
++    || !Number.isFinite(e.value) || typeof e.confirmed !== "boolean" || !["manual","nolio"].includes(e.source)
++    || (sport==="bike" ? e.measurement!=="power" : e.measurement==="power" || (e.measurement!=null && e.measurement!=="distance"))))
++    limits.push("Efforts critiques malformés, incomplets ou unité/domaine non admissible.");
++  else {
++    fit = fitCriticalEfforts(m.efforts,sport==="bike"?"cycling":"running",today);
++    if(fit.status!=="eligible") limits.push("Ajustement des efforts non admissible au rejeu du protocole TFCL existant.",...fit.errors,...fit.warnings);
++    if(m.efforts.map(e=>e.date).sort().at(-1)!==m.latestEffortDate) limits.push("Date du dernier effort différente de celle enregistrée pour l’ajustement.");
++    if (!sameFitNumber(m.critical,fit.critical) || !sameFitNumber(m.reserve,fit.reserve))
++      limits.push("Paramètres critiques enregistrés différents de l’ajustement rejoué ; ne pas substituer de valeur.");
++  }
++  if(m.coachReview?.verdict==="reserve") limits.push("Réserve exprimée par le coach.");
++  if(m.coachReview?.verdict==="reject") limits.push("Ajustement écarté par le coach.");
++  return {limits,fit};
++}
+diff --git a/src/lib/beta/crossReading.ts b/src/lib/beta/crossReading.ts
+index 5cefcb8..50987e3 100644
+--- a/src/lib/beta/crossReading.ts
++++ b/src/lib/beta/crossReading.ts
+@@ -346,6 +346,9 @@ export function athleteInterpretation(r: CrossReading): string[] {
+     default:
+       out.push("Ton G-Index estimé décrit une caractéristique de ton profil. Il ne dit pas, à lui seul, si tu es prêt pour ton objectif.");
+   }
++  const ftpReason = r.gIndex.native.entries.find(e => e.field === "ftp")?.reason;
++  if (r.sport === "bike" && ftpReason && r.gIndex.native.entries.find(e => e.field === "ftp")?.verdict === "utilisee")
++    out.push("La valeur de ton seuil vélo est enregistrée, mais le test qui a déterminé ton seuil vélo n’est pas suffisamment documenté ou cohérent. Ton coach vérifie les informations déjà disponibles avant de comparer tes capacités.");
+   const tte = row(r, "tte");
+   if (tte && tte.state !== "indetermine") {
+     out.push(tte.limitations.length
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index 24a87fe..24d1686 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -3,8 +3,9 @@
+  * Elle ne lit aucune autre source, ne modifie pas l'objet reçu, n'enregistre rien et ne produit aucune
+  * entrée pour le diagnostic, les plans, le Brief ou Nolio. Voir AGENTS.md du dossier.
+  */
+-import { parseStoredCriticalMetrics, criticalForSessions, type StoredCriticalSport } from "@/lib/criticalMetrics";
+-import { CRITICAL_POLICY, fitCriticalEfforts } from "@/lib/criticalEfforts";
++import { parseStoredCriticalMetrics, criticalForSessions } from "@/lib/criticalMetrics";
++import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
++import { dateLimits, reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
+ import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
+@@ -41,30 +42,6 @@ const fieldMeta = (s: DossierSnapshot, field: string) => object(object(s.field_s
+ const ageDays = (later: string, earlier: string) => (Date.parse(later) - Date.parse(earlier)) / 86400000;
+ const unique = (values: string[]) => [...new Set(values)];
+ 
+-// Existing technical freshness guard used by the native replay; not a biological expiry or a new training target.
+-function dateLimits(date: unknown, today: string, label: string): string[] {
+-  if (!validTestDate(date)) return [`Date du test ${label} absente ou invalide.`];
+-  if (date > today) return [`Date du test ${label} dans le futur.`];
+-  if (ageDays(today, date) > CRITICAL_POLICY.maxAgeDays)
+-    return [`${label} : plus de ${CRITICAL_POLICY.maxAgeDays} jours (garde technique de fraîcheur existante).`];
+-  return [];
+-}
+-
+-function criticalLimits(m: StoredCriticalSport, today: string, sport: "bike" | "run"): string[] {
+-  const limits = dateLimits(m.latestEffortDate, today, "critique");
+-  if (!m.efforts.length) limits.push("Efforts critiques non documentés dans le bilan.");
+-  else if (m.efforts.some(e => !e || typeof e !== "object" || Array.isArray(e) || typeof e.session !== "string" || typeof e.conditions !== "string" || !validTestDate(e.date) || !Number.isFinite(e.durationSec) || !Number.isFinite(e.value)))
+-    limits.push("Efforts critiques malformés ou incomplets.");
+-  else {
+-    const replay = fitCriticalEfforts(m.efforts, sport === "bike" ? "cycling" : "running", today);
+-    if (replay.status !== "eligible") limits.push("Ajustement des efforts non admissible au rejeu du protocole TFCL existant.", ...replay.errors, ...replay.warnings);
+-    const latest = m.efforts.map(e => e.date).sort().at(-1);
+-    if (latest !== m.latestEffortDate) limits.push("Date du dernier effort différente de celle enregistrée pour l’ajustement.");
+-  }
+-  if (m.coachReview?.verdict === "reserve") limits.push("Réserve exprimée par le coach.");
+-  return limits;
+-}
+-
+ function sourceOf(snapshot: DossierSnapshot, field: string): string | null {
+   const map = snapshot.field_sources;
+   if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+@@ -107,6 +84,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   const entryOf = (field: string) => gIndex.entries.find(e => e.field === field);
+   const rawQuality = (field: string): NonNullable<ObsInput["quality"]> => {
+     const entry = entryOf(field);
++    if (entry?.verdict === "utilisee" && entry.calculated) return "calcul";
+     if (entry?.verdict === "utilisee" && (entry.provenance.startsWith("Provenance déclarée :") || /^(Bike Day|Track Day|Tri Day) du bilan/.test(entry.provenance))) return "mesure";
+     if (entry?.provenance.startsWith("Valeur estimée")) return "estimation";
+     return "enregistre";
+@@ -116,7 +94,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+     if (!entry || entry.verdict !== "utilisee")
+       return [`${entry?.label ?? field} : ${entry?.reason ?? "entrée non admissible"}`];
+     return [
+-      ...(rawQuality(field) === "enregistre" ? [`${entry.label} : provenance non vérifiée.`] : []),
++      ...(rawQuality(field) === "enregistre" ? [`${entry.label} : provenance non vérifiée.`, ...(entry.reason ? [entry.reason] : [])] : []),
+       ...(rawQuality(field) === "estimation" ? [`${entry.label} : valeur dérivée, non indépendante du test d'origine.`] : []),
+       ...dateLimits(entry.date, today, entry.label),
+     ];
+@@ -193,17 +171,19 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+ 
+   const critical = sport === "bike" ? metrics.cycling : metrics.running;
+   const criticalOk = critical && critical.coachReview?.verdict !== "reject" ? critical : null;
+-  const criticalIssues = criticalOk ? criticalLimits(criticalOk, today, sport) : [];
++  const criticalIssues = criticalOk ? reviewCriticalFit(criticalOk, today, sport).limits : [];
+   // Do not call existing pure readers with malformed legacy JSON; retain the raw estimate for transparency.
+   const validCritical = criticalOk && validTestDate(criticalOk.latestEffortDate) && !criticalOk.efforts.some(e => !e || typeof e !== "object" || Array.isArray(e));
+   const admissibility = validCritical
+     ? criticalForSessions(metrics, sport === "bike" ? "cycling" : "running", today)
+     : { value: null, reason: criticalIssues[0] ?? "Données critiques insuffisantes" };
+   const capLimits = unique([...criticalIssues, ...(!admissibility.value && admissibility.reason ? [admissibility.reason] : [])]);
++  // A 5-min effort also used in the CP fit is a shared observation, not a second independent signal.
++  const sharedFiveMin = sport === "bike" && criticalOk?.efforts.some(e => e?.durationSec===300 && e.value===s.map5min_w && e.date===entryOf("map5min_w")?.date);
+   const capacity: ObsInput = !criticalOk || !known(criticalOk.reserve)
+     ? absent(critical?.coachReview?.verdict === "reject" ? "Réserve écartée par le coach" : sport === "bike" ? "W′ non enregistré dans le bilan" : "D′ non enregistré dans le bilan")
+     : { value: sport === "bike" ? round1(criticalOk.reserve / 1000) : Math.round(criticalOk.reserve),
+-        quality: "estimation", inputs: [sport === "bike" ? "efforts de puissance critique" : "efforts de vitesse critique"], limitations: capLimits,
++        quality: "estimation", inputs: [sport === "bike" ? "efforts de puissance critique" : "efforts de vitesse critique", ...(sharedFiveMin ? ["puissance 5 min"] : [])], limitations: capLimits,
+         provenance: `${bilan} · ajustement critique · ${validTestDate(criticalOk.latestEffortDate) ? "dernier effort du " + dayLabel(criticalOk.latestEffortDate) : "date de dernier effort invalide"} · ${admissibility.value && !capLimits.length ? "confirmé et admissible" : "non admissible : " + capLimits.join(" ; ")}` };
+ 
+   let utilisation: ObsInput, durability: ObsInput, reserve: ObsInput, aerobic: ObsInput, sprint: ObsInput;
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index fa52909..cca5ead 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -10,6 +10,8 @@
+  */
+ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
+ import { parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
++import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
++import { reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
+ import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
+@@ -50,6 +52,8 @@ export interface NativeEntry {
+   provenance: string;
+   date: string | null;
+   reason: string | null;
++  /** Seuil calculé à partir d’entrées documentées, pas une mesure directe. */
++  calculated?: boolean;
+ }
+ 
+ export type Relation = "au_dessus" | "en_dessous" | "dans" | "indetermine" | "non_evalue";
+@@ -178,6 +182,56 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
+     display, verdict: "utilisee", provenance: `${provenance} · ${unknownBikeDate ? "bilan du " : ""}${frDay(date)}`, reason: null } };
+ }
+ 
++/**
++ * A threshold-origin selection only states a method. For an admissible technical
++ * bike replay verify the underlying calculation; keep old watts visible if the
++ * raw test was not stored. No writes or automatic backfill.
++ */
++function checkBikeFtp(s: NativeSnapshot, ftp: Admitted, today: string): Admitted {
++  if (ftp.value == null) return ftp;
++  const raw = obj(s.field_sources).ftp;
++  const meta = obj(raw);
++  const source = (typeof raw === "string" ? raw : typeof meta.source === "string" ? meta.source : "").trim().toLowerCase();
++  if (!["cp_test","test_20min","lab"].includes(source)) return ftp;
++  const unverified = (reason: string, date: string|null = null): Admitted => ({
++    ...ftp, unknownSource:true,
++    entry:{...ftp.entry, date, provenance: `Provenance non vérifiée (${source}) · FTP enregistrée`,reason},
++  });
++  const explicitDate = validTestDate(meta.testDate) ? meta.testDate : null;
++  const watts = ftp.value;
++  if (source==="cp_test") {
++    const m=parseStoredCriticalMetrics(s.critical_metrics).cycling;
++    if(!m) return unverified("FTP déclarée issue de CP : ajustement et efforts bruts non documentés dans ce bilan.",explicitDate);
++    const {limits,fit}=reviewCriticalFit(m,today,"bike");
++    const date=validTestDate(m.latestEffortDate)?m.latestEffortDate:null;
++    if(m.status!=="confirmed" || !fit || limits.length)
++      return unverified("FTP issue de CP non admissible : "+[...(m.status!=="confirmed"?["ajustement non confirmé"]:[]),...limits].join(" ; "),date);
++    if(explicitDate && explicitDate!==date)
++      return unverified("FTP : date déclarée différente du dernier effort de l’ajustement CP.",date);
++    // BikeTrackDayPage stores Math.round(CP / THRESHOLD_TO_CRITICAL.bike).
++    if(Math.round(fit.critical/THRESHOLD_TO_CRITICAL.bike)!==watts)
++      return unverified("FTP enregistrée différente de la convention CP × 0,965 du Bike Day ; aucun remplacement.",date);
++    return {...ftp,entry:{...ftp.entry,date,calculated:true,reason:null,
++      provenance:`Provenance déclarée : FTP calculée (CP × 0,965), ajustement confirmé et rejoué · ${frDay(date!)}`}};
++  }
++  if(source==="test_20min") {
++    // Optional raw evidence in the existing field_sources JSON, not populated
++    // by older records. Proposed capture contract, not an inferred P20.
++    const durations=[meta.durationSec,meta.duration_s].filter(v=>v!=null);
++    if(!explicitDate || !durations.length || durations.some(v=>v!==1200) || meta.measurement!=="power" || meta.maximal!==true ||
++      meta.estimate!==false || !finite(meta.testPowerW) || meta.testPowerW<=0)
++      return unverified("FTP déclarée issue de 20 min : puissance brute, date, durée 1200 s et maximalité à documenter.",explicitDate);
++    // Native Bike Day convention; rounding matches snapshot persistence.
++    if(Math.round(meta.testPowerW*0.95)!==watts)
++      return unverified("FTP enregistrée différente de la convention 20 min × 0,95 ; aucun remplacement.",explicitDate);
++    return {...ftp,entry:{...ftp.entry,date:explicitDate,calculated:true,reason:null,
++      provenance:`Provenance déclarée : FTP calculée (20 min × 0,95), test de ${meta.testPowerW} W · ${frDay(explicitDate)}`}};
++  }
++  if(!explicitDate || typeof meta.protocol!=="string" || !meta.protocol.trim() || meta.measurement!=="power" || meta.estimate!==false)
++    return unverified("FTP de laboratoire déclarée : date, protocole et nature de la mesure non documentés.",explicitDate);
++  return ftp;
++}
++
+ const NO_COMPARISON = (line: string): Comparison => ({ relation: "non_evalue", relationLabel: "Non évalué", line, ranges: [] });
+ 
+ /** Clés d'objectif directes des deux repères historiques : aucune interpolation, aucun transfert vélo → course. */
+@@ -246,7 +300,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+   const lactate = finite(s.vlamax) && s.vlamax > 0 && hasBikeVlamaxMeasurementEvidence(s)
+     ? `Mesure lactate déclarée à vélo : ${fr2(s.vlamax)} mmol/L/s — référence séparée, non utilisée par le lecteur natif.` : null;
+   const a = {
+-    ftp: admit(s, "bike", "ftp", "FTP", "W", today),
++    ftp: checkBikeFtp(s, admit(s, "bike", "ftp", "FTP", "W", today), today),
+     p30: admit(s, "bike", "p30s_w", "Puissance 30 s", "W", today),
+     p60: admit(s, "bike", "p60s_w", "Puissance 60 s", "W", today),
+     p5: admit(s, "bike", "map5min_w", "Puissance 5 min (n'est pas une PMA mesurée)", "W", today),
+@@ -287,7 +341,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+   const fallback = res.components?.fusion_method === "pmax_fallback" || res.formula === "tfcl_v1_fallback";
+   if (fallback) reasons.push("L'estimateur natif a basculé sur sa formule de repli (5 s / FTP seule).");
+   const unknown = all.filter((x) => x.entry.verdict === "utilisee" && x.unknownSource);
+-  if (unknown.length) reasons.push(`Provenance non vérifiée : ${unknown.map((x) => x.entry.label).join(", ")}.`);
++  if (unknown.length) reasons.push(`Provenance non vérifiée : ${unknown.map((x) => x.entry.label).join(", ")}.`, ...unknown.flatMap(x => x.entry.reason ? [x.entry.reason] : []));
+   const dateNotes = datesIssue(entries, today);
+   reasons.push(...dateNotes);
+   const used = (x: Admitted) => x.entry.verdict === "utilisee";
+diff --git a/src/lib/beta/scenarios.ts b/src/lib/beta/scenarios.ts
+index 337288e..12eba8b 100644
+--- a/src/lib/beta/scenarios.ts
++++ b/src/lib/beta/scenarios.ts
+@@ -18,7 +18,12 @@ export const syntheticBikePowerEvidence = (testDate: string) => Object.fromEntri
+   Object.entries({ pmax_5s: 5, p30s_w: 30, p60s_w: 60, map5min_w: 300 }).map(([field, durationSec]) =>
+     [field, { source: "bike_track_day", testDate, durationSec, measurement: "power", estimate: false, maximal: true }]),
+ );
+-const bikeDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence(DAY), ftp: { source: "cp_test" }, ...(o.tte_observed_min != null ? { tte_observed_min: { refW: o.ftp, testDate: DAY } } : {}) }, ...o });
++/** Fictitious completed 20-min protocol, deliberately constructed for a stated FTP. */
++export const syntheticFtpEvidence = (testDate: string, ftp: number) => ({
++  source:"test_20min", testDate, durationSec:1200, measurement:"power", estimate:false,
++  maximal:true, testPowerW:Math.round(ftp/0.95),
++});
++const bikeDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence(DAY), ftp: syntheticFtpEvidence(DAY, o.ftp ?? 0), ...(o.tte_observed_min != null ? { tte_observed_min: { refW: o.ftp, testDate: DAY } } : {}) }, ...o });
+ const trackDay = (o: Partial<DossierSnapshot>): DossierSnapshot => ({ id: "fictif", date: DAY, source: "track_day", field_sources: { vma: { source: "vma_test" }, pace_threshold_sec_per_km: { source: "test_20min" } }, ...o });
+ 
+ export const BETA_SCENARIOS: BetaScenario[] = [
+diff --git a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+index ad9651a..d95d5aa 100644
+--- a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
++++ b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+@@ -1,4 +1,4 @@
+-import { syntheticBikePowerEvidence } from "@/lib/beta/scenarios";
++import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "@/lib/beta/scenarios";
+ import { describe, expect, it, vi } from "vitest";
+ import { readBetaDossierContext } from "../betaDossierContext";
+ import { buildBetaProjection, betaBriefMarkdown, betaReportChapterHTML } from "@/lib/beta/betaProjection";
+@@ -42,7 +42,7 @@ describe("contexte canonique en lecture seule", () => {
+ });
+ 
+ // A complete fictitious Bike Day: the underlying native calculation must not change with ambition.
+-const complete = { ...recent, date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 } as DbSnapshot;
++const complete = { ...recent, date: "2026-12-20", source: "bike_track_day", field_sources: { ...syntheticBikePowerEvidence("2026-12-20"), ftp: syntheticFtpEvidence("2026-12-20", 270) }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 } as DbSnapshot;
+ const read = (refs: DbAthlete["refs"]) => {
+   reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }] });
+   const context = readBetaDossierContext({ ...athlete, active_snapshot_id: complete.id, refs }, [complete], [], [], storage)!;
+diff --git a/supabase/functions/_shared/planReleaseManifest.ts b/supabase/functions/_shared/planReleaseManifest.ts
+index 612b8e3..c9deb2c 100644
+--- a/supabase/functions/_shared/planReleaseManifest.ts
++++ b/supabase/functions/_shared/planReleaseManifest.ts
+@@ -2,14 +2,14 @@
+ export const CHECKED_IN_PLAN_RELEASE_INFO = {
+   "manifestVersion": 2,
+   "components": {
+-    "frontend": "322c6cd24c52879d9d851736446a347ee7d1d3850b87bb93fe3de1bc7c577286",
++    "frontend": "35f27f6ef046315f01f37814a7688fd1a7c86cbc908c4219b139a36601ae6ff3",
+     "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
+     "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
+   },
+   "contractHash": "bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392",
+   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
+   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
+-  "releaseId": "26873e7f27609cc48bfbe4a72b378d12ce20c9e7c67350c8dad517def52016f3",
++  "releaseId": "3db958733b681384fb8c2a541e6ed09223dbe194868cd47859c126284973e2fe",
+   "attested": false,
+   "deploymentAttested": false,
+   "provenance": "declared-source",
