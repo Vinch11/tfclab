@@ -61,6 +61,25 @@ export type Relation = "au_dessus" | "en_dessous" | "dans" | "indetermine" | "no
 export interface ReferenceRange { label: string; min: number; max: number; /** Écart signé du point natif à la plage (0 dedans). */ gap: number }
 export interface Comparison { relation: Relation; relationLabel: string; line: string; ranges: ReferenceRange[] }
 
+/** Existing power/FTP ratios, descriptive only. Raw admission is distinct from native weights. */
+export interface ShortPowerRatio {
+  durationSec: 30 | 60;
+  watts: number;
+  ftpWatts: number;
+  pct: number;
+  date: string;
+  ftpDate: string;
+}
+
+export interface SprintMeanRatio {
+  distanceM: number;
+  meanKmh: number;
+  vmaKmh:number;
+  pct:number;
+  sprintDate:string;
+  vmaDate:string;
+}
+
 export interface NativeGIndex {
   sport: NativeSport;
   status: NativeStatus;
@@ -78,6 +97,10 @@ export interface NativeGIndex {
   entries: NativeEntry[];
   reasons: string[];
   nativeWarnings: string[];
+  /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
+  shortPowerRatios?: ShortPowerRatio[];
+  /** Mean 15 s speed relative to independently documented field VMA, not maximal sprint speed/ASR. */
+  sprintMeanRatio?: SprintMeanRatio;
   /** Mesure lactate protocolaire du bilan : référence séparée, jamais requalifiée en G-Index. */
   lactateReference: string | null;
   comparison: Comparison;
@@ -287,6 +310,38 @@ function datesIssue(entries: NativeEntry[], today: string): string[] {
   return out;
 }
 
+/** The historical CP quality guard can zero score weights, but does not invalidate
+ * a documented raw maximal power independently. Only comparable documented pairs
+ * from this same reference dossier are eligible for descriptive division. */
+function documentedDatedEntry(x:Admitted):x is Admitted & {value:number;entry:NativeEntry & {date:string}}{
+  return x.value!=null&&x.entry.verdict==="utilisee"&&!x.unknownSource&&!x.derived&&validTestDate(x.entry.date);
+}
+function shortPowerRatios(ftp: Admitted, p30: Admitted, p60: Admitted, today:string):ShortPowerRatio[] {
+  if(!documentedDatedEntry(ftp))return [];
+  return ([[30,p30],[60,p60]] as const).flatMap(([durationSec,x])=>{
+    if(!documentedDatedEntry(x)||x.value<=ftp.value||datesIssue([ftp.entry,x.entry],today).length)return [];
+    return [{durationSec,watts:x.value,ftpWatts:ftp.value,pct:Math.round(1000*x.value/ftp.value)/10,date:x.entry.date,ftpDate:ftp.entry.date}];
+  });
+}
+export function shortPowerRatioLines(g:NativeGIndex):string[]{
+  return (g.shortPowerRatios??[]).map(r=>`Puissance ${r.durationSec} s / FTP : ${r.pct.toLocaleString("fr-FR",{maximumFractionDigits:1})} % (${r.watts} W / ${r.ftpWatts} W ; effort du ${frDay(r.date)}, seuil du ${frDay(r.ftpDate)}). Rapport mécanique descriptif, ni G-Index ni catégorie glycolytique.`);
+}
+
+/** A 15 s mean velocity is NOT maximal sprint velocity or ASR. The
+ * division by independently documented field VMA is only a mechanical ratio.
+ * It remains separate from the CAP formula even when that formula is blocked. */
+function sprintMeanRatio(sprint:Admitted,vma:Admitted,today:string):SprintMeanRatio|undefined{
+  if(!documentedDatedEntry(sprint)||!documentedDatedEntry(vma)||datesIssue([sprint.entry,vma.entry],today).length)return undefined;
+  const meanKmh=sprint.value*3.6/15;
+  if(meanKmh<=vma.value)return undefined; // an allegedly maximal 15 s mean that does not exceed VMA is not comparable
+  return {distanceM:sprint.value,meanKmh,vmaKmh:vma.value,pct:Math.round(1000*meanKmh/vma.value)/10,sprintDate:sprint.entry.date,vmaDate:vma.entry.date};
+}
+export function sprintMeanRatioLine(g:NativeGIndex):string|null{
+  const r=g.sprintMeanRatio;
+  if(!r)return null;
+  const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+  return `Vitesse moyenne sur 15 s / VMA : ${fmt(r.pct)} % (${fmt(r.meanKmh)} km/h sur ${fmt(r.distanceM)} m ; VMA ${fmt(r.vmaKmh)} km/h ; sprint du ${frDay(r.sprintDate)}, VMA du ${frDay(r.vmaDate)}). Rapport mécanique descriptif, ni vitesse maximale de sprint, ni ASR, ni G-Index.`;
+}
 function downstream(sport: "bike" | "run", s: NativeSnapshot, fields: Record<string, number | null>, today: string) {
   // Même estimateur aval que TFCL 2.1, sur une copie réduite aux entrées retenues : ni tests, ni historique,
   // ni objectif, ni mesure lactate (qui reste une référence séparée).
@@ -325,18 +380,32 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
   if (last && (last.value as number) <= a.ftp.value) {
     return base("bike", "indetermine", [`Entrées incohérentes : ${last.entry.label} (${last.entry.display}) n'est pas supérieure à la FTP (${a.ftp.entry.display}).`], entries, lactate);
   }
+  // Capture before the native CP guard can mutate the entry verdicts.
+  const shortPower=shortPowerRatios(a.ftp,a.p30,a.p60,today);
   if (a.p30.value == null || a.p5.value == null) {
-    return base("bike", "indetermine", ["Puissance 30 s ou puissance 5 min absente ou écartée : pas de rejeu sur des entrées insuffisantes."], entries, lactate);
+    return {...base("bike", "indetermine", ["Puissance 30 s ou puissance 5 min absente ou écartée : pas de rejeu sur des entrées insuffisantes."], entries, lactate),shortPowerRatios:shortPower};
   }
   const res = computeVLamaxBikeV2Enhanced({ ftp: a.ftp.value, p30s_w: a.p30.value, p60s_w: a.p60.value, map5min_w: a.p5.value, pmax_5s: a.pmax.value });
   if (res.formula === "insufficient" || !(res.value > 0)) {
-    return { ...base("bike", "indetermine", ["Entrées insuffisantes pour l'estimateur natif (il faut la FTP et au moins deux puissances parmi 5 s, 30 s, 60 s, 5 min)."], entries, lactate), nativeWarnings: res.warnings };
+    return { ...base("bike", "indetermine", ["Entrées insuffisantes pour l'estimateur natif (il faut la FTP et au moins deux puissances parmi 5 s, 30 s, 60 s, 5 min)."], entries, lactate), nativeWarnings: res.warnings,shortPowerRatios:shortPower };
   }
   const reasons: string[] = [];
   const drop = (x: Admitted, reason: string) => { x.entry.verdict = "ecartee_natif"; x.entry.reason = reason; reasons.push(`${x.entry.label} : ${reason}`); };
   if (a.pmax.value != null && res.warnings.some((w) => w.startsWith("Pmax_5s ignorée"))) drop(a.pmax, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   if (a.p5.value != null && res.warnings.some((w) => w.startsWith("MAP5min ignorée"))) drop(a.p5, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   const cpQuality = res.components?.cpResult?.dataQuality ?? null;
+  // The legacy model fits 30/60/300 s, not the independent critical-effort protocol.
+  // A null fit previously fell through as if it were of good quality.
+  if(cpQuality===null)reasons.push("L’ajustement CP historique n’a retourné aucun résultat : qualité du fit non établie, comparaison suspendue.");
+  if(cpQuality===null||cpQuality==="implausible"||cpQuality==="suspect"){
+    reasons.push(`Ajustement CP historique : les puissances 30 et 60 s sont hors du protocole critique TFCL (${CRITICAL_POLICY.minSec}–${CRITICAL_POLICY.maxSec} s). Le blocage du modèle ne suffit pas à invalider un effort court dont la provenance est documentée ; aucune substitution dans le G-Index.`);
+    const archived=parseStoredCriticalMetrics(s.critical_metrics).cycling;
+    if(archived?.status==="confirmed"){
+      const review=reviewCriticalFit(archived,today,"bike");
+      if(review.fit&&!review.limits.length)
+        reasons.push(`Ajustement CP du bilan confirmé et rejoué séparément (dernier effort du ${frDay(archived.latestEffortDate)}). Ce fit ne remplace pas celui utilisé dans l’estimateur historique du G-Index.`);
+    }
+  }
   if (cpQuality === "implausible") {
     for (const x of [a.p30, a.p60]) if (x.value != null) drop(x, "poids ramené à zéro par l'estimateur natif (puissance critique jugée implausible).");
   } else if (cpQuality === "suspect") {
@@ -353,7 +422,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
   let status: NativeStatus;
   const rejected = all.filter((x) => x.entry.verdict === "ecartee");
   if (rejected.length) reasons.push(`Entrées déclarées, écartées avant calcul : ${rejected.map((x) => x.entry.label).join(", ")}.`);
-  if (fallback || dropped || rejected.length || unknown.length || dateNotes.length) status = "technique";
+  if (fallback || dropped || rejected.length || unknown.length || dateNotes.length || cpQuality===null) status = "technique";
   else if (used(a.p30) && used(a.p60) && used(a.p5) && used(a.pmax)) {
     // The existing estimator has already flagged CP quality; keep its arithmetic, not a directional classification.
     status = cpQuality === "suspect" ? "technique" : "rejeu_strict";
@@ -382,7 +451,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
     scale: { min: 0.2, max: 1.05 }, formula: `${res.formulaLabel} — ${SCALE_NOTE}. VO₂max, poids, TTE et objectif ne sont pas transmis à l'estimateur.`,
     replayMethod: { formula:res.formula, fusion:res.components?.fusion_method??null, cpQuality, cpDiagnostics:(res.components?.cpResult?.diagnostics??[]).map(d=>d.code).sort(),
       components:(["S_pmax","S30","S60","E","D","W"] as const).filter(k=>res.components?.[k]!=null) },
-    entries, reasons, nativeWarnings: res.warnings, lactateReference: lactate,
+    entries, reasons, nativeWarnings: res.warnings, shortPowerRatios:shortPower, lactateReference: lactate,
     comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères ni à un bilan de couverture différente, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
   };
   if (status === "rejeu_strict" && envelope) g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
@@ -471,8 +540,9 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
   };
   const all = [a.sprint, a.vma, a.pace];
   const entries = all.map((x) => x.entry);
+  const sprintRatio=sprintMeanRatio(a.sprint,a.vma,today);
   const missing = all.filter((x) => x.value == null);
-  if (missing.length) return base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label + (x.entry.reason ? " (" + x.entry.reason + ")" : "")).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate);
+  if (missing.length) return {...base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label + (x.entry.reason ? " (" + x.entry.reason + ")" : "")).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate),sprintMeanRatio:sprintRatio};
   const thresholdKmh = 3600 / (a.pace.value as number);
   if (thresholdKmh > (a.vma.value as number)) {
     return base("run", "indetermine", [`Entrées incohérentes : l'allure soutenue (${thresholdKmh.toFixed(1)} km/h) dépasse la VMA (${a.vma.entry.display}).`], entries, lactate);
@@ -496,7 +566,7 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
     envelopeNote: down ? `Enveloppe heuristique = intervalle aval seul (${fr2(down.low)}–${fr2(down.high)}) : l'estimateur amont de course ne fournit pas d'intervalle. Ce n'est pas un intervalle de confiance statistique.`
       : "Aucun intervalle natif disponible pour ces entrées.",
     scale: { min: 0.2, max: 0.9 }, formula: `Estimateur course (${est.sources.join(" + ")}) — ${SCALE_NOTE}. TTE, économie de course, puissance et vélo ne sont pas transmis.`,
-    entries, reasons, nativeWarnings: est.details ? [est.details] : [], lactateReference: lactate,
+    entries, reasons, nativeWarnings: est.details ? [est.details] : [], sprintMeanRatio:sprintRatio, lactateReference: lactate,
     comparison: NO_COMPARISON("Garde-fou de recherche : aucune comparaison aux repères, aucune priorité n'est tirée de cette sortie."),
   };
 }

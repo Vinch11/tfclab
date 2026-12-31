@@ -76,11 +76,19 @@ export default defineConfig(async ({ mode, command }) => {
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB pour accommoder les librairies PDF
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,woff,ttf,json}", "**/auth-track-mobile-*.webp"],
+        // The build probe must describe the hosted release, not an installed PWA's old cache.
+        // Leave app-shell and all other offline assets unchanged.
+        globIgnores: ["**/node_modules/**/*", "**/plan-release.json"],
         navigateFallback: "/index.html",
         navigateFallbackAllowlist: [/^(?!\/__).*/],
         // Important: never fallback to index.html for DOCX downloads/fetches
-        navigateFallbackDenylist: [/\.docx$/i],
+        navigateFallbackDenylist: [/\.docx$/i, /^\/plan-release\.json(?:\?|$)/],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === "/plan-release.json",
+            handler: "NetworkOnly",
+            options: { fetchOptions: { cache: "no-store" } }
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "CacheFirst",

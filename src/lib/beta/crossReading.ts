@@ -3,7 +3,7 @@
  * Voir AGENTS.md du dossier : aucun seuil, poids, classe ou score n'est défini ici.
  */
 
-import { envelopeDisplay, nativeDisplay, type NativeGIndex } from "./nativeGIndex";
+import { envelopeDisplay, nativeDisplay, shortPowerRatioLines, sprintMeanRatioLine, type NativeGIndex } from "./nativeGIndex";
 
 /** Tant que la projection du G-Index n'est pas validée, il ne peut recevoir aucun rang. */
 export const G_INDEX_PROJECTION_VALIDATED = false;
@@ -304,6 +304,9 @@ export function coachInterpretation(r: CrossReading): string[] {
   out.push(`G-Index — ${g.statusLabel.toLowerCase()}. ${g.profileLine}`);
   out.push(`Comparaison aux repères — ${g.compatibilityLine}`);
   out.push(g.rankNote);
+  out.push(...shortPowerRatioLines(g.native));
+  const sprintRatio=sprintMeanRatioLine(g.native);
+  if(sprintRatio)out.push(sprintRatio);
   const tte = row(r, "tte");
   if (tte) {
     out.push(tte.state === "indetermine"
@@ -338,7 +341,7 @@ export function athleteInterpretation(r: CrossReading): string[] {
       break;
     case "technique":
     case "garde_fou":
-      out.push("Un calcul existe à partir de tes tests, mais il n'est pas assez fiable pour être interprété. Ton coach le garde sous les yeux sans en tirer de conclusion.");
+      out.push("Un calcul du G-Index existe à partir des données de ton bilan, mais il n'est pas assez fiable pour être interprété. Ton coach le garde sous les yeux sans en tirer de conclusion.");
       break;
     case "exploratoire":
       out.push("Tes tests donnent une première estimation de ton G-Index, encore incomplète. Elle sert seulement à orienter les prochaines observations.");
@@ -348,6 +351,13 @@ export function athleteInterpretation(r: CrossReading): string[] {
       break;
     default:
       out.push("Ton G-Index estimé décrit une caractéristique de ton profil. Il ne dit pas, à lui seul, si tu es prêt pour ton objectif.");
+  }
+  if(r.gIndex.native.shortPowerRatios?.length){
+    const labels=r.gIndex.native.shortPowerRatios.map(x=>`${x.durationSec} s : ${x.pct.toLocaleString("fr-FR",{maximumFractionDigits:1})} % de ta FTP`);
+    out.push(`Tes efforts courts documentés (${labels.join(" ; ")}) décrivent ta puissance relative à ton seuil vélo. Ils ne mesurent pas ton G-Index et ne donnent pas une nouvelle priorité.`);
+  }
+  if(r.gIndex.native.sprintMeanRatio){
+    out.push(`Ta vitesse moyenne sur 15 s représente ${r.gIndex.native.sprintMeanRatio.pct.toLocaleString("fr-FR",{maximumFractionDigits:1})} % de ta VMA. Ce n'est pas ta vitesse maximale de sprint, ta réserve de vitesse ni une mesure de la glycolyse.`);
   }
   const ftpReason = r.gIndex.native.entries.find(e => e.field === "ftp")?.reason;
   if (r.sport === "bike" && ftpReason && r.gIndex.native.entries.find(e => e.field === "ftp")?.verdict === "utilisee")

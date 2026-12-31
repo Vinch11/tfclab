@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
+import { DossierBetaReading, BetaDashboardOverview } from "@/components/beta/DossierBetaReading";
 vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
 afterEach(cleanup);
 describe("contexte d'ambition sans valeur supposée", () => {
@@ -88,6 +88,68 @@ it("montre les mêmes repères CSS et économie existants sur les trois surfaces
   expect(screen.getByTestId("goal-fit-economy").textContent).toContain("Non évalué");
   expect(screen.getAllByTestId("dossier-beta-rank-stable")).toHaveLength(2);
   if(view==="reports") expect(screen.getByTestId("dossier-beta-reports-note").textContent).not.toContain("dernier chapitre");
+  rendered.unmount();
+ }
+});
+
+it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index technique",()=>{
+  const date="2026-10-15";
+  const effort=(durationSec:number)=>({source:"manual",measurement:"power",estimate:false,maximal:true,durationSec,testDate:date,unit:"W"});
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",
+    stableHierarchy:["FTP/kg"],snapshot:{date,ftp:250,p30s_w:640,p60s_w:465,pmax_5s:900,map5min_w:335,field_sources:{p30s_w:effort(30),p60s_w:effort(60),pmax_5s:effort(5),map5min_w:effort(300),ftp:{...effort(1200),source:"test_20min",testPowerW:263}}}};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const bike=within(screen.getByTestId("dossier-beta-bike"));
+    expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("256 %");
+    expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
+    expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
+    rendered.unmount();
+  }
+});
+
+it("rend le rapport vitesse moyenne sur 15 s / VMA uniquement comme observation mécanique",()=>{
+  const date="2026-10-15";
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"Semi",ambition:"competitor",today:"2026-10-25",
+    snapshot:{date,vma:17,pace_threshold_sec_per_km:250,sprint_15s_distance:110,
+      field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"},sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:date,measurement:"distance",estimate:false,maximal:true}},
+      critical_metrics:{trackSprints:{date,flying15Metres:110},trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}}};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const cap=within(screen.getByTestId("dossier-beta-run"));
+    expect(cap.getByTestId("beta-sprint-mean-ratio").textContent).toContain("155,3 %");
+    expect(cap.getByTestId("beta-sprint-mean-ratio").textContent).toContain("ni ASR, ni G-Index");
+    expect(cap.getByTestId("beta-gindex").getAttribute("data-status")).toBe("garde_fou");
+    rendered.unmount();
+  }
+});
+
+it("rend les archives historiques dans la même revue coach sans changer les rangs ni les comparaisons",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",
+    stableHierarchy:["FTP/kg"],snapshot:{id:"reference",date:"2026-10-15",ftp:250},
+    archiveTests:[{id:"sprint-old",athlete_id:"fiction",date:"2026-06-05T15:10:00Z",type:"VLAMAX",sport:"run",
+      raw:{category:"CAP_TEST",source:"CAP_TESTING_WEEK",dayKey:"D1",sprint_attempts:[111,116],bestDistance:116}}]};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const review=screen.getByTestId("beta-review-agenda");
+    expect(review.textContent).toContain("Sprint 15 s CAP : 1 fiche historique, date d’enregistrement UTC 05/06/2026");
+    expect(review.textContent).not.toContain("116");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
+    expect(screen.getByTestId("goal-fit-gindex-run").textContent).toContain("Non évalué");
+    rendered.unmount();
+  }
+});
+
+it("le tableau de bord, le Compass et les rapports affichent la même hiérarchie sans fabriquer un résultat",()=>{
+ const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",stableHierarchy:["FTP/kg"],snapshot:{id:"ref",date:"2026-10-15",ftp:250}};
+ const dashboard=render(<MemoryRouter><BetaDashboardOverview {...props}/></MemoryRouter>);
+ const hierarchy=screen.getByTestId("dossier-beta-hierarchy").textContent;
+ expect(screen.getByTestId("beta-dashboard-overview").getAttribute("data-snapshot-id")).toBe("ref");
+ expect(screen.getByTestId("beta-dashboard-goal-fit").textContent).toContain("aucun indicateur comparable");
+ dashboard.unmount();
+ for(const view of ["compass","reports","brief"] as const){
+  const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+  expect(screen.getByTestId("dossier-beta-hierarchy").textContent).toBe(hierarchy);
   rendered.unmount();
  }
 });
