@@ -33,7 +33,7 @@ describe("VO₂max : provenance commune, sans transfert de discipline",()=>{
     expect(entry.detail).toContain("discipline non documentée");
     expect(watch.label).toContain("information séparée");
     expect(watch.detail).toContain("pas une mesure ni une entrée du G-Index");
-    const conflict={...s,field_sources:{vo2max:{...((s.field_sources as any).vo2max),sport:"bike"}}};
+    const conflict={...s,field_sources:{vo2max:{...((s.field_sources as {vo2max:Record<string,unknown>}).vo2max),sport:"bike"}}};
     expect(readVo2Evidence(conflict,today)[0].detail).toContain("discipline conflictuelle");
     const watchOnly=readVo2Evidence({vo2max:null,field_sources:{vo2max_watch:{value:54,date}}},today);
     expect(watchOnly).toHaveLength(1);

@@ -1,6 +1,8 @@
 import {describe,it,expect} from "vitest";
-import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
+import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML,type BetaProjection} from "../betaProjection";
 import {sessionDurability,summarizeDurability} from "@/lib/durability/longSessionDurability";
+import type {DossierContext,DossierSnapshot} from "../fromDossier";
+import type {DurabilityTestRecord} from "../durabilityEvidence";
 import {durabilityProtocol} from "@/lib/diagnostic/durabilityDay";
 const today="2026-12-30", date="2026-12-20";
 const ctx={goal:"IM",ambition:"competitor",today,athleteId:"synthetic",stableHierarchy:["FTP/kg","Durabilité"]};
@@ -9,17 +11,17 @@ const sessions=["2026-12-06","2026-12-10"].map((day,i)=>sessionDurability("bike"
 const long=summarizeDurability("bike",sessions,"2026-12-01","2026-12-12","2026-12-13T10:00:00Z")!;
 const pair=(sport="bike",day="2026-12-12",athlete_id="synthetic")=>({athlete_id,type:durabilityProtocol,sport,raw:{sport,day,between:80,target:sport==="bike"?"200":"5:00",early:sport==="bike"?"200":"5:00",late:sport==="bike"?"200":"5:30",hr1:140,hr2:sport==="bike"?150:140,rpe1:3,rpe2:5,context:"PRIVATE CONTEXT"}});
 const snapshot={date,critical_metrics:{durability:{bike:long}}};
-const read=(s:unknown=snapshot, tests:unknown[]=[pair(),pair("run")],c={})=>
-  buildBetaProjection(s as any,{...ctx,durabilityTests:tests,...c} as any) as any;
-const sport=(p:any,s="bike")=>p.durabilityEvidence.find((d:any)=>d.sport===s);
+const read=(s:DossierSnapshot|null=snapshot, tests:DurabilityTestRecord[]=[pair(),pair("run")],c:Partial<DossierContext>={})=>
+  buildBetaProjection(s,{...ctx,durabilityTests:tests,...c});
+const sport=(p:BetaProjection,s="bike")=>p.durabilityEvidence.find(d=>d.sport===s)!;
 describe("Durabilité : deux observations natives distinctes",()=>{
  it("relit le best20 enregistré et le découplage natif sans verdict ni transfert entre sports",()=>{
   const p=read(),b=sport(p),r=sport(p,"run");
   expect(b.long).toMatchObject({status:"descriptif",value:-10});
   expect(b.pair.value).toBeCloseTo(6.66667);
   expect(r.long.status).toBe("absent");expect(r.pair.value).toBeCloseTo(9.0909);
-  expect(p.goalFit.rows.filter((r:any)=>r.id.startsWith("durability")).every((r:any)=>r.relation==="non_evalue"&&r.gap===null)).toBe(true);
-  expect(p.hierarchy.filter((h:any)=>h.rank!=null).map((h:any)=>h.label)).toEqual(ctx.stableHierarchy);
+  expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="non_evalue"&&r.gap===null)).toBe(true);
+  expect(p.hierarchy.filter(h=>h.rank!=null).map(h=>h.label)).toEqual(ctx.stableHierarchy);
  });
  it("refuse un agrégat incohérent, historique ou mal daté mais conserve le chiffre enregistré",()=>{
   for(const l of [{...long,windowVersion:undefined},{...long,unit:"vitesse"},{...long,meanChangePct:-99},{...long,sessions:[...sessions,sessions[0]]},{...long,sessions:sessions.map(s=>({...s,early:0}))},{...long,from:"2026-12-11"},{...long,savedAt:"2026-12-31T00:00:00Z"}]){
@@ -68,7 +70,7 @@ it("un zéro ou une amélioration arithmétique restent des descriptifs, jamais 
  const p=read(snapshot,[{...bike,raw:{...bike.raw,hr2:140}}, {...pair("run"),raw:{...pair("run").raw,late:"4:45"}}]);
  expect(sport(p).pair.value).toBe(0);
  expect(sport(p,"run").pair.value).toBeLessThan(0);
- expect(p.goalFit.rows.filter((r:any)=>r.id.startsWith("durability")).every((r:any)=>r.relation==="non_evalue")).toBe(true);
+ expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="non_evalue")).toBe(true);
 });
 
 it("rend le test postérieur séparément, sans le substituer ni changer Goal Fit, et bloque un doublon",()=>{
@@ -80,7 +82,7 @@ it("rend le test postérieur séparément, sans le substituer ni changer Goal Fi
   expect(sport(after).laterPair.value).toBeCloseTo(12.5);
   expect(sport(after,"run").pair.value).toBeNull();
   expect(sport(after,"run").laterPair.date).toBe("2026-12-29");
-  expect(after.goalFit.rows.map((r:any)=>[r.id,r.relation,r.gap,r.display])).toEqual(before.goalFit.rows.map((r:any)=>[r.id,r.relation,r.gap,r.display]));
+  expect(after.goalFit.rows.map(r=>[r.id,r.relation,r.gap,r.display])).toEqual(before.goalFit.rows.map(r=>[r.id,r.relation,r.gap,r.display]));
   for(const t of [betaBriefMarkdown("STABLE EXACT",after,"Fictif").split("# Partie B")[1],betaReportChapterHTML(after,"coach"),betaReportChapterHTML(after,"athlete")]){
     expect(t).toContain("Observation pairée postérieure — hors bilan");
     expect(t).toContain("+12,5 %");

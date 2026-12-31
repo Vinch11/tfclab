@@ -206,7 +206,7 @@ function durabilitySummary(p:BetaProjection,audience:"coach"|"athlete"):string[]
 }
 const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.detail}`;
 // The unrecognized profile goal may be legacy free text; keep it literal in Markdown exports.
-const mdLiteral = (text: string) => text.replace(/([\\`*_{}\[\]<>|])/g, "\\$1");
+const mdLiteral = (text: string) => text.replace(/([\\`*_{}[\]<>|])/g, "\\$1");
 
 /**
  * Brief bêta : la base prescriptive de TFCL 2.1 est reprise mot pour mot (partie A), les conclusions
