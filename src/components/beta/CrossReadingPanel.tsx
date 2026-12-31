@@ -151,7 +151,7 @@ export function BetaCompassChart({ reading }: { reading: CrossReading }) {
   return (
     <div data-testid="beta-compass-chart" className="rounded-2xl bg-card p-3 sm:p-4">
       <p className="text-sm font-medium text-foreground">Axes du profil · ce que le bilan montre réellement</p>
-      <p className="text-xs text-muted-foreground">Chaque axe garde son unité : pas de score, pas de note sur 100. Un axe sans donnée reste vide. <span data-testid="beta-independent">{reading.independentCount} observation{reading.independentCount > 1 ? "s" : ""} indépendante{reading.independentCount > 1 ? "s" : ""} sans blocage de lecture identifié</span>.</p>
+      <p className="text-xs text-muted-foreground">Chaque axe garde son unité : pas de score, pas de note sur 100. Un axe sans donnée reste vide. <span data-testid="beta-independent">{reading.independentCount} lecture(s) retenue(s) sans doublon identifié · décompte technique, pas une preuve d’indépendance physiologique</span>.</p>
       <ul className="mt-3 space-y-3">
         {BETA_AXES.map((axis) => (
           <li key={axis.id} data-testid={`beta-axis-${axis.id}`} className="grid gap-x-4 gap-y-1 sm:grid-cols-[150px_1fr]">

@@ -106,6 +106,7 @@ export interface CrossReading {
   applicable: boolean;
   gIndex: GIndexReading;
   rows: ObsRow[];
+  /** Non-overlapping accepted display rows in the fixed display order; not physiological or statistical independence. */
   independentCount: number;
   stableHierarchy: string[];
 }
@@ -322,8 +323,8 @@ export function coachInterpretation(r: CrossReading): string[] {
   }
   for (const x of r.rows.filter(x => x.limitations.length)) out.push(`${x.label} — lecture à confirmer : ${x.limitations.join(" ")}`);
   const dependent = r.rows.filter((x) => x.state !== "indetermine" && !x.independent);
-  out.push(`${r.independentCount} observation${r.independentCount > 1 ? "s" : ""} indépendante${r.independentCount > 1 ? "s" : ""} sans blocage de lecture identifié`
-    + (dependent.length ? ` ; ${dependent.map((x) => x.label).join(", ")} repose${dependent.length > 1 ? "nt" : ""} sur une entrée déjà comptée et n'${dependent.length > 1 ? "ont" : "a"} pas été comptée${dependent.length > 1 ? "s" : ""} deux fois.` : "."));
+  out.push(`Décompte technique : ${r.independentCount} lecture(s) retenue(s) sans doublon identifié dans les entrées déclarées et sans blocage de lecture. Ce n'est pas une preuve d'indépendance physiologique ou statistique.`
+    + (dependent.length ? ` Lectures dérivées ou à entrées communes, non comptées une deuxième fois : ${dependent.map((x) => x.label).join(", ")}.` : ""));
   if (r.rows.some(x => x.limitations.length)) out.push("Les valeurs assorties d’une réserve de lecture restent visibles, mais ne sont pas incluses dans ce décompte ni utilisées pour comparer les capacités.");
   out.push("Lecture expérimentale : aucune causalité démontrée, aucun changement de la hiérarchie active, des zones ou de la prescription.");
   return out;
