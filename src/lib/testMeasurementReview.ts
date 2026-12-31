@@ -47,3 +47,13 @@ export function reviewedTte(raw: Record<string, unknown>, sport: string): boolea
     return raw.captureProtocol===MANUAL_TTE_CAPTURE&&reviewManualTte(raw,sport,new Date().toISOString().slice(0,10)).ok;
   return reviewedTteDeclarations(raw,sport);
 }
+
+// Only a valid ISO date or timestamp with explicit timezone is accepted.
+// A timestamp is displayed as its UTC registration day; never an effort date.
+export function testRegistrationDay(v:unknown):string|null {
+  if(validTestDate(v))return v;
+  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(v)||!validTestDate(v.slice(0,10)))return null;
+  const normalized=v.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00");
+  const parsed=new Date(normalized);
+  return Number.isFinite(parsed.getTime())?parsed.toISOString().slice(0,10):null;
+}

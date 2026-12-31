@@ -45,6 +45,7 @@ import { IntegratedTestProtocol, INTEGRATED_TESTS_LIBRARY } from "@/data/testPro
 import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { MANUAL_TTE_CAPTURE, reviewManualTte, validTestDate } from '@/lib/testMeasurementReview';
+import { readTestInventory } from '@/lib/diagnostic/testInventory';
 import { manualTteSnapshotPatch } from '@/lib/diagnostic/manualTteCapture';
 import { pickReferenceSnapshot } from '@/lib/referenceSnapshot';
 
@@ -96,6 +97,8 @@ export default function TestsPage() {
     return pickReferenceSnapshot(snapshots, selectedAthlete.id, selectedAthlete.active_snapshot_id);
   }, [snapshots, selectedAthlete]);
   
+  const inventoryToday=new Date().toISOString().slice(0,10);
+  const inventory=useMemo(()=>readTestInventory(athleteTests,{athleteId:selectedAthlete?.id,snapshot:currentSnapshot,sportFilter,today:inventoryToday}),[athleteTests,selectedAthlete?.id,currentSnapshot,sportFilter,inventoryToday]);
   const completedTestsCount = athleteTests.length;
   const captureIdentity=selectedAthlete&&activeTest?selectedAthlete.id+":"+activeTest.id:null;
   const activeCaptureIdentity=useRef(captureIdentity);
@@ -522,15 +525,14 @@ export default function TestsPage() {
               
               <TabsContent value="completed" className="mt-6">
                 <CompletedTestsView
-                  tests={athleteTests}
-                  sportFilter={sportFilter}
+                  inventory={inventory}
                 />
               </TabsContent>
               
               <TabsContent value="history" className="mt-6">
                 <TestHistoryView
-                  tests={athleteTests.map(t=>({...t,raw:t.raw&&typeof t.raw==="object"&&!Array.isArray(t.raw)?t.raw:null}))}
-                  sportFilter={sportFilter}
+                  inventory={inventory}
+                  onShowCompleted={()=>setActiveTab("completed")}
                 />
               </TabsContent>
             </Tabs>

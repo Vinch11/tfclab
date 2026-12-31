@@ -16,6 +16,7 @@ import { readNativeGIndex, sourceEntry, type NativeSnapshot } from "./nativeGInd
 /** Champs du bilan lus par la bêta (sous-ensemble de la ligne `snapshots`). */
 export interface DossierSnapshot extends NativeSnapshot {
   id?: string;
+  athlete_id?: string;
   vo2max?: number | null;
   /** Same-distance declared records already carried by the selected snapshot. */
   time_5k_sec?: number | null; time_5k_date?: string | null;
