@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {buildBetaProjection,betaReportSectionsHTML} from "../betaProjection";
+import {buildBetaProjection,betaReportSectionsHTML,betaBriefMarkdown} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
 import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric} from "../visualSummary";
 import {summarizeDurability} from "@/lib/durability/longSessionDurability";
@@ -133,5 +133,35 @@ describe("première lecture du coach",()=>{
       const metric=headlineMetric(row);
       if(metric)expect(["—","Indéterminé"]).toContain(metric.value);
     }
+  });
+});
+
+describe("Bike Day · une proposition documentée reste indépendante de la référence et des calculs",()=>{
+  it("mêmes watts dans la fiche de lecture, les deux PDF coach et la partie B, aucun changement de Goal Fit, rang ou G-Index",()=>{
+    const date="2026-12-10",old={critical:285,reserve:18000,status:"confirmed",efforts:[],warnings:[],latestEffortDate:"2026-11-25"};
+    const snapshot={date,ftp:275,tte_observed_min:42,weight_kg:75,critical_metrics:{cycling:old},
+      field_sources:{ftp:{source:"cp_test",testDate:"2026-11-25"}}};
+    const before=buildBetaProjection(snapshot,ctx);
+    const candidate={...old,critical:250,status:"estimate",latestEffortDate:date};
+    const withProposal={...snapshot,critical_metrics:{cycling:old,cyclingCandidate:candidate,
+      bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,referenceKept:true,proposedFtpW:241,p20:{
+        valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",testDate:date,source:"manual"}}}};
+    const after=buildBetaProjection(withProposal,ctx);
+    expect(after.bikeThresholdReview).toMatchObject({referenceKept:true,referenceCp:285,referenceFtp:275,proposedCp:250,proposedFtp:241,proposedStatus:"estimate",p20:{watts:270,convention:256.5}});
+    expect(after.readings).toEqual(before.readings);expect(after.goalFit).toEqual(before.goalFit);expect(after.hierarchy).toEqual(before.hierarchy);
+    for(const detail of ["decision","complete"] as const){
+      const html=betaReportSectionsHTML(after,"coach",detail).decision;
+      expect(html).toContain('data-beta-bike-threshold-review="true"');
+      for(const value of ["285 W","275 W","250 W","241 W","270 W","256,5 W"])expect(html).toContain(value);
+      expect(html).toContain("non adoptée");
+    }
+    const athlete=betaReportSectionsHTML(after,"athlete").decision;
+    expect(athlete).not.toContain('data-beta-bike-threshold-review');
+    const brief=betaBriefMarkdown("BASE_STABLE_INCHANGEE",after,"Fiction");
+    expect(brief).toContain("BASE_STABLE_INCHANGEE");
+    expect(brief).toContain("CP en attente : 250 W");expect(brief).toContain("FTP proposée : 241 W");
+    expect(buildBetaProjection(withProposal,{...ctx,goal:"Semi"}).bikeThresholdReview).toBeNull();
+    const invalid=buildBetaProjection({...withProposal,critical_metrics:{cycling:old,cyclingCandidate:candidate,bikeDayThresholdReview:{protocol:"other"}}},ctx);
+    expect(invalid.bikeThresholdReview).toBeNull();
   });
 });

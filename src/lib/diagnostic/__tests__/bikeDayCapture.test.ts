@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {bikeConfirmationKey,bikeCriticalEfforts,bikeRecordMetadata,clearBikeRecord,decodeBikeRecords,type CriticalBikeCapture} from "../bikeDayCapture";
+import {bikeConfirmationKey,bikeCriticalEfforts,bikeRecordMetadata,bike20MinuteEvidence,clearBikeRecord,decodeBikeRecords,type CriticalBikeCapture} from "../bikeDayCapture";
 import {fitCriticalEfforts} from "@/lib/criticalEfforts";
 import {toStoredCritical} from "@/lib/criticalMetrics";
 
@@ -46,4 +46,13 @@ describe("Bike Day : déclaration CP liée aux valeurs et provenance importée",
     expect(decodeBikeRecords(serialized).map5min).toEqual(imported);
     expect(decodeBikeRecords(clearBikeRecord(serialized,"map5min"))).toEqual({});
   });
+});
+
+it("P20 garde le record brut et sa date réelle même s’il n’est pas le seuil sélectionné",()=>{
+  const record={valueW:270.2,enteredValue:"270",dateRecorded:"2026-11-28",origin:"nolio"};
+  const evidence=bike20MinuteEvidence({p20min:record},"270","2026-12-10")!;
+  expect(evidence).toMatchObject({valueW:270,ftpConventionW:256.5,recordValueW:270.2,testDate:"2026-11-28",source:"nolio"});
+  expect(evidence).not.toHaveProperty("maximal");
+  expect(bike20MinuteEvidence({p20min:{...record,dateRecorded:null}},"270","2026-12-10")?.testDate).toBeNull();
+  expect(bike20MinuteEvidence({p20min:record},"","2026-12-10")).toBeNull();
 });

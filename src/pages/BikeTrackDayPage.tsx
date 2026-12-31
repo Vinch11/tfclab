@@ -2,7 +2,7 @@ import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot"
 import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { fitCriticalEfforts } from "@/lib/criticalEfforts";
-import { bikeConfirmationKey, bikeCriticalEfforts, bikeRecordMetadata, clearBikeRecord, decodeBikeRecords, exactBikeRecord, type BikeRecordField, type BikeRecords } from "@/lib/diagnostic/bikeDayCapture";
+import { bikeConfirmationKey, bikeCriticalEfforts, bikeRecordMetadata, bike20MinuteEvidence,confirmedBikeReference,eligibleBikeReferenceReplacement, clearBikeRecord, decodeBikeRecords, exactBikeRecord, type BikeRecordField, type BikeRecords } from "@/lib/diagnostic/bikeDayCapture";
 import { toStoredCritical } from "@/lib/criticalMetrics";
 import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
 import { withThresholdOrigin, type ThresholdOrigin } from "@/lib/zones/thresholdOrigin";
@@ -104,6 +104,7 @@ function BikeTrackDayForm() {
   // Bloc 2 — Aérobie
   const [p12min, setP12min] = useState("");
   const [approvedCp, setApprovedCp] = useState<string | null>(null);
+  const [adoptCpKey,setAdoptCpKey]=useState<string|null>(null);
   const [map5min, setMap5min] = useState("");
   const [fcMaxTest, setFcMaxTest] = useState("");
   const [cp3min, setCp3min] = useState("");
@@ -163,20 +164,20 @@ function BikeTrackDayForm() {
 
   const handleClearForm = () => {
     if (typeof window !== "undefined" && window.confirm("Effacer toutes les données du test ?")) {
-      setApprovedCp(null);
+      setApprovedCp(null);setAdoptCpKey(null);
       clearForm();
     }
   };
 
   const editRecordValue = (field:BikeRecordField,set:(value:string)=>void,value:string) => {
     setRecordStore(prev=>clearBikeRecord(prev,field));
-    if(field==="p12min"||field==="map5min"||field==="cp3min")setApprovedCp(null);
+    if(field==="p12min"||field==="map5min"||field==="cp3min"){setApprovedCp(null);setAdoptCpKey(null);}
     set(value);
   };
 
   const importFromNolio = async (period: { dateFrom: string; dateTo: string }) => {
     if (!currentAthlete || !isCurrentScope()) return;
-    setApprovedCp(null);
+    setApprovedCp(null);setAdoptCpKey(null);
     setNolioLoading(true);
     try {
       const { data, error } = await supabase
@@ -306,6 +307,12 @@ function BikeTrackDayForm() {
     };
   }, [setup, p5s, p10s, p30s, p60s, v10s, s10s, v30s, s30s, v60s, s60s, map5min, cp3min, p20min, rampeLast, testDate, criticalCapture, approvedCp, fcDebutZ2, fcFinZ2, puissanceZ2, massKg]);
 
+  const oldCp=confirmedBikeReference(saveBase);
+  const candidateCp=calc.cpFit&&calc.cp>0?toStoredCritical(calc.cpFit,calc.cpEfforts,cpConfirmed,testDate):null;
+  const adoptionKey=oldCp&&cpConfirmed&&eligibleBikeReferenceReplacement(saveBase,candidateCp)&&confirmationKey
+    ?JSON.stringify([saveBase?.id,saveBase?.ftp,oldCp.critical,oldCp.reserve,oldCp.latestEffortDate,confirmationKey]):null;
+  const adoptConfirmedCp=adoptionKey!==null&&adoptCpKey===adoptionKey;
+  const keepReference=!!oldCp&&!!candidateCp&&!adoptConfirmedCp;
   const canCreate = formReady && !nolioLoading && !!currentAthlete && calc.ftp > 0;
 
   const handleCreate = async () => {
@@ -353,7 +360,13 @@ function BikeTrackDayForm() {
       fc_max: fcMax > 0 ? fcMax : null,
       ftp: calc.ftp ? Math.round(calc.ftp) : null,
       field_sources: fieldSources,
-      ...(calc.cpFit && calc.cp > 0 ? { critical_metrics: { cycling: toStoredCritical(calc.cpFit, calc.cpEfforts, cpConfirmed, testDate) } } : {}),
+      critical_metrics: {
+        ...(candidateCp?{cycling:candidateCp}:{}),
+        bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date:testDate,selectedOrigin:calc.ftpOrigin,
+          proposedFtpW:Math.round(calc.ftp),p20:bike20MinuteEvidence(records,p20min,testDate),
+          ...(calc.ftpRampe>0?{ramp:{lastStepW:num(rampeLast),ftpConventionW:calc.ftpRampe}}:{}),
+          adoptConfirmedCp},
+      },
       vlamax: calc.vlamaxEst || null,
       pmax_5s: num(p5s) || null,
       vlamax_source: "estimated",
@@ -435,14 +448,14 @@ function BikeTrackDayForm() {
             </div>
             <div>
               <Label>Date</Label>
-              <Input type="date" value={testDate} onChange={(e) => {setApprovedCp(null);setTestDate(e.target.value);}} />
+              <Input type="date" value={testDate} onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setTestDate(e.target.value);}} />
             </div>
             <div>
               <Label>Setup</Label>
               <select
                 className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                 value={setup}
-                onChange={(e) => {setApprovedCp(null);setSetup(e.target.value as "ht" | "route");}}
+                onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setSetup(e.target.value as "ht" | "route");}}
               >
                 <option value="ht">Home trainer (puissance)</option>
                 <option value="route">Vélo route (vitesse + pente)</option>
@@ -450,7 +463,7 @@ function BikeTrackDayForm() {
             </div>
             <div>
               <Label>Température (°C)</Label>
-              <Input type="number" value={tempC} onChange={(e) => {setApprovedCp(null);setTempC(e.target.value);}} placeholder="20" />
+              <Input type="number" value={tempC} onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setTempC(e.target.value);}} placeholder="20" />
             </div>
           </CardContent>
         </Card>
@@ -629,10 +642,17 @@ function BikeTrackDayForm() {
               <Metric label="CP" value={fmt(calc.cp, 0)} unit="W" />
               <Metric label="W′" value={fmt(calc.wPrime / 1000, 1)} unit="kJ" />
               <Metric label="FTP (CP × 0,965)" value={fmt(calc.ftpCp, 0)} unit="W" />
-              <label className="col-span-full flex items-center gap-2 text-sm"><input type="checkbox" checked={cpConfirmed} disabled={!confirmationKey || nolioLoading || !formReady} onChange={e => setApprovedCp(e.target.checked ? confirmationKey : null)} />Je confirme : trois efforts maximaux mesurés, dates et conditions exactes</label>
+              <label className="col-span-full flex items-center gap-2 text-sm"><input type="checkbox" checked={cpConfirmed} disabled={!confirmationKey || nolioLoading || !formReady} onChange={e => {setAdoptCpKey(null);setApprovedCp(e.target.checked ? confirmationKey : null);}} />Je confirme : trois efforts maximaux mesurés, dates et conditions exactes</label>
               {calc.cpFit && calc.cpFit.status === "eligible" && cpConfirmed && (
-                <p className="col-span-full text-[11px] text-emerald-700 dark:text-emerald-400">Puissance critique confirmée sur 3 points : elle sera utilisée directement par la grille de zones.</p>
+                <p className="col-span-full text-[11px] text-emerald-700 dark:text-emerald-400">Puissance critique confirmée sur 3 points. {oldCp?"Elle restera en attente sauf décision explicite de remplacer la référence.":"Elle sera utilisée par la grille de zones."}</p>
               )}
+              {oldCp&&candidateCp&&<div className="col-span-full rounded-lg border border-border p-3 space-y-2" data-testid="bike-reference-review">
+                <p className="text-sm font-medium">{keepReference?"Référence actuelle conservée":"Remplacement explicitement demandé"}</p>
+                <div className="grid grid-cols-2 gap-2 text-xs"><div><p className="text-muted-foreground">CP de référence</p><b>{fmt(oldCp.critical,0)} W</b><p>{oldCp.latestEffortDate}</p></div><div><p className="text-muted-foreground">CP proposée</p><b>{fmt(candidateCp.critical,0)} W</b><p>{candidateCp.status==="confirmed"?"Efforts confirmés":"Ajustement provisoire"}</p></div></div>
+                {saveBase?.ftp!=null&&<p className="text-xs">FTP du bilan : <b>{saveBase.ftp} W</b> · FTP proposée : {fmt(calc.ftp,0)} W</p>}
+                <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={adoptConfirmedCp} disabled={!adoptionKey||nolioLoading||!formReady} onChange={e=>setAdoptCpKey(e.target.checked?adoptionKey:null)}/>Adopter cette nouvelle CP et sa FTP comme références du bilan</label>
+                {keepReference&&<p className="text-xs text-muted-foreground">La proposition et ses efforts seront enregistrés séparément. La TTE reste liée au seuil de référence, sans nouvelle date de test.</p>}
+              </div>}
               {calc.cpFit && [...calc.cpFit.errors, ...calc.cpFit.warnings].length > 0 && (
                 <p className="col-span-full text-[11px] text-amber-700 dark:text-amber-400">{[...calc.cpFit.errors, ...calc.cpFit.warnings].join(" ")}</p>
               )}
@@ -672,7 +692,7 @@ function BikeTrackDayForm() {
             <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <Metric label="FTP (20min)" value={fmt(calc.ftp20, 0)} unit="W" />
               <Metric label="FTP (rampe)" value={fmt(calc.ftpRampe, 0)} unit="W" />
-              <Metric label={calc.ftpOrigin === "cp_test" ? "FTP retenue (CP)" : "FTP retenue"} value={fmt(calc.ftp, 0)} unit="W" />
+              <Metric label={calc.ftpOrigin === "cp_test" ? (keepReference?"FTP proposée (CP)":"FTP retenue (CP)") : "FTP retenue"} value={fmt(calc.ftp, 0)} unit="W" />
               <Metric label="FTP/kg" value={fmt(calc.ftpKg, 2)} unit="W/kg" />
               <Metric label="FTP/MAP (fractUtil)" value={fmt(calc.fractUtil * 100, 0)} unit="%" />
             </div>

@@ -153,3 +153,12 @@ test("Bêta : les capacités clés et leurs statuts sont accessibles dès le pre
     await expect(metrics.getByTestId("beta-headline-bike")).toHaveAttribute("open","");
   }
 });
+
+test("Bike Day : proposition de seuil séparée de la référence et P20 conservé",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?bikeCandidate");
+  const card=page.getByTestId("beta-bike-threshold-review");
+  await expect(card).toBeVisible();
+  for(const value of ["280 W","270 W","250 W","241 W","256,5 W","non adoptée"])await expect(card).toContainText(value);
+  await expect(page.getByTestId("beta-headline-bike")).toContainText("270 W");
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});

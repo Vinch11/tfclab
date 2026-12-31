@@ -31,6 +31,11 @@ const manual=buildBetaProjection({date,ftp:270,tte_observed_min:42,
   {goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["TTE","VLamax"]});
 const tier=buildBetaProjection({date,ftp:250,pmax_5s:775,p30s_w:563,p60s_w:425,map5min_w:295,field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,250)}},{today:"2026-12-30",goal:"703",ambition:"elite",stableHierarchy:["FTP/kg"]});
 const legacy=buildBetaProjection({date,ftp:240,weight_kg:80,vma:15},{today:"2026-12-30",goal:"703",ambition:"competitor",stableHierarchy:["FTP/kg"],stableLimiterDetails:[{metric:"FTP/kg",value:3,target:3.7,note:null}]});
+const bikeCandidate=buildBetaProjection({date,ftp:270,weight_kg:75,field_sources:{ftp:{source:"cp_test",testDate:date}},critical_metrics:{
+  cycling,cyclingCandidate:{...cycling,critical:250,status:"estimate",latestEffortDate:date},
+  bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,referenceKept:true,proposedFtpW:241,
+    p20:{valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",source:"manual",testDate:date}}}},
+  {goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"]});
 const query=new URLSearchParams(location.search);
-const projection=query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
+const projection=query.has("bikeCandidate")?bikeCandidate:query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
 createRoot(document.getElementById("root")!).render(<MemoryRouter><div className="mx-auto max-w-6xl p-3 sm:p-6"><BetaReadingBody projection={projection} view="compass" athleteName="Athlète fictif" sameDossierNote={false}/></div></MemoryRouter>);

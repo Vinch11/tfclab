@@ -1,3 +1,4 @@
+import {readBikeThresholdReview,bikeThresholdReviewRows,bikeThresholdReviewNote,type BikeThresholdReviewReading} from "./bikeThresholdReview";
 import {barWidth,visualSports,sharedInputs,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,FIT_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type SharedInputVisual} from "./visualSummary";
 /**
  * Projection bêta unique du dossier : le Compass, la hiérarchie, les rapports et le Brief bêta lisent
@@ -71,6 +72,7 @@ export interface BetaProjection {
   profileContextLabel: string;
   vo2Evidence: Vo2Evidence[];
   otherNativeEvidence: OtherNativeEvidence[];
+  bikeThresholdReview?: BikeThresholdReviewReading|null;
   goalFit: GoalFit;
   raceDemand: RaceDemand|null;
   durabilityEvidence: DurabilityEvidence[];
@@ -101,6 +103,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   const readings = sportsForGoal(ctx.goal).map((sport) => ({ sport, reading: buildCrossReading(dossierInput(snapshot, sport, ctx)) }));
   const durabilityEvidence=readings.flatMap(({sport})=>sport!=="swim"?[readDurabilityEvidence(snapshot,sport,{...ctx,today:validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10)})]:[]);
   const otherNativeEvidence=readOtherNativeEvidence(snapshot,ctx,readings.map(r=>r.sport),validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10));
+  const bikeThresholdReview=readings.some(r=>r.sport==="bike")?readBikeThresholdReview(snapshot):null;
   const goalFit=readGoalFit(snapshot,ctx,readings,durabilityEvidence,otherNativeEvidence);
   const raceDemand=readRaceDemand(snapshot,ctx,readings);
   const holdEvidence=readings.flatMap(({sport,reading})=>{const h=sport!=="swim"?readHoldEvidence(snapshot,sport,{...ctx,today},reading):null;return h?[h]:[];});
@@ -174,7 +177,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   if(otherNativeEvidence.length)reviewLines.push("Autres repères : "+otherNativeEvidence.map(e=>e.label+" "+e.display).join(" ; ")+". Contrôle : relire l'origine du champ et le protocole déjà enregistré ; ni score indépendant, ni glycolyse natation, ni coût énergétique mesuré déduit.");
   reviewLines.push("Après la revue : consigner la décision du coach dans le processus habituel si justifiée. En l’état, les observations manquantes ou conflictuelles restent non évaluées ; vérifier les traces existantes, aucun nouveau Testing Day obligatoire.");
-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
+  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, bikeThresholdReview, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
 }
 
@@ -251,6 +254,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
     ...p.hierarchy.filter((r) => r.kind !== "stable").map((r) => `- ${hierarchyLine(r)}`), "", `> ${p.rerankNote}`, "");
   L.push("### Revue coach — quoi, pourquoi, comment, quand, contrôle (ordre non prioritaire)", "", ...p.reviewLines.map(l=>"- "+mdLiteral(l)), "");
   if(p.vo2Evidence.length) L.push("### VO₂max : provenance du bilan (une seule observation par source)", "", ...p.vo2Evidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
+  if(p.bikeThresholdReview)L.push("### Bike Day — références et proposition distinctes", "", ...bikeThresholdReviewRows(p.bikeThresholdReview).map(r=>"- "+mdLiteral(r.label+" : "+r.value)), "",mdLiteral(bikeThresholdReviewNote(p.bikeThresholdReview)),"");
   if(p.otherNativeEvidence.length)L.push("### Autres repères du dossier", "", ...p.otherNativeEvidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
   for (const { sport, reading } of p.readings) {
     const observations=observationSummary(reading);
@@ -334,11 +338,16 @@ function raceDemandHTML(p:BetaProjection):string {
 function holdEvidenceHTML(p:BetaProjection):string {
   return p.holdEvidence.map(h=>`<section data-beta-hold-evidence="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid"><b>Tenue au seuil · ${esc(SPORT_LABEL[h.sport])}</b><p style="font-size:11px">${esc(h.reference)}</p>${h.windows.map(w=>`<div style="margin:5px 0"><b>${esc(w.label)} · ${esc(holdDisplay(w))}</b>${w.status!=="non_evalue"?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0">${([["Borne inférieure déclarée",w.low,"≥"],["Borne supérieure déclarée",w.high,"≤"]] as const).map(([label,v,op])=>`<div style="border:1px solid #cbd5e1;padding:5px;border-radius:5px"><span style="font-size:10px">${label}</span><div style="font-weight:600">${v==null?"—":esc(op+" "+v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" min")}</div></div>`).join("")}</div>`:""}<p style="font-size:10px">${esc(w.note)}${w.excluded?" · "+w.excluded+" fiche(s) écartée(s).":""}</p></div>`).join("")}${h.unattached?`<p>${h.unattached} fiche(s) non rattachable(s).</p>`:""}<p style="font-size:10px;color:#475569">${esc(HOLD_LIMIT)}</p></section>`).join("");
 }
+function bikeThresholdReviewHTML(p:BetaProjection):string {
+  const r=p.bikeThresholdReview;if(!r)return "";
+  return `<section data-beta-bike-threshold-review="true" style="break-inside:avoid;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0;padding:8px"><h4 style="margin:0 0 6px;font-size:12px">Bike Day · ${r.referenceKept?"référence conservée":"P20 enregistré"}</h4><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${bikeThresholdReviewRows(r).map((v,i)=>`<div style="border:1px ${i%2?"dashed #cbd5e1":"solid #bfdbfe"};background:${i%2?"white":"#eff6ff"};padding:5px;border-radius:5px"><span style="font-size:10px;color:#475569">${esc(v.label)}</span><br><b>${esc(v.value)}</b></div>`).join("")}</div><p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(bikeThresholdReviewNote(r))}</p></section>`;
+}
+
 /** Print-safe summary using the identical display rows and same-unit bars as the on-screen cards. */
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete",includePriority=true):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p,audience==="coach"&&!includePriority)}${audience==="coach"?goalFitReferenceHTML(p)+goalFitMatrixHTML(p):""}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${audience==="coach"?bikeThresholdReviewHTML(p):""}${goalFitCoverageHTML(p,audience==="coach"&&!includePriority)}${audience==="coach"?goalFitReferenceHTML(p)+goalFitMatrixHTML(p):""}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
     const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=s.metrics.filter(m=>!visible.includes(m));
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;

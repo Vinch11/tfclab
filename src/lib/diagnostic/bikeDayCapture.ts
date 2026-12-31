@@ -1,5 +1,6 @@
 import { validTestDate } from "@/lib/testMeasurementReview";
 import type { CriticalEffort } from "@/lib/criticalEfforts";
+import { parseStoredCriticalMetrics,type StoredCriticalSport } from "@/lib/criticalMetrics";
 
 export const BIKE_RECORD_SECONDS = {p5s:5,p10s:10,p30s:30,p60s:60,p12min:720,map5min:300,cp3min:180,p20min:1200} as const;
 export type BikeRecordField = keyof typeof BIKE_RECORD_SECONDS;
@@ -69,4 +70,28 @@ export function bikeRecordMetadata(records:BikeRecords,key:BikeRecordField,input
   if(!r)return undefined;
   return {source:"nolio",testDate:r.dateRecorded,durationSec:BIKE_RECORD_SECONDS[key],unit:"W",
     measurement:"power",recordValueW:r.valueW,recordOrigin:r.origin};
+}
+
+/** A raw alternative stays available even when the historical CP-first
+ * convention picks another FTP. No maximality or confirmation is inferred. */
+export function bike20MinuteEvidence(records:BikeRecords,input:string,testDate:string){
+  const value=watts(input);
+  if(!value)return null;
+  const raw=bikeRecordMetadata(records,"p20min",input);
+  return {valueW:value,ftpConventionW:value*0.95,durationSec:1200,measurement:"power",unit:"W",
+    testDate:raw?raw.testDate:testDate,source:raw?"nolio":"manual",
+    ...(raw?{recordValueW:raw.recordValueW,recordOrigin:raw.recordOrigin}:{})};
+}
+
+export type BikeReferenceSource={id?:string;ftp?:number|null;critical_metrics?:unknown};
+export function confirmedBikeReference(base:BikeReferenceSource|null|undefined):StoredCriticalSport|undefined{
+  const cp=parseStoredCriticalMetrics(base?.critical_metrics).cycling;
+  return cp?.status==="confirmed"&&cp.coachReview?.verdict!=="reject"?cp:undefined;
+}
+/** Keeping an existing declaration does not certify its freshness or
+ * physiological accuracy. A dated older test may not silently replace it. */
+export function eligibleBikeReferenceReplacement(base:BikeReferenceSource|null|undefined,next:StoredCriticalSport|null|undefined):boolean{
+  const old=confirmedBikeReference(base);
+  return !!next&&next.status==="confirmed"&&next.coachReview?.verdict!=="reject"&&validTestDate(next.latestEffortDate)&&
+    (!old||(validTestDate(old.latestEffortDate)&&next.latestEffortDate>=old.latestEffortDate));
 }

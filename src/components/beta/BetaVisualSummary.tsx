@@ -1,3 +1,4 @@
+import {bikeThresholdReviewRows,bikeThresholdReviewNote,type BikeThresholdReviewReading} from "@/lib/beta/bikeThresholdReview";
 import {holdDisplay,HOLD_LIMIT,type HoldEvidence} from "@/lib/beta/holdEvidence";
 import {durationLabel,type RaceDemand} from "@/lib/beta/raceDemand";
 import { REVIEW_STATES } from "@/lib/beta/limiterReview";
@@ -136,6 +137,13 @@ function PairChart({pair}:{pair:VisualPair}){
   </figure>;
 }
 
+function BikeThresholdReviewCard({review}:{review:BikeThresholdReviewReading}){
+  return <section className="rounded-2xl border border-border/70 bg-card p-3" data-testid="beta-bike-threshold-review">
+    <h4 className="flex items-center gap-2 text-sm font-semibold"><Bike className="size-4 text-primary"/>Bike Day · {review.referenceKept?"référence conservée":"P20 enregistré"}</h4>
+    <div className="mt-2 grid grid-cols-2 gap-2">{bikeThresholdReviewRows(review).map(({label,value},i)=><div key={label} className={`rounded-lg border p-2 ${i%2?"border-dashed border-border":"border-sky-500/25 bg-primary/5"}`}><p className="text-[11px] text-muted-foreground">{label}</p><b className="text-sm tabular-nums">{value}</b></div>)}</div>
+    <p className="mt-2 text-xs text-muted-foreground">{bikeThresholdReviewNote(review)}</p>
+  </section>;
+}
 function HeadlineMetricCards({sports}:{sports:VisualSport[]}){
   const cards=sports.flatMap(s=>{const metric=headlineMetric(s);return metric?[{sport:s.sport,metric}]:[]});
   if(!cards.length)return null;
@@ -166,6 +174,7 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
       </div>
       <HeadlineMetricCards sports={sports}/>
     </div>
+    {projection.bikeThresholdReview&&<BikeThresholdReviewCard review={projection.bikeThresholdReview}/>}
     <GoalFitCoverage projection={projection}/>
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label} · {e.display}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">

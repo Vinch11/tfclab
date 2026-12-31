@@ -13,10 +13,10 @@ const mocks=vi.hoisted(()=>{
   ];
   const chain={select:vi.fn(),eq:vi.fn(),in:vi.fn(),gte:vi.fn(),lte:vi.fn().mockResolvedValue({data:rows,error:null})};
   for(const name of ["select","eq","in","gte"] as const)chain[name].mockReturnValue(chain);
-  return {athlete,chain,add:vi.fn().mockResolvedValue({id:"synthetic-snapshot"}),active:vi.fn().mockResolvedValue(true)};
+  return {athlete,chain,snapshots:[] as unknown[],add:vi.fn().mockResolvedValue({id:"synthetic-snapshot"}),active:vi.fn().mockResolvedValue(true)};
 });
 vi.mock("@/contexts/AthleteContext",()=>({useAthletes:()=>({athletes:[mocks.athlete],currentAthlete:mocks.athlete,setSelectedAthleteId:vi.fn()})}));
-vi.mock("@/contexts/CloudDataContext",()=>({useCloudDataContext:()=>({addSnapshot:mocks.add,setActiveSnapshot:mocks.active,snapshots:[]})}));
+vi.mock("@/contexts/CloudDataContext",()=>({useCloudDataContext:()=>({addSnapshot:mocks.add,setActiveSnapshot:mocks.active,snapshots:mocks.snapshots})}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>mocks.chain}}));
 vi.mock("react-router-dom",()=>({useNavigate:()=>vi.fn()}));
 vi.mock("@/components/SidebarLayout",()=>({SidebarLayout:({children}:{children:ReactNode})=><>{children}</>}));
@@ -30,7 +30,7 @@ vi.mock("@/hooks/use-toast",()=>({toast:vi.fn()}));
 vi.mock("@/components/NolioImportPeriodDialog",()=>({NolioImportPeriodDialog:({open,onConfirm}:{open:boolean,onConfirm:(p:{dateFrom:string,dateTo:string,windowMonths:number})=>void})=>open?<button onClick={()=>onConfirm({dateFrom:"2026-11-01",dateTo:"2026-12-10",windowMonths:1})}>Confirmer import fictif</button>:null}));
 
 describe("Bike Day · capture réelle du formulaire, stockage simulé",()=>{
-  beforeEach(()=>{localStorage.clear();localStorage.setItem("tfcl_test_bikeday_synthetic-bike",JSON.stringify({testDate:"2026-12-10"}));mocks.add.mockClear();});
+  beforeEach(()=>{localStorage.clear();localStorage.setItem("tfcl_test_bikeday_synthetic-bike",JSON.stringify({testDate:"2026-12-10"}));mocks.add.mockClear();mocks.snapshots.length=0;});
   afterEach(cleanup);
   const review=()=>screen.getByRole("checkbox",{name:/Je confirme : trois efforts maximaux mesurés/});
   it("une modification manuelle retire la confirmation, même en revenant aux anciens watts",async()=>{
@@ -79,4 +79,38 @@ describe("Bike Day · capture réelle du formulaire, stockage simulé",()=>{
     expect(s.critical_metrics.cycling).toMatchObject({status:"estimate",latestEffortDate:"2026-11-28"});
     expect(s.critical_metrics.cycling.efforts.every((e:{source:string,date:string,confirmed:boolean})=>e.source==="nolio"&&e.date==="2026-11-28"&&!e.confirmed)).toBe(true);
   });
+  it("conserve le P20 brut lorsque le calcul CP gagne la convention historique",async()=>{
+    render(<BikeTrackDayPage/>);
+    for(const [placeholder,value] of [["270","275"],["350","310"],["400","350"],["290","270"]]){
+      fireEvent.change(screen.getByPlaceholderText(placeholder),{target:{value}});
+    }
+    fireEvent.click(screen.getByRole("button",{name:"Créer un nouveau bilan"}));
+    await waitFor(()=>expect(mocks.add).toHaveBeenCalledTimes(1));
+    expect(mocks.add.mock.calls[0][0]).toMatchObject({ftp:241,
+      critical_metrics:{cycling:{status:"estimate"},bikeDayThresholdReview:{selectedOrigin:"cp_test",proposedFtpW:241,
+      p20:{valueW:270,ftpConventionW:256.5,source:"manual",testDate:"2026-12-10",durationSec:1200}}}});
+  });
+  it("la confirmation des efforts ne vaut pas décision de remplacement ; le coach peut l'exprimer séparément",async()=>{
+    mocks.snapshots.push({id:"old",athlete_id:mocks.athlete.id,date:"2026-11-25",source:"bike_track_day",ftp:275,tte_observed_min:42,
+      field_sources:{ftp:{source:"cp_test",testDate:"2026-11-25"},tte_observed_min:{refW:275}},
+      critical_metrics:{cycling:{critical:285,reserve:18000,status:"confirmed",efforts:[],warnings:[],latestEffortDate:"2026-11-25"}}});
+    render(<BikeTrackDayPage/>);
+    const p5=screen.getByPlaceholderText("350");
+    fireEvent.change(screen.getByPlaceholderText("270"),{target:{value:"275"}});
+    fireEvent.change(p5,{target:{value:"310"}});
+    fireEvent.change(screen.getByPlaceholderText("400"),{target:{value:"350"}});
+    const adopt=()=>screen.getByRole("checkbox",{name:/Adopter cette nouvelle CP/});
+    expect(adopt()).toBeDisabled();
+    fireEvent.click(review());expect(review()).toBeChecked();
+    expect(adopt()).toBeEnabled();expect(adopt()).not.toBeChecked();
+    fireEvent.click(adopt());expect(adopt()).toBeChecked();
+    fireEvent.change(p5,{target:{value:"311"}});expect(adopt()).not.toBeChecked();
+    fireEvent.change(p5,{target:{value:"310"}});
+    fireEvent.click(review());expect(adopt()).not.toBeChecked();
+    fireEvent.click(screen.getByRole("radio",{name:/Créer un nouveau bilan/}));
+    fireEvent.click(screen.getByRole("button",{name:"Créer un nouveau bilan"}));
+    await waitFor(()=>expect(mocks.add).toHaveBeenCalledTimes(1));
+    expect(mocks.add.mock.calls[0][0]).toMatchObject({ftp:275,tte_observed_min:42,critical_metrics:{cycling:{critical:285},cyclingCandidate:{status:"confirmed"},bikeDayThresholdReview:{referenceKept:true}}});
+  });
+
 });
