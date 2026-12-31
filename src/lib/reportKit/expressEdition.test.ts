@@ -20,3 +20,19 @@ describe('rapports Express', () => {
     expect(html).not.toContain('Aucune séance à venir');
   });
 });
+
+it("insère les lectures Express bêta près des repères et du suivi, sans les substituer",async()=>{
+ const {buildBetaProjection}=await import("../beta/betaProjection");
+ const snapshot={date:"2026-12-20",source:"finisher-express",fc_max:185,weight_kg:70};
+ const projection=buildBetaProjection(snapshot,{goal:"Marathon",ambition:"finisher",today:"2026-12-30"});
+ for(const coach of [true,false]){
+  const input={name:"Synthétique",goal:"Marathon",ambition:"Finisher",date:snapshot.date,logo:"",sport:"run" as const,snapshot,calendar:[],evidence:"<section id='staff-evidence'>Source fictive</section>",coach};
+  const parse=(html:string)=>new DOMParser().parseFromString(html.slice(html.indexOf("<main"),html.lastIndexOf("</main>")+7),"text/html");
+  const a=parse(buildExpressEdition(input)), b=parse(buildExpressEdition({...input,betaProjection:projection}));
+  expect(b.querySelectorAll("[data-beta-native]")).toHaveLength(coach?3:2);
+  expect(b.querySelector('[data-beta-native]')!.compareDocumentPosition(b.querySelector("#preparation")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(b.querySelector("[data-beta-chapter]")).toBeNull();
+  b.querySelectorAll("[data-beta-native],a[href^='#beta-']").forEach(el=>el.remove());
+  expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(a.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
+ }
+});

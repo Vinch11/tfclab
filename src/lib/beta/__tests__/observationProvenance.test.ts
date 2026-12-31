@@ -1,0 +1,70 @@
+import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+import { describe, expect, it } from "vitest";
+import { buildCrossReading } from "../crossReading";
+import { dossierInput, type DossierSnapshot } from "../fromDossier";
+
+const ctx = { goal: "IM", ambition: "competitor", today: "2026-12-20" };
+const bike: DossierSnapshot = {
+  source: "bike_track_day", date: "2026-12-15",
+  ftp: 250, map5min_w: 320, p30s_w: 620, p60s_w: 430, pmax_5s: 950,
+  field_sources: { ...syntheticBikePowerEvidence("2026-12-15"), ftp: syntheticFtpEvidence("2026-12-15", 250) },
+};
+const run: DossierSnapshot = {
+  source: "track_day", date: "2026-12-15", vma: 17,
+  sprint_15s_distance: 110, pace_threshold_sec_per_km: 260,
+  field_sources: { vma: { source: "vma_test" } },
+  critical_metrics: { running: { critical: 4.1, reserve: 210, status: "confirmed",
+    efforts: [], r2: 0.99, residualPct: 1, sensitivityPct: 1, warnings: [],
+    savedAt: "2026-12-15", latestEffortDate: "2026-12-15" } },
+};
+const read = (s: DossierSnapshot, sport: "bike" | "run") => buildCrossReading(dossierInput(s, sport, ctx));
+const row = (r: ReturnType<typeof read>, k: string) => r.rows.find(x => x.key === k)!;
+
+describe("provenance des observations et propagation aux dérivés", () => {
+  it("n'affiche pas un sprint 10 s sous le libellé 5 s ni dans la réserve", () => {
+    const s = { ...bike, field_sources: { ...bike.field_sources as object, pmax_5s: { source: "bike_track_day", durationSec: 10 } } };
+    const r = read(s, "bike");
+    expect(r.gIndex.native.entries.find(x => x.field === "pmax_5s")?.verdict).toBe("ecartee");
+    expect(row(r, "sprint").state).toBe("indetermine");
+    expect(row(r, "sprint").provenance).toContain("10 s");
+    expect(row(r, "reserve").state).toBe("indetermine");
+    expect(row(r, "reserve").gauge).toBeNull();
+    expect(row(r, "utilisation").display).toBe("78,1 %");
+  });
+  it("ne calcule ni réserve ni ratio à partir d'une puissance 5 min déclarée non maximale", () => {
+    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, map5min_w: { source: "bike_track_day", nonMaximal: true } } }, "bike");
+    expect(row(r, "aerobic").state).toBe("indetermine");
+    expect(row(r, "reserve").state).toBe("indetermine");
+    expect(row(r, "utilisation").state).toBe("indetermine");
+    expect(row(r, "utilisation").gauge).toBeNull();
+  });
+  it("n'utilise pas dans un ratio la FTP explicitement rejetée comme estimée", () => {
+    const r = read({ ...bike, field_sources: { ...bike.field_sources as object, ftp: { source: "watch" } } }, "bike");
+    expect(row(r, "utilisation").state).toBe("indetermine");
+    expect(row(r, "aerobic").state).toBe("mesure");
+    expect(row(r, "reserve").display).toBe("630 W");
+  });
+  it("ne dérive pas VC/VMA d'une VMA explicitement rejetée", () => {
+    const r = read({ ...run, field_sources: { vma: { source: "watch" } } }, "run");
+    expect(row(r, "aerobic").state).toBe("indetermine");
+    expect(row(r, "utilisation").state).toBe("indetermine");
+    expect(row(r, "utilisation").gauge).toBeNull();
+  });
+  it("distingue une valeur enregistrée sans provenance d'une estimation, sans masquer le nombre", () => {
+    const r = read({ ...run, source: "manual", field_sources: {} }, "run");
+    expect(row(r, "aerobic").display).toBe("17 km/h");
+    expect(row(r, "aerobic").state).toBe("enregistre");
+    expect(row(r, "aerobic").provenance).toContain("Provenance non vérifiée");
+  });
+  it("respecte la date spécifique de VMA pour une lecture du ratio VC/VMA", () => {
+    const r = read({ ...run, field_sources: { vma: { source: "vma_test", testDate: "2026-08-01" } } }, "run");
+    expect(row(r, "utilisation").provenance).toContain("de forme");
+    expect(row(r, "utilisation").gauge).toBeNull();
+  });
+  it("ne présente pas la dérive de FC enregistrée comme un découplage vitesse/FC établi", () => {
+    const r = read({ ...run, run_hr_drift_pct: 4.2 }, "run");
+    expect(row(r, "durability").state).toBe("proxy");
+    expect(row(r, "durability").label).toContain("dérive cardiaque");
+    expect(row(r, "durability").provenance).toContain("protocole");
+  });
+});

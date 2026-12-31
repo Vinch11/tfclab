@@ -13,6 +13,11 @@ import { Link } from "react-router-dom";
 import { ClipboardCopy, Download, Pencil, RotateCcw, Check, X, AlertTriangle, ArrowLeft, CalendarRange } from "lucide-react";
 import { toast } from "sonner";
 import { SidebarLayout } from "@/components/SidebarLayout";
+import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
+import { betaBriefMarkdown, type BetaProjection } from "@/lib/beta/betaProjection";
+import { useVersionMode } from "@/components/beta/VersionSwitch";
+import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+import { getAthleteAmbition } from "@/types/ambitionLevel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +66,9 @@ export default function AiBriefPage() {
   const athleteTests = useMemo(() => (tests ?? []).filter(t => t.athlete_id === athleteId), [tests, athleteId]);
   const athleteCheckins = useMemo(() => (checkins ?? []).filter(c => c.athlete_id === athleteId), [checkins, athleteId]);
   const today = new Date().toISOString().slice(0, 10);
+  const { beta } = useVersionMode();
+  const betaDossier = useMemo(() => beta ? readBetaDossierContext(athlete, athleteSnapshots, athleteTests, athleteCheckins, localStorage) : null,
+    [beta, athlete, athleteSnapshots, athleteTests, athleteCheckins]);
 
   // Limiteurs : même diagnostic que le plan IA, ordre validé par le coach s'il existe.
   const { limiters, sprintPolicy } = useMemo(
@@ -119,6 +127,17 @@ export default function AiBriefPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  // Brief bêta : document distinct, marqué expérimental ; le Brief de TFCL 2.1 (markdown) n'est jamais modifié.
+  const copyBeta = async (p: BetaProjection) => {
+    try { await navigator.clipboard.writeText(betaBriefMarkdown(markdown, p, athlete?.name ?? "athlète")); toast.success("Brief bêta copié : document expérimental, partie B non prescriptive"); }
+    catch { toast.error("Copie impossible dans ce navigateur : utilisez Télécharger"); }
+  };
+  const downloadBeta = (p: BetaProjection) => {
+    const url = URL.createObjectURL(new Blob([betaBriefMarkdown(markdown, p, athlete?.name ?? "athlète")], { type: "text/markdown;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = fileName.replace(/^Brief_IA_/, "Brief_BETA_"); a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <SidebarLayout activeTab={activeTab} onTabChange={setActiveTab} staffMode={staffMode} onStaffModeChange={setStaffMode}>
       <div className="max-w-3xl mx-auto space-y-4 animate-fade-in pb-24">
@@ -132,6 +151,8 @@ export default function AiBriefPage() {
           <Card><CardContent className="p-6 text-sm text-muted-foreground text-center">Choisissez un athlète pour préparer son brief.</CardContent></Card>
         ) : (
           <>
+            {/* Brief bêta : conclusions expérimentales séparées ; le Brief de TFCL 2.1 et ses limiteurs restent inchangés. */}
+            {betaDossier && <DossierBetaReading view="brief" onCopyBetaBrief={copyBeta} onDownloadBetaBrief={downloadBeta} {...betaDossier} />}
             <Completeness filled={brief.completeness.filled} total={brief.completeness.total} missing={brief.completeness.missing} />
 
             <div className="flex flex-wrap gap-2">

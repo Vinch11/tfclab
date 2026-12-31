@@ -15,6 +15,8 @@ import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceI
 import { COACH_LABEL, FORECAST_LABEL } from '../raceSimulation/raceIntensityCarbs';
 import { FUNCTIONAL_CSS, FUNCTIONAL_NAV, functionalChapterHTML } from '../functionalAssessment/athleteReport';
 
+import { betaReportSectionsHTML } from "../beta/betaProjection";
+
 const guide: Record<string, string> = {
   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
   vo2max: 'Ce chiffre décrit la quantité d’oxygène que ton corps peut utiliser pendant un effort intense. Ton allure ou ta puissance sur le terrain nous dit comment tu utilises cette capacité.',
@@ -138,7 +140,9 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     : 'Voici, pour chaque discipline de ta course, l’intensité visée, les glucides que ton corps devrait brûler et ceux à prévoir.';
   const fuels = visualChapter('carburants', fuelTitle, fuelDeck, curve + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
+  const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,'athlete'):null;
   const nav:[string,string][]=[['portrait','Ton profil']];
+  if(betaSections)nav.push(['beta-profil','Lecture bêta']);
   if (portrait) nav.push(['empreinte','Tes jauges']);
   if (terrain) nav.push(['terrain','Tes tests']);
   if (fuels) nav.push(['carburants','Tes carburants']);
@@ -150,5 +154,5 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   if (movement) nav.push(FUNCTIONAL_NAV);
   nav.push(['suivi','Ton prochain bilan']);
   return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
-    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
+    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${betaSections?.decision??""}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
 }

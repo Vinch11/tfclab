@@ -1,0 +1,70 @@
+import {describe,it,expect} from "vitest";
+import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
+import {syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
+import type {DossierSnapshot} from "../fromDossier";
+
+const date="2026-12-20", today="2026-12-30";
+const ctx={goal:"IM",ambition:"competitor",today,age:40,stableHierarchy:["FTP/kg","VMA"]};
+const mass={source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date};
+const bike:DossierSnapshot={date,ftp:270,weight_kg:80,p30s_w:760,map5min_w:310,pmax_5s:1050,
+  field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,270),weight_kg:mass}};
+const row=(p:ReturnType<typeof buildBetaProjection>,id:string)=>p.goalFit.rows.find(r=>r.id===id)!;
+describe("Goal Fit : comparaisons des repères TFCL existants, sans score global",()=>{
+  it("compare une FTP documentée à une masse documentée sans exiger de P60",()=>{
+    const p=buildBetaProjection(bike,ctx);
+    expect(row(p,"ftpkg")).toMatchObject({gap:-0.625,relation:"position_arithmetique"});
+    expect(row(p,"ftpkg").reference).toContain("4 W/kg");
+    expect(row(p,"ftpkg").display).toContain("3,38 W/kg");
+    const q=buildBetaProjection(bike,{...ctx,ambition:"finisher"});
+    expect(row(q,"ftpkg").gap).toBeCloseTo(0.575);
+    expect(p.readings[0].reading.gIndex.native.value).toBe(q.readings[0].reading.gIndex.native.value);
+    expect(p.hierarchy.slice(0,2).map(r=>[r.rank,r.label])).toEqual([[1,"FTP/kg"],[2,"VMA"]]);
+  });
+  it("conserve l'arithmétique mais refuse le repère comparatif si la masse n'est pas prouvée ou contemporaine",()=>{
+    for(const m of [{},{...mass,estimate:true},{...mass,unit:"lb"},{...mass,testDate:"2026-10-10"},{...mass,date:"2026-12-19"},{...mass,testDate:"2026-11-25"}]){
+      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},{...ctx,today:"2027-01-02"});
+      // 25 jours + 1 n'excède pas la garde de 28 jours : cette preuve doit rester admissible.
+      if("testDate" in m && m.testDate==="2026-11-25")expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
+      else expect(row(p,"ftpkg")).toMatchObject({gap:null,relation:"non_evalue"});
+    }
+    const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:{...mass,testDate:"2026-11-20"}}},ctx);
+    expect(row(p,"ftpkg").detail).toContain("jours d'écart");
+  });
+  it("reconnaît la déclaration POIDS Nolio existante, sans la qualifier de pesée certifiée",()=>{
+    const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,
+      weight_kg:{source:"nolio",assistant:"nolio_terrain",protocol:"Nolio · POIDS · manual ; provenance du protocole non vérifiée.",testDate:date,estimate:false,nonMaximal:true}}},ctx);
+    expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
+    expect(row(p,"ftpkg").detail).toContain("pas une pesée certifiée");
+  });
+  it("écarte une FTP seulement enregistrée ou conflictuelle, même avec la masse et le repère connus",()=>{
+    for(const s of [{...bike,field_sources:{...bike.field_sources as object,ftp:{source:"cp_test"}}},
+      {...bike,map5min_w:240},{...bike,field_sources:{...bike.field_sources as object,ftp:{source:"test_20min",unit:"kW"}}}]){
+      expect(row(buildBetaProjection(s,ctx),"ftpkg").gap).toBeNull();
+    }
+  });
+  it("ne substitue jamais un objectif générique, un niveau absent ou l'extrapolation Élite",()=>{
+    for(const c of [{goal:null},{goal:"Course"},{goal:"Trail"},{goal:"StartToRun"},{ambition:""},{ambition:"world_class"},{age:16},{age:NaN}]){
+      const p=buildBetaProjection(bike,{...ctx,...c});
+      expect(p.goalFit.rows.every(r=>r.reference==null&&r.gap==null&&r.relation==="non_evalue")).toBe(true);
+    }
+  });
+  it("la VMA documentée n'est comparée que sur route, jamais transposée à la course après le vélo",()=>{
+    const run:DossierSnapshot={date,vma:17,field_sources:{vma:{source:"vma_test"}},critical_metrics:{trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}};
+    const p=buildBetaProjection(run,{...ctx,goal:"Marathon"});
+    expect(row(p,"vma")).toMatchObject({gap:-1,relation:"position_arithmetique"});
+    expect(row(p,"csvma").gap).toBeNull();
+    expect(row(buildBetaProjection(run,ctx),"vma").reference).toBeNull();
+    expect(row(buildBetaProjection({...run,critical_metrics:{}},{...ctx,goal:"Marathon"}),"vma").gap).toBeNull();
+  });
+  it("cohérence hiérarchie, coach, athlète et Brief B sans modifier A",()=>{
+    const before=JSON.stringify(bike),p=buildBetaProjection(bike,ctx);
+    const md=betaBriefMarkdown("PRESCRIPTION STABLE",p,"Fictif"),coach=betaReportChapterHTML(p,"coach"),athlete=betaReportChapterHTML(p,"athlete");
+    for(const t of [md.split("# Partie B")[1],coach,athlete,p.hierarchy[0].detail])expect(t).toContain("3,38 W/kg");
+    expect(md.split("# Partie B")[0]).not.toContain("Goal Fit");
+    expect(md.split("# Partie B")[0]).toContain("PRESCRIPTION STABLE");
+    expect(athlete).toContain("pas une invitation à perdre du poids");
+    for(const text of [coach,md])expect(text).toContain("peut différer des cibles ajustées de TFCL 2.1");
+    expect(athlete).toContain("peuvent différer de ceux de ton rapport habituel");
+    expect(JSON.stringify(bike)).toBe(before);
+  });
+});

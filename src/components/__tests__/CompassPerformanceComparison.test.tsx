@@ -191,7 +191,13 @@ it('shows the running TTE in the September flow when the unified label is inconc
   };
   render(<CoachingCompassCard input={tri} />);
   const run = screen.getByRole('region', { name: 'Profil course', hidden: true });
-  expect(within(run).getByText('30 min')).toBeInTheDocument();
+  // The radar table separates unit and number, but must still expose the observed run TTE.
+  const runTte = within(run).getByTestId('radar-reading-tte');
+  expect(within(runTte).getByText('30', { exact: true })).toBeInTheDocument();
+  expect(within(runTte).getByText('min', { exact: true })).toBeInTheDocument();
+  const bike = screen.getByRole('region', { name: 'Profil vélo', hidden: true });
+  const bikeTte = within(bike).getByTestId('radar-reading-tte');
+  expect(within(bikeTte).queryByText('80', { exact: true })).toBeNull();
   expect(screen.queryByText('80 min')).toBeNull();
   expect(screen.queryByText('Priorité à préciser sur le terrain')).toBeNull();
   expect(screen.getByRole('link', {name: 'Voir le protocole'})).toHaveAttribute('href', '/diagnostic/tests?module=hold-run');

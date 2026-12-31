@@ -650,6 +650,18 @@ function lookupPhysiologicalObjective(objectif: string): string | undefined {
   return alias ? OBJECTIVE_ALIASES[alias] : undefined;
 }
 
+/**
+ * Lecture seule de l'ex-table VLamax par ambition (repère historique, non calibré), réservée à la
+ * comparaison expérimentale de la bêta. Aucun repli : objectif non reconnu ou ambition hors des quatre
+ * niveaux directs → null. Les cibles de l'app passent toujours par getVLamaxRange / getTargetsForAmbition.
+ */
+export function readHistoricalAmbitionVlamax(objectif: string, ambition: string): { key: string; min: number; max: number } | null {
+  const key = lookupPhysiologicalObjective(objectif ?? "");
+  if (!key || !["finisher", "age_group", "competitor", "elite"].includes(ambition)) return null;
+  const v = AMBITION_TARGETS[key]?.[ambition as keyof AmbitionTargets]?.vlamax;
+  return v ? { key, min: v.min, max: v.max } : null;
+}
+
 export function isKnownPhysiologicalObjective(objectif: string): boolean {
   return lookupPhysiologicalObjective(objectif) !== undefined;
 }

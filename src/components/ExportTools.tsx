@@ -60,6 +60,9 @@ import { SEANCES } from "@/types/seances";
 import { computeNutritionEstimateSimple, type NutritionEstimateSimpleResult } from "@/lib/v2/nutritionUnified";
 import { computeFullDRE, type DecisionReliabilityResult } from "@/lib/v2/decisionReliabilityEngine";
 import { computeCAPInjuryRiskIndex, getCAPRiskIcon } from "@/lib/capInjuryRisk";
+import type { BetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+import { DossierBetaReading, useBetaProjection } from "@/components/beta/DossierBetaReading";
+import { betaReportSectionsHTML, type BetaProjection } from "@/lib/beta/betaProjection";
 import { calculateAge, computeAgeAdjustmentIndex, type AgeAdjustmentIndex, interpretVLamaxByAge, getAgeNutritionAdjustment, getAgeAdjustedVLamaxProfil, getVLamaxAgeStatus, type VLamaxProfil } from "@/lib/ageAdjustment";
 import { AmbitionLevel, DEFAULT_AMBITION, getAmbitionDefinition, AMBITION_LEVELS_ORDERED, AMBITION_DEFINITIONS } from "@/types/ambitionLevel";
 import { getTargetsForAmbition, getVLamaxRange, AMBITION_TARGETS } from "@/lib/physiologicalTargets";
@@ -141,6 +144,7 @@ import { REPORT_KIT_FONT_LINK, REPORT_KIT_SKIN_CSS } from "@/lib/reportKit";
 // =============================================
 
 interface ExportToolsProps {
+  betaDossier?: BetaDossierContext | null;
   dashboardInput?: CoachingCompassInput | null;
   athlete: DbAthlete;
   snapshots: DbSnapshot[];
@@ -4250,7 +4254,7 @@ function buildExecutiveSummaryHTML(payload: ExportPayload): string {
 /** Annexes autorisées dans le rapport coach : faits enregistrés uniquement, aucun calcul de modèle. */
 export const COACH_FACTUAL_APPENDICES: ReadonlySet<keyof ReportSections> = new Set<keyof ReportSections>(['historique', 'tests', 'fitImports', 'checkins']);
 
-function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = [], functionalAssessments: Assessment[] = []): string {
+function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = [], functionalAssessments: Assessment[] = [], betaProjection:BetaProjection|null=null): string {
   const { 
     athlete, effectiveSnapshot, effectiveRefs, 
     vlamax, tte, potentielPhysiologique,
@@ -8325,6 +8329,8 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
+  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach'):null;
+  if(betaSections)nav.push(['beta-decision','Lecture bêta']);
   nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
   // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
   const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
@@ -8334,13 +8340,13 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
-    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}
+    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}${betaSections?.decision??''}
     ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
     ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
     ${gridPreview}
 
-    ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}
-    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}
+    ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}${betaSections?.evidence??''}
+    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}${betaSections?.review??''}
     ${buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences)}
     ${functionalSection}
     ${toc}${appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
@@ -9705,7 +9711,7 @@ export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[],
   return { nextBilan, raceIntensity: reportRaceIntensity(athlete, snapshots, tests, raceGoals, { lcwManual }) };
 }
 
-export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
+export function ExportTools({ betaDossier, dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
   const { logoUrl } = useAppLogo();
   const calibration = useCalibrationEvidence(athlete.id);
   const calendar = useQuery({queryKey: ['report-calendar', athlete.id, format(new Date(), "yyyy-MM-dd")],
@@ -9772,6 +9778,9 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
   const exportCheck = canExport(payload);
 
   const [isExporting, setIsExporting] = useState(false);
+  // Same canonical context as the Compass. Never append a different athlete's diagnostic.
+  const betaInput = betaDossier?.athleteId === athlete.id ? betaDossier : null;
+  const betaProjection = useBetaProjection(betaInput);
 
   const preparing = logo.isLoading || goalsLoading || externalRoadmap.isLoading;
   function exportReport(kind: "coach" | "athlete" | "performance") {
@@ -9789,6 +9798,7 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       if (snapshot?.source === "finisher-express") {
         html = buildExpressEdition({ coach: kind === "coach", name: athlete.name, goal: getObjectifLabel(athlete.goal), ambition: opts.ambitionLabel,
             date: snapshot.date, logo: logoBase64, snapshot, calendar: payload.calendar,
+            betaProjection:kind==="performance"?null:betaProjection,
             functional: kind === "athlete" ? toAthleteFunctional(functionalPick) : null,
             coachFunctionalHTML: kind === "coach" ? functionalCoachSectionHTML(functional.data ?? [], athlete.id) : "",
             sport: payload.coachingCompass.presentation?.sport === "run" ? "run" : "bike",
@@ -9797,16 +9807,16 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
       } else {
         const performance = computePerformanceReport(payload, opts);
         if (kind === "coach") {
-          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? []);
+          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? [], betaProjection);
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick) });
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }
       }
-      openPrintableHTML(html, { filenameHint: `rapport-${kind}-${athlete.name.replace(/\s+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
+      openPrintableHTML(html, { filenameHint: `rapport-${betaProjection && kind !== "performance" ? "BETA-" : ""}${kind}-${athlete.name.replace(/\s+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
         includeInstructions: true, responsive: true });
       toast.success("Rapport ouvert", { id: toastId });
     } catch (error) {
@@ -9922,6 +9932,8 @@ export function ExportTools({ dashboardInput, athlete, snapshots, tests, checkin
               </TabsTrigger>
             </TabsList>
           </div>
+          {/* Lecture bêta : blocs d'interprétation affichés à part, les rapports ci-dessous restent ceux de TFCL 2.1. */}
+          {betaInput && <DossierBetaReading className="px-5 pt-4" view="reports" {...betaInput} />}
           
           <TabsContent value="preview" className="m-0 space-y-3 p-4 sm:p-5">
             {([

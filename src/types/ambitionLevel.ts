@@ -209,6 +209,13 @@ const AMBITION_ALIASES: Record<string, AmbitionLevel> = {
   pro: "world_class",
 };
 
+/** Normalisation explicite, sans le niveau par défaut historique. Pour les lectures expérimentales. */
+export function readExplicitAmbitionLevel(value: unknown): AmbitionLevel | null {
+  if (typeof value !== "string") return null;
+  const key = value.trim().toLowerCase().replace(/\s+/g, "_");
+  return Object.prototype.hasOwnProperty.call(AMBITION_ALIASES, key) ? AMBITION_ALIASES[key] : null;
+}
+
 export function normalizeAmbitionLevel(value: unknown): AmbitionLevel {
   if (!value || typeof value !== "string") return DEFAULT_AMBITION;
   const key = value.trim().toLowerCase().replace(/\s+/g, "_");
