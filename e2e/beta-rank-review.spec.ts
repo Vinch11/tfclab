@@ -3,6 +3,12 @@ import {test,expect} from "@playwright/test";
 test("Bêta : nature de la lecture des rangs stables, sans reclassement ni débordement",async({page})=>{
   await page.goto("/e2e/fixtures/beta-rank-review.html");
   await expect(page.getByTestId("beta-priority-review")).toContainText("Écart arithmétique disponible");
+  const demand=page.getByTestId("beta-race-demand");
+  await expect(demand).toContainText("10 h 00 min 00 s");
+  await expect(demand.getByTestId("beta-race-splits")).toContainText("Temps non attribué");
+  await expect(demand).toContainText("210 W");
+  await expect(demand).toContainText("5′13″/km");
+  expect(await demand.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
   const ladder=page.getByTestId("dossier-beta-hierarchy");
   const ranks=ladder.getByTestId("dossier-beta-rank-stable");
   await expect(ranks).toHaveCount(4);
@@ -15,4 +21,14 @@ test("Bêta : nature de la lecture des rangs stables, sans reclassement ni débo
   await expect(ranks.nth(2)).toContainText("38 min");
   expect(await ladder.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
   for(const row of await ranks.all())expect(await row.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
+
+test("Bêta : chrono route comparé sur la même distance, sans débordement",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?road");
+  const demand=page.getByTestId("beta-race-demand");
+  await expect(demand).toContainText("4′10″/km");
+  await expect(demand).toContainText("6 min 00 s plus rapide");
+  await expect(demand.getByTestId("beta-road-chrono-bars")).toContainText("1 h 34 min 00 s");
+  await expect(demand.getByTestId("beta-race-splits")).toHaveCount(0);
+  expect(await demand.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });

@@ -4,6 +4,7 @@ import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
 import { calculateAge } from "@/lib/ageAdjustment";
 import { durabilityProtocol } from "@/lib/diagnostic/durabilityDay";
+import { comparisonGoals, performanceGoalKey } from "@/lib/coachingCompass/performanceComparison";
 import { readExplicitAmbitionLevel } from "@/types/ambitionLevel";
 
 /** Canonical reference ranks are the structured Brief diagnostic, with the committed coach order/exclusions.
@@ -24,10 +25,14 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
   // The stable reader retains its existing default. Beta must not treat a default as declared evidence.
   const refs = athlete.refs;
   const declaredAmbition = refs && typeof refs === "object" && !Array.isArray(refs) ? refs.ambition : null;
+  const ambition=readExplicitAmbitionLevel(declaredAmbition);
+  // No default objective or ambition, and no search through other profile keys.
+  const performanceGoal=athlete.goal?.trim()&&ambition?comparisonGoals(refs)[performanceGoalKey(athlete.goal,ambition)]:undefined;
   return {
+    performanceGoal,
     athleteId: athlete.id, athleteName: athlete.name, goal: athlete.goal,
     profileCss: refs && typeof refs === "object" && !Array.isArray(refs) && typeof refs.css === "number" ? refs.css : null,
-    ambition: readExplicitAmbitionLevel(declaredAmbition) ?? "", age: calculateAge(athlete.birth_date),
+    ambition: ambition ?? "", age: calculateAge(athlete.birth_date),
     snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
     // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
     comparisonSnapshots: scoped.snapshots,
