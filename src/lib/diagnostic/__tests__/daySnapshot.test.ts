@@ -159,3 +159,29 @@ describe("intégrité date et provenance du champ lors de la fusion", () => {
     expect(updateSnapshot).toHaveBeenCalledTimes(1);
   });
 });
+
+it("sort une durée versionnée du calcul sans perdre la date d'effort, la fiche ni l'ancienne archive",()=>{
+  const manual={source:"manual_tte",captureProtocol:"tfcl-manual-tte-v1",testId:"fictif",value:42,testDate:"2026-11-16",thresholdDate:"2026-11-10",refW:270,actualW:269,exhaustionConfirmed:true};
+  const earlier={value:29,refW:250,date:"2026-10-10"};
+  const base={...bikeDay,ftp:270,tte_observed_min:42,field_sources:{ftp:{source:"cp_test",testDate:"2026-11-10"},tte_observed_min:manual,tte_observed_min_record:earlier}};
+  const day={athlete_id:"a1",date:"2026-11-25",source:"bike_track_day",ftp:300};
+  const p=completeInPlace(day as never,base as never);
+  expect(p.tte_observed_min).toBeNull();
+  expect(p.field_sources).toMatchObject({tte_observed_min_record:{...manual,threshold:300,previousRecord:earlier}});
+  expect(p.field_sources).not.toHaveProperty("tte_observed_min");
+});
+it("une ancienne durée sans date ni intensité propre ne reçoit pas la date du bilan",()=>{
+  const base={...bikeDay,ftp:270,tte_observed_min:42};
+  const day={athlete_id:"a1",date:"2026-11-25",source:"bike_track_day",ftp:300};
+  const p=completeInPlace(day as never,base as never);
+  expect(p.field_sources).toMatchObject({tte_observed_min_record:{value:42,refW:270,testDate:null,referenceInferred:true}});
+  expect((p.field_sources as Record<string,unknown>).tte_observed_min_record).not.toHaveProperty("date");
+});
+it("une déclaration de date propre sous l'alias date ne peut pas recevoir une fausse deuxième date",()=>{
+  const base={...bikeDay,field_sources:{ftp:{source:"cp_test",date:"2026-11-05"}}};
+  const day={athlete_id:"a1",date:"2026-11-25",source:"track_day",vma:16,field_sources:{vma:{source:"vma_test",date:"2026-11-22"}}};
+  const p=completeInPlace(day as never,base as never);
+  const sources=p.field_sources as Record<string,unknown>;
+  expect(sources.ftp).toEqual({source:"cp_test",date:"2026-11-05"});
+  expect(sources.vma).toEqual({source:"vma_test",date:"2026-11-22"});
+});

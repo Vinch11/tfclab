@@ -184,6 +184,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
         tteLimits.push("Seuil daté de la fiche TTE différent du seuil actuel : aucun rattachement, même à intensité numérique égale.");
     }
     if (tteValue <= 0) tteLimits.push("Durée non positive enregistrée : non interprétable.");
+    if (tteMeta.referenceInferred===true) tteLimits.push("Ancien seuil du bilan utilisé pour l’exclusion ; intensité réellement tenue non documentée.");
     if (archived || (ref != null && ref > 0 && threshold != null && threshold > 0 && Math.abs(ref - threshold) / threshold > TTE_THRESHOLD_TOLERANCE))
       tteLimits.push("Durée tenue à un autre seuil : hors comparaison avec le seuil actuel (tolérance TFCL existante).");
     else if (ref == null || ref <= 0 || threshold == null || threshold <= 0)
@@ -205,7 +206,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
         limitations: unique(tteLimits),
         ...(!tteLimits.length&&!structured ? { gauge: { min: 0, max: Math.max(tteValue, eligibleReference ?? 0) * 1.25, value: tteValue, caption: "Minutes enregistrées au seuil déclaré",
           ...(eligibleReference != null ? { marker: { value: eligibleReference, label: `Repère existant ${eligibleReference} min (non calibré)` } } : {}) } } : {}),
-        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · seuil déclaré ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}${checkDeclaration&&declared?.ok?` · moyenne réelle déclarée ${declared.actual} ${sport==="bike"?"W":"s/km"} · seuil du ${dayLabel(declared.thresholdDate)} · épuisement déclaré`:""}` };
+        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · ${tteMeta.referenceInferred===true?"ancien seuil du bilan (référence déduite)":"seuil déclaré"} ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}${checkDeclaration&&declared?.ok?` · moyenne réelle déclarée ${declared.actual} ${sport==="bike"?"W":"s/km"} · seuil du ${dayLabel(declared.thresholdDate)} · épuisement déclaré`:""}` };
 
   const critical = sport === "bike" ? metrics.cycling : metrics.running;
   // parseStoredCriticalMetrics intentionally drops invalid fits. Distinguish such

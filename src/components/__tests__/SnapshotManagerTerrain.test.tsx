@@ -84,3 +84,57 @@ it("ajoute uniquement le poids sélectionné au bilan actif et protège la versi
   expect(patch.weight_kg).toBe(65);
   expect(addSnapshot).not.toHaveBeenCalled();
 });
+
+it("modifier seulement une note conserve toutes les preuves et écrit un patch ciblé sous verrou",async()=>{
+  sessionStorage.clear(); localStorage.clear(); vi.clearAllMocks();
+  getSnapshotsForAthlete.mockReturnValue([{...fixture,vo2max:52,field_sources:{ftp:{source:"cp_test",testDate:"2026-09-10",raw:{fictif:true}},vo2max:{source:"lab",testDate:"2026-09-09"}},coach_notes:"Avant"}]);
+  invoke.mockResolvedValue({data:{complete:true,athletes:[]},error:null});
+  updateSnapshot.mockResolvedValue(true);
+  openManager(fixture.id);
+  const dialog=within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("Notes coach"),{target:{value:"Nouvelle note"}});
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  await waitFor(()=>expect(updateSnapshot).toHaveBeenCalledWith(fixture.id,{coach_notes:"Nouvelle note"},fixture.updated_at));
+  expect(addSnapshot).not.toHaveBeenCalled();
+});
+
+it("une nouvelle révision du bilan ne peut pas être remplacée par un ancien formulaire",async()=>{
+  sessionStorage.clear(); localStorage.clear(); vi.clearAllMocks();
+  getSnapshotsForAthlete.mockReturnValue([fixture]);
+  invoke.mockResolvedValue({data:{complete:true,athletes:[]},error:null});
+  const tree=<MemoryRouter initialEntries={["/?vue=bilans&fiche=terrain"]}><SnapshotManager athleteId="demo" athleteName="Athlète fictif" athleteGoal="IM" activeSnapshotId={fixture.id}/></MemoryRouter>;
+  const view=render(tree);
+  const dialog=within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("Notes coach"),{target:{value:"ancienne note"}});
+  getSnapshotsForAthlete.mockReturnValue([{...fixture,ftp:200,updated_at:"2026-09-11T12:05:00Z"}]);
+  view.rerender(<MemoryRouter initialEntries={["/?vue=bilans&fiche=terrain"]}><SnapshotManager athleteId="demo" athleteName="Athlète fictif" athleteGoal="IM" activeSnapshotId={fixture.id}/></MemoryRouter>);
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  expect(updateSnapshot).not.toHaveBeenCalled();
+  expect(dialog.getByLabelText("Notes coach")).toHaveValue("ancienne note");
+});
+
+it("une sélection terrain confirmée peut avancer la version sans effacer une note indépendante",async()=>{
+  sessionStorage.clear(); localStorage.clear(); vi.clearAllMocks();
+  getSnapshotsForAthlete.mockReturnValue([fixture]);
+  const nextVersion="2026-09-11T12:05:00Z";
+  updateSnapshot.mockImplementation(async (_id,patch)=>{
+    if(patch.weight_kg===65)getSnapshotsForAthlete.mockReturnValue([{...fixture,...patch,updated_at:nextVersion}]);
+    return true;
+  });
+  invoke.mockImplementation(async (_name,{body}) => {
+    if(body.action==='catalogues') return {data:{complete:true,athletes:[{id:"usr_demo",name:"Athlète fictif",has_api_access:true}]}};
+    if(body.action==='athlete_targets') return {data:{targets:[]}};
+    return {data:{complete:true,athlete:body.athlete,from:body.from,to:body.to,records:[],metrics:[{key:"POIDS",unit:"kg",values:[{value:65,date:body.to,source:"nolio"}]}]}};
+  });
+  openManager(fixture.id);
+  const dialog=within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("Notes coach"),{target:{value:"Note indépendante"}});
+  await waitFor(()=>expect(dialog.getByLabelText("Athlète Nolio")).toHaveValue("usr_demo"));
+  fireEvent.click(dialog.getByRole("checkbox",{name:/Je confirme/}));
+  fireEvent.click(dialog.getByRole("button",{name:"Analyser le profil"}));
+  fireEvent.click(await dialog.findByRole("checkbox",{name:"Poids"}));
+  fireEvent.click(dialog.getByRole("button",{name:"Ajouter la sélection au bilan existant"}));
+  await dialog.findByText(/Sélection enregistrée/);
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  await waitFor(()=>expect(updateSnapshot).toHaveBeenLastCalledWith(fixture.id,{coach_notes:"Note indépendante"},nextVersion));
+});
