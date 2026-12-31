@@ -56,6 +56,11 @@ function powerFromSpeed(massKg: number, speedKmh: number, slopePct: number): num
 }
 
 export default function BikeTrackDayPage() {
+  const { currentAthlete } = useAthletes();
+  return <BikeTrackDayForm key={currentAthlete?.id ?? 'none'} />;
+}
+
+function BikeTrackDayForm() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
@@ -120,7 +125,7 @@ export default function BikeTrackDayPage() {
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const storageKey = currentAthlete ? `tfcl_test_bikeday_${currentAthlete.id}` : null;
-  const { clear: clearForm, clearStorageOnly } = useTestFormPersistence(storageKey, {
+  const { clear: clearForm, clearStorageOnly, ready: formReady, isCurrentScope } = useTestFormPersistence(storageKey, {
     testDate: { value: testDate, set: setTestDate, default: todayISO() },
     setup: { value: setup, set: setSetup, default: "ht" },
     tempC: { value: tempC, set: setTempC, default: "" },
@@ -157,7 +162,7 @@ export default function BikeTrackDayPage() {
   };
 
   const importFromNolio = async (period: { dateFrom: string; dateTo: string }) => {
-    if (!currentAthlete) return;
+    if (!currentAthlete || !isCurrentScope()) return;
     setNolioLoading(true);
     try {
       const { data, error } = await supabase
@@ -168,6 +173,7 @@ export default function BikeTrackDayPage() {
         .in("sport_id", [14, 18])
         .gte("date_recorded", period.dateFrom)
         .lte("date_recorded", period.dateTo);
+      if (!isCurrentScope()) return;
       if (error) throw error;
       const rows = ((data ?? []) as unknown) as Array<{ item_seconds: number; value: number; date_recorded: string | null; source?: string }>;
       // Si plusieurs records pour la même métrique, le plus récent prime
@@ -201,9 +207,10 @@ export default function BikeTrackDayPage() {
       });
       setNolioPeriodOpen(false);
     } catch (e) {
+      if (!isCurrentScope()) return;
       toast({ title: "Erreur import Nolio", description: (e as Error).message, variant: "destructive" });
     } finally {
-      setNolioLoading(false);
+      if (isCurrentScope()) setNolioLoading(false);
     }
   };
 
@@ -276,9 +283,10 @@ export default function BikeTrackDayPage() {
     };
   }, [setup, p5s, p10s, p30s, p60s, v10s, s10s, v30s, s30s, v60s, s60s, p12min, map5min, cp3min, p20min, rampeLast, testDate, cpConfirmed, fcDebutZ2, fcFinZ2, puissanceZ2, massKg]);
 
-  const canCreate = !!currentAthlete && calc.ftp > 0;
+  const canCreate = formReady && !!currentAthlete && calc.ftp > 0;
 
   const handleCreate = async () => {
+    if (!isCurrentScope()) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
@@ -312,6 +320,7 @@ export default function BikeTrackDayPage() {
     } as any,
       snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
+    if (!isCurrentScope()) return;
     if (snap) {
       clearStorageOnly();
       toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
@@ -436,7 +445,7 @@ export default function BikeTrackDayPage() {
 
         {/* Import Nolio */}
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete}>
+          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete || !formReady}>
             <Download className="h-4 w-4 mr-1" />
             {nolioLoading ? "Import..." : "📥 Importer depuis Nolio"}
           </Button>

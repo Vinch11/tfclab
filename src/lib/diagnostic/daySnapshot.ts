@@ -111,13 +111,24 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   // (une FTP saisie dans le Day sans provenance ne doit pas hériter de « Bike Day : puissance critique »).
   const baseSources = object(base.field_sources);
   for (const key of Object.keys(baseSources)) if (present((day as Record<string, unknown>)[key]) && !carried.includes(key)) delete baseSources[key];
+  // Une déclaration entrante ne peut pas qualifier une valeur conservée du bilan
+  // précédent, même si le champ numérique entrant est absent ou nul.
+  for (const field of carried) delete daySources[field];
   const sources: Record<string, unknown> = { ...baseSources, ...daySources };
-  // Date de test par valeur : une valeur reprise garde la date du test qui l'a produite.
+  // Date de test par valeur : préserver la déclaration explicite de la valeur
+  // reprise (y compris une date inconnue/invalide, sans lui substituer une date).
+  // La date du bilan précédent reste le repli historique pour les anciens champs
+  // sans aucune déclaration. Ne pas modifier les lecteurs ni qualifier un effort.
   for (const field of carried) {
+    if (!TEST_DATED_FIELDS.has(field)) continue;
+    const meta = asMeta(sources[field]);
+    if (Object.prototype.hasOwnProperty.call(meta, 'testDate')) continue;
     const d = testDateOf(base, field);
-    if (TEST_DATED_FIELDS.has(field) && d && d !== day.date) sources[field] = { ...asMeta(sources[field]), testDate: d };
+    if (d && d !== day.date) sources[field] = { ...meta, testDate: d };
   }
-  if (Object.keys(sources).length) payload.field_sources = sources;
+  // Même si la fusion supprime la dernière provenance orpheline, ne pas
+  // réutiliser implicitement day.field_sources via la copie initiale du payload.
+  if (Object.keys(sources).length || day.field_sources != null || base.field_sources != null) payload.field_sources = sources;
   // Une TTE reprise n'a de sens qu'au seuil auquel elle a été tenue : si le Day change ce seuil
   // de plus de 5 % (FTP recalibrée, nouvelle allure seuil), elle sort des calculs et reste gardée à part.
   const sourcesOut = object(payload.field_sources);
@@ -158,7 +169,13 @@ export function completeInPlace(day: DayPayload, base: Snap): Record<string, unk
   for (const column of ['tte_observed_min', 'tte_observed_min_run'] as const) if (present(base[column]) && !present(payload[column])) patch[column] = null;
   const sources = object(payload.field_sources);
   for (const field of TEST_DATED_FIELDS) {
-    if (!carried.includes(field) && present((day as Record<string, unknown>)[field]) && patch[field] === (day as Record<string, unknown>)[field]) sources[field] = { ...asMeta(sources[field]), testDate: day.date };
+    if (!carried.includes(field) && present((day as Record<string, unknown>)[field]) && patch[field] === (day as Record<string, unknown>)[field]) {
+      const meta = asMeta(sources[field]);
+      // La date du formulaire n'est qu'un repli pour une saisie sans date propre.
+      // Conserver toute déclaration explicite : notamment la date réelle d'un
+      // effort importé, même si elle diffère de la date de la campagne.
+      if (!Object.prototype.hasOwnProperty.call(meta, 'testDate')) sources[field] = { ...meta, testDate: day.date };
+    }
   }
   patch.field_sources = sources;
   const label = day.date + ' (' + day.source + ')';

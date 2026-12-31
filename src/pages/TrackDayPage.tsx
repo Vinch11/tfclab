@@ -158,7 +158,7 @@ function TrackDayForm() {
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const storageKey = currentAthlete ? `tfcl_test_trackday_${currentAthlete.id}` : null;
-  const { clear: clearForm, clearStorageOnly } = useTestFormPersistence(storageKey, {
+  const { clear: clearForm, clearStorageOnly, ready: formReady, isCurrentScope } = useTestFormPersistence(storageKey, {
     testDate: { value: testDate, set: setTestDate, default: todayISO() },
     surface: { value: surface, set: setSurface, default: "piste" },
     tempC: { value: tempC, set: setTempC, default: "" },
@@ -197,7 +197,7 @@ function TrackDayForm() {
   };
 
   const importFromNolio = async (period: { dateFrom: string; dateTo: string }) => {
-    if (!currentAthlete) return;
+    if (!currentAthlete || !isCurrentScope()) return;
     setNolioLoading(true);
     try {
       const { data, error } = await supabase
@@ -208,6 +208,7 @@ function TrackDayForm() {
         .in("sport_id", [2, 52])
         .gte("date_recorded", period.dateFrom)
         .lte("date_recorded", period.dateTo);
+      if (!isCurrentScope()) return;
       if (error) throw error;
       const rows = ((data ?? []) as unknown) as Array<{ item_seconds: number; value: number; date_recorded: string | null; source?: string }>;
       // Si plusieurs records pour la même métrique, le plus récent prime
@@ -252,9 +253,10 @@ function TrackDayForm() {
       });
       setNolioPeriodOpen(false);
     } catch (e) {
+      if (!isCurrentScope()) return;
       toast({ title: "Erreur import Nolio", description: (e as Error).message, variant: "destructive" });
     } finally {
-      setNolioLoading(false);
+      if (isCurrentScope()) setNolioLoading(false);
     }
   };
 
@@ -351,12 +353,13 @@ function TrackDayForm() {
   }, [t30m, second30, t100m, t200m, cmjCm, bonds5m, t400m, t1000m, t600m, timed, track, profile, effectiveRefs.vma, d6min, d20min, fcDebutZ2, fcFinZ2, massKg, heightM]);
 
   const canCreateSnapshot =
-    !!currentAthlete && !!testDate && testDate <= todayISO() &&
+    formReady && !!currentAthlete && !!testDate && testDate <= todayISO() &&
     (timed ? (calc.vma6min > 0 || calc.vSeuilKmh > 0) : times.some(Boolean)
       ? !!track?.stored : [t30m, second30, sprint15sM].some(t => num(t) > 0));
 
 
   const handleCreateSnapshot = async () => {
+    if (!isCurrentScope()) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
@@ -396,6 +399,7 @@ function TrackDayForm() {
     } as any,
       snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
+    if (!isCurrentScope()) return;
     if (snap) {
       clearStorageOnly();
       toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
@@ -561,7 +565,7 @@ function TrackDayForm() {
 
         {/* Import Nolio */}
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete}>
+          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete || !formReady}>
             <Download className="h-4 w-4 mr-1" />
             {nolioLoading ? "Import..." : "📥 Importer depuis Nolio"}
           </Button>

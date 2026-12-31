@@ -186,8 +186,9 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   const declaration = typeof obj(s.field_sources)[field] === "string" ? String(obj(s.field_sources)[field]) : typeof meta.source === "string" ? meta.source : null;
   const declared = declaration?.trim().toLowerCase() || null;
   const snapshotDate = isoDay(s.date);
-  // A malformed explicit field date is not silently replaced by the date of the dossier.
-  const date = meta.testDate != null ? (validTestDate(meta.testDate) ? meta.testDate : null) : snapshotDate;
+  // An explicitly unknown or malformed effort date cannot inherit the dossier date.
+  // Legacy fields without a declaration retain the existing fallback.
+  const date = Object.prototype.hasOwnProperty.call(meta, "testDate") ? (validTestDate(meta.testDate) ? meta.testDate : null) : snapshotDate;
   const base = { field, label, date };
   if (raw == null) {
     return { value: null, unknownSource: false, derived: false, entry: { ...base, display: "—", verdict: "absente", provenance: "Absente du bilan", reason: null } };
