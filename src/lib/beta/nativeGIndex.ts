@@ -120,7 +120,7 @@ export interface NativeGIndex {
 
 /** Separate the work a coach can do on an existing dossier from a defect
  * of the estimator itself. This is not a test prescription or a new score. */
-export function gIndexReviewNote(g:NativeGIndex):string {
+export function gIndexReviewNote(g:NativeGIndex,today:string):string {
   if(g.sport==="swim")return "Sans objet pour la natation.";
   const required=g.sport==="bike"?["ftp","p30s_w","map5min_w"]:["sprint_15s_distance","vma","pace_threshold_sec_per_km"];
   const sources=g.entries.map(e=>sourceEntry(e)!);
@@ -132,6 +132,7 @@ export function gIndexReviewNote(g:NativeGIndex):string {
     ...(excluded.length?["Entrées écartées au niveau de la source : "+excluded.join(", ")+". Vérifier leurs protocoles et dates."]:[]),
     ...(unverified.length?["Origines, protocoles ou dates à vérifier : "+unverified.join(", ")+"."]:[]),
     ...(g.powerConflicts?.length?["Conflits entre efforts : "+g.powerConflicts.map(c=>c.detail).join(" ")+" Vérifier les traces concernées, sans invalider les autres observations par association."]:[]),
+    ...datesIssue(sources,today),
   ];
   if(g.sport==="run") lines.push("Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.");
   else if(g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))lines.push("Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.");
@@ -188,8 +189,15 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   // A malformed explicit field date is not silently replaced by the date of the dossier.
   const date = meta.testDate != null ? (validTestDate(meta.testDate) ? meta.testDate : null) : snapshotDate;
   const base = { field, label, date };
-  if (!finite(raw) || raw <= 0) {
+  if (raw == null) {
     return { value: null, unknownSource: false, derived: false, entry: { ...base, display: "—", verdict: "absente", provenance: "Absente du bilan", reason: null } };
+  }
+  if(!finite(raw)||raw<=0){
+    // A recorded invalid value is not a missing test. Keep invalid numeric
+    // values as recorded, without interpreting a zero or guessing a unit.
+    return {value:null,unknownSource:false,derived:false,entry:{...base,
+      display:finite(raw)?`${raw.toLocaleString("fr-FR",{maximumFractionDigits:1})} ${unit}`:"Valeur non numérique ou non finie",
+      verdict:"ecartee",provenance:"Valeur enregistrée",reason:"Valeur non positive, non numérique ou non finie : non admissible ; ne pas assimiler à un test absent."}};
   }
   const display = `${raw.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${unit}`;
   // No unit conversion is assumed in the native fields. Only explicit compatible units are admitted.
@@ -213,6 +221,10 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   const protocol = typeof meta.protocol === "string" ? meta.protocol.toLowerCase() : "";
   if (field === "pmax_5s" && /\b10\s*(?:s|sec(?:ondes?)?)\b/.test(protocol) && !/\b5\s*(?:s|sec(?:ondes?)?)\b/.test(protocol))
     return rejected("Sprint 10 s déclaré : ne pas le rebaptiser puissance 5 s.", declaration ?? "Protocole déclaré");
+  // Both explicit test-date aliases already exist in the evidence readers.
+  // Never pick one of contradictory declarations or grant a date to a carried field.
+  if(meta.testDate!=null&&meta.date!=null&&(!validTestDate(meta.date)||meta.date!==meta.testDate))
+    return rejected("Dates de test déclarées contradictoires ou malformées : provenance à vérifier.", "Date contradictoire");
   if (!date) return rejected("Date du test absente ou illisible.", "Date inconnue");
   if (date > today) return rejected("Date du test dans le futur.", `Daté du ${frDay(date)}`);
   // Only a direct, dated Day for this discipline can support an implicit field provenance.

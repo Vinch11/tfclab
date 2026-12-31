@@ -51,6 +51,26 @@ describe("provenance des observations et propagation aux dérivés", () => {
     expect(row(conflict,"reserve").gauge).toBeNull();
     expect(row(conflict,"aerobic").limitations.join(" ")).toContain("Entrées incohérentes");
   });
+  it("ne classe pas une valeur invalide comme un test manquant ou une couverture partielle",()=>{
+    for(const power of [0,-5,NaN,Infinity,"950" as unknown as number]){
+      const r=read({...bike,pmax_5s:power},"bike");
+      expect(r.gIndex.native.entries.find(x=>x.field==="pmax_5s")?.verdict).toBe("ecartee");
+      expect(r.gIndex.native.status).not.toBe("exploratoire");
+      expect(row(r,"sprint").state).toBe("indetermine");
+      expect(row(r,"sprint").provenance).toContain("non admissible");
+      expect(row(r,"reserve").state).toBe("indetermine");
+    }
+    const absent=read({...bike,pmax_5s:null},"bike");
+    expect(absent.gIndex.native.entries.find(x=>x.field==="pmax_5s")?.verdict).toBe("absente");
+  });
+  it("bloque une puissance déclarée dans deux dates incompatibles sans invalider la FTP indépendante",()=>{
+    const source=syntheticBikePowerEvidence("2026-12-15");
+    const r=read({...bike,field_sources:{...bike.field_sources as object,pmax_5s:{...source.pmax_5s,date:"2026-12-14"}}},"bike");
+    expect(r.gIndex.native.entries.find(x=>x.field==="pmax_5s")?.verdict).toBe("ecartee");
+    expect(row(r,"sprint").provenance).toContain("Dates de test déclarées contradictoires");
+    expect(row(r,"reserve").state).toBe("indetermine");
+    expect(row(r,"utilisation").display).toBe("78,1 %");
+  });
   it("n'affiche pas un sprint 10 s sous le libellé 5 s ni dans la réserve", () => {
     const s = { ...bike, field_sources: { ...bike.field_sources as object, pmax_5s: { source: "bike_track_day", durationSec: 10 } } };
     const r = read(s, "bike");

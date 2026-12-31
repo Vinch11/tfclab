@@ -140,7 +140,8 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   };
   const blockedDerived = (field: string) => rejected(field) || entryOf(field)?.verdict === "ecartee_natif";
   const rawObservation = (field: string, value: number | null, label: string, input: string, missing: string): ObsInput =>
-    value == null ? absent(missing, snapshot?.[field as keyof DossierSnapshot] == null)
+    entryOf(field)?.verdict==="ecartee" ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
+      : value == null ? absent(missing, snapshot?.[field as keyof DossierSnapshot] == null)
       : rejected(field) ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
       : { value, quality: rawQuality(field), provenance: rawSource(field, label), inputs: [input], limitations: inputLimits(field) };
   const blockedBy = (...fields: string[]) => fields.filter(blockedDerived).map(field => {

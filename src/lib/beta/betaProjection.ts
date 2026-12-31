@@ -82,6 +82,7 @@ export interface BetaProjection {
 const dayLabel = (iso?: string | null) => validTestDate(iso) ? iso.split("-").reverse().join("/") : null;
 
 export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: DossierContext, testingDayPair:TestingDayPair|null=null): BetaProjection {
+  const today=validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10);
   const goal = ctx.goal?.trim().replace(/\s+/g, " ");
   const goalLabel = goal ? getObjectifLabel(goal as ObjectifType) : "non renseigné";
   const ambitionLabel = Object.prototype.hasOwnProperty.call(AMBITION_DEFINITIONS, ctx.ambition)
@@ -121,7 +122,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   for (const { sport, reading } of readings) {
     const g = reading.gIndex;
     const verification = ["technique", "indetermine", "exploratoire", "garde_fou"].includes(g.status)
-      ? gIndexReviewNote(g.native) : "";
+      ? gIndexReviewNote(g.native,today) : "";
     const admissibility=g.status==="non_applicable"?"Non applicable, aucune hypothèse de limiteur."
       :g.status==="piste"?"Hypothèse directionnelle : écart expérimental aux repères internes, insuffisance non démontrée."
       :g.status==="caracteristique"?"Caractéristique calculée : aucun déficit directionnel démontré."
@@ -154,7 +155,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     const fitLine=fit.map(r=>`${r.label} : ${r.display} — ${r.relation==="position_arithmetique"?"écart arithmétique au repère interne":r.relation==="repere_descriptif"?"repère descriptif":"non évalué"}`).join(" ; ");
     reviewLines.push(`${label} · Capacité et utilisation : ${fitLine||"pas de comparaison applicable"}. Contrôle : relire provenance, dates et protocoles des valeurs/fits existants ; les rapports dérivés partagent leurs entrées, pas de cumul de déficits.`);
     const reserve=reading.rows.filter(r=>["sprint","reserve","capacity"].includes(r.key)).map(r=>`${r.label} ${r.display} (${r.stateLabel}${r.limitations.length?", à vérifier":""})`).join(" ; ");
-    reviewLines.push(`${label} · Réserve et G-Index : ${reserve||"données absentes"} ; G-Index ${reading.gIndex.statusLabel}. Contrôle : ${gIndexReviewNote(reading.gIndex.native)} Ne pas assimiler réserve mécanique, fit critique et glycolyse ni les compter comme déficits distincts.`);
+    reviewLines.push(`${label} · Réserve et G-Index : ${reserve||"données absentes"} ; G-Index ${reading.gIndex.statusLabel}. Contrôle : ${gIndexReviewNote(reading.gIndex.native,today)} Ne pas assimiler réserve mécanique, fit critique et glycolyse ni les compter comme déficits distincts.`);
     const d=durabilityEvidence.find(v=>v.sport===sport);
     const tte=reading.rows.find(r=>r.key==="tte");
     reviewLines.push(`${label} · Tenue de l’effort : durée au seuil ${tte?.display??"—"} (${tte?.stateLabel??"non évaluée"}), Best20 ${d?durabilityDisplay(d.long):"—"}, deux blocs ${d?durabilityDisplay(d.pair):"—"}. Contrôle : type d’arrêt, conditions et fenêtres des sorties déjà enregistrées ; aucune TTE déduite des blocs, aucun transfert de sport ni seuil de classement.`);
