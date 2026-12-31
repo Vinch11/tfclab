@@ -54,3 +54,17 @@ test("Bêta : FTP et W′ sont reliées au même ajustement CP confirmé",async(
   await expect(ranks.nth(0)).toContainText("même ajustement CP");
   await expect(ranks.nth(1)).toContainText("même ajustement CP");
 });
+
+test("Bêta : bornes de tenue distinctes, aucun reclassement ou débordement",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?hold");
+  const card=page.getByTestId("beta-hold-evidence");
+  await expect(card).toContainText("≥ 40 min");
+  await expect(card).toContainText("≤ 55 min");
+  await expect(card).toContainText("Ni TTE mesurée");
+  const ranks=page.getByTestId("dossier-beta-rank-stable");
+  await expect(ranks).toHaveCount(2);
+  await expect(ranks.nth(0)).toContainText("Rang 1");
+  await expect(ranks.nth(0)).toContainText("≥ 40 min");
+  await expect(ranks.nth(1)).toContainText("Rang 2");
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});

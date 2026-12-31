@@ -4,6 +4,7 @@
  */
 import type { CrossReading } from "./crossReading";
 import type { DossierSport } from "./fromDossier";
+import {holdDisplay,type HoldEvidence} from "./holdEvidence";
 import type { GoalFit } from "./goalFit";
 import type { Vo2Evidence } from "./vo2Evidence";
 import type { OtherNativeEvidence } from "./otherNativeEvidence";
@@ -22,7 +23,7 @@ export type LimiterReview = {
   check:string;
 };
 type Evidence = {goalFit:GoalFit;readings:{sport:DossierSport;reading:CrossReading}[];
-  vo2Evidence:Vo2Evidence[];durabilityEvidence:DurabilityEvidence[];otherNativeEvidence:OtherNativeEvidence[]};
+  vo2Evidence:Vo2Evidence[];durabilityEvidence:DurabilityEvidence[];otherNativeEvidence:OtherNativeEvidence[];holdEvidence:HoldEvidence[]};
 const sportLabel:Record<DossierSport,string>={bike:"Vélo",run:"CAP",swim:"Natation"};
 const normalize=(label:string)=>label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/₂/g,"2").replace(/′/g,"'").trim();
 const unavailable=(value:string)=>!value||value==="—"||value==="Indéterminé";
@@ -62,7 +63,8 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   }
   if(metric==="tte"){
     const rows=e.readings.flatMap(({sport,reading})=>sport!=="swim"?reading.rows.filter(r=>r.key==="tte").map(r=>({label:sportLabel[sport]+" · durée au seuil",value:r.display,status:r.stateLabel+(r.limitations.length?" · à vérifier":"")})):[]);
-    return {state:rows.some(r=>!unavailable(r.value))?"descriptif":"suspendu",observations:rows,check:"Vérifier seuil de référence, date et type d’arrêt. Une durée enregistrée n’est pas une TTE mesurée ; le rang Stable ne désigne pas ici une discipline."};
+    const holds=e.holdEvidence.flatMap(h=>h.windows.filter(w=>w.scope==="through").map(w=>({label:sportLabel[h.sport]+" · fiches de tenue",value:holdDisplay(w),status:w.status==="bornes"?"Bornes conditionnelles":"À vérifier"})));
+    return {state:rows.some(r=>!unavailable(r.value))||holds.some(h=>h.status==="Bornes conditionnelles")?"descriptif":"suspendu",observations:[...rows,...holds],check:"Vérifier seuil de référence, date et type d’arrêt. Une durée enregistrée ou une borne conditionnelle n’est pas une TTE mesurée ; le rang Stable ne désigne pas ici une discipline."};
   }
   if(metric==="durabilite (decouplage)"||metric==="durabilite"){
     const rows=e.durabilityEvidence.flatMap(d=>[

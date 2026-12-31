@@ -88,6 +88,7 @@ export interface DossierContext {
   stableLimiterDetails?: readonly StableLimiterDetail[];
   today?: string;
   athleteId?: string;
+  holdTests?: readonly import("./holdEvidence").HoldTestRecord[];
   durabilityTests?: readonly import("./durabilityEvidence").DurabilityTestRecord[];
   /** Historical test inventory only; no links or values inferred for the reference. */
   archiveTests?: readonly import("./testArchiveReview").ArchiveTestRecord[];

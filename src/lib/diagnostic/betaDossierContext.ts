@@ -3,6 +3,7 @@ import type { DbAthlete, DbSnapshot, DbTest, DbCheckin } from "@/hooks/useCloudD
 import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
 import { calculateAge } from "@/lib/ageAdjustment";
+import { HOLD_PROTOCOL } from "@/lib/diagnostic/fieldHold";
 import { durabilityProtocol } from "@/lib/diagnostic/durabilityDay";
 import { comparisonGoals, performanceGoalKey } from "@/lib/coachingCompass/performanceComparison";
 import { readExplicitAmbitionLevel } from "@/types/ambitionLevel";
@@ -36,6 +37,7 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
     snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
     // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
     comparisonSnapshots: scoped.snapshots,
+    holdTests: scoped.tests.filter(t=>t.type===HOLD_PROTOCOL),
     durabilityTests: scoped.tests.filter(t=>t.type===durabilityProtocol),
     archiveTests: scoped.tests.filter(t=>t.type==="TTE"||t.type==="VLAMAX"),
     stableHierarchy: ranked.map(l=>l.metric),

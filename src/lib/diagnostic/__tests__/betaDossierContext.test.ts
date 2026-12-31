@@ -125,3 +125,10 @@ it("lit uniquement le chrono du couple objectif et ambition déclarés, sans dé
   expect(get("Semi",{ambition:"Confirmé"}).performanceGoal).toBeUndefined();
   expect(refs.compassPerformance["Semi:age_group"].minutes).toBe(90);
 });
+
+it("ne transmet que les fiches de tenue de l'athlète actif",()=>{
+  reader.read.mockReturnValue({limiters:[]});
+  const t={id:"fictif",athlete_id:athlete.id,type:"tfcl-continuous-hold-v1",sport:"bike",date:"2026-11-01",raw:{}} as DbTest;
+  const c=readBetaDossierContext(athlete,[old],[t,{...t,athlete_id:"other"},{...t,type:"TTE"}],[],storage)!;
+  expect(c.holdTests).toEqual([t]);
+});

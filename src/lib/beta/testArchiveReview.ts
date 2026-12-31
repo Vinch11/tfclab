@@ -12,7 +12,7 @@ const fr=(d:string)=>d.split("-").reverse().join("/");
 
 // Only a valid ISO date or timestamp with explicit timezone is accepted.
 // A timestamp is displayed as its UTC registration day; never an effort date.
-function registrationDay(v:unknown):string|null {
+export function registrationDay(v:unknown):string|null {
   if(validTestDate(v))return v;
   if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(v)||!validTestDate(v.slice(0,10)))return null;
   const normalized=v.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00");
