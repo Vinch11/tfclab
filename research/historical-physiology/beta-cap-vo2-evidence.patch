@@ -1,0 +1,539 @@
+diff --git a/src/components/__tests__/betaProjectionContext.test.tsx b/src/components/__tests__/betaProjectionContext.test.tsx
+index dd8c711..1b4f7fe 100644
+--- a/src/components/__tests__/betaProjectionContext.test.tsx
++++ b/src/components/__tests__/betaProjectionContext.test.tsx
+@@ -33,3 +33,15 @@ it("rend la même réserve de lecture sur Compass, hiérarchie, rapports et Brie
+     rendered.unmount();
+   }
+ });
++
++it("rend une seule observation VO₂max non attribuée dans les lectures triathlon et conserve le rang stable",()=>{
++  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",
++    snapshot:{date:"2026-12-20",source:"bike_track_day",vo2max:55},stableHierarchy:["VO₂max"]};
++  for(const view of ["compass","reports","brief"] as const){
++    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
++    expect(screen.getAllByTestId("dossier-beta-vo2")).toHaveLength(1);
++    expect(screen.getByTestId("dossier-beta-vo2").textContent).toContain("55 ml/kg/min · Valeur enregistrée · discipline non documentée");
++    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("discipline non documentée");
++    rendered.unmount();
++  }
++});
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index 4db325f..b32c7a3 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -97,6 +97,10 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+         {sameDossierNote ? "Même dossier que TFCL 2.1 : " : ""}<span className="font-medium text-foreground">{athleteName}</span> · {bilanLabel}. {ACTIONS_NOTE}
+         <span className="block mt-1" data-testid="dossier-beta-profile-context">{profileContextLabel}. {PROFILE_CONTEXT_NOTE}</span>
+       </p>
++      {projection.vo2Evidence.length > 0 && <section data-testid="dossier-beta-vo2" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
++        <h4 className="text-sm font-medium text-foreground">VO₂max : provenance du bilan</h4>
++        {projection.vo2Evidence.map(e=><div key={e.label}><p className="text-sm font-medium">{e.label}</p><p className="text-xs leading-relaxed text-muted-foreground">{e.detail}</p></div>)}
++      </section>}
+       {readings.map(({ sport, reading }) => (
+         <section key={sport} data-testid={`dossier-beta-${sport}`} className="space-y-2">
+           {several && <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{SPORT_LABEL[sport]}</h4>}
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index e20abef..4a67afe 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -17,3 +17,6 @@
+ - Observation limits remain explicit through Compass, hierarchy, both reports and Brief B. An old, blocked or undocumented value remains a recorded number (or an arithmetic calculation), not a current capacity assessment. No comparison, gauge or independent-evidence count for blocked observations. The date/spacing guard reuses the native technical policy, and a critical fit is replayed only with structurally complete existing efforts. The historical duration-at-threshold record is shown separately; the date of the current bilan is not a test date for carried TTE or HR drift, and the existing TTE reference tolerance applies to the actual recorded reference. Unknown stop type never constitutes measured TTE. Suspect native CP quality suspends directional comparison while leaving arithmetic intact. No new physiological cutoff, no testing mandate, no stable write.
+ 
+ - A Bike Day FTP derived from CP or a 20-min test is a stored calculation, not a direct threshold measurement. A strict technical replay requires the actual confirmed CP fit and reproducible stored parameters, or explicit date, 1200 s measured maximal effort and raw 20-min power in field provenance. Legacy method-only declarations preserve their watts for transparency, but no comparison/gauge. CP conversion reads the existing pure convention and never sets zones. A shared 5-min effort is not two independent capacities. No auto-fill or change to stable capture; optional metadata contract needs its own approved capture integration.
++
++- CAP: reuse the existing `critical_metrics.trackVma` (6-min / 20-min raw distances) only when the declared method, date and native arithmetic match the stored fields. The `trackSprints` archive alone is not proof of actual 15-s date/maximality: Nolio records can prefill the sprint but the page stores the selected Day date. Require explicit proof of actual effort date, measurement, duration and maximality before counting this input as qualified. The 20-min speed is not directly measured MLSS; the 6-min VMA is a field calculation, not measured VO₂max. A derived CS threshold requires the confirmed reproducible CP/CS fit, including coach restrictions; an empty or conflicting fit cannot establish threshold. Legacy unknown origins preserve recorded values and technical arithmetic without comparative gauges; the existing 140 m G-Index research guard remains. No new test, capture or stable change.
++- VO₂max is a shared snapshot observation, displayed once per source (watch separate), never silently assigned to both sports. A matching declared Track Day calculation is explicitly dependent on its 6-min test; the Bike Day formula and source label alone cannot establish the origin of a carried VO₂max. A declared lab value needs independent protocol, gas measurement, discipline and date to be labelled as such. Stable ranks are quoted unchanged, with the provenance warning only in beta, and no new directional claim or prescription.
+diff --git a/src/lib/beta/__tests__/nativeGIndex.test.ts b/src/lib/beta/__tests__/nativeGIndex.test.ts
+index d301e06..860217f 100644
+--- a/src/lib/beta/__tests__/nativeGIndex.test.ts
++++ b/src/lib/beta/__tests__/nativeGIndex.test.ts
+@@ -1,6 +1,8 @@
+ import { syntheticBikePowerEvidence, syntheticFtpEvidence } from "../scenarios";
+ import { describe, expect, it } from "vitest";
+ import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
++import { fitCriticalEfforts, type CriticalEffort } from "@/lib/criticalEfforts";
++import { toStoredCritical } from "@/lib/criticalMetrics";
+ import { estimateVLamaxCap } from "@/lib/v2/vlamaxCapEstimator";
+ import { compareToHistoricalReferences, readNativeGIndex, type NativeSnapshot } from "../nativeGIndex";
+ 
+@@ -204,13 +206,14 @@ describe("lecteur natif du G-Index — course", () => {
+   it("n'admet pas un seuil dérivé d'une VC périmée, absente ou différente de celle du bilan", () => {
+     const fields = { sprint_15s_distance: 110, pace_threshold_sec_per_km: 253,
+       field_sources: { vma: { source: "vma_test" }, pace_threshold_sec_per_km: { source: "track_day_cs" } } };
+-    const critical = (latestEffortDate: string) => ({ running: { critical: 4, reserve: 200, status: "confirmed",
+-      efforts: [], warnings: [], latestEffortDate, savedAt: latestEffortDate } });
++    const critical = (latestEffortDate: string) => {
++      const efforts:CriticalEffort[] = [720,300,180].map((durationSec,i)=>({id:"fictif-"+i,sport:"running",durationSec,value:4*durationSec+200,date:"2026-12-20",session:"Protocole fictif",conditions:"piste",source:"manual",confirmed:true,measurement:"distance"}));
++      return { running: {...toStoredCritical(fitCriticalEfforts(efforts,"running",TODAY),efforts,true,TODAY)!,latestEffortDate} };
++    };
+     const good = readNativeGIndex(trackDay({ ...fields, critical_metrics: critical("2026-12-20") }), "run", ctx);
+     expect(good.status).toBe("garde_fou");
+     for (const snapshot of [
+       trackDay(fields),
+-      trackDay({ ...fields, field_sources: { ...fields.field_sources, pace_threshold_sec_per_km: { source: " TRACK_DAY_CS " } } }),
+       trackDay({ ...fields, critical_metrics: critical("2026-08-20") }),
+       trackDay({ ...fields, critical_metrics: critical("2026-11-31") }),
+       trackDay({ ...fields, critical_metrics: { running: { ...critical("2026-12-20").running, latestEffortDate: 123 } } }),
+diff --git a/src/lib/beta/__tests__/observationCompatibility.test.ts b/src/lib/beta/__tests__/observationCompatibility.test.ts
+index a6826a5..12044b9 100644
+--- a/src/lib/beta/__tests__/observationCompatibility.test.ts
++++ b/src/lib/beta/__tests__/observationCompatibility.test.ts
+@@ -119,7 +119,7 @@ describe("protocoles natifs et réserves de calcul", () => {
+ 
+ describe("décompte des observations qualifiables", () => {
+   it("une lecture bloquée ne consomme pas la preuve indépendante d'une autre lecture", () => {
+-    const input = dossierInput(run, "run", ctx);
++    const input = dossierInput({...run,field_sources:{...run.field_sources as object,sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:run.date,measurement:"distance",estimate:false,maximal:true}}}, "run", ctx);
+     input.aerobic = { value: null };
+     input.utilisation = { value: 85, quality: "calcul", inputs: ["efforts de vitesse critique", "VMA"], limitations: ["VMA ancienne"] };
+     input.capacity = { value: 200, quality: "estimation", inputs: ["efforts de vitesse critique"] };
+diff --git a/src/lib/beta/__tests__/trackDayEvidence.test.ts b/src/lib/beta/__tests__/trackDayEvidence.test.ts
+new file mode 100644
+index 0000000..5ed68e1
+--- /dev/null
++++ b/src/lib/beta/__tests__/trackDayEvidence.test.ts
+@@ -0,0 +1,65 @@
++import {describe,it,expect} from "vitest";
++import {readNativeGIndex,type NativeSnapshot} from "../nativeGIndex";
++import {dossierInput} from "../fromDossier";
++import {buildCrossReading} from "../crossReading";
++import {fitCriticalEfforts,type CriticalEffort} from "@/lib/criticalEfforts";
++import {toStoredCritical} from "@/lib/criticalMetrics";
++import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
++const date="2026-12-20", today="2026-12-30";
++const ctx={goal:"Marathon",ambition:"competitor",today};
++const effort:CriticalEffort[]=[720,300,180].map((durationSec,i)=>({id:"fictif-"+i,sport:"running",durationSec,value:4*durationSec+200,date,session:"Protocole fictif",conditions:"piste",source:"manual",confirmed:true,measurement:"distance"}));
++const running=toStoredCritical(fitCriticalEfforts(effort,"running",date),effort,true,date)!;
++const s:NativeSnapshot={date:"2026-12-26",source:"bike_track_day",vma:17,pace_threshold_sec_per_km:250,sprint_15s_distance:110,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"},sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:date,measurement:"distance",estimate:false,maximal:true}},critical_metrics:{trackSprints:{date,flying15Metres:110,surface:"piste"},trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800},running}};
++const read=(snap:NativeSnapshot)=>readNativeGIndex(snap,"run",ctx);
++const entry=(snap:NativeSnapshot,field:string)=>read(snap).entries.find(e=>e.field===field)!;
++const rows=(snap:NativeSnapshot)=>buildCrossReading(dossierInput(snap,"run",ctx)).rows;
++const cs=(overrides={})=>({...s,pace_threshold_sec_per_km:Math.round(1010/running.critical),field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"track_day_cs"}},critical_metrics:{...s.critical_metrics as object,running:{...running,...overrides}}});
++describe("CAP : relecture des mesures sources Track Day sans écrire le bilan",()=>{
++  it("réutilise les dates réelles des archives Track Day, même dans un Bike Day",()=>{
++    expect(running.status).toBe("confirmed");
++    expect(entry(s,"vma")).toMatchObject({date,calculated:true});
++    expect(entry(s,"pace_threshold_sec_per_km")).toMatchObject({date,calculated:true});
++    expect(entry(s,"sprint_15s_distance")).toMatchObject({date,verdict:"utilisee"});
++    expect(entry(s,"sprint_15s_distance").provenance).toContain("15 s");
++    expect(rows(s).find(r=>r.key==="utilisation")?.gauge).not.toBeNull();
++    expect(read(s).status).toBe("garde_fou");
++  });
++  it("l'étiquette Track Day ne suffit pas à documenter VMA, sprint ou allure de 20 min",()=>{
++    const old={...s,source:"track_day",critical_metrics:{running},field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
++    for(const f of ["vma","pace_threshold_sec_per_km","sprint_15s_distance"]) {
++      expect(entry(old,f).date).toBeNull();
++      expect(entry(old,f).provenance).toContain("non vérifiée");
++    }
++    expect(rows(old).find(r=>r.key==="utilisation")?.gauge).toBeNull();
++  });
++  it("archive divergente ou date de champ contradictoire ne constitue pas un test courant",()=>{
++    const bad={...s,vma:18,pace_threshold_sec_per_km:245,sprint_15s_distance:115,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
++    for(const f of ["vma","pace_threshold_sec_per_km","sprint_15s_distance"]) expect(entry(bad,f).provenance).toContain("non vérifiée");
++    expect(rows(bad).find(r=>r.key==="utilisation")?.gauge).toBeNull();
++    const conflict={...s,field_sources:{...s.field_sources as object,vma:{source:"vma_test",testDate:"2026-12-25"}}};
++    expect(entry(conflict,"vma").provenance).toContain("non vérifiée");
++  });
++  it("un seuil issu de CS exige les efforts et paramètres confirmés reproductibles",()=>{
++    expect(read(cs()).status).toBe("garde_fou");
++    expect(entry(cs(),"pace_threshold_sec_per_km").date).toBe(date);
++    for(const bad of [{efforts:[]},{reserve:190},{status:"estimate"},{coachReview:{verdict:"reserve"}}]) {
++      expect(read(cs(bad)).status).toBe("indetermine");
++      expect(entry(cs(bad),"pace_threshold_sec_per_km").verdict).toBe("ecartee");
++    }
++    const p=buildBetaProjection(cs({efforts:[]}),ctx);
++    for(const t of [p.hierarchy.find(h=>h.kind==="gindex")!.detail,betaBriefMarkdown("STABLE",p,"Fictif"),betaReportChapterHTML(p,"coach")]) expect(t).toContain("Efforts critiques non documentés");
++  });
++  it("une archive 15 s concordante ne prouve pas l'origine du sprint : import Nolio possible sur une autre date",()=>{
++    const legacy={...s,field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"}}};
++    expect(entry(legacy,"sprint_15s_distance").date).toBeNull();
++    expect(entry(legacy,"sprint_15s_distance").provenance).toContain("non vérifiée");
++    expect(entry(legacy,"sprint_15s_distance").reason).toContain("Nolio");
++    expect(rows(legacy).find(r=>r.key==="sprint")?.limitations.join(" ")).toContain("import Nolio possible");
++    expect(buildCrossReading(dossierInput(legacy,"run",ctx)).independentCount).toBe(buildCrossReading(dossierInput(s,"run",ctx)).independentCount-1);
++    expect(entry({...legacy,field_sources:{...legacy.field_sources,sprint_15s_distance:{testDate:date}}},"sprint_15s_distance").date).toBeNull();
++  });
++  it("un sprint explicitement non maximal est écarté même si les mètres correspondent",()=>{
++    const bad={...s,field_sources:{...s.field_sources as object,sprint_15s_distance:{maximal:false}}};
++    expect(entry(bad,"sprint_15s_distance").verdict).toBe("ecartee");
++  });
++});
+diff --git a/src/lib/beta/__tests__/vo2Evidence.test.ts b/src/lib/beta/__tests__/vo2Evidence.test.ts
+new file mode 100644
+index 0000000..66e9a59
+--- /dev/null
++++ b/src/lib/beta/__tests__/vo2Evidence.test.ts
+@@ -0,0 +1,52 @@
++import {describe,it,expect} from "vitest";
++import {readVo2Evidence} from "../vo2Evidence";
++import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
++import type {DossierSnapshot} from "../fromDossier";
++
++const today="2026-12-30",date="2026-12-20";
++const ctx={goal:"IM",ambition:"competitor",today,stableHierarchy:["VO₂max"]};
++const s:DossierSnapshot={date:"2026-12-26",source:"bike_track_day",vo2max:59.5,field_sources:{vo2max:{source:"estimated",protocol:"Estimation TFCL (3,5 × VMA, Track Day)"}},critical_metrics:{trackVma:{date,protocol:"6min_20min",metres6:1700}}};
++describe("VO₂max : provenance commune, sans transfert de discipline",()=>{
++  it("retrouve le calcul CAP du Track Day malgré un bilan complété par un autre sport",()=>{
++    const [v]=readVo2Evidence(s,today);
++    expect(v.detail).toContain("59,5 ml/kg/min · Estimation · Course à pied (calcul Track Day)");
++    expect(v.detail).toContain("20/12/2026");
++    expect(v.detail).toContain("ne pas compter comme preuve indépendante");
++    expect(v.athleteLine).toContain("pas d'un deuxième test indépendant");
++  });
++  it("source inconnue, même Bike Day : valeur enregistrée non attribuée",()=>{
++    const [v]=readVo2Evidence({...s,field_sources:{}},today);
++    expect(v.detail).toContain("Valeur enregistrée · discipline non documentée");
++    expect(v.detail).not.toContain("Vélo");
++  });
++  it("une étiquette de laboratoire ne suffit pas ; gaz, date et sport explicitement déclarés restent nécessaires",()=>{
++    const lab=(meta:object)=>readVo2Evidence({...s,field_sources:{vo2max:{source:"lab",...meta}}},today)[0];
++    expect(lab({}).detail).toContain("Valeur enregistrée");
++    expect(lab({sport:"bike",testDate:date,protocol:"rampe",sensor:"analyseur de gaz"}).detail).toContain("Mesure des gaz déclarée · Vélo");
++    expect(lab({sport:"bike",testDate:date,protocol:"rampe",sensor:"Garmin"}).detail).toContain("Valeur enregistrée");
++    expect(lab({sport:"bike",testDate:"2026-08-20",protocol:"rampe",sensor:"analyseur de gaz"}).detail).toContain("garde technique de fraîcheur");
++  });
++  it("une source discordante ou une montre ne constitue pas un deuxième moteur aérobie",()=>{
++    const inconsistent={...s,vo2max:63,field_sources:{...s.field_sources as object,vo2max_watch:{value:54,date,sport:"bike"}}};
++    const [entry,watch]=readVo2Evidence(inconsistent,today);
++    expect(entry.detail).toContain("distance source ou date non concordante");
++    expect(entry.detail).toContain("discipline non documentée");
++    expect(watch.label).toContain("information séparée");
++    expect(watch.detail).toContain("pas une mesure ni une entrée du G-Index");
++    const conflict={...s,field_sources:{vo2max:{...((s.field_sources as any).vo2max),sport:"bike"}}};
++    expect(readVo2Evidence(conflict,today)[0].detail).toContain("discipline conflictuelle");
++    const watchOnly=readVo2Evidence({vo2max:null,field_sources:{vo2max_watch:{value:54,date}}},today);
++    expect(watchOnly).toHaveLength(1);
++    expect(watchOnly[0].label).toContain("montre");
++  });
++  it("le contexte unique est visible dans la hiérarchie, le Brief et les deux rapports ; aucune preuve ajoutée aux deux sports",()=>{
++    const p=buildBetaProjection(s,ctx);
++    expect(p.vo2Evidence).toHaveLength(1);
++    expect(p.readings).toHaveLength(2);
++    expect(p.readings.every(r=>!r.reading.rows.some(row=>row.label==="VO₂max du bilan"))).toBe(true);
++    for(const text of [p.hierarchy[0].detail,betaBriefMarkdown("STABLE",p,"Fictif"),betaReportChapterHTML(p,"coach")])
++      expect(text).toContain("59,5 ml/kg/min · Estimation · Course à pied (calcul Track Day)");
++    expect(betaReportChapterHTML(p,"athlete")).toContain("pas d'un deuxième test indépendant");
++    expect(p.hierarchy[0].rank).toBe(1);
++  });
++});
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index c36cd78..0e1b46e 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -7,6 +7,7 @@ import {
+   BETA_SOURCES, athleteInterpretation, buildCrossReading, coachInterpretation, type CrossReading,
+ } from "./crossReading";
+ import { validTestDate } from "@/lib/testMeasurementReview";
++import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
+ import type { EntryVerdict } from "./nativeGIndex";
+ import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
+ import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
+@@ -52,6 +53,7 @@ export interface BetaProjection {
+   bilanLabel: string;
+   /** Contexte affiché, distinct du choix de course A et sans ambition supposée. */
+   profileContextLabel: string;
++  vo2Evidence: Vo2Evidence[];
+   readings: { sport: DossierSport; reading: CrossReading }[];
+   /** Rangs stables de référence, puis nouvelles pistes à examiner (jamais classées). */
+   hierarchy: BetaHierarchyRow[];
+@@ -70,9 +72,10 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+     : "non renseignée ou non reconnue (comparaisons liées à l'ambition non évaluées)";
+   const profileContextLabel = `Objectif du profil : ${goalLabel} · Ambition : ${ambitionLabel}`;
+   const stable = ctx.stableHierarchy ?? [];
++  const vo2Evidence = readVo2Evidence(snapshot, validTestDate(ctx.today) ? ctx.today : new Date().toISOString().slice(0,10));
+   const readings = sportsForGoal(ctx.goal).map((sport) => ({ sport, reading: buildCrossReading(dossierInput(snapshot, sport, ctx)) }));
+   const hierarchy: BetaHierarchyRow[] = stable.map((label, i) => ({
+-    kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent.",
++    kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent." + (/vo[₂2]\s*max/i.test(label) && vo2Evidence.length ? " " + vo2Evidence.map(e=>e.label+" : "+e.detail).join(" ") : ""),
+   }));
+   // Nouvelles pistes à examiner. Le G-Index y figure toujours, pour chaque discipline lue, sans rang tant que sa validité n'est pas admise.
+   for (const { sport, reading } of readings) {
+@@ -89,7 +92,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+         detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : `${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
+     }
+   }
+-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, readings, hierarchy, rerankNote: RERANK_NOTE,
++  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, readings, hierarchy, rerankNote: RERANK_NOTE,
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+@@ -116,6 +119,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+     "## B.2 Hiérarchie bêta des limiteurs", "", "### Rangs stables de référence (Brief IA TFCL 2.1)", "", ...(p.stableNote ? [`- ${p.stableNote}`] : []),
+     ...p.hierarchy.filter((r) => r.kind === "stable").map((r) => `- ${hierarchyLine(r)}`), "", "### Nouvelles pistes à examiner (non classées)", "",
+     ...p.hierarchy.filter((r) => r.kind !== "stable").map((r) => `- ${hierarchyLine(r)}`), "", `> ${p.rerankNote}`, "");
++  if(p.vo2Evidence.length) L.push("### VO₂max : provenance du bilan (une seule observation par source)", "", ...p.vo2Evidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
+   for (const { sport, reading } of p.readings) {
+     L.push(`## B.3 Lecture croisée — ${SPORT_LABEL[sport]}`, "", "### G-Index — lecteur natif expérimental", "", ...gIndexLines(reading).map((l) => `- ${l}`), "", "### Observations lues séparément", "",
+       "| Observation | Valeur | État | Provenance et conditions |", "| --- | --- | --- | --- |",
+@@ -147,6 +151,7 @@ export function betaReportChapterHTML(p: BetaProjection, audience: "coach" | "at
+ <h2 style="font-size:20px;margin:16px 0 4px">Une lecture en cours d'étude</h2>
+ <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones.</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
++${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}
+ <p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>
+@@ -156,6 +161,7 @@ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LAB
+ <h2 style="font-size:20px;margin:16px 0 4px">Annexe bêta — lecture croisée et hiérarchie des limiteurs</h2>
+ <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(ACTIONS_NOTE)}</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
++${p.vo2Evidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">VO₂max : provenance du bilan</h3>${ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail))}` : ""}
+ <h3 style="font-size:14px;margin:14px 0 4px">Hiérarchie bêta des limiteurs</h3>
+ <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
+ <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index 24d1686..7449c5e 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -16,6 +16,7 @@ import { readNativeGIndex, type NativeSnapshot } from "./nativeGIndex";
+ /** Champs du bilan lus par la bêta (sous-ensemble de la ligne `snapshots`). */
+ export interface DossierSnapshot extends NativeSnapshot {
+   id?: string;
++  vo2max?: number | null;
+   tte_observed_min?: number | null;
+   tte_observed_min_run?: number | null;
+   run_hr_drift_pct?: number | null;
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index cca5ead..5c2ffbc 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -9,7 +9,7 @@
+  * comparaison aux deux repères historiques. Voir AGENTS.md du dossier.
+  */
+ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
+-import { parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
++import { criticalEnvelope, parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
+ import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
+ import { reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+@@ -139,7 +139,7 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
+       provenance: declaration ?? "Unité déclarée", reason: `Unité déclarée incompatible avec le champ en ${unit} ; pas de conversion supposée.` } };
+   }
+   const rejected = (reason: string, provenance: string): Admitted => ({ value: null, unknownSource: false, derived: false, entry: { ...base, display, verdict: "ecartee", provenance, reason } });
+-  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true || (sport === "bike" && !!EFFORT_SECONDS[field] && meta.maximal === false)) {
++  if ((declared && UNTESTED.test(declared)) || meta.estimate === true || meta.nonMaximal === true || ((!!EFFORT_SECONDS[field] || field === "vma" || field === "pace_threshold_sec_per_km") && meta.maximal === false)) {
+     return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
+   }
+   const expected = EFFORT_SECONDS[field];
+@@ -382,33 +382,90 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
+   return g;
+ }
+ 
++/**
++ * A Track Day stores specific raw records in critical_metrics, including when
++ * merged into a different Day. Check their actual date and native arithmetic;
++ * do not infer test provenance from the displayed bilan date or label alone.
++ */
++function checkRunEntry(s: NativeSnapshot, admitted: Admitted, today: string): Admitted {
++  if (admitted.value == null) return admitted;
++  const field = admitted.entry.field;
++  const raw = obj(s.field_sources)[field], meta = obj(raw);
++  const source = (typeof raw === "string" ? raw : typeof meta.source === "string" ? meta.source : "").trim().toLowerCase();
++  const records = criticalEnvelope(s.critical_metrics);
++  const sameDate = (date: unknown): date is string => validTestDate(date) && date <= today && (meta.testDate == null || meta.testDate === date);
++  const unknown = (reason: string): Admitted => ({ ...admitted, unknownSource: true, entry: {
++    ...admitted.entry, date: field !== "sprint_15s_distance" && validTestDate(meta.testDate) ? meta.testDate : null, provenance: `Provenance non vérifiée (${source || "saisie"}) · valeur enregistrée`, reason,
++  } });
++  const verified = (date: string, method: string, calculated = false): Admitted => ({
++    ...admitted, unknownSource: false, entry: { ...admitted.entry, date, calculated, reason: null, provenance: `Provenance déclarée : ${method} · ${frDay(date)}` },
++  });
++  const invalidCS = (reason: string): Admitted => ({ ...admitted, value: null, entry: {
++    ...admitted.entry, verdict: "ecartee", date: null, reason,
++  } });
++  if (field === "pace_threshold_sec_per_km" && source === "track_day_cs") {
++    const running = parseStoredCriticalMetrics(s.critical_metrics).running;
++    if (!running) return invalidCS("Seuil dérivé d'une vitesse critique non admissible : ajustement absent.");
++    const { limits, fit } = reviewCriticalFit(running,today,"run");
++    if (running.status !== "confirmed" || !fit || limits.length || !sameDate(running.latestEffortDate))
++      return invalidCS("Seuil dérivé d'une vitesse critique non admissible : " + [...(running.status !== "confirmed" ? ["ajustement non confirmé"] : []),...limits,...(!sameDate(running.latestEffortDate)?["date de seuil incompatible ou invalide"]:[])].join(" ; "));
++    const reference = referencePace({ ...s, field_sources: { pace_threshold_sec_per_km: "track_day_cs" } }, today);
++    if (reference == null || Math.round(admitted.value) !== reference)
++      return invalidCS("Allure du bilan différente du seuil dérivé de la vitesse critique actuelle ou référence non admissible.");
++    return verified(running.latestEffortDate, "allure calculée à partir de la vitesse critique, ajustement confirmé et rejoué", true);
++  }
++  // Prefer evidence for the declared method. The native timed Track Day
++  // persists both raw distances in metres; the 20-min speed is not MLSS.
++  const timed = obj(records.trackVma), sprint = obj(records.trackSprints);
++  if (field === "vma" && source === "estimated_1500") {
++    // Shared input to the critical fit, never an independent VMA test.
++    return { ...admitted, entry: {...admitted.entry,date:validTestDate(meta.testDate)?meta.testDate:null} };
++  }
++  if (field === "vma" && source === "vma_test" && timed.protocol === "6min_20min" &&
++      sameDate(timed.date) && finite(timed.metres6) && timed.metres6 > 0 && timed.metres6/100 === admitted.value)
++    return verified(timed.date, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)",true);
++  if (field === "pace_threshold_sec_per_km" && source === "test_20min" && timed.protocol === "6min_20min" &&
++      sameDate(timed.date) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
++    return verified(timed.date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true);
++  // Track Day can prefill the 15-s distance from a Nolio record; the saved
++  // archive contains the selected Day date, not necessarily the actual record
++  // date or an independently confirmed maximal effort. Never promote it alone.
++  const sprintArchiveMatches = finite(sprint.flying15Metres) && sprint.flying15Metres === admitted.value;
++  // Additional explicitly documented observations may be independently
++  // declared, but a legacy laboratory / test label alone does not establish a measurement.
++  const explicitDate = validTestDate(meta.testDate) && sameDate(meta.testDate) ? meta.testDate : null;
++  const protocol = typeof meta.protocol === "string" && meta.protocol.trim();
++  if (explicitDate && protocol && meta.estimate === false) {
++    if (source === "lab" && (field === "vma" || field === "pace_threshold_sec_per_km") && meta.measurement === "speed")
++      return verified(explicitDate, "protocole de laboratoire déclaré, mesure de vitesse");
++    if (field === "vma" && source === "vma_test" && meta.measurement === "speed" && meta.maximal === true &&
++        timed.protocol !== "6min_20min") return verified(explicitDate, "test VMA indépendant, protocole et maximalité déclarés");
++    if (field === "sprint_15s_distance" && ["track_day","manual","nolio","lab"].includes(source) &&
++        meta.measurement === "distance" && meta.maximal === true &&
++        (meta.durationSec === 15 || meta.duration_s === 15) &&
++        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprint.date))))
++      return verified(explicitDate,"distance sur 15 s et maximalité déclarées");
++  }
++  return unknown(field === "sprint_15s_distance"
++    ? sprintArchiveMatches
++      ? "Distance 15 s enregistrée dans le Track Day : import Nolio possible ; date réelle de l'effort, mesure et maximalité à documenter."
++      : "Distance 15 s : protocole maximal et provenance documentée manquants ou archive divergente."
++    : field === "vma" ? "VMA : test indépendant daté et concordant non documenté."
++    : "Allure seuil : test daté et concordant non documenté.");
++}
++
+ function run(s: NativeSnapshot, today: string): NativeGIndex {
+   const lactate = finite(s.vlamax_run) && s.vlamax_run > 0 && hasRunVlamaxMeasurementEvidence(s)
+     ? `Mesure lactate déclarée en course : ${fr2(s.vlamax_run)} mmol/L/s — référence séparée, non utilisée par le lecteur natif.` : null;
+   const a = {
+-    sprint: admit(s, "run", "sprint_15s_distance", "Sprint 15 s (distance)", "m", today),
+-    vma: admit(s, "run", "vma", "VMA", "km/h", today),
+-    pace: admit(s, "run", "pace_threshold_sec_per_km", "Allure soutenue (seuil)", "s/km", today),
++    sprint: checkRunEntry(s, admit(s, "run", "sprint_15s_distance", "Sprint 15 s (distance)", "m", today),today),
++    vma: checkRunEntry(s, admit(s, "run", "vma", "VMA", "km/h", today),today),
++    pace: checkRunEntry(s, admit(s, "run", "pace_threshold_sec_per_km", "Allure soutenue (seuil)", "s/km", today),today),
+   };
+-  // All surfaces read the raw reference snapshot. A threshold derived from CS cannot be
+-  // admitted when the stable CS reference is stale/rejected, or when the raw pace no longer
+-  // corresponds to that reference. Do not silently substitute a new pace.
+-  if (a.pace.value != null && a.pace.derived) {
+-    const running = parseStoredCriticalMetrics(s.critical_metrics).running;
+-    const reference = running && isoDay(running.latestEffortDate) && running.efforts.every((effort) => effort && typeof effort === "object")
+-      ? referencePace({ ...s, field_sources: { pace_threshold_sec_per_km: "track_day_cs" } }, today) : null;
+-    if (reference == null || Math.round(a.pace.value) !== reference) {
+-      a.pace.entry.verdict = "ecartee";
+-      a.pace.entry.reason = reference == null
+-        ? "Seuil dérivé d'une vitesse critique non admissible ou périmée."
+-        : "Allure du bilan différente du seuil dérivé de la vitesse critique actuelle.";
+-      a.pace.value = null;
+-    }
+-  }
+   const all = [a.sprint, a.vma, a.pace];
+   const entries = all.map((x) => x.entry);
+   const missing = all.filter((x) => x.value == null);
+-  if (missing.length) return base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate);
++  if (missing.length) return base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label + (x.entry.reason ? " (" + x.entry.reason + ")" : "")).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate);
+   const thresholdKmh = 3600 / (a.pace.value as number);
+   if (thresholdKmh > (a.vma.value as number)) {
+     return base("run", "indetermine", [`Entrées incohérentes : l'allure soutenue (${thresholdKmh.toFixed(1)} km/h) dépasse la VMA (${a.vma.entry.display}).`], entries, lactate);
+@@ -424,7 +481,7 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
+   const derived = all.filter((x) => x.derived);
+   if (derived.length) reasons.push(`Entrée dérivée d'un autre test : ${derived.map((x) => `${x.entry.label} (${x.entry.provenance})`).join(", ")}.`);
+   const unknown = all.filter((x) => x.unknownSource);
+-  if (unknown.length) reasons.push(`Provenance non vérifiée : ${unknown.map((x) => x.entry.label).join(", ")}.`);
++  if (unknown.length) reasons.push(`Provenance non vérifiée : ${unknown.map((x) => x.entry.label).join(", ")}.`, ...unknown.flatMap(x => x.entry.reason ? [x.entry.reason] : []));
+   reasons.push(...datesIssue(entries, today));
+   if (down && Math.abs((eff.value as number) - est.value) > 0.005) reasons.push(`L'estimateur aval renvoie ${fr2(eff.value as number)} pour les mêmes entrées (amont ${fr2(est.value)}).`);
+   return {
+diff --git a/src/lib/beta/vo2Evidence.ts b/src/lib/beta/vo2Evidence.ts
+new file mode 100644
+index 0000000..915a929
+--- /dev/null
++++ b/src/lib/beta/vo2Evidence.ts
+@@ -0,0 +1,75 @@
++/** Shared recorded VO₂max: never duplicate or attribute an undifferentiated
++ * snapshot field to two sports. Observation only; no ranking or prescription. */
++import { criticalEnvelope } from "@/lib/criticalMetrics";
++import { validTestDate } from "@/lib/testMeasurementReview";
++import { dateLimits } from "./criticalFitReview";
++import type { DossierSnapshot } from "./fromDossier";
++
++const obj=(v:unknown):Record<string,unknown>=>v && typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
++const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
++const nonempty=(v:unknown):v is string=>typeof v==="string"&&!!v.trim();
++const format=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:1});
++const sportName=(v:unknown):string|null=>{
++  switch(typeof v==="string"?v.trim().toLowerCase():""){
++    case "bike": case "cycling": return "Vélo";
++    case "run": case "running": return "Course à pied";
++    case "swim": case "swimming": return "Natation";
++    default: return null;
++  }
++};
++const day=(v:string)=>v.split("-").reverse().join("/");
++
++export interface Vo2Evidence {
++  label:string;
++  detail:string;
++  athleteLine:string;
++}
++export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence[] {
++  if(!s) return [];
++  const sources=obj(s.field_sources), meta=obj(sources.vo2max), watch=obj(sources.vo2max_watch);
++  const rows:Vo2Evidence[]=[];
++  if(positive(s.vo2max)) {
++    const source=(typeof sources.vo2max==="string"?sources.vo2max:nonempty(meta.source)?meta.source:"").trim().toLowerCase();
++    const recordedDate=meta.testDate??meta.date;
++    const validDate=validTestDate(recordedDate)?recordedDate:null;
++    const protocol=nonempty(meta.protocol)?meta.protocol.trim():null;
++    const unitOK=meta.unit==null||(typeof meta.unit==="string"&&["ml/kg/min","ml·kg⁻¹·min⁻¹"].includes(meta.unit.toLowerCase().trim()));
++    const track=obj(criticalEnvelope(s.critical_metrics).trackVma);
++    // Exact original Track Day arithmetic on the raw distance. Not a measurement
++    // of oxygen uptake; no retrospective attribution from a coincident VMA alone.
++    const trackDeclared=source==="estimated"&&protocol==="Estimation TFCL (3,5 × VMA, Track Day)";
++    const trackMatch=trackDeclared&&track.protocol==="6min_20min"&&positive(track.metres6)&&
++      Math.round(track.metres6/100*3.5*10)/10===s.vo2max&&validTestDate(track.date)&&
++      (recordedDate==null||recordedDate===track.date);
++    const date=trackMatch?track.date as string:validDate;
++    const sport=sportName(meta.sport);
++    const trackConflict=trackMatch&&sport!=null&&sport!=="Course à pied";
++    const attribution=trackConflict?"discipline conflictuelle":trackMatch?"Course à pied (calcul Track Day)":sport??"discipline non documentée";
++    const gas=meta.measurement==="gas_exchange"||(nonempty(meta.sensor)&&/gaz|gas analy[sz]er|metabolic cart/i.test(meta.sensor));
++    const measured=source==="lab"&&!!protocol&&gas&&!!sport&&unitOK&&!!date&&meta.estimate!==true;
++    const estimated=/^(estimated|estimation|estimate|calculator|model)$/.test(source)||meta.estimate===true;
++    const watchColumn=source==="watch";
++    const kind=watchColumn?"Estimation de montre":estimated?"Estimation":measured?"Mesure des gaz déclarée":"Valeur enregistrée";
++    const limits=[
++      ...(unitOK?[]:["Unité déclarée incompatible : aucune conversion ni comparaison."]),
++      ...dateLimits(date,today,"de VO₂max"),
++      ...(trackConflict?["Conflit entre discipline déclarée et protocole Track Day."]:[]),
++      ...(!sport&&!trackMatch?["Discipline non confirmée ; ne pas attribuer aux deux sports."]:[]),
++      ...(trackDeclared&&!trackMatch?["Calcul Track Day déclaré, distance source ou date non concordante."]:[]),
++      ...(source==="lab"&&!measured?["Mesure des gaz, discipline ou protocole non suffisamment documentés."]:[]),
++      ...(source===""?["Origine non documentée ; le type du bilan ne prouve pas l'origine de cette valeur."]:[]),
++      ...(watchColumn?["Montre : information seulement."]:[]),
++      ...(estimated?["Pas de mesure directe ; ne pas compter comme preuve indépendante de son test source."]:[]),
++    ];
++    const label="VO₂max du bilan";
++    const value=unitOK?`${format(s.vo2max)} ml/kg/min`:`${format(s.vo2max)} (unité non confirmée)`;
++    rows.push({label,detail:`${value} · ${kind} · ${attribution}${date?` · test du ${day(date)}`:""}${trackMatch?" · dépendance : VMA (distance 6 min en m ÷ 100) × 3,5":protocol?" · protocole déclaré : "+protocol:""}${limits.length?" · "+limits.join(" "):""} Aucun nouveau classement bêta.`,
++      athleteLine:`VO₂max : ${value}. ${kind==="Mesure des gaz déclarée"?"Mesure en laboratoire déclarée.":estimated||watchColumn?"C'est une estimation, pas une mesure directe de l'oxygène.":"L'origine de cette valeur doit être précisée avant de l'interpréter."} ${trackMatch&&!trackConflict?"Elle vient du test de course de 6 minutes, pas d'un deuxième test indépendant.":sport&&!trackConflict?"Discipline déclarée : "+sport+".":"Elle ne décrit pas automatiquement ton niveau dans les deux sports."}${limits.length?" Ton coach vérifie sa provenance et sa date.":""}`});
++  }
++  if(positive(watch.value)){
++    const date=validTestDate(watch.date)?watch.date:null;
++    rows.push({label:"VO₂max montre (information séparée)",detail:`${format(watch.value)} ml/kg/min · estimation de montre${date?" · du "+day(date):" · date non établie"} · ${sportName(watch.sport)??"discipline non documentée"}. Information seulement, pas une mesure ni une entrée du G-Index.`,
++      athleteLine:`Ta montre estime une VO₂max de ${format(watch.value)} ml/kg/min. Cette information reste séparée et ne change pas ton plan.`});
++  }
++  return rows;
++}
+diff --git a/supabase/functions/_shared/planReleaseManifest.ts b/supabase/functions/_shared/planReleaseManifest.ts
+index c9deb2c..9dcff93 100644
+--- a/supabase/functions/_shared/planReleaseManifest.ts
++++ b/supabase/functions/_shared/planReleaseManifest.ts
+@@ -2,14 +2,14 @@
+ export const CHECKED_IN_PLAN_RELEASE_INFO = {
+   "manifestVersion": 2,
+   "components": {
+-    "frontend": "35f27f6ef046315f01f37814a7688fd1a7c86cbc908c4219b139a36601ae6ff3",
++    "frontend": "5a968084c7de5bc811eb56a760a0dc5cb3175f4c02e27d319d8aa725eb7445fe",
+     "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
+     "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
+   },
+   "contractHash": "bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392",
+   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
+   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
+-  "releaseId": "3db958733b681384fb8c2a541e6ed09223dbe194868cd47859c126284973e2fe",
++  "releaseId": "749b435a0e33dae5470b5420d84a342bbd23d06de031b37cd9a8a2474d36a888",
+   "attested": false,
+   "deploymentAttested": false,
+   "provenance": "declared-source",

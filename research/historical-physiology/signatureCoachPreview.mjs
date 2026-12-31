@@ -22,6 +22,18 @@ function boot(){
   panel.replaceChildren();panel.dataset.activeView=view;
   const stats=make("div","summary",c.rows.filter(r=>r.count>0).length+" métriques avec observation · "+c.rows.length+" métriques suivies · aucun score ni classement");
   panel.append(stats);
+  if(c.differential&&view!=="testing"){
+   const d=c.differential,section=make("section","extra ui-card");section.dataset.differential="true";
+   section.append(make("h3",null,"Lecture croisée des limiteurs · recherche"),
+    make("h4",null,d.gIndex.label),make("p",null,d.gIndex.note));
+   for(const axis of d.axes){
+    section.append(make("h4",null,axis.label),make("p",null,axis.explain));
+    for(const m of axis.metrics) section.append(make("p","status",m.label+" : "+m.value+" · "+m.status));
+   }
+   section.append(make("p",null,d.testingText));
+   if(view==="briefLocal")section.append(make("h4",null,"Rapport coach · aperçu"),make("p",null,d.coachText),make("h4",null,"Rapport athlète · aperçu pédagogique"),make("p",null,d.athleteText));
+   panel.append(section);
+  }
   const grid=make("div","grid");
   for(const r of c.rows){
    const el=make("article","metric ui-card");

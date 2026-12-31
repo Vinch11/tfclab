@@ -1,0 +1,495 @@
+diff --git a/src/components/__tests__/betaProjectionContext.test.tsx b/src/components/__tests__/betaProjectionContext.test.tsx
+index 1b4f7fe..e42f9ed 100644
+--- a/src/components/__tests__/betaProjectionContext.test.tsx
++++ b/src/components/__tests__/betaProjectionContext.test.tsx
+@@ -45,3 +45,18 @@ it("rend une seule observation VO₂max non attribuée dans les lectures triathl
+     rendered.unmount();
+   }
+ });
++
++it("rend un même écart Goal Fit conditionnel sur les trois surfaces",()=>{
++  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"],
++    snapshot:{date:"2026-12-20",ftp:270,weight_kg:80,field_sources:{ftp:{source:"test_20min",testDate:"2026-12-20",durationSec:1200,measurement:"power",estimate:false,maximal:true,testPowerW:284},
++      weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:"2026-12-20"}}}};
++  for(const view of ["compass","reports","brief"] as const){
++    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
++    const card=screen.getByTestId("goal-fit-ftpkg");
++    expect(card.textContent).toContain("3,38 W/kg");
++    expect(card.textContent).toContain("4 W/kg");
++    expect(card.textContent).toContain("Écart arithmétique");
++    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("Goal Fit");
++    rendered.unmount();
++  }
++});
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index 11fabb9..e7d6b6f 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -135,6 +135,22 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+         <h4 className="text-sm font-medium">Deux Testing Days choisis · {SPORT_LABEL[projection.testingDayPair.sport]}</h4>
+         <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">{projection.testingDayPair.coachLines.map(l=><li key={l}>{l}</li>)}</ul>
+       </section>}
++      <section data-testid="dossier-beta-goal-fit" className="rounded-2xl bg-card p-3 sm:p-4 space-y-3">
++        <h4 className="text-sm font-semibold">Goal Fit · adéquation à l'objectif</h4>
++        <p className="text-xs leading-relaxed text-muted-foreground">{projection.goalFit.contextLine} {projection.goalFit.note}</p>
++        <div className="grid gap-2 sm:grid-cols-2">
++          {projection.goalFit.rows.map(r=><details key={r.id} className="rounded-xl border border-border/60 px-3 py-2" data-testid={`goal-fit-${r.id}`}>
++            <summary className="cursor-pointer space-y-1">
++              <span className="text-xs text-muted-foreground">{SPORT_LABEL[r.sport]} · {r.label}</span>
++              <span className="block text-base font-semibold tabular-nums">{r.display}</span>
++              <span className="block text-xs text-muted-foreground">{r.reference??"Pas de repère applicable"} · {r.relation==="non_evalue"?"Non évalué":r.relation==="position_arithmetique"?"Écart arithmétique":r.relation==="position_experimentale"?"Position expérimentale":"Repère descriptif"}</span>
++              {r.gap!=null&&<span className="block text-xs font-medium">{r.gap>0?"+":""}{r.gap.toLocaleString("fr-FR",{maximumFractionDigits:2})} {r.id==="ftpkg"?"W/kg":"km/h"} d'écart arithmétique</span>}
++            </summary>
++            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{r.detail}</p>
++            {r.inputs.length>0&&<p className="mt-1 text-xs text-muted-foreground">Entrées : {r.inputs.join(", ")}</p>}
++          </details>)}
++        </div>
++      </section>
+       <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+       {view === "brief" && (
+         <>
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 4bd537c..d58a288 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -21,3 +21,5 @@
+ - CAP: reuse the existing `critical_metrics.trackVma` (6-min / 20-min raw distances) only when the declared method, date and native arithmetic match the stored fields. The `trackSprints` archive alone is not proof of actual 15-s date/maximality: Nolio records can prefill the sprint but the page stores the selected Day date. Require explicit proof of actual effort date, measurement, duration and maximality before counting this input as qualified. The 20-min speed is not directly measured MLSS; the 6-min VMA is a field calculation, not measured VO₂max. A derived CS threshold requires the confirmed reproducible CP/CS fit, including coach restrictions; an empty or conflicting fit cannot establish threshold. Legacy unknown origins preserve recorded values and technical arithmetic without comparative gauges; the existing 140 m G-Index research guard remains. No new test, capture or stable change.
+ - VO₂max is a shared snapshot observation, displayed once per source (watch separate), never silently assigned to both sports. A matching declared Track Day calculation is explicitly dependent on its 6-min test; the Bike Day formula and source label alone cannot establish the origin of a carried VO₂max. A declared lab value needs independent protocol, gas measurement, discipline and date to be labelled as such. Stable ranks are quoted unchanged, with the provenance warning only in beta, and no new directional claim or prescription.
+ - Two Testing Days are reread only after an explicit coach selection of two athlete-scoped existing dossiers; no automatic pairing, no inference of a current profile, no writing identifiers to storage. Native arithmetic differences require equal retained coverage, replay path and declared source/protocol/conditions, valid nonoverlapping effort dates and admissible outputs; CAP discontinuity and suspect CP remain excluded, except the native FEW_POINTS warning alone on two identical partial replays, explicitly labelled arithmetic-only with reduced native weights and no confirmed CP/W′. Never call this change a physiological progression or use it to rank or prescribe. The pair is cleared on stable/account/athlete switch and is rendered in the same projection across the optional coach comparison, reports and Brief part B.
++
++- Goal Fit uses only the existing TFCL coaching landmarks for explicitly recognised road distances or triathlon formats and one of the four direct declared ambition levels. No legacy fallback from generic Course to Semi or from unknown goal to 70.3; no world_class extrapolation, no transfer of the triathlon TTE target to fresh running, no unsupported trail/start-to-run comparison. The intrinsic G-Index remains untouched. Numeric FTP/kg and VMA gaps require their own current, documented inputs and reuse the technical date/spacing policy. A documented Nolio POIDS declaration does not certify a weigh-in. CS/VMA is a descriptive fresh-run reference, not a goal-specific norm. TTE with unknown stop, durability and swimming remain unevaluated for fit; dependencies are exposed, stable ranks only annotated, no extra vote, calibrated probability or prescription.
+diff --git a/src/lib/beta/__tests__/crossReading.test.ts b/src/lib/beta/__tests__/crossReading.test.ts
+index 7e55bca..d0ffd4b 100644
+--- a/src/lib/beta/__tests__/crossReading.test.ts
++++ b/src/lib/beta/__tests__/crossReading.test.ts
+@@ -117,7 +117,7 @@ describe("isolation de la bêta", () => {
+ 
+   it("n'importe ni backend, ni Nolio, ni fiche athlète, ni moteur de diagnostic ou de plan", () => {
+     // Seuls lecteurs et estimateurs purs existants : jamais @/engines, @/integrations, @/hooks de données ni Nolio.
+-    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/types\/(athlete|ambitionLevel)|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/snapshotTestDays|@\/lib\/zones\/anchoredZoneGrid|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
++    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/types\/(athlete|ambitionLevel)|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalSpeedVmaReference|@\/lib\/targetCalibration|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/snapshotTestDays|@\/lib\/zones\/anchoredZoneGrid|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
+     for (const file of files) {
+       const src = readFileSync(file, "utf8");
+       for (const m of src.matchAll(/from\s+"([^"]+)"/g)) expect(`${file}: ${m[1]}`).toMatch(new RegExp(`: ${allowed.source.slice(1, -1)}$`));
+@@ -138,7 +138,7 @@ describe("isolation de la bêta", () => {
+   });
+ 
+   it("les estimateurs rejoués n'ouvrent eux-mêmes aucun accès aux données", () => {
+-    for (const f of ["lib/vlamaxEffectif.ts", "lib/v2/vlamaxBikeV2Enhanced.ts", "lib/v2/vlamaxCapEstimator.ts", "lib/v2/vlamaxTargets.ts", "lib/vlamaxEvidence.ts"]) {
++    for (const f of ["lib/targetCalibration.ts", "lib/criticalSpeedVmaReference.ts", "lib/vlamaxEffectif.ts", "lib/v2/vlamaxBikeV2Enhanced.ts", "lib/v2/vlamaxCapEstimator.ts", "lib/v2/vlamaxTargets.ts", "lib/vlamaxEvidence.ts"]) {
+       // A comment mentioning Nolio is not a network call. Inspect import targets and executable access patterns.
+       const source = readFileSync(join(root, f), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+       expect(`${f}: ${/from\s*["'][^"']*(?:integrations\/supabase|nolio)|\b(?:fetch|XMLHttpRequest)\s*\(|\b(?:supabase|nolio)\s*\./i.test(source)}`).toBe(`${f}: false`);
+diff --git a/src/lib/beta/__tests__/goalFit.test.ts b/src/lib/beta/__tests__/goalFit.test.ts
+new file mode 100644
+index 0000000..3f7eb99
+--- /dev/null
++++ b/src/lib/beta/__tests__/goalFit.test.ts
+@@ -0,0 +1,70 @@
++import {describe,it,expect} from "vitest";
++import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
++import {syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
++import type {DossierSnapshot} from "../fromDossier";
++
++const date="2026-12-20", today="2026-12-30";
++const ctx={goal:"IM",ambition:"competitor",today,age:40,stableHierarchy:["FTP/kg","VMA"]};
++const mass={source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date};
++const bike:DossierSnapshot={date,ftp:270,weight_kg:80,p30s_w:760,map5min_w:310,pmax_5s:1050,
++  field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,270),weight_kg:mass}};
++const row=(p:ReturnType<typeof buildBetaProjection>,id:string)=>p.goalFit.rows.find(r=>r.id===id)!;
++describe("Goal Fit : comparaisons des repères TFCL existants, sans score global",()=>{
++  it("compare une FTP documentée à une masse documentée sans exiger de P60",()=>{
++    const p=buildBetaProjection(bike,ctx);
++    expect(row(p,"ftpkg")).toMatchObject({gap:-0.625,relation:"position_arithmetique"});
++    expect(row(p,"ftpkg").reference).toContain("4 W/kg");
++    expect(row(p,"ftpkg").display).toContain("3,38 W/kg");
++    const q=buildBetaProjection(bike,{...ctx,ambition:"finisher"});
++    expect(row(q,"ftpkg").gap).toBeCloseTo(0.575);
++    expect(p.readings[0].reading.gIndex.native.value).toBe(q.readings[0].reading.gIndex.native.value);
++    expect(p.hierarchy.slice(0,2).map(r=>[r.rank,r.label])).toEqual([[1,"FTP/kg"],[2,"VMA"]]);
++  });
++  it("conserve l'arithmétique mais refuse le repère comparatif si la masse n'est pas prouvée ou contemporaine",()=>{
++    for(const m of [{},{...mass,estimate:true},{...mass,unit:"lb"},{...mass,testDate:"2026-10-10"},{...mass,date:"2026-12-19"},{...mass,testDate:"2026-11-25"}]){
++      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},{...ctx,today:"2027-01-02"});
++      // 25 jours + 1 n'excède pas la garde de 28 jours : cette preuve doit rester admissible.
++      if("testDate" in m && m.testDate==="2026-11-25")expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
++      else expect(row(p,"ftpkg")).toMatchObject({gap:null,relation:"non_evalue"});
++    }
++    const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:{...mass,testDate:"2026-11-20"}}},ctx);
++    expect(row(p,"ftpkg").detail).toContain("jours d'écart");
++  });
++  it("reconnaît la déclaration POIDS Nolio existante, sans la qualifier de pesée certifiée",()=>{
++    const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,
++      weight_kg:{source:"nolio",assistant:"nolio_terrain",protocol:"Nolio · POIDS · manual ; provenance du protocole non vérifiée.",testDate:date,estimate:false,nonMaximal:true}}},ctx);
++    expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
++    expect(row(p,"ftpkg").detail).toContain("pas une pesée certifiée");
++  });
++  it("écarte une FTP seulement enregistrée ou conflictuelle, même avec la masse et le repère connus",()=>{
++    for(const s of [{...bike,field_sources:{...bike.field_sources as object,ftp:{source:"cp_test"}}},
++      {...bike,map5min_w:240},{...bike,field_sources:{...bike.field_sources as object,ftp:{source:"test_20min",unit:"kW"}}}]){
++      expect(row(buildBetaProjection(s,ctx),"ftpkg").gap).toBeNull();
++    }
++  });
++  it("ne substitue jamais un objectif générique, un niveau absent ou l'extrapolation Élite",()=>{
++    for(const c of [{goal:null},{goal:"Course"},{goal:"Trail"},{goal:"StartToRun"},{ambition:""},{ambition:"world_class"},{age:16},{age:NaN}]){
++      const p=buildBetaProjection(bike,{...ctx,...c});
++      expect(p.goalFit.rows.every(r=>r.reference==null&&r.gap==null&&r.relation==="non_evalue")).toBe(true);
++    }
++  });
++  it("la VMA documentée n'est comparée que sur route, jamais transposée à la course après le vélo",()=>{
++    const run:DossierSnapshot={date,vma:17,field_sources:{vma:{source:"vma_test"}},critical_metrics:{trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}};
++    const p=buildBetaProjection(run,{...ctx,goal:"Marathon"});
++    expect(row(p,"vma")).toMatchObject({gap:-1,relation:"position_arithmetique"});
++    expect(row(p,"csvma").gap).toBeNull();
++    expect(row(buildBetaProjection(run,ctx),"vma").reference).toBeNull();
++    expect(row(buildBetaProjection({...run,critical_metrics:{}},{...ctx,goal:"Marathon"}),"vma").gap).toBeNull();
++  });
++  it("cohérence hiérarchie, coach, athlète et Brief B sans modifier A",()=>{
++    const before=JSON.stringify(bike),p=buildBetaProjection(bike,ctx);
++    const md=betaBriefMarkdown("PRESCRIPTION STABLE",p,"Fictif"),coach=betaReportChapterHTML(p,"coach"),athlete=betaReportChapterHTML(p,"athlete");
++    for(const t of [md.split("# Partie B")[1],coach,athlete,p.hierarchy[0].detail])expect(t).toContain("3,38 W/kg");
++    expect(md.split("# Partie B")[0]).not.toContain("Goal Fit");
++    expect(md.split("# Partie B")[0]).toContain("PRESCRIPTION STABLE");
++    expect(athlete).toContain("pas une invitation à perdre du poids");
++    for(const text of [coach,md])expect(text).toContain("peut différer des cibles ajustées de TFCL 2.1");
++    expect(athlete).toContain("peuvent différer de ceux de ton rapport habituel");
++    expect(JSON.stringify(bike)).toBe(before);
++  });
++});
+diff --git a/src/lib/beta/__tests__/goalFitContext.test.ts b/src/lib/beta/__tests__/goalFitContext.test.ts
+new file mode 100644
+index 0000000..131e190
+--- /dev/null
++++ b/src/lib/beta/__tests__/goalFitContext.test.ts
+@@ -0,0 +1,17 @@
++import {describe,it,expect} from "vitest";
++import {dossierInput} from "../fromDossier";
++import {compareToHistoricalReferences} from "../nativeGIndex";
++
++describe("Goal Fit : contexte de distance et sport explicitement déclarés",()=>{
++  const ctx={goal:"Course",ambition:"competitor",today:"2026-12-30"};
++  it("ne transforme pas un objectif générique Course en semi-marathon",()=>{
++    expect(compareToHistoricalReferences("run",0.5,{low:0.45,high:0.55},ctx).relation).toBe("non_evalue");
++    expect(dossierInput(null,"run",ctx).tte.reference).toBeNull();
++  });
++  it("ne transpose pas le repère TTE du triathlon à la course à pied",()=>{
++    expect(dossierInput(null,"run",{...ctx,goal:"IM"}).tte.reference).toBeNull();
++  });
++  it("ne transpose pas le repère TTE d'une course sur route au vélo",()=>{
++    expect(dossierInput(null,"bike",{...ctx,goal:"Marathon"}).tte.reference).toBeNull();
++  });
++});
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index 3f29792..cee854e 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -8,6 +8,7 @@ import {
+ } from "./crossReading";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
++import { readGoalFit, type GoalFit } from "./goalFit";
+ import type { TestingDayPair } from "./testingDayPair";
+ import type { EntryVerdict } from "./nativeGIndex";
+ import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
+@@ -55,6 +56,7 @@ export interface BetaProjection {
+   /** Contexte affiché, distinct du choix de course A et sans ambition supposée. */
+   profileContextLabel: string;
+   vo2Evidence: Vo2Evidence[];
++  goalFit: GoalFit;
+   testingDayPair:TestingDayPair|null;
+   readings: { sport: DossierSport; reading: CrossReading }[];
+   /** Rangs stables de référence, puis nouvelles pistes à examiner (jamais classées). */
+@@ -76,9 +78,17 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+   const stable = ctx.stableHierarchy ?? [];
+   const vo2Evidence = readVo2Evidence(snapshot, validTestDate(ctx.today) ? ctx.today : new Date().toISOString().slice(0,10));
+   const readings = sportsForGoal(ctx.goal).map((sport) => ({ sport, reading: buildCrossReading(dossierInput(snapshot, sport, ctx)) }));
++  const goalFit=readGoalFit(snapshot,ctx,readings);
+   const hierarchy: BetaHierarchyRow[] = stable.map((label, i) => ({
+     kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent." + (/vo[₂2]\s*max/i.test(label) && vo2Evidence.length ? " " + vo2Evidence.map(e=>e.label+" : "+e.detail).join(" ") : ""),
+   }));
++  // Contextualise an existing rank; Goal Fit is not an extra limiter or a second vote.
++  for(const ranked of hierarchy){
++    const row=goalFit.rows.find(r=>r.id==="ftpkg"&&/ftp\s*\/\s*(?:kg|masse)/i.test(ranked.label)
++      ||r.id==="vma"&&/^vma\b/i.test(ranked.label)
++      ||r.id==="csvma"&&/(?:vitesse critique|cs\s*\/\s*vma)/i.test(ranked.label));
++    if(row)ranked.detail+=` Goal Fit : ${row.display}. ${row.reference??""} ${row.detail} Aucun reclassement.`;
++  }
+   // Nouvelles pistes à examiner. Le G-Index y figure toujours, pour chaque discipline lue, sans rang tant que sa validité n'est pas admise.
+   for (const { sport, reading } of readings) {
+     const g = reading.gIndex;
+@@ -94,7 +104,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+         detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : `${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
+     }
+   }
+-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, testingDayPair, readings, hierarchy, rerankNote: RERANK_NOTE,
++  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, goalFit, testingDayPair, readings, hierarchy, rerankNote: RERANK_NOTE,
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+@@ -128,6 +138,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+       ...reading.rows.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
+       "", ...coachInterpretation(reading).map((l) => `- ${l}`), "");
+   }
++  L.push("### Goal Fit — adéquation par indicateur (non prescriptive)", "", ...p.goalFit.coachLines.map(l=>"- "+mdLiteral(l)), "");
+   if(p.testingDayPair)L.push("### Deux Testing Days choisis — "+SPORT_LABEL[p.testingDayPair.sport], "", ...p.testingDayPair.coachLines.map(l=>"- "+mdLiteral(l)), "");
+   const missing = p.readings.flatMap(({ sport, reading }) => [
+     ...(reading.gIndex.status === "indetermine" ? [`${SPORT_LABEL[sport]} : G-Index indéterminé — ${reading.gIndex.native.reasons[0] ?? "entrées manquantes"}`] : []),
+@@ -155,6 +166,7 @@ export function betaReportChapterHTML(p: BetaProjection, audience: "coach" | "at
+ <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones.</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+ ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
++<h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(p.goalFit.athleteLines)}
+ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}
+@@ -167,6 +179,7 @@ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LAB
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
+ ${p.vo2Evidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">VO₂max : provenance du bilan</h3>${ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail))}` : ""}
+ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}` : ""}
++<h3 style="font-size:14px;margin:14px 0 4px">Goal Fit — adéquation par indicateur</h3>${ul(p.goalFit.coachLines)}
+ <h3 style="font-size:14px;margin:14px 0 4px">Hiérarchie bêta des limiteurs</h3>
+ <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
+ <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index 7449c5e..a5991b4 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -9,7 +9,7 @@ import { dateLimits, reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
+ import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
+-import { getTTETargetByAmbition, isKnownPhysiologicalObjective } from "@/lib/physiologicalTargets";
++import { existingTteReference, resolveGoalFitContext } from "./goalFitContext";
+ import { known, type BetaInput, type ObsInput } from "./crossReading";
+ import { readNativeGIndex, type NativeSnapshot } from "./nativeGIndex";
+ 
+@@ -17,6 +17,7 @@ import { readNativeGIndex, type NativeSnapshot } from "./nativeGIndex";
+ export interface DossierSnapshot extends NativeSnapshot {
+   id?: string;
+   vo2max?: number | null;
++  weight_kg?: number | null;
+   tte_observed_min?: number | null;
+   tte_observed_min_run?: number | null;
+   run_hr_drift_pct?: number | null;
+@@ -78,7 +79,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   const today = validTestDate(ctx.today) ? ctx.today : new Date().toISOString().slice(0, 10);
+   const bilan = dayLabel(s.date) ? `Bilan du ${dayLabel(s.date)}` : "Bilan";
+   const metrics = parseStoredCriticalMetrics(s.critical_metrics);
+-  const gIndex = readNativeGIndex(snapshot, sport, { goal: ctx.goal, ambition: ctx.ambition, today });
++  const gIndex = readNativeGIndex(snapshot, sport, { goal: ctx.goal, ambition: ctx.ambition, today, age: ctx.age });
+   // Distinguish an explicitly rejected protocol, a documented estimate and an entry
+   // whose origin is simply unknown. Rejection must propagate to dependent observations,
+   // not merely remove the field from the glycolytic estimate.
+@@ -125,13 +126,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+     return `${e?.label ?? field} : ${e?.reason ?? e?.provenance ?? "entrée non admissible"}`;
+   }).join(" ; ");
+ 
+-  let reference: number | null = null;
+-  if (ctx.goal && isKnownPhysiologicalObjective(ctx.goal) && ["finisher", "age_group", "competitor", "elite", "world_class"].includes(ctx.ambition)) {
+-    try {
+-      const t = getTTETargetByAmbition(ctx.goal, ctx.ambition as Parameters<typeof getTTETargetByAmbition>[1], ctx.age ?? null);
+-      reference = known(t) && t > 0 ? t : null;
+-    } catch { reference = null; }
+-  }
++  const reference = existingTteReference(resolveGoalFitContext(ctx), sport);
+ 
+   const tteField = sport === "bike" ? "tte_observed_min" : "tte_observed_min_run";
+   const tteRecord = fieldMeta(s, tteField + "_record");
+diff --git a/src/lib/beta/goalFit.ts b/src/lib/beta/goalFit.ts
+new file mode 100644
+index 0000000..3afa69d
+--- /dev/null
++++ b/src/lib/beta/goalFit.ts
+@@ -0,0 +1,116 @@
++/** Goal Fit: transparent conditional reading of existing TFCL coaching landmarks.
++ * No global fit score, ranking, outcome prediction, or new physiological target. */
++import { getFtpKgTargetByAmbition,getVmaTargetByAmbition } from "@/lib/physiologicalTargets";
++import { CS_VMA_ZONE,CS_VMA_REFERENCE_NOTE } from "@/lib/criticalSpeedVmaReference";
++import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
++import { validTestDate } from "@/lib/testMeasurementReview";
++import { dateLimits } from "./criticalFitReview";
++import { resolveGoalFitContext,existingTteReference } from "./goalFitContext";
++import type { DossierContext,DossierSnapshot,DossierSport } from "./fromDossier";
++import type { CrossReading } from "./crossReading";
++
++export type GoalFitRow = {
++  id:string; sport:DossierSport; label:string; display:string;
++  reference:string|null; gap:number|null;
++  relation:"non_evalue"|"position_arithmetique"|"position_experimentale"|"repere_descriptif";
++  detail:string; athleteLine:string; inputs:string[];
++};
++export type GoalFit = { contextLine:string; note:string; rows:GoalFitRow[]; coachLines:string[]; athleteLines:string[] };
++const pos=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
++const fmt=(n:number,d=2)=>n.toLocaleString("fr-FR",{maximumFractionDigits:d});
++const obj=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
++const signed=(n:number,unit:string)=>`${n>0?"+":n<0?"−":""}${fmt(Math.abs(n))} ${unit}`;
++const sports={bike:"Vélo",run:"CAP",swim:"Natation"} as const;
++const noRef="Aucun repère direct pour cette discipline et cet objectif.";
++const noVerdict="Repères internes TFCL non calibrés par sexe, âge, distance et ambition ; aucun score global, rang, chrono ou verdict de préparation. La table historique directe peut différer des cibles ajustées de TFCL 2.1 ; elle ne les remplace pas.";
++function massEvidence(s:DossierSnapshot,today:string) {
++  const meta=obj(obj(s.field_sources).weight_kg);
++  const declared=typeof meta.source==="string"?meta.source.trim().toLowerCase():"";
++  const unitOk=meta.unit==null || typeof meta.unit==="string"&&meta.unit.trim().toLowerCase()==="kg";
++  // Nolio terrain reader verifies POIDS in kg before storing an observed declaration.
++  // 'nonMaximal' on that capture says nothing about a body-mass observation.
++  const storedNolio=declared==="nolio"&&meta.assistant==="nolio_terrain"&&typeof meta.protocol==="string"&&meta.protocol.startsWith("Nolio · POIDS · ")&&meta.estimate===false;
++  const declaredMass=["manual","lab"].includes(declared)&&meta.measurement==="mass"&&meta.unit==="kg"&&meta.estimate===false;
++  const limits=[...(!pos(s.weight_kg)?["Masse positive absente du bilan."]:[]),
++    ...(!unitOk?["Unité de masse incompatible : aucune conversion supposée."]:[]),
++    ...(!storedNolio&&!declaredMass?["Origine et nature de la masse non documentées."]:[]),
++    ...(meta.date!=null&&meta.date!==meta.testDate?["Dates de masse contradictoires."]:[]),
++    ...dateLimits(meta.testDate,today,"de masse")];
++  const date=validTestDate(meta.testDate)?meta.testDate:null;
++  const detail=storedNolio?"Masse déclarée Nolio en kg (capture terrain, pas une pesée certifiée)":declaredMass?"Masse en kg déclarée et documentée":"Masse enregistrée, provenance non vérifiée";
++  return {limits,date,unitOk,detail};
++}
++function numericPosition(value:number|null,target:number|null,unit:string,limits:string[]) {
++  const gap=value!=null&&Number.isFinite(value)&&target!=null&&Number.isFinite(target)&&!limits.length?value-target:null;
++  return {gap,reference:target==null?null:`${fmt(target)} ${unit} (table historique TFCL par ambition, non calibrée)`,
++    relation:gap==null?"non_evalue" as const:"position_arithmetique" as const,
++    line:gap==null?`Non évalué — ${limits.join(" ")||noRef}`:`Écart arithmétique au repère : ${signed(gap,unit)}. Ni insuffisance démontrée ni prédiction de performance.`};
++}
++
++export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,readings:{sport:DossierSport;reading:CrossReading}[]):GoalFit {
++  const s=snapshot??{}, scope=resolveGoalFitContext(ctx);
++  const today=validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10);
++  const contextLine=scope.reason??`Repères directs de la grille TFCL : ${scope.key} · ambition déclarée. ${scope.ageNote}`;
++  const rows:GoalFitRow[]=[];
++  for(const {sport,reading} of readings){
++    if(sport==="swim")continue;
++    const g=reading.gIndex;
++    const get=(k:string)=>reading.rows.find(r=>r.key===k);
++    const allowed=!scope.reason&&scope.key&&scope.ambition;
++    if(sport==="bike"){
++      const ftp=g.native.entries.find(e=>e.field==="ftp");
++      const mass=massEvidence(s,today);
++      const ftpLimits=ftp?.verdict==="utilisee"&&ftp.provenance.startsWith("Provenance déclarée :")?
++        dateLimits(ftp.date,today,"FTP"):[ftp?.reason??"FTP : provenance ou protocole non vérifié."];
++      const limits=[...(scope.reason?[scope.reason]:scope.family!=="triathlon"?[noRef]:[]),...ftpLimits,...mass.limits];
++      if(g.native.reasons.some(r=>r.startsWith("Entrées incohérentes"))) limits.push("Conflit de cohérence entre FTP et puissances enregistrées.");
++      if(ftp?.date&&mass.date&&Math.abs(Date.parse(ftp.date)-Date.parse(mass.date))/86400000>CRITICAL_POLICY.maxDateSpanDays)
++        limits.push(`FTP et masse à plus de ${CRITICAL_POLICY.maxDateSpanDays} jours d'écart : garde technique existante.`);
++      const ftpMeta=obj(obj(s.field_sources).ftp);
++      const ftpUnitOk=ftpMeta.unit==null||typeof ftpMeta.unit==="string"&&["w","watt","watts"].includes(ftpMeta.unit.trim().toLowerCase());
++      const rawRatio=pos(s.ftp)&&pos(s.weight_kg)&&mass.unitOk&&ftpUnitOk?s.ftp/s.weight_kg:null;
++      const ratio=pos(rawRatio)?rawRatio:null;
++      const target=allowed&&scope.family==="triathlon"?getFtpKgTargetByAmbition(scope.key!,scope.ambition!):null;
++      const p=numericPosition(ratio,target,"W/kg",limits);
++      const display=ratio==null?`FTP ${ftp?.display??"—"} · masse ${pos(s.weight_kg)?fmt(s.weight_kg)+" (enregistrée)":"—"}`:`${fmt(ratio)} W/kg (calcul sur valeurs enregistrées)`;
++      rows.push({id:"ftpkg",sport,label:"FTP / masse",display,reference:p.reference,gap:p.gap,relation:p.relation,
++        detail:`${p.line} ${ftp?.provenance??"FTP absente"} ; ${mass.detail}${mass.date?" du "+mass.date:""}. Le relief, l'aérodynamique et la durée modifient la pertinence de W/kg ; ce n'est pas un objectif de poids.`,
++        athleteLine:`À vélo : ${display}. ${p.reference?"Le repère interne est "+p.reference+". ":""}${p.gap==null?"Les données ou l'objectif ne permettent pas de situer ce rapport.":"L'écart arithmétique est "+signed(p.gap,"W/kg")+", sans verdict sur ta course."} Ton coach tient aussi compte du parcours et de l'endurance ; ce n'est pas une invitation à perdre du poids.`,
++        inputs:["FTP","masse"]});
++    }else{
++      const vma=get("aerobic");
++      const limits=[...(scope.reason?[scope.reason]:scope.family!=="road"?["Pas de repère VMA routier transféré à la course après le vélo."]:[]),
++        ...(!vma||vma.state==="indetermine"||vma.state==="enregistre"||vma.state==="estimation"?["VMA non établie par un test admissible."]:[]),...(vma?.limitations??[])];
++      const target=allowed&&scope.family==="road"?getVmaTargetByAmbition(scope.key!,scope.ambition!):null;
++      const p=numericPosition(pos(s.vma)?s.vma:null,target,"km/h",limits);
++      rows.push({id:"vma",sport,label:"VMA",display:vma?.display??"—",reference:p.reference,gap:p.gap,relation:p.relation,
++        detail:`${p.line} ${vma?.provenance??"VMA absente"}. Une VMA de terrain n'est pas une prédiction de chrono ; économie et endurance comptent aussi.`,
++        athleteLine:`En course : VMA ${vma?.display??"—"}. ${p.reference?"Repère interne "+p.reference+". ":""}${p.gap==null?"Pas de comparaison fiable pour cette donnée.":"Écart arithmétique "+signed(p.gap,"km/h")+", à mettre en perspective avec ton endurance et ton économie de course."}`,
++        inputs:["VMA"]});
++      const cs=get("utilisation"), csRef=allowed?`${fmt(CS_VMA_ZONE.low,1)}–${fmt(CS_VMA_ZONE.high,1)} % (repère descriptif, course à frais)`:null;
++      const csOk=!!csRef&&!!cs?.gauge&&!cs.limitations.length;
++      rows.push({id:"csvma",sport,label:"Vitesse critique / VMA",display:cs?.display??"—",reference:csRef,gap:null,relation:csOk?"repere_descriptif":"non_evalue",
++        detail:`${csOk?"Repère descriptif uniquement : non spécifique à la distance ou l'ambition.":"Non évalué : "+(scope.reason??(cs?.limitations.length?cs.limitations.join(" "):"VC et VMA admissibles nécessaires."))} ${cs?.provenance??""} ${CS_VMA_REFERENCE_NOTE} Entrée VMA commune, pas un deuxième déficit indépendant.`,
++        athleteLine:`Fraction de vitesse critique / VMA : ${cs?.display??"—"}. ${csOk?"Le repère général "+csRef+" décrit la course à frais, pas ta capacité après le vélo.":"Pas de conclusion comparative en l'état."}`,
++        inputs:["VMA","efforts de vitesse critique"]});
++    }
++    const tte=get("tte"), ref=existingTteReference(scope,sport);
++    rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (table historique TFCL non calibrée)`,gap:null,relation:"non_evalue",
++      detail:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")} ${tte?.provenance??""}. ${scope.ageNote}`,
++      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir.`,
++      inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"]});
++    const cmp=g.native.comparison;
++    rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,
++      relation:cmp.ranges.length?"position_experimentale":"non_evalue",detail:`${cmp.relationLabel} — ${cmp.line} Même estimation native, aucune indépendance ajoutée par Goal Fit.`,
++      athleteLine:`${sports[sport]} : le profil glycolytique reste une estimation expérimentale. ${cmp.ranges.length?"Les anciens repères permettent seulement de discuter d'une tendance.":"L'adéquation à ton objectif n'est pas évaluée."}`,inputs:g.native.entries.filter(e=>e.verdict==="utilisee").map(e=>e.label)});
++    const dur=get("durability");
++    rows.push({id:"durability-"+sport,sport,label:"Durabilité",display:dur?.display??"—",reference:null,gap:null,relation:"non_evalue",
++      detail:`Non évalué : durée, intensité, conditions et fatigue préalable nécessaires ; pas de déduction à partir du TTE. ${dur?.provenance??""} ${dur?.limitations.join(" ")??""}`,
++      athleteLine:`${sports[sport]} : tenir tes capacités sous fatigue reste à apprécier séparément, sans le déduire d'un test court.`,inputs:["observations sous fatigue"]});
++  }
++  if(scope.family==="triathlon"||readings.some(r=>r.sport==="swim"))
++    rows.push({id:"swim",sport:"swim",label:"Natation",display:"—",reference:null,gap:null,relation:"non_evalue",detail:"Aucun repère Goal Fit natation retenu dans cette projection ; aucun verdict sur l'ensemble du triathlon.",athleteLine:"Natation : cette lecture n'évalue pas encore ton adéquation à l'objectif.",inputs:[]});
++  const coachLines=[contextLine,noVerdict,...rows.map(r=>`${sports[r.sport]} · ${r.label} : ${r.display}. ${r.reference?"Repère : "+r.reference+". ":""}${r.detail} ${r.inputs.length?"Entrées : "+r.inputs.join(", ")+".":""}`)];
++  const athleteLines=[scope.reason?"La comparaison à ton objectif reste non évaluée.":"On situe tes capacités par rapport à des repères de coaching, pas à une norme de réussite.","Ces repères historiques peuvent différer de ceux de ton rapport habituel et ne les remplacent pas. Ils ne prédisent ni ton chrono ni ton classement.",...rows.map(r=>r.athleteLine)];
++  return {contextLine,note:noVerdict,rows,coachLines,athleteLines};
++}
+diff --git a/src/lib/beta/goalFitContext.ts b/src/lib/beta/goalFitContext.ts
+new file mode 100644
+index 0000000..bcfa20c
+--- /dev/null
++++ b/src/lib/beta/goalFitContext.ts
+@@ -0,0 +1,38 @@
++/** Strict scope of existing coaching references, never the legacy fallback to 70.3 or Semi. */
++import { isKnownPhysiologicalObjective, normalizeObjective, getTTETargetByAmbition } from "@/lib/physiologicalTargets";
++import { getTargetCalibration } from "@/lib/targetCalibration";
++import type { AmbitionLevel } from "@/types/ambitionLevel";
++
++type DirectAmbition = Exclude<AmbitionLevel, "world_class">;
++const ROAD = ["5K","10km","Semi","Marathon"] as const;
++const TRI = ["Sprint","Olympic","703","IM"] as const;
++export type GoalFitContext = {
++  family:"road"|"triathlon"|null;
++  key:string|null;
++  ambition:DirectAmbition|null;
++  reason:string|null;
++  age:number|null;
++  ageNote:string;
++};
++
++export function resolveGoalFitContext(ctx:{goal?:string|null;ambition?:string|null;age?:number|null}):GoalFitContext {
++  const raw=ctx.goal?.trim()??"";
++  const key=raw && raw.toLowerCase().replace(/[\s_.-]/g,"")!=="course" && isKnownPhysiologicalObjective(raw) ? normalizeObjective(raw):null;
++  const family=key && (ROAD as readonly string[]).includes(key) ? "road":key && (TRI as readonly string[]).includes(key) ? "triathlon":null;
++  const ambition=["finisher","age_group","competitor","elite"].includes(ctx.ambition??"") ? ctx.ambition as DirectAmbition:null;
++  const age=getTargetCalibration(ctx.age).age;
++  const invalidAge=ctx.age!=null && age==null;
++  const reason=!raw?"Objectif non renseigné : aucune comparaison contextualisée."
++    :!family?"Distance ou discipline sans repère direct retenu : aucun semi, triathlon ou parcours supposé."
++    :ctx.ambition==="world_class"?"Ambition Élite : l'ancienne grille extrapole le palier Qualifiable ; pas de comparaison directe retenue."
++    :!ambition?"Ambition absente ou non reconnue : aucun niveau supposé."
++    :invalidAge?"Âge déclaré hors de la population adulte de la grille TFCL : comparaison suspendue.":null;
++  return {family,key,ambition,reason,age,ageNote: age==null?"Âge absent ou hors champ : aucune correction d'âge supposée.":"Correction d'âge TTE de la grille TFCL, hypothèse non calibrée ; aucun percentile garanti."};
++}
++
++export function existingTteReference(scope:GoalFitContext,sport:"bike"|"run"|"swim"):number|null {
++  if(scope.reason || !scope.key || !scope.ambition) return null;
++  if((scope.family==="triathlon"&&sport!=="bike") || (scope.family==="road"&&sport!=="run"))return null;
++  const ref=getTTETargetByAmbition(scope.key,scope.ambition,scope.age);
++  return Number.isFinite(ref)&&ref>0?ref:null;
++}
+diff --git a/src/lib/beta/nativeGIndex.ts b/src/lib/beta/nativeGIndex.ts
+index 7710192..5d5f905 100644
+--- a/src/lib/beta/nativeGIndex.ts
++++ b/src/lib/beta/nativeGIndex.ts
+@@ -13,6 +13,7 @@ import { criticalEnvelope, parseStoredCriticalMetrics, referencePace } from "@/l
+ import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
+ import { reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
++import { resolveGoalFitContext } from "./goalFitContext";
+ import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
+ import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
+ import { estimateVLamaxCap } from "@/lib/v2/vlamaxCapEstimator";
+@@ -82,7 +83,7 @@ export interface NativeGIndex {
+   comparison: Comparison;
+ }
+ 
+-export interface NativeContext { goal?: string | null; ambition?: string | null; today?: string }
++export interface NativeContext { goal?: string | null; ambition?: string | null; today?: string; age?:number|null }
+ 
+ export const NATIVE_STATUS_LABEL: Record<NativeStatus, string> = {
+   non_applicable: "Non applicable",
+@@ -246,7 +247,9 @@ const DIRECT: Record<"bike" | "run", Record<string, string>> = {
+ export function compareToHistoricalReferences(sport: "bike" | "run", value: number, envelope: { low: number; high: number }, ctx: NativeContext): Comparison {
+   const goal = ctx.goal?.trim();
+   if (!goal) return NO_COMPARISON("Objectif non renseigné : aucune comparaison aux repères.");
+-  const legacy = readHistoricalAmbitionVlamax(goal, ctx.ambition ?? "");
++  const scope=resolveGoalFitContext(ctx);
++  if(scope.reason || !scope.key || !scope.ambition) return NO_COMPARISON(scope.reason ?? "Contexte non évalué.");
++  const legacy = readHistoricalAmbitionVlamax(scope.key, scope.ambition);
+   if (!legacy) return NO_COMPARISON("Objectif non reconnu ou ambition hors des quatre niveaux directs (finisher, age group, compétiteur, élite) : aucun repère n'est interpolé.");
+   const canonicalKey = DIRECT[sport][legacy.key];
+   if (!canonicalKey) {

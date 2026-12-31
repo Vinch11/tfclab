@@ -1,0 +1,281 @@
+diff --git a/src/components/__tests__/betaProjectionContext.test.tsx b/src/components/__tests__/betaProjectionContext.test.tsx
+new file mode 100644
+index 0000000..b61894e
+--- /dev/null
++++ b/src/components/__tests__/betaProjectionContext.test.tsx
+@@ -0,0 +1,17 @@
++import { cleanup, render, screen } from "@testing-library/react";
++import { afterEach, describe, expect, it, vi } from "vitest";
++import { MemoryRouter } from "react-router-dom";
++import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
++vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
++afterEach(cleanup);
++describe("contexte d'ambition sans valeur supposée", () => {
++  it("garde la lecture accessible sur les trois surfaces même sans ambition déclarée", () => {
++    const props = { athleteId: "fictif", athleteName: "Fictif", goal: "IM", ambition: "", snapshot: null };
++    for (const view of ["compass", "reports", "brief"] as const) {
++      const rendered = render(<MemoryRouter><DossierBetaReading view={view} {...props} /></MemoryRouter>);
++      expect(screen.getByTestId("dossier-beta")).toBeTruthy();
++      expect(screen.getByText(/Objectif du profil : Ironman · Ambition : non renseignée ou non reconnue/)).toBeTruthy();
++      rendered.unmount();
++    }
++  });
++});
+diff --git a/src/components/__tests__/betaVersionMode.test.tsx b/src/components/__tests__/betaVersionMode.test.tsx
+index b7c69de..23fd1cd 100644
+--- a/src/components/__tests__/betaVersionMode.test.tsx
++++ b/src/components/__tests__/betaVersionMode.test.tsx
+@@ -23,9 +23,9 @@ describe("bascule et rôle vérifié (aucun service réel)", () => {
+     roles.read.mockImplementation((id: string) => id === "a" ? Promise.resolve({ data: { role: "STAFF_COACH" }, error: null }) : new Promise(resolve => { nextRole = resolve; }));
+     const view = render(scene("a"));
+-    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("coach/stable"));
++    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent(/^coach\/stable$/));
+     act(() => screen.getByRole("button", { name: "Bêta" }).click());
+-    expect(screen.getByTestId("state")).toHaveTextContent("coach/beta");
++    expect(screen.getByTestId("state")).toHaveTextContent(/^coach\/beta$/);
+     act(() => screen.getByRole("button", { name: "TFCL 2.1" }).click());
+-    expect(screen.getByTestId("state")).toHaveTextContent("coach/stable");
++    expect(screen.getByTestId("state")).toHaveTextContent(/^coach\/stable$/);
+     act(() => screen.getByRole("button", { name: "Bêta" }).click());
+     view.rerender(scene("b"));
+@@ -37,10 +37,10 @@ describe("bascule et rôle vérifié (aucun service réel)", () => {
+     await act(async () => nextRole({ data: { role: "ATHLETE" }, error: null }));
+     expect(screen.queryByTestId("version-switch")).toBeNull();
+-    expect(screen.getByTestId("state")).toHaveTextContent("non-coach/stable");
++    expect(screen.getByTestId("state")).toHaveTextContent(/^non-coach\/stable$/);
+   });
+   it("le logout efface le choix; erreur de vérification ferme l'accès", async () => {
+     roles.read.mockResolvedValueOnce({ data: { role: "STAFF_COACH" }, error: null }).mockRejectedValueOnce(new Error("simulation"));
+     const view = render(scene("a"));
+-    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent("coach/stable"));
++    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent(/^coach\/stable$/));
+     act(() => screen.getByRole("button", { name: "Bêta" }).click());
+     view.rerender(scene(null));
+@@ -50,5 +50,5 @@ describe("bascule et rôle vérifié (aucun service réel)", () => {
+     await waitFor(() => expect(roles.read).toHaveBeenCalledWith("b"));
+     expect(screen.queryByText("contenu privé bêta")).toBeNull();
+-    expect(screen.getByTestId("state")).toHaveTextContent("non-coach/stable");
++    expect(screen.getByTestId("state")).toHaveTextContent(/^non-coach\/stable$/);
+   });
+ });
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index 06134c5..4db325f 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -7,5 +7,5 @@ import { BETA_ROUTE, useVersionMode } from "@/components/beta/VersionSwitch";
+ import { BetaCompassChart, BetaSources, ExperimentalZone, GIndexPanel, ObservationsPanel } from "@/components/beta/CrossReadingPanel";
+ import { athleteInterpretation, coachInterpretation } from "@/lib/beta/crossReading";
+-import { ACTIONS_NOTE, SPORT_LABEL, buildBetaProjection, type BetaHierarchyRow, type BetaProjection } from "@/lib/beta/betaProjection";
++import { ACTIONS_NOTE, PROFILE_CONTEXT_NOTE, SPORT_LABEL, buildBetaProjection, type BetaHierarchyRow, type BetaProjection } from "@/lib/beta/betaProjection";
+ import type { DossierSnapshot } from "@/lib/beta/fromDossier";
+ 
+@@ -30,5 +30,5 @@ export function useBetaProjection(input: DossierBetaInput | null): BetaProjectio
+   const key = JSON.stringify(input?.stableHierarchy ?? []);
+   const enabled = beta && input !== null;
+-  return useMemo(() => enabled && ambition && snapshot !== undefined
++  return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
+     ? buildBetaProjection(snapshot, { goal, ambition, age, today, stableHierarchy: JSON.parse(key) }) : null,
+     [enabled, goal, ambition, age, snapshot, key, today]);
+@@ -90,5 +90,5 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+   onCopyBetaBrief?: (p: BetaProjection) => void; onDownloadBetaBrief?: (p: BetaProjection) => void;
+ }) {
+-  const { readings, hierarchy, bilanLabel } = projection;
++  const { readings, hierarchy, bilanLabel, profileContextLabel } = projection;
+   const several = readings.length > 1;
+   return (
+@@ -96,4 +96,5 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+       <p className="text-xs leading-relaxed text-muted-foreground" data-testid="dossier-beta-context">
+         {sameDossierNote ? "Même dossier que TFCL 2.1 : " : ""}<span className="font-medium text-foreground">{athleteName}</span> · {bilanLabel}. {ACTIONS_NOTE}
++        <span className="block mt-1" data-testid="dossier-beta-profile-context">{profileContextLabel}. {PROFILE_CONTEXT_NOTE}</span>
+       </p>
+       {readings.map(({ sport, reading }) => (
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 0c64613..569762e 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -12,2 +12,3 @@
+ 
+ - `lib/diagnostic/betaDossierContext` is the stable boundary adapter: it scopes existing cloud data to the selected raw athlete, picks the raw reference bilan, and reads canonical structured Brief ranks through the existing `briefLimiters` outside beta. Index passes the same context to Compass and reports; Brief calls the same adapter. It runs only in beta; stable UI and prescriptions stay unchanged. Manual Brief text may override the structured reference and remains authoritative.
++- Beta compares only a declared, recognised ambition (existing alias map); absent/malformed input never inherits the stable default. The native profile and all observations remain visible, with contextual comparisons suppressed. Every surface labels the profile goal and ambition, distinct from the Brief's independently selected dated course A. No change to stable defaults or the Brief's prescribed course.
+diff --git a/src/lib/beta/__tests__/crossReading.test.ts b/src/lib/beta/__tests__/crossReading.test.ts
+index 4b9a023..635dad9 100644
+--- a/src/lib/beta/__tests__/crossReading.test.ts
++++ b/src/lib/beta/__tests__/crossReading.test.ts
+@@ -118,5 +118,5 @@ describe("isolation de la bêta", () => {
+   it("n'importe ni backend, ni Nolio, ni fiche athlète, ni moteur de diagnostic ou de plan", () => {
+     // Seuls lecteurs et estimateurs purs existants : jamais @/engines, @/integrations, @/hooks de données ni Nolio.
+-    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
++    const allowed = /^(react|react-router-dom|lucide-react|@\/components\/ui\/[\w-]+|@\/components\/beta\/\w+|@\/lib\/beta\/\w+|@\/lib\/utils|@\/types\/(athlete|ambitionLevel)|@\/hooks\/useIsStaffCoach|@\/contexts\/AuthContext|@\/lib\/criticalMetrics|@\/lib\/criticalSpeedVma|@\/lib\/criticalEfforts|@\/lib\/testMeasurementReview|@\/lib\/physiologicalTargets|@\/lib\/vlamaxEffectif|@\/lib\/vlamaxEvidence|@\/lib\/v2\/(vlamaxBikeV2Enhanced|vlamaxCapEstimator|vlamaxTargets)|\.\/\w+)$/;
+     for (const file of files) {
+       const src = readFileSync(file, "utf8");
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index b9711bf..43d8058 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -8,4 +8,6 @@ import {
+ } from "./crossReading";
+ import type { EntryVerdict } from "./nativeGIndex";
++import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
++import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
+ import { dossierInput, sportsForGoal, type DossierContext, type DossierSnapshot, type DossierSport } from "./fromDossier";
+ 
+@@ -14,4 +16,5 @@ export const BETA_MARK = "Bêta scientifique · lecture expérimentale non valid
+ export const ACTIONS_NOTE = "Plans IA et DET, zones et envois Nolio utilisent toujours les entrées validées de TFCL 2.1 : la lecture bêta n'y ajoute aucune priorité.";
+ export const RANK_TO_CONFIRM = "Rang à confirmer";
++export const PROFILE_CONTEXT_NOTE = "Les comparaisons bêta se rapportent à l'objectif actuel du profil, qui peut différer de la course A datée du Brief stable.";
+ 
+ export const RERANK_NOTE = "Aucun reclassement n'est proposé : il n'est pas scientifiquement possible aujourd'hui de reclasser les limiteurs à partir de ces lectures. Les rangs structurés du Brief IA TFCL 2.1 (ordre et exclusions enregistrés du coach) restent la référence ; les pistes ci-dessous sont à examiner, pas des priorités.";
+@@ -47,4 +50,6 @@ export interface BetaHierarchyRow {
+ export interface BetaProjection {
+   bilanLabel: string;
++  /** Contexte affiché, distinct du choix de course A et sans ambition supposée. */
++  profileContextLabel: string;
+   readings: { sport: DossierSport; reading: CrossReading }[];
+   /** Rangs stables de référence, puis nouvelles pistes à examiner (jamais classées). */
+@@ -58,4 +63,10 @@ const dayLabel = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").rev
+ 
+ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: DossierContext): BetaProjection {
++  const goal = ctx.goal?.trim().replace(/\s+/g, " ");
++  const goalLabel = goal ? getObjectifLabel(goal as ObjectifType) : "non renseigné";
++  const ambitionLabel = Object.prototype.hasOwnProperty.call(AMBITION_DEFINITIONS, ctx.ambition)
++    ? AMBITION_DEFINITIONS[ctx.ambition as AmbitionLevel].label
++    : "non renseignée ou non reconnue (comparaisons liées à l'ambition non évaluées)";
++  const profileContextLabel = `Objectif du profil : ${goalLabel} · Ambition : ${ambitionLabel}`;
+   const stable = ctx.stableHierarchy ?? [];
+   const readings = sportsForGoal(ctx.goal).map((sport) => ({ sport, reading: buildCrossReading(dossierInput(snapshot, sport, ctx)) }));
+@@ -76,9 +87,11 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+     }
+   }
+-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", readings, hierarchy, rerankNote: RERANK_NOTE,
++  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, readings, hierarchy, rerankNote: RERANK_NOTE,
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+ const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.detail}`;
++// The unrecognized profile goal may be legacy free text; keep it literal in Markdown exports.
++const mdLiteral = (text: string) => text.replace(/([\\`*_{}\[\]<>|])/g, "\\$1");
+ 
+ /**
+@@ -93,5 +106,5 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+     "> Partie B : conclusions expérimentales, séparées — à lire, à discuter avec le coach, jamais à transformer en séance, en priorité ou en dosage.", "",
+     "---", "", "# Partie A — Base prescriptive TFCL 2.1 (inchangée)", "", stableMarkdown.trim(), "", "---", "",
+-    "# Partie B — Conclusions expérimentales bêta (non prescriptives)", "", `${p.bilanLabel}. Même dossier et mêmes repères que la partie A.`, "",
++    "# Partie B — Conclusions expérimentales bêta (non prescriptives)", "", `${p.bilanLabel}. Même dossier que la partie A.`, mdLiteral(p.profileContextLabel), PROFILE_CONTEXT_NOTE, "",
+     "## B.1 Règle d'usage", "",
+     "- Ne tire de cette partie aucune séance, aucun blocage, aucun ordre de priorité et aucun changement de dose.",
+@@ -131,4 +144,5 @@ export function betaReportChapterHTML(p: BetaProjection, audience: "coach" | "at
+ <h2 style="font-size:20px;margin:16px 0 4px">Une lecture en cours d'étude</h2>
+ <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones.</p>
++<p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}
+@@ -139,4 +153,5 @@ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LAB
+ <h2 style="font-size:20px;margin:16px 0 4px">Annexe bêta — lecture croisée et hiérarchie des limiteurs</h2>
+ <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(ACTIONS_NOTE)}</p>
++<p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
+ <h3 style="font-size:14px;margin:14px 0 4px">Hiérarchie bêta des limiteurs</h3>
+ <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
+diff --git a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+index 4586b9a..f4ecef7 100644
+--- a/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
++++ b/src/lib/diagnostic/__tests__/betaDossierContext.test.ts
+@@ -40,2 +40,42 @@ describe("contexte canonique en lecture seule", () => {
+   });
+ });
++
++// A complete fictitious Bike Day: the underlying native calculation must not change with ambition.
++const complete = { ...recent, date: "2026-12-20", source: "bike_track_day", field_sources: { ftp: { source: "cp_test" } }, ftp: 270, map5min_w: 310, p60s_w: 500, p30s_w: 760, pmax_5s: 1050, tte_observed_min: 38 } as DbSnapshot;
++const read = (refs: DbAthlete["refs"]) => {
++  reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }] });
++  const context = readBetaDossierContext({ ...athlete, active_snapshot_id: complete.id, refs }, [complete], [], [], storage)!;
++  return { context, projection: buildBetaProjection(context.snapshot, { ...context, today: "2026-12-30" }) };
++};
++
++describe("ambition déclarée et contexte de course", () => {
++  it.each([null, {}, { ambition: "" }, { ambition: "inconnue" }, { ambition: "constructor" }] as DbAthlete["refs"][])("ne transforme pas l'ambition absente ou non reconnue en Confirmé : %j", refs => {
++    const known = read({ ambition: "Confirmé" });
++    const missing = read(refs);
++    expect(known.context.ambition).toBe("age_group");
++    const validBike = known.projection.readings[0].reading;
++    const bike = missing.projection.readings[0].reading;
++    expect(validBike.gIndex.native.value).not.toBeNull();
++    expect(validBike.gIndex.native.comparison.ranges).toHaveLength(2);
++    expect(missing.context.ambition).toBe("");
++    expect(bike.gIndex.native.value).toBe(validBike.gIndex.native.value);
++    expect(bike.gIndex.native.envelope).toEqual(validBike.gIndex.native.envelope);
++    expect(bike.gIndex.native.comparison.relation).toBe("non_evalue");
++    expect(bike.gIndex.native.comparison.ranges).toEqual([]);
++    expect(bike.rows.find(r => r.key === "tte")?.gap).toBeNull();
++    expect(missing.projection.hierarchy.filter(r => r.kind === "stable")).toEqual(known.projection.hierarchy.filter(r => r.kind === "stable"));
++  });
++  it("distingue l'objectif du profil de la course A du Brief, sans toucher à la partie prescriptive", () => {
++    const { projection } = read({ ambition: "competitor" });
++    const stable = "# Brief stable\nCourse A : Marathon — 2027-04-04";
++    const md = betaBriefMarkdown(stable, projection, "Fictif");
++    const partB = md.split("# Partie B")[1];
++    expect(md).toContain(stable);
++    expect(partB).toContain("Objectif du profil : Ironman · Ambition : Compétiteur");
++    expect(partB).toContain("peut différer de la course A datée");
++    expect(partB).not.toContain("mêmes repères que la partie A");
++    for (const audience of ["coach", "athlete"] as const) {
++      expect(betaReportChapterHTML(projection, audience)).toContain("Objectif du profil : Ironman · Ambition : Compétiteur");
++    }
++  });
++});
+diff --git a/src/lib/diagnostic/betaDossierContext.ts b/src/lib/diagnostic/betaDossierContext.ts
+index 462f09d..a555e75 100644
+--- a/src/lib/diagnostic/betaDossierContext.ts
++++ b/src/lib/diagnostic/betaDossierContext.ts
+@@ -4,5 +4,5 @@ import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
+ import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
+ import { calculateAge } from "@/lib/ageAdjustment";
+-import { getAthleteAmbition } from "@/types/ambitionLevel";
++import { readExplicitAmbitionLevel } from "@/types/ambitionLevel";
+ 
+ /** Canonical reference ranks are the structured Brief diagnostic, with the committed coach order/exclusions.
+@@ -20,7 +20,10 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
+   };
+   const { limiters } = briefLimiters(scoped, storage);
++  // The stable reader retains its existing default. Beta must not treat a default as declared evidence.
++  const refs = athlete.refs;
++  const declaredAmbition = refs && typeof refs === "object" && !Array.isArray(refs) ? refs.ambition : null;
+   return {
+     athleteId: athlete.id, athleteName: athlete.name, goal: athlete.goal,
+-    ambition: getAthleteAmbition(athlete), age: calculateAge(athlete.birth_date),
++    ambition: readExplicitAmbitionLevel(declaredAmbition) ?? "", age: calculateAge(athlete.birth_date),
+     snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
+     stableHierarchy: limiters.filter(l => l.status === "limiting").map(l => l.metric),
+diff --git a/src/types/ambitionLevel.ts b/src/types/ambitionLevel.ts
+index c2d3b9d..9fe6e88 100644
+--- a/src/types/ambitionLevel.ts
++++ b/src/types/ambitionLevel.ts
+@@ -210,4 +210,11 @@ const AMBITION_ALIASES: Record<string, AmbitionLevel> = {
+ };
+ 
++/** Normalisation explicite, sans le niveau par défaut historique. Pour les lectures expérimentales. */
++export function readExplicitAmbitionLevel(value: unknown): AmbitionLevel | null {
++  if (typeof value !== "string") return null;
++  const key = value.trim().toLowerCase().replace(/\s+/g, "_");
++  return Object.prototype.hasOwnProperty.call(AMBITION_ALIASES, key) ? AMBITION_ALIASES[key] : null;
++}
++
+ export function normalizeAmbitionLevel(value: unknown): AmbitionLevel {
+   if (!value || typeof value !== "string") return DEFAULT_AMBITION;
+diff --git a/supabase/functions/_shared/planReleaseManifest.ts b/supabase/functions/_shared/planReleaseManifest.ts
+index 1a5d2c2..0dd37bf 100644
+--- a/supabase/functions/_shared/planReleaseManifest.ts
++++ b/supabase/functions/_shared/planReleaseManifest.ts
+@@ -3,5 +3,5 @@ export const CHECKED_IN_PLAN_RELEASE_INFO = {
+   "manifestVersion": 2,
+   "components": {
+-    "frontend": "db56ede59ec90f0b9f2249893803c3edb294c3c84647ee614890f42f61c8dc7b",
++    "frontend": "1c9a8458c34d6dddd3f736f80fdf46417e49bcb4eef2c5384883923fcdc918fb",
+     "ai-training-plan": "dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23",
+     "ai-training-plan-test": "26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091"
+@@ -10,5 +10,5 @@ export const CHECKED_IN_PLAN_RELEASE_INFO = {
+   "catalogueHash": "12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff",
+   "lockHash": "6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158",
+-  "releaseId": "1f4a59a593080d50f8e22fe33556b7ba84aa03c8e10a576d494eb3ae15f29eb8",
++  "releaseId": "875582ec6aa69a8b888dc4fac10f1223d6358ef87191307cf587f2581935804d",
+   "attested": false,
+   "deploymentAttested": false,
