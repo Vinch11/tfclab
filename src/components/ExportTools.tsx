@@ -8325,14 +8325,14 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ['evolution','Évolution individuelle','Même indicateur, même discipline. Les dates, les résultats et leur provenance permettent de discuter la comparabilité de deux bilans.',visuals.evolution],
   ].filter(([, , , content])=>content);
   const strategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
+  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach'):null;
   const nav: [string, string][] = [];
-  if (payload.reportBrief) nav.push(['lecture-coach', 'Décision']);
+  if(betaSections)nav.push(['beta-decision','Hiérarchie bêta']);
+  if (payload.reportBrief) nav.push(['lecture-coach', betaSections ? 'Écarts Stable' : 'Décision']);
   if (strategy || payload.calendar !== undefined) nav.push(['planification', 'Ligne du temps']);
   nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
-  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach'):null;
-  if(betaSections)nav.push(['beta-decision','Lecture bêta']);
   nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
   // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
   const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
@@ -8342,7 +8342,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
-    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}${betaSections?.decision??''}
+    ${betaSections?.decision??''}${payload.reportBrief ? coachDecision(payload.reportBrief, !!betaSections) : ''}
     ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
     ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
     ${gridPreview}

@@ -44,7 +44,7 @@ export function referenceRange(r: FactorRow): string {
 /** Rapport athlète : pourquoi la priorité compte, ce qu'on va faire, comment l'athlète le sentira. */
 const teachHTML = (t: Teaching | null, image?: string | null) => t ? `${image ? `<p><b>En image :</b> ${esc(image)}</p>` : ''}<p><b>Pour ta course :</b> ${esc(t.why)}</p><p><b>Ce qu’on va faire :</b> ${esc(t.action)}</p><p><b>Comment tu le sentiras :</b> ${esc(t.feel)}</p>` : '';
 
-export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other', _zone?: ZoneLookup): string {
+export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBrief, family: ObjectiveFamily = 'other', _zone?: ZoneLookup, referenceOnly = false): string {
   // Une image par notion : le TTE vélo et le TTE course ne la répètent pas.
   const imaged = new Set<string>();
   if (!gaps.length) return '<p>Les comparaisons disponibles ne font ressortir aucun écart classé.</p>';
@@ -54,7 +54,7 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
   // Un facteur du moteur (ex. TTE) peut correspondre à deux sports : seul le premier affiché porte « priorité ».
   const labelled = new Set<number>();
   return `<figure class="gap-figure"><figcaption>Écarts aux repères de l’objectif</figcaption>
-    <p class="edition-caption">${detailed ? 'Longueur de la barre = distance à la borne du repère, en pourcentage.' : 'La barre montre l’écart entre ton bilan et le repère de ton objectif : plus elle est longue, plus il y a de marge de progrès.'}</p>
+    <p class="edition-caption">${detailed ? 'Longueur de la barre = distance à la borne du repère, en pourcentage.' : referenceOnly ? 'La barre montre la distance au repère. Elle ne dit pas quelle qualité travailler en premier.' : 'La barre montre l’écart entre ton bilan et le repère de ton objectif : plus elle est longue, plus il y a de marge de progrès.'}</p>
     ${gaps.map((entry, rank) => {
       const { r, sport, gap, verify } = entry;
       const index = planFactorIndex(engine, entry);
@@ -67,20 +67,20 @@ export function gapFigure(gaps: RankedGap[], detailed: boolean, brief?: ReportBr
     <div class="gap-track" aria-hidden="true"><i style="width:${gap / high * 100}%"></i></div>
     <p>Bilan <b>${r.value == null ? '—' : fmt(r.value) + ' ' + esc(r.unit)}</b> · Repère <b>${esc(referenceRange(r))}</b></p>
     ${detailed && r.engineNote ? `<p>${esc(r.engineNote)}</p>` : ''}
-    ${!detailed ? teachHTML(athletePriorityTeaching(r.key, r.state, family, sport), imaged.has(r.key) ? null : (imaged.add(r.key), IMAGE[r.key] ?? null)) : ''}
+    ${!detailed && !referenceOnly ? teachHTML(athletePriorityTeaching(r.key, r.state, family, sport), imaged.has(r.key) ? null : (imaged.add(r.key), IMAGE[r.key] ?? null)) : ''}
     ${verify ? `<p class="estimate">À vérifier. Le modèle monte jusqu’à ${fmt(verify.modelHigh)} mmol/L/s${verify.observed != null ? `, avec une estimation de terrain à ${fmt(verify.observed)} mmol/L/s${verify.observedDate ? ' le ' + esc(dateLabel(verify.observedDate)) : ''}` : ''}. L’écart affiché peut refléter cette incertitude.</p>` : ''}
-    ${index >= 0 ? `<p><b>${engineLabel}</b>${detailed && engine[index].facts ? ' · ' + esc(engine[index].facts) : ''}</p>` : ''}
+    ${index >= 0 && !referenceOnly ? `<p><b>${engineLabel}</b>${detailed && engine[index].facts ? ' · ' + esc(engine[index].facts) : ''}</p>` : ''}
     ${detailed && r.basis ? `<p>${esc(r.basis)} ${esc(r.adjustment ?? '')}</p>` : ''}${detailed && citations.length ? `<small>${citations.map(e => `<a href="${esc(e.url)}">${esc(e.title)}</a>`).join(' · ')}</small>` : ''}</div>`;
     }).join('')}</figure>`;
 }
 
-export function coachDecision(brief: ReportBrief): string {
+export function coachDecision(brief: ReportBrief, referenceOnly = false): string {
   const {flow, ranked, unmeasured} = brief;
   const lead = ranked[0];
   const engine = flow.lead ? [flow.lead, ...flow.others] : [];
   const offList = engine.filter(f => !ranked.some(x => planFactorIndex([f], x) === 0));
-  return `<section id="lecture-coach" class="edition-section"><p class="eyebrow">Décision de coaching</p><h2>${lead ? esc(lead.r.label) + " · " + sportName[lead.sport] : esc(flow.title)}</h2>
-    <p class="edition-deck">${lead ? (lead.verify ? 'Premier écart du Compass, à confirmer sur le terrain.' : 'Premier écart du Compass pour cet objectif et cette ambition.') : rich(flow.detail)}</p>
+  return `<section id="lecture-coach" class="edition-section"><p class="eyebrow">${referenceOnly ? 'Comparaison TFCL 2.1 (Stable)' : 'Décision de coaching'}</p><h2>${lead ? esc(lead.r.label) + " · " + sportName[lead.sport] : esc(flow.title)}</h2>
+    <p class="edition-deck">${lead ? (lead.verify ? 'Premier écart du Compass, à confirmer sur le terrain.' : 'Premier écart du Compass pour cet objectif et cette ambition.') : rich(flow.detail)}</p>${referenceOnly ? '\n    <p class="edition-caption" data-beta-stable-reference="true">Les écarts ci-dessous reproduisent le Compass Stable. Leur ordre mesure la distance aux repères internes : ce n’est ni le classement des priorités du Brief ni un reclassement bêta. Les estimations historiques de VLamax ne sont pas le G-Index et ne constituent pas une mesure de laboratoire.</p>' : ''}
     <div class="decision-pair"><div><h3>Orientation du Compass</h3><p><b>${esc(flow.title)}</b> · ${esc(flow.decision)}</p></div><div><h3>Contrôle sur le terrain</h3><p>${esc(flow.instruction)}</p></div></div>
     ${gapFigure(ranked, true, brief)}
     ${offList.length ? `<p class="edition-caption">Autres facteurs retenus par le moteur pour le bloc · ${offList.map(f => esc(f.title) + (f.facts ? ' (' + esc(f.facts) + ')' : '')).join(', ')}.</p>` : ''}
