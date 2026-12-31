@@ -145,9 +145,9 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
       detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
     });
     const tte = reading.rows.find((r) => r.key === "tte");
-    if (tte?.state === "duree_observee") {
+    if (tte?.state === "duree_observee"||tte?.state==="duree_declaree") {
       hierarchy.push({ kind: "piste", label: `Durée au seuil · ${SPORT_LABEL[sport]}`, rank: null, rankLabel: "À préciser",
-        detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : `${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
+        detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : tte.state==="duree_declaree"?`${tte.display} · épuisement déclaré ; durée de terrain, pas une TTE physiologique certifiée.`:`${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
     }
   }
   // This is a review agenda, not a second ordered ladder. Group correlated observations

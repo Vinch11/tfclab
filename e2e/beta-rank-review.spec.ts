@@ -68,3 +68,19 @@ test("Bêta : bornes de tenue distinctes, aucun reclassement ou débordement",as
   await expect(ranks.nth(1)).toContainText("Rang 2");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+test("Bêta : fiche TTE manuelle documentée, pas de TTE certifiée ni de jauge artificielle",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?manual");
+  const summary=page.getByTestId("beta-visual-bike");
+  await expect(summary).toContainText("42 min");
+  await expect(summary).toContainText("épuisement déclaré");
+  const row=page.getByTestId("dossier-beta-bike").getByTestId("beta-axis-tte");
+  await expect(row).toContainText("42 min");
+  await expect(row).toContainText("épuisement déclaré");
+  await expect(row.getByRole("img")).toHaveCount(0);
+  await expect(page.getByTestId("goal-fit-tte-bike")).toContainText("Non évalué");
+  const ranks=page.getByTestId("dossier-beta-rank-stable");
+  await expect(ranks.nth(0)).toContainText("Rang 1");
+  await expect(ranks.nth(1)).toContainText("Rang 2");
+  expect(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});

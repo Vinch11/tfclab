@@ -6,7 +6,7 @@
 import { parseStoredCriticalMetrics, criticalForSessions, criticalEnvelope } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { dateLimits, reviewCriticalFit, readEvidenceDate } from "./criticalFitReview";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { MANUAL_TTE_CAPTURE,reviewManualTte,validTestDate } from "@/lib/testMeasurementReview";
 import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
 import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 import { existingTteReference, resolveGoalFitContext } from "./goalFitContext";
@@ -172,7 +172,16 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   const ref = num(sport === "bike" ? tteMeta.refW : tteMeta.refPaceSec);
   const thresholdField = sport === "bike" ? "ftp" : "pace_threshold_sec_per_km";
   const threshold = num(s[thresholdField]);
+  const structured=tteMeta.captureProtocol===MANUAL_TTE_CAPTURE||tteMeta.source==="manual_tte";
+  const declared=structured?reviewManualTte({...tteMeta,tte_minutes:tteMeta.value,
+    ftp_target:tteMeta.refW,power_avg:tteMeta.actualW,pace_target:tteMeta.refPaceSec,pace_avg:tteMeta.actualPaceSec},sport,today):null;
+  const checkDeclaration=declared?.ok===true&&typeof tteMeta.testId==="string"&&!!tteMeta.testId&&declared.minutes===tteValue&&declared.testDate===tteDate;
   if (tteValue != null) {
+    if(structured){
+      if(!checkDeclaration)tteLimits.push("Métadonnées de la nouvelle fiche TTE non concordantes avec la durée enregistrée.");
+      if(declared?.ok&&(!(threshold===declared.reference)||entryOf(thresholdField)?.date!==declared.thresholdDate))
+        tteLimits.push("Seuil daté de la fiche TTE différent du seuil actuel : aucun rattachement, même à intensité numérique égale.");
+    }
     if (tteValue <= 0) tteLimits.push("Durée non positive enregistrée : non interprétable.");
     if (archived || (ref != null && ref > 0 && threshold != null && threshold > 0 && Math.abs(ref - threshold) / threshold > TTE_THRESHOLD_TOLERANCE))
       tteLimits.push("Durée tenue à un autre seuil : hors comparaison avec le seuil actuel (tolérance TFCL existante).");
@@ -187,15 +196,15 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     if (tteMeta.estimate === true || /^(calculator|watch|estimation|estimated|estimate|inferred|provisional|model)$/i.test(typeof tteMeta.source === "string" ? tteMeta.source.trim() : sourceOf(s, tteField) ?? ""))
       tteLimits.push("Durée estimée, pas une durée observée vérifiée.");
   }
-  const eligibleReference = tteLimits.length ? null : reference;
+  const eligibleReference = tteLimits.length||structured ? null : reference;
   const tte: BetaInput["tte"] = tteValue == null
     ? { value: null, provenance: "Aucune durée au seuil enregistrée dans le bilan", reference, missingInput: s[tteField] == null && tteRecord.value == null }
-    // Le type d'arrêt n'est pas enregistré de façon structurée : aucune mesure de TTE n'est déduite.
-    : { value: tteValue, quality: "enregistre", reference: eligibleReference, plannedStop: null, inputs: [tteField],
+    // The versioned capture can document declared exhaustion; never a certified TTE.
+    : { value: tteValue, quality: "enregistre", reference: eligibleReference, plannedStop: null, declaredExhaustion:checkDeclaration, inputs: [tteField],
         limitations: unique(tteLimits),
-        ...(!tteLimits.length ? { gauge: { min: 0, max: Math.max(tteValue, eligibleReference ?? 0) * 1.25, value: tteValue, caption: "Minutes enregistrées au seuil déclaré",
+        ...(!tteLimits.length&&!structured ? { gauge: { min: 0, max: Math.max(tteValue, eligibleReference ?? 0) * 1.25, value: tteValue, caption: "Minutes enregistrées au seuil déclaré",
           ...(eligibleReference != null ? { marker: { value: eligibleReference, label: `Repère existant ${eligibleReference} min (non calibré)` } } : {}) } } : {}),
-        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · seuil déclaré ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}` };
+        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · seuil déclaré ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}${checkDeclaration&&declared?.ok?` · moyenne réelle déclarée ${declared.actual} ${sport==="bike"?"W":"s/km"} · seuil du ${dayLabel(declared.thresholdDate)} · épuisement déclaré`:""}` };
 
   const critical = sport === "bike" ? metrics.cycling : metrics.running;
   // parseStoredCriticalMetrics intentionally drops invalid fits. Distinguish such
