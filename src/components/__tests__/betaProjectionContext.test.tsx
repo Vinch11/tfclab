@@ -91,3 +91,19 @@ it("montre les mêmes repères CSS et économie existants sur les trois surfaces
   rendered.unmount();
  }
 });
+
+it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index technique",()=>{
+  const date="2026-10-15";
+  const effort=(durationSec:number)=>({source:"manual",measurement:"power",estimate:false,maximal:true,durationSec,testDate:date,unit:"W"});
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",
+    stableHierarchy:["FTP/kg"],snapshot:{date,ftp:250,p30s_w:640,p60s_w:465,pmax_5s:900,map5min_w:335,field_sources:{p30s_w:effort(30),p60s_w:effort(60),pmax_5s:effort(5),map5min_w:effort(300),ftp:{...effort(1200),source:"test_20min",testPowerW:263}}}};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const bike=within(screen.getByTestId("dossier-beta-bike"));
+    expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("256 %");
+    expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
+    expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
+    rendered.unmount();
+  }
+});

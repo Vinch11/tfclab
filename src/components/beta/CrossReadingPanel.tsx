@@ -1,3 +1,4 @@
+import { shortPowerRatioLines } from "@/lib/beta/nativeGIndex";
 import { FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,10 @@ export function GIndexPanel({ reading }: { reading: CrossReading }) {
         <div><dt className="font-medium text-foreground">Comparaison à l'objectif et à l'ambition</dt><dd className="text-muted-foreground" data-testid="beta-gindex-comparison">{g.compatibilityLine}</dd></div>
         <div><dt className="font-medium text-foreground">Classement</dt><dd className="text-muted-foreground">{g.rankNote}</dd></div>
       </dl>
+      {!!n.shortPowerRatios?.length && <div className="mt-3 rounded-xl border border-border/60 px-3 py-2" data-testid="beta-short-power-ratios">
+        <p className="text-xs font-medium text-foreground">Puissances courtes / FTP · lecture mécanique</p>
+        <ul className="mt-1 space-y-1 text-xs leading-snug text-muted-foreground">{shortPowerRatioLines(n).map(l=><li key={l}>{l}</li>)}</ul>
+      </div>}
       {n.status !== "non_applicable" && (
         <details className="mt-2 text-xs" data-testid="beta-gindex-detail">
           <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary">Entrées utilisées, écartées et raisons</summary>
