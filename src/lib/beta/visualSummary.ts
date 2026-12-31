@@ -2,14 +2,25 @@
  * target, confidence score or normalized cross-sport axis. */
 import type { BetaProjection } from "./betaProjection";
 import type { DossierSport } from "./fromDossier";
-import { durabilityDisplay } from "./durabilityEvidence";
+import { durabilityDisplay, type Best20Point } from "./durabilityEvidence";
 import type { NativeEntry } from "./nativeGIndex";
 
 export interface VisualMetric {label:string; value:string; state:string; detail:string; evidence?:"retained"|"excluded"|"unverified"|"absent";}
 export interface VisualPair {label:string; firstLabel:string; first:number; secondLabel:string; second:number; unit:string; detail:string;}
-export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[];}
+export interface Best20Visual {points:Best20Point[]; mean:number; axis:number;}
+export interface SharedInputVisual {source:VisualMetric; outputs:{label:string;value:string;state:string}[];}
+export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[]; best20?:Best20Visual; shared?:SharedInputVisual[];}
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 export const barWidth=(value:number,max:number)=>Number.isFinite(value)&&Number.isFinite(max)&&max>0?Math.max(0,Math.min(100,100*value/max)):0;
+export const signedPct=(n:number)=>`${n>0?"+":n<0?"−":""}${fmt(Math.abs(n))} %`;
+/** Symmetric display scale only; zero means equal recorded window averages. */
+export function signedBar(n:number,axis:number){
+  const half=axis>0 && Number.isFinite(n)&&Number.isFinite(axis)?Math.min(50,Math.abs(n)/axis*50):0;
+  return {left:n<0?50-half:50,width:half};
+}
+export const FIT_STATES={position_arithmetique:"Écart arithmétique",position_experimentale:"Position expérimentale",repere_descriptif:"Repère descriptif",non_evalue:"Non évalué"} as const;
+export const fitStates=(p:BetaProjection)=>Object.entries(FIT_STATES).map(([relation,label])=>({relation:relation as keyof typeof FIT_STATES,label,count:p.goalFit.rows.filter(r=>r.relation===relation).length}));
+export const BEST20_CAPTION="Variation enregistrée du meilleur effort de 20 min entre les deux fenêtres. Zéro = même valeur ; négatif = puissance/vitesse plus faible en fin de sortie. Conditions et effort volontaire non contrôlés : ni tendance physiologique certifiée, ni classement.";
 
 /** Entry admission (to the legacy arithmetic) is not scientific validation. */
 function rawMetric(e:NativeEntry,label=e.label):VisualMetric {
@@ -20,9 +31,30 @@ function rawMetric(e:NativeEntry,label=e.label):VisualMetric {
   const state=absent?e.verdict==="non_transmise"?"Non transmise":"Absente":e.verdict==="ecartee_natif"?"Écartée par le calcul natif":excluded?"Écartée du calcul":verified?"Retenue · protocole déclaré":"Entrée retenue · source à vérifier";
   return {label,value:e.display||"—",state,evidence,detail:[e.provenance,e.reason].filter(Boolean).join(" · ")};
 }
+/** Graph only explicit shared dependencies of the existing projection. Edges do
+ * not imply an intervention effect, an independent vote or a validated output. */
+const INPUT_NAMES:Record<string,string>={ftp:"FTP",map5min_w:"puissance 5 min",pmax_5s:"puissance 5 s",vma:"VMA",sprint_15s_distance:"sprint 15 s"};
+function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVisual[]{
+  const reading=p.readings.find(r=>r.sport===sport)?.reading;if(!reading||sport==="swim")return [];
+  const g=reading.gIndex,n=g.native;
+  return n.entries.flatMap(e=>{
+    if(!e.display||e.display==="—"||e.verdict==="absente"||e.verdict==="non_transmise")return [];
+    const key=INPUT_NAMES[e.field];
+    const outputs:SharedInputVisual["outputs"]=key?reading.rows.filter(r=>r.state!=="indetermine"&&r.inputs.includes(key)).map(r=>({label:r.label,value:r.display,state:r.stateLabel+(r.limitations.length?" · à confirmer":"")})):[];
+    if(e.verdict==="utilisee")outputs.push({label:"G-Index",value:n.value==null?"Indéterminé":g.display,state:g.statusLabel});
+    if(e.field==="ftp"){
+      const fit=p.goalFit.rows.find(r=>r.id==="ftpkg");
+      if(fit&&fit.display.includes("W/kg"))outputs.push({label:fit.label,value:fit.display.replace(/ \(calcul sur valeurs enregistrées\)$/,""),state:FIT_STATES[fit.relation]});
+    }
+    for(const r of n.shortPowerRatios??[])if(e.field==="ftp"||e.field===`p${r.durationSec}s_w`)outputs.push({label:`Puissance ${r.durationSec} s / FTP`,value:`${fmt(r.pct)} %`,state:"Rapport mécanique descriptif"});
+    if(n.sprintMeanRatio&&(e.field==="vma"||e.field==="sprint_15s_distance"))outputs.push({label:"Moyenne 15 s / VMA",value:`${fmt(n.sprintMeanRatio.pct)} %`,state:"Rapport mécanique descriptif"});
+    return outputs.length>1?[{source:rawMetric(e),outputs}]:[];
+  });
+}
 export function visualSports(p:BetaProjection):VisualSport[] {
-  const result=p.readings.map(({sport,reading})=>{
+  const result:VisualSport[]=p.readings.map(({sport,reading})=>{
     const metrics:VisualMetric[]=[], pairs:VisualPair[]=[], links:VisualMetric[]=[];
+    let best20:Best20Visual|undefined;
     const g=reading.gIndex, n=g.native;
     const row=(key:string,label?:string,field?:string)=>{
       const r=reading.rows.find(v=>v.key===key), entry=field?n.entries.find(e=>e.field===field):undefined;
@@ -48,6 +80,10 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       metrics.push({label:"G-Index",value:n.value==null?"—":g.display,state:g.statusLabel,detail:g.profileLine+" "+g.compatibilityLine+" "+g.rankNote});
       const d=p.durabilityEvidence.find(v=>v.sport===sport);
       if(d){
+        if(d.long.status==="descriptif"&&d.long.value!==null&&d.long.best20Points?.length){
+          const points=d.long.best20Points;
+          best20={points,mean:d.long.value,axis:Math.max(1,...points.map(r=>Math.abs(r.changePct)))};
+        }
         metrics.push({label:"Durabilité · Best20",value:durabilityDisplay(d.long),state:d.long.status==="absent"?"Donnée absente":d.long.status==="enregistre"?"Enregistrée · à vérifier":"Observation descriptive",detail:d.long.detail});
         metrics.push({label:"Durabilité · deux blocs",value:durabilityDisplay(d.pair),state:d.pair.status==="absent"?"Donnée absente":d.pair.status==="enregistre"?"Enregistrée · à vérifier":"Observation descriptive",detail:d.pair.detail});
       }
@@ -60,7 +96,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
     for(const fit of p.goalFit.rows.filter(r=>r.sport===sport&&r.relation==="position_arithmetique"&&r.plot)){
       const v=fit.plot!;pairs.push({label:`${fit.label} · Goal Fit`,firstLabel:"Bilan",first:v.value,secondLabel:"Repère interne",second:v.reference,unit:v.unit,detail:"Repère TFCL historique non calibré ; différence arithmétique, pas un verdict sur la préparation."});
     }
-    return {sport,metrics,pairs,links};
+    return {sport,metrics,pairs,links,best20,shared:sharedInputs(p,sport)};
   });
   // Triathlon Goal Fit exposes swimming as a separate observation even though
   // the cross-reading G-Index only applies to running and cycling.

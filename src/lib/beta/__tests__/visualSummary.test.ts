@@ -1,9 +1,27 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaReportSectionsHTML} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
-import {visualSports} from "../visualSummary";
+import {visualSports,signedBar,fitStates} from "../visualSummary";
+import {summarizeDurability} from "@/lib/durability/longSessionDurability";
 const ctx={goal:"IM",ambition:"competitor",today:SCENARIO_TODAY,stableHierarchy:["FTP/kg"]};
 describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
+  it("sépare les natures de lecture Goal Fit et trace les variations Best20 stockées, sans score",()=>{
+    const date="2026-12-20", points=[{id:"a",name:"SECRET_FICTIF",date:"2026-12-19",durationMin:125,early:200,late:190,changePct:-5},{id:"b",name:"SECRET_FICTIF",date:"2026-12-24",durationMin:135,early:200,late:210,changePct:5},{id:"c",name:"SECRET_FICTIF",date:"2026-12-20",durationMin:130,early:200,late:200,changePct:0}];
+    const long=summarizeDurability("bike",points,"2026-12-15","2026-12-24","2026-12-25T10:00:00Z")!;
+    const p=buildBetaProjection({date,critical_metrics:{durability:{bike:long}}},{...ctx,today:"2026-12-30"});
+    const chart=visualSports(p).find(r=>r.sport==="bike")!.best20!;
+    expect(chart.points.map(r=>[r.changePct,r.afterBilan])).toEqual([[-5,false],[0,false],[5,true]]);
+    expect(chart.mean).toBe(0);expect(chart.axis).toBe(5);
+    expect(signedBar(-5,5)).toEqual({left:0,width:50});expect(signedBar(0,5)).toEqual({left:50,width:0});expect(signedBar(5,5)).toEqual({left:50,width:50});
+    expect(fitStates(p).map(s=>s.count)).toEqual([0,0,0,p.goalFit.rows.length]);
+    for(const audience of ["coach","athlete"] as const){
+      const html=betaReportSectionsHTML(p,audience).decision;
+      expect(html).toContain('data-beta-best20-chart="true"');expect(html).toContain('data-beta-goal-fit-coverage="true"');expect(html).toContain("après bilan");expect(html).toContain("−5 %");expect(html).toContain("+5 %");expect(html).not.toContain("SECRET_FICTIF");
+    }
+    const invalid=buildBetaProjection({date,critical_metrics:{durability:{bike:{...long,meanChangePct:90}}}},{...ctx,today:"2026-12-30"});
+    expect(visualSports(invalid).find(r=>r.sport==="bike")!.best20).toBeUndefined();
+    expect(betaReportSectionsHTML(invalid,"coach").decision).not.toContain('data-beta-best20-chart="true"');
+  });
   it("conserve les valeurs du dossier sans transformer les données non vérifiées en graphiques comparatifs",()=>{
     const p=buildBetaProjection({date:"2026-12-20",ftp:150,weight_kg:54,css:100,vma:14.2},ctx);
     const rows=visualSports(p), bike=rows.find(s=>s.sport==="bike")!,swim=rows.find(s=>s.sport==="swim")!;
@@ -32,7 +50,12 @@ describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
     const p=buildBetaProjection(scenario.snapshot,ctx);
     const rows=visualSports(p).find(s=>s.sport==="bike")!;
     expect(rows.pairs.find(p=>p.firstLabel==="30 s")).toMatchObject({first:760,second:270,unit:"W"});
+    const shared=rows.shared?.find(r=>r.source.label==="FTP");
+    expect(shared?.outputs.map(r=>r.label)).toContain("Puissance 30 s / FTP");
+    expect(shared?.outputs.map(r=>r.label)).toContain("Puissance 60 s / FTP");
     const html=betaReportSectionsHTML(p,"coach").decision;
+    expect(html).toContain('data-beta-shared-inputs="true"');
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain('data-beta-shared-inputs="true"');
     expect(html).toContain("760 W");expect(html).toContain("270 W");expect(html).toContain("Rapport mécanique descriptif");
     expect(betaReportSectionsHTML(p,"athlete").decision).toContain('data-beta-visual-summary="true"');
   });

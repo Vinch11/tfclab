@@ -1,11 +1,52 @@
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
-import { barWidth,visualSports,type VisualPair } from "@/lib/beta/visualSummary";
+import { barWidth,visualSports,signedBar,signedPct,fitStates,FIT_STATES,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual } from "@/lib/beta/visualSummary";
 
 const icons={bike:Bike,run:Footprints,swim:Waves};
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 const evidenceStyle={retained:"border-sky-600/50 bg-sky-50/50 dark:bg-sky-900/15",excluded:"border-amber-500/60 bg-amber-50/40 dark:bg-amber-900/10",unverified:"border-border bg-card",absent:"border-dashed border-border/80 bg-muted/30"};
+const fitStyle={position_arithmetique:"bg-sky-600 dark:bg-sky-400",position_experimentale:"bg-violet-500 dark:bg-violet-400",repere_descriptif:"bg-teal-500 dark:bg-teal-400",non_evalue:"bg-slate-400/40 dark:bg-slate-500/50"};
+
+function GoalFitCoverage({projection}:{projection:BetaProjection}){
+  const states=fitStates(projection), total=projection.goalFit.rows.length;
+  return <section className="rounded-2xl border border-border/70 bg-card p-4" data-testid="beta-goal-fit-coverage">
+    <h4 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary"/> Goal Fit · nature des lectures</h4>
+    {total>0&&<div role="img" aria-label={states.map(s=>`${s.label} : ${s.count}`).join(" ; ")} className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted">
+      {states.filter(s=>s.count).map(s=><div key={s.relation} style={{width:`${100*s.count/total}%`}} className={fitStyle[s.relation]}/>)}</div>}
+    <div className="mt-3 grid grid-cols-2 gap-2">{states.map(s=><div key={s.relation} className="flex items-center gap-1.5"><span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${fitStyle[s.relation]}`}/><span className="text-[11px] leading-tight text-muted-foreground">{s.label}</span><b className="ml-auto text-sm tabular-nums">{s.count}</b></div>)}</div>
+    <p className="mt-2 text-xs text-muted-foreground">{total} indicateurs · répartition des lectures, pas un score de forme. « Non évalué » ne signifie pas un déficit.</p>
+    <details className="mt-2 border-t border-border/60 pt-2"><summary className="cursor-pointer text-xs font-medium">Voir les indicateurs</summary><div className="mt-2 space-y-1.5">{projection.goalFit.rows.map(r=><details key={r.id} className="rounded-lg border border-border/60 px-2 py-1.5"><summary className="cursor-pointer text-xs"><span className="font-medium">{SPORT_LABEL[r.sport]}{r.label===SPORT_LABEL[r.sport]?"":` · ${r.label}`}</span><span className="flex items-center gap-1.5 text-muted-foreground"><span aria-hidden className={`size-2 rounded-sm ${fitStyle[r.relation]}`}/>{FIT_STATES[r.relation]}</span></summary><p className="mt-1 text-[11px] text-muted-foreground">{r.display} · {r.detail}</p></details>)}</div></details>
+  </section>;
+}
+
+function Best20Chart({chart}:{chart:Best20Visual}){
+  const {points,axis,mean}=chart;
+  return <figure className="rounded-xl border border-border/70 bg-background/70 p-3" data-testid="beta-best20-chart">
+    <figcaption className="flex flex-wrap items-baseline justify-between gap-1"><span className="text-sm font-semibold">Durabilité · sorties longues</span><strong className="text-lg tabular-nums">{signedPct(mean)} <span className="text-[10px] font-normal text-muted-foreground">moyenne</span></strong></figcaption>
+    <div className="mt-2 space-y-2"><div className="grid grid-cols-[minmax(4rem,0.9fr)_minmax(5rem,1.3fr)_3.25rem] items-center gap-2 text-[10px] text-muted-foreground"><span>Sortie</span><div className="flex justify-between tabular-nums"><span>{signedPct(-axis)}</span><span>0</span><span>{signedPct(axis)}</span></div><span className="text-right">Variation</span></div>
+      {points.map((r,i)=>{const b=signedBar(r.changePct,axis);return <div key={`${r.date}-${i}`} className="grid grid-cols-[minmax(4rem,0.9fr)_minmax(5rem,1.3fr)_3.25rem] items-center gap-2" data-testid="beta-best20-point"><div className="min-w-0 text-[11px]"><span className="block tabular-nums">{r.date.split("-").reverse().join("/")}</span><span className="block text-[10px] leading-tight text-muted-foreground">{r.durationMin} min{r.afterBilan===true?" · après bilan":r.afterBilan===null?" · bilan non daté":""}</span></div><div className="relative h-4 rounded-sm bg-muted" aria-hidden><span className="absolute inset-y-0 left-1/2 w-px bg-foreground/50"/>{r.changePct===0?<span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600"/>:<span style={{left:`${b.left}%`,width:`${b.width}%`}} className="absolute inset-y-1 rounded-sm bg-sky-600 dark:bg-sky-400"/>}</div><b className="text-right text-xs tabular-nums">{signedPct(r.changePct)}</b></div>})}
+    </div><p className="mt-3 text-[11px] leading-snug text-muted-foreground">{BEST20_CAPTION}</p>
+  </figure>;
+}
+
+function SourceMap({links,status,hasPairs}:{links:VisualMetric[];status:string;hasPairs:boolean}){
+  const included=links.filter(m=>m.evidence==="retained"||m.evidence==="unverified"), excluded=links.filter(m=>!included.includes(m));
+  const cells=(items:VisualMetric[])=><div className="grid grid-cols-2 gap-1.5">{items.map(m=><details key={m.label} className={`rounded-md border p-2 ${evidenceStyle[m.evidence??"unverified"]}`} data-evidence={m.evidence}><summary className="cursor-pointer text-xs"><span className="block text-muted-foreground">{m.label}</span><b className="text-base tabular-nums">{m.value}</b><span className="block text-[10px] text-muted-foreground">{m.state}</span></summary><p className="mt-1 text-[11px] text-muted-foreground">{m.detail}</p></details>)}</div>;
+  return <details open={!hasPairs?true:undefined} className="rounded-xl bg-muted/45 p-2.5" data-testid="beta-source-map"><summary className="cursor-pointer text-xs font-medium text-muted-foreground">Carte des entrées du G-Index</summary><div className="mt-2 space-y-2">
+    {included.length>0?<><p className="text-[11px] font-medium">Entrées retenues par le calcul natif</p>{cells(included)}<div className="flex flex-col items-center"><div className="h-3 w-px bg-slate-400"/><div className="rounded-md border border-primary/30 bg-card px-3 py-1 text-xs font-medium">G-Index · {status}</div></div></>:<p className="rounded-md border border-dashed border-border px-2 py-1.5 text-xs">Aucune entrée retenue · G-Index : {status}</p>}
+    {excluded.length>0&&<div className="border-t border-border/70 pt-2"><p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Hors calcul · écartées ou absentes</p>{cells(excluded)}</div>}
+    <p className="text-[10px] text-muted-foreground">Entrée retenue ≠ résultat interprétable. Une même donnée utilisée par plusieurs indicateurs n'est pas une preuve indépendante.</p>
+  </div></details>;
+}
+
+function SharedInputs({groups}:{groups:SharedInputVisual[]}){
+  return <section className="space-y-2" data-testid="beta-shared-inputs">
+    <h5 className="text-xs font-semibold">Une donnée, plusieurs lectures</h5>
+    {groups.map(g=><div key={g.source.label} className="grid grid-cols-[minmax(0,0.8fr)_16px_minmax(0,1.3fr)] items-stretch rounded-xl border border-border/70 bg-background/70 p-2.5"><div className={`self-center min-w-0 rounded-lg border p-2 ${evidenceStyle[g.source.evidence??"unverified"]}`}><span className="block break-words text-[11px] text-muted-foreground">{g.source.label}</span><b className="block break-words text-sm tabular-nums">{g.source.value}</b><span className="block text-[10px] leading-tight text-muted-foreground">{g.source.state}</span></div><div aria-hidden className="flex items-center justify-center"><ArrowRight className="size-3.5 text-sky-600"/></div><div className="space-y-1.5">{g.outputs.map(o=><div key={o.label} className="rounded-md border border-sky-500/25 bg-sky-500/5 p-2"><span className="block text-[11px] leading-tight text-muted-foreground">{o.label}</span><b className="block break-words text-sm tabular-nums">{o.value}</b><span className="block text-[10px] leading-tight text-muted-foreground">{o.state}</span></div>)}</div></div>)}
+    <p className="text-[11px] leading-snug text-muted-foreground">Entrées communes aux calculs affichés : les flèches ne montrent ni causalité physiologique ni effets d'entraînement, et ne donnent aucun vote supplémentaire à la hiérarchie.</p>
+  </section>;
+}
 
 function PairChart({pair}:{pair:VisualPair}){
   const max=Math.max(pair.first,pair.second);
@@ -28,31 +69,29 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
   const sports=visualSports(projection);
   const priority=projection.hierarchy.find(r=>r.kind==="stable");
   return <div data-testid="beta-visual-summary" className="space-y-4">
-    <div className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
+    <div className="grid items-start gap-3 md:grid-cols-[1.4fr_1fr]">
       <div className="rounded-2xl bg-gradient-to-br from-slate-950 to-slate-700 p-4 text-slate-50 shadow-sm">
         <p className="text-[11px] font-medium uppercase tracking-wide text-sky-200">Priorité de référence · Brief Stable</p>
         <div className="mt-2 flex items-center gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full border border-sky-300/50 bg-sky-400/15 text-lg font-semibold">{priority?.rank??"—"}</span><p className="text-lg font-semibold leading-tight">{priority?.label??"Aucun rang transmis"}</p></div>
         {priority?.stableComparison&&<div className="mt-3 grid grid-cols-2 gap-2" data-testid="beta-priority-stable-values"><div className="rounded-lg border border-slate-500/40 bg-white/5 px-3 py-2"><p className="text-[11px] text-slate-300">Valeur Stable</p><p className="text-xl font-semibold tabular-nums">{priority.stableComparison.value==null?"—":fmt(priority.stableComparison.value)}</p></div><div className="rounded-lg border border-slate-500/40 bg-white/5 px-3 py-2"><p className="text-[11px] text-slate-300">Cible Stable</p><p className="text-xl font-semibold tabular-nums">{priority.stableComparison.target==null?"—":fmt(priority.stableComparison.target)}</p></div></div>}
         <p className="mt-2 text-xs text-slate-300">Rang repris sans changement. Valeurs Stable reproduites, non revalidées par la Bêta.</p>
       </div>
-      <div className="rounded-2xl border border-border/70 bg-card p-4">
-        <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><BarChart3 className="size-4 text-primary"/> Goal Fit · comparaison par indicateur</p>
-        <p className="mt-2 text-2xl font-semibold tabular-nums">{projection.goalFit.rows.filter(r=>r.relation!=="non_evalue").length}<span className="text-sm font-normal text-muted-foreground"> / {projection.goalFit.rows.length} comparaisons</span></p>
-        <p className="mt-1 text-xs text-muted-foreground">Couverture des comparaisons, pas un score de forme ni une probabilité de réussite.</p>
-      </div>
+      <GoalFitCoverage projection={projection}/>
     </div>
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">
-      {sports.map(({sport,metrics,pairs,links})=>{const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
+      {sports.map(({sport,metrics,pairs,links,best20,shared})=>{const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
         <header className="flex items-center gap-2 border-b border-border/60 px-4 py-3"><span className="rounded-lg bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300"><Icon className="size-5" aria-hidden/></span><h4 className="font-semibold">{SPORT_LABEL[sport]}</h4></header>
         <div className={`grid ${visible.length>1?"grid-cols-2":"grid-cols-1"} gap-px bg-border/50`}>
           {visible.map(m=><details key={m.label} className={`group min-w-0 bg-card p-3 ${m.evidence==="excluded"?"border-l-2 border-amber-500/70":""}`}><summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><div className="flex items-start justify-between gap-1"><span className="text-xs font-medium text-muted-foreground">{m.label}</span><ChevronDown className="size-3 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden/></div><p className="mt-1 break-words text-base font-semibold leading-snug tabular-nums">{m.value}</p><p className="mt-1 text-[11px] leading-snug text-muted-foreground">{m.state}</p></summary><p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">{m.detail}</p></details>)}
         </div>
         {missing.length>0&&<details className="border-t border-border/60 px-3 py-2"><summary className="cursor-pointer text-xs text-muted-foreground">{missing.length} {missing.length===1?"repère sans valeur":"repères sans valeur"} · afficher</summary><ul className="mt-2 space-y-1 text-xs text-muted-foreground">{missing.map(m=><li key={m.label}><b>{m.label} :</b> {m.detail}</li>)}</ul></details>}
         {reading?.gIndex.native.value!=null&&<div className="border-t border-border/60 px-3 py-2"><p className="text-xs font-semibold">G-Index · sortie et enveloppe technique</p><GIndexTrack reading={reading}/></div>}
+        {best20&&<div className="border-t border-border/60 p-3"><Best20Chart chart={best20}/></div>}
         {sport!=="swim"&&<div className="space-y-2 border-t border-border/60 p-3"><h5 className="flex items-center gap-1.5 text-xs font-semibold"><ArrowRight className="size-3.5 text-primary" aria-hidden/> Relations entre capacités</h5>
+          {!!shared?.length&&<SharedInputs groups={shared}/>}
           {pairs.length?pairs.map(p=><PairChart key={p.label} pair={p}/>):<p className="rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">Les valeurs du dossier restent visibles. Aucun graphique comparatif admissible en l’état des sources.</p>}
-          {links.length>0&&<details open={pairs.length===0?true:undefined} className="rounded-xl bg-muted/45 p-2.5" data-testid="beta-source-map"><summary className="cursor-pointer text-xs font-medium text-muted-foreground">Carte des entrées du G-Index · retenues, écartées ou absentes</summary><div className="mt-2"><div className="grid grid-cols-2 gap-1.5">{links.map(m=><details key={m.label} className={`rounded-md border p-2 ${evidenceStyle[m.evidence??"unverified"]}`} data-evidence={m.evidence}><summary className="cursor-pointer text-xs"><span className="block text-muted-foreground">{m.label}</span><b className="text-base tabular-nums">{m.value}</b><span className="block text-[10px] text-muted-foreground">{m.state}</span></summary><p className="mt-1 text-[11px] text-muted-foreground">{m.detail}</p></details>)}</div><div className="mt-1.5 flex flex-col items-center"><div className="h-3 w-px bg-slate-400"/><div className="rounded-md border border-primary/30 bg-card px-3 py-1 text-xs font-medium">Entrées retenues → G-Index · {reading?.gIndex.statusLabel??"non interprétable"}</div></div></div></details>}</div>}
+          {links.length>0&&<SourceMap links={links} status={reading?.gIndex.statusLabel??"non interprétable"} hasPairs={pairs.length>0}/>}</div>}
       </section>})}
     </div>
   </div>;

@@ -6,7 +6,9 @@ import { validTestDate } from "@/lib/testMeasurementReview";
 import type { DossierSnapshot } from "./fromDossier";
 
 export type DurabilityTestRecord = { athlete_id:string; type:string; sport?:string|null; raw:unknown };
-type Readout = { status:"absent"|"enregistre"|"descriptif"; value:number|null; recorded:number|null; date:string|null; detail:string; athleteLine:string };
+/** Values from a replayable stored aggregate only; no session names, ids or streams. */
+export type Best20Point = { date:string; durationMin:number; changePct:number; afterBilan:boolean|null };
+type Readout = { status:"absent"|"enregistre"|"descriptif"; value:number|null; recorded:number|null; date:string|null; detail:string; athleteLine:string; best20Points?:Best20Point[] };
 export type DurabilityEvidence = { sport:EnduranceSport; long:Readout; pair:Readout; laterPair:Readout|null; coachLines:string[]; athleteLines:string[] };
 export const DURABILITY_LIMITS = "Résistance mécanique et enchaînement : non évalués sans charge préalable, transition et conditions documentées. Ni le TTE ni la dérive cardiaque isolée ne les établissent.";
 const obj=(x:unknown):Record<string,unknown>=>x&&typeof x==="object"&&!Array.isArray(x)?x as Record<string,unknown>:{};
@@ -61,7 +63,8 @@ function longEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,today:s
   const caution=rows.length<3?" Seulement deux sorties (prudence du lecteur stable).":"";
   const stale=(Date.parse(today)-Date.parse(actualLast))/86400000>90?" Dernière sortie il y a plus de trois mois : observation historique.":"";
   const detail=`Best20 : ${pct(recorded)} sur ${rows.length} sorties distinctes (${days[0]} → ${actualLast} ; enregistré le ${saved}). Meilleur 20 min dans le premier tiers après 10 min, contre le dernier tiers ; négatif = puissance/vitesse plus faible en fin de sortie. Moyenne et arrondis cohérents avec les champs stockés ; flux et fenêtres réels non rejoués, intensité, terrain, chaleur, ravitaillement et effort volontaire non vérifiés.${sport==="run"?" Unité précise du flux de vitesse non stockée ; seule la variation relative est lue.":""}${timeNote}${caution}${stale}`;
-  return {status:"descriptif",value:recorded,recorded,date:actualLast,detail,athleteLine:`Sur ${rows.length} sorties longues, variation de la meilleure ${sport==="bike"?"puissance":"vitesse"} sur 20 min en fin de sortie : ${pct(recorded)}. Cela décrit ce que tu as réalisé, pas ce que tu aurais pu produire au maximum. Ton coach vérifie si les conditions étaient comparables.${timeNote}${caution}${stale}`};
+  const best20Points:Best20Point[]=rows.map(r=>({date:r.date as string,durationMin:r.durationMin as number,changePct:r.changePct as number,afterBilan:validTestDate(snapshot?.date)?(r.date as string)>snapshot.date:null})).sort((a,b)=>a.date.localeCompare(b.date));
+  return {status:"descriptif",value:recorded,recorded,date:actualLast,best20Points,detail,athleteLine:`Sur ${rows.length} sorties longues, variation de la meilleure ${sport==="bike"?"puissance":"vitesse"} sur 20 min en fin de sortie : ${pct(recorded)}. Cela décrit ce que tu as réalisé, pas ce que tu aurais pu produire au maximum. Ton coach vérifie si les conditions étaient comparables.${timeNote}${caution}${stale}`};
 }
 
 function pairEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,tests:readonly DurabilityTestRecord[],athleteId:string|undefined,today:string,window:"through"|"after"="through"):Readout|null {
