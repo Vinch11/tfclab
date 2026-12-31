@@ -165,3 +165,20 @@ describe("Bike Day · une proposition documentée reste indépendante de la réf
     expect(invalid.bikeThresholdReview).toBeNull();
   });
 });
+
+it("les mêmes valeurs clés précèdent les matrices techniques sur les deux éditions coach et sur le rapport athlète",()=>{
+  const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,css:100,weight_kg:80},ctx);
+  const marker='data-beta-headline-metrics="true"';
+  for(const [audience,detail] of [["coach","decision"],["coach","complete"],["athlete","complete"]] as const){
+    const html=betaReportSectionsHTML(p,audience,detail).decision;
+    expect(html.match(/data-beta-headline-metrics=/g)).toHaveLength(1);
+    expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-goal-fit-coverage="true"'));
+    const headline=html.slice(html.indexOf(marker),html.indexOf("</section>",html.indexOf(marker)));
+    for(const v of ["240 W","15 km/h","100 s/100 m"])expect(headline).toContain(v);
+    if(audience==="coach"){
+      expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-fit-obstacle-matrix="true"'));
+      expect(html).toContain("indicateurs non évalués");
+    }
+    if(audience==="coach"&&detail==="decision")expect(html.indexOf(marker)).toBeLessThan(html.indexOf("Priorités structurées du Brief Stable"));
+  }
+});
