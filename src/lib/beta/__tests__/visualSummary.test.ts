@@ -13,6 +13,20 @@ describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
     const html=betaReportSectionsHTML(p,"coach").decision;
     expect(html).toContain('data-beta-visual-summary="true"');expect(html).toContain("150 W");expect(html).not.toContain("<figure");
   });
+  it("distingue clairement une donnée enregistrée mais écartée, sans jauge ni protocole validé",()=>{
+    const date="2026-12-20",p=buildBetaProjection({date,ftp:161,weight_kg:62,map5min_w:201,vma:13.5,run_hr_drift_pct:2.5,
+      field_sources:{ftp:{source:"entered",estimate:true},map5min_w:{source:"nolio",nonMaximal:true},vma:{source:"calculator",estimate:true}}},ctx);
+    const v=visualSports(p),bike=v.find(x=>x.sport==="bike")!,run=v.find(x=>x.sport==="run")!;
+    expect(bike.metrics.find(m=>m.label==="FTP")).toMatchObject({value:"161 W",evidence:"excluded",state:"Écartée du calcul"});
+    expect(bike.metrics.find(m=>m.label.includes("5 min"))).toMatchObject({value:"201 W",evidence:"excluded"});
+    expect(run.metrics.find(m=>m.label==="VMA")).toMatchObject({value:"13,5 km/h",evidence:"excluded"});
+    expect(run.metrics.find(m=>m.label==="Dérive cardiaque du bilan")?.value).toBe("2,5 %");
+    expect(bike.links.some(m=>m.evidence==="absent")).toBe(true);
+    expect(bike.pairs).toEqual([]);expect(run.pairs).toEqual([]);
+    const coach=betaReportSectionsHTML(p,"coach").decision;
+    expect(coach).toContain("Carte des entrées du G-Index");expect(coach).toContain("161 W");expect(coach).toContain("Écartée du calcul");
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("Carte des entrées du G-Index");
+  });
   it("dessine uniquement les rapports mécaniques admis, et pas un nouveau score",()=>{
     const scenario=BETA_SCENARIOS.find(s=>s.id==="bike-high-sprint")!;
     const p=buildBetaProjection(scenario.snapshot,ctx);
