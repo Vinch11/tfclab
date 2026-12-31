@@ -43,3 +43,16 @@ describe("inventaire des fiches de tests historiques",()=>{
   expect(lines(buildBetaProjection(snapshot,{...ctx,athleteId:undefined,archiveTests:[sprint]}))).toEqual([]);
  });
 });
+
+it("signale les nouvelles fiches manuelles non rattachées, sans importer leur durée ni modifier le rang",()=>{
+ const manual={id:"manual",athlete_id:"fiction",date:"2026-10-19",type:"TTE",sport:"bike",raw:{
+   captureProtocol:"tfcl-manual-tte-v1",thresholdReference:"Test fictif",testDate:"2026-10-18",thresholdDate:"2026-10-01",tte_minutes:47,
+   ftp_target:250,power_avg:252,thresholdConfirmed:true,continuousConfirmed:true,exhaustionConfirmed:true,conditionsConfirmed:true,protocolCapped:false}};
+ const p=get([manual,{...manual,id:"other",athlete_id:"other"}]),base=get([]);
+ const line=p.reviewLines.find(l=>l.startsWith("Fiches TTE manuelles"))!;
+ expect(line).toContain("1 fiche(s), 1 structurée(s) déclarée(s), 0 liée(s)");
+ expect(line).not.toContain("47");
+ expect({...p,reviewLines:base.reviewLines}).toEqual(base);
+ expect(betaReportChapterHTML(p,"coach")).toContain("Fiches TTE manuelles");
+ expect(betaReportChapterHTML(p,"athlete")).not.toContain("Fiches TTE manuelles");
+});

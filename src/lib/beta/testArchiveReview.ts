@@ -3,22 +3,15 @@
  * No values, test linkage, scoring, or qualification of current observations. */
 import type { CrossReading } from "./crossReading";
 import type { DossierContext,DossierSnapshot,DossierSport } from "./fromDossier";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { readTestInventory } from "@/lib/diagnostic/testInventory";
+import { MANUAL_TTE_CAPTURE,validTestDate,testRegistrationDay } from "@/lib/testMeasurementReview";
 
 export type ArchiveTestRecord={id:string;athlete_id:string;date:string;type:string;sport?:string|null;raw:unknown};
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const fr=(d:string)=>d.split("-").reverse().join("/");
 
-// Only a valid ISO date or timestamp with explicit timezone is accepted.
-// A timestamp is displayed as its UTC registration day; never an effort date.
-export function registrationDay(v:unknown):string|null {
-  if(validTestDate(v))return v;
-  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(v)||!validTestDate(v.slice(0,10)))return null;
-  const normalized=v.replace(" ","T").replace(/([+-]\d{2})$/,"$1:00");
-  const parsed=new Date(normalized);
-  return Number.isFinite(parsed.getTime())?parsed.toISOString().slice(0,10):null;
-}
+export const registrationDay=testRegistrationDay;
 type Family="run-sprint"|"run-tte"|"bike-tte";
 function family(t:ArchiveTestRecord):Family|null {
   const raw=object(t.raw);
@@ -64,6 +57,21 @@ export function testArchiveReviewLines(snapshot:DossierSnapshot|null,ctx:Dossier
     const dates=[...new Set(group)].sort((a,b)=>b.localeCompare(a));
     const label=dates.slice(0,3).map(fr).join(", ")+(dates.length>3?"…":"");
     lines.push(`Archives de tests TFCL · ${names[f]} : ${group.length} fiche${group.length>1?"s":""} historique${group.length>1?"s":""}, date${dates.length>1?"s":""} d’enregistrement UTC ${label}. Date réelle de l’effort, protocole et lien au bilan non établis : consulter les fiches séparément. Ni valeur transférée, ni comparaison actuelle, ni nouveau test exigé.`);
+  }
+  // Versioned new manual TTE capture may exist separately from the active
+  // bilan. Same inventory reader as TestsPage; only aggregate counts travel
+  // to the coach review, never a transferred duration or inferred calibration.
+  const manual=scoped.filter(t=>counts.get(t.id)===1&&t.type==="TTE"&&object(t.raw).captureProtocol===MANUAL_TTE_CAPTURE
+    &&readings.some(r=>r.sport===t.sport)).map(t=>({...t,name:"Fiche TTE manuelle"}));
+  if(manual.length){
+    const linkScope=snapshot.athlete_id===ctx.athleteId?{...snapshot,id:snapshot.id,athlete_id:snapshot.athlete_id}:null;
+    const inventory=readTestInventory(manual,{athleteId:ctx.athleteId,today,sportFilter:"all",snapshot:linkScope});
+    for(const sport of ["bike","run"] as const){
+      const rows=inventory.rows.filter(r=>r.sport===sport);
+      if(!rows.length)continue;
+      const linked=rows.filter(r=>r.linked).length,structured=rows.filter(r=>r.state==="structured").length;
+      lines.push(`Fiches TTE manuelles · ${sport==="bike"?"Vélo":"CAP"} : ${rows.length} fiche(s), ${structured} structurée(s) déclarée(s), ${linked} liée(s) exactement au bilan affiché, ${rows.length-linked} non rattachée(s). Inventaire consultable dans Tests réalisés ; aucune durée transférée, aucun verdict ni calibration déduite.`);
+    }
   }
   return lines;
 }
