@@ -4,7 +4,7 @@ import {readNativeGIndex,compareToHistoricalReferences,gIndexReviewNote, type Na
 import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
 import {syntheticBikePowerEvidence,syntheticFtpEvidence} from "../scenarios";
 const date="2026-12-20",today="2026-12-31",ctx={today,goal:"703",ambition:"elite"};
-const make=(p5:number,ftp=250):NativeSnapshot=>({date,source:"bike_track_day",ftp,pmax_5s:775,p30s_w:563,p60s_w:425,map5min_w:p5,weight_kg:70,
+const make=(p5:number,ftp=250):NativeSnapshot=>({date,source:"bike_track_day",ftp,pmax_5s:775,p30s_w:563,p60s_w:425,map5min_w:p5,
  field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,ftp)}});
 describe("G-Index vélo : garde-fou de recherche de la frontière de pondération historique",()=>{
  it("reproduit le saut unitaire dans le code historique mais n'émet aucune piste directionnelle",()=>{
