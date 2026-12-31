@@ -1,0 +1,350 @@
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 3de8b8d..fdc603b 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -29,3 +29,5 @@
+ - Contextual hierarchy quotes exact stable structured value/target/note when supplied, with unchanged order/exclusions; the G-Index is distinct but depends on shared signals and stays unranked. Evidence review groups correlated inputs without votes, no inter-indicator comparison, no stage/response inference. Reports use native insert slots (including Express); Brief B gives a non-prescriptive review agenda; stable A and actions remain unchanged. Paired observations after the bilan are separately labelled, never incorporated into Goal Fit or stable ranking.
+ 
+ - CSS and economy: Pool Day retains 200/400 m and pool length but not the actual date or sprint chronos, and completing a campaign can preserve its old label/archive. Replay only the arithmetic and keep field-source/date/unit conflicts explicit; a separate CSS profile reference is never relabelled as a bilan test. Economy's load-time measured marker only means persisted score; that score may be computed from cardio/pace inputs or entered. Existing estimates share VMA/threshold/model inputs and do not provide measured oxygen cost. No new score, threshold, Goal Fit verdict, ranking, or mandatory test; annotate stable ranks only. All surfaces use the same read-only projection.
++
++- Compact evidence presentation: explicitly missing input is a display-only flag. Group genuinely absent rows/entries in reports and Brief B; keep the full projection in Compass and retain individual details for excluded, recorded, conflicting or limited values. No rank, confidence, calculation, source, prescription or stable text changes. A grouped absence is not evidence that a test is mandatory.
+diff --git a/src/lib/beta/__tests__/compactEvidence.test.ts b/src/lib/beta/__tests__/compactEvidence.test.ts
+new file mode 100644
+index 0000000..b599390
+--- /dev/null
++++ b/src/lib/beta/__tests__/compactEvidence.test.ts
+@@ -0,0 +1,45 @@
++import {describe,it,expect} from "vitest";
++import {buildBetaProjection,betaBriefMarkdown,betaReportSectionsHTML,gIndexLines} from "../betaProjection";
++const ctx={goal:"IM",ambition:"competitor",today:"2026-12-30",athleteId:"synthetic"};
++describe("compact evidence — presentation, not a new inference",()=>{
++  it("groups truly absent rows, keeps labels and the distinct G-Index visible",()=>{
++    const p=buildBetaProjection({date:"2026-12-20"},ctx);
++    const bike=p.readings.find(r=>r.sport==="bike")!.reading;
++    expect(bike.rows.every(r=>r.missingInput)).toBe(true);
++    expect(gIndexLines(bike).filter(l=>l.startsWith("Entrées absentes"))).toHaveLength(1);
++    const report=betaReportSectionsHTML(p,"coach").evidence;
++    expect(report).toContain('data-beta-missing="true"');
++    expect(report).toContain("Puissance 5 min");
++    expect(report).toContain("G-Index : indéterminé");
++    expect(report).not.toContain("<td style=\"padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top\">Puissance 5 min</td>");
++    expect(betaReportSectionsHTML(p,"athlete").decision).toContain("non évalué, données insuffisantes");
++    const md=betaBriefMarkdown("BASE EXACTE",p,"Fictif");
++    expect(md.split("# Partie B")[0]).toContain("BASE EXACTE");
++    expect(md).toContain("Observations sans donnée suffisante");
++    expect(md).not.toContain("| Puissance 5 min | Indéterminé");
++    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
++  });
++  it("does not collapse rejected raw inputs, recorded TTE or unknown provenance",()=>{
++    const p=buildBetaProjection({date:"2026-12-20",map5min_w:310,pmax_5s:900,tte_observed_min:34,field_sources:{pmax_5s:{source:"estimated",estimate:true}}},ctx);
++    const r=p.readings[0].reading;
++    expect(r.rows.find(x=>x.key==="sprint")).toMatchObject({missingInput:false,state:"indetermine"});
++    expect(r.rows.find(x=>x.key==="aerobic")?.missingInput).toBe(false);
++    expect(r.rows.find(x=>x.key==="tte")?.missingInput).toBe(false);
++    const text=betaReportSectionsHTML(p,"coach").evidence;
++    expect(text).toContain("valeur enregistrée : 900 W");
++    expect(text).toContain("310 W");
++    expect(text).toContain("34 min");
++    expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("valeur enregistrée : 900 W");
++    expect(r.gIndex.rank).toBeNull();
++  });
++  it("keeps an invalid/rejected critical archive distinct from a missing result",()=>{
++    for(const fit of [{critical:270,reserve:20000,status:"invalid"},{critical:270,reserve:20000,status:"confirmed",coachReview:{verdict:"reject"}}]){
++      const p=buildBetaProjection({date:"2026-12-20",critical_metrics:{cycling:fit}},ctx);
++      const capacity=p.readings[0].reading.rows.find(r=>r.key==="capacity")!;
++      expect(capacity).toMatchObject({missingInput:false,state:"indetermine",gauge:null});
++      expect(capacity.provenance).toContain("20 kJ");
++      expect(betaReportSectionsHTML(p,"coach").evidence).toContain("20 kJ");
++      expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("20 kJ");
++    }
++  });
++});
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index f66ac7c..12410fd 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -10,7 +10,7 @@ import { validTestDate } from "@/lib/testMeasurementReview";
+ import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
+ import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNativeEvidence";
+ import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
+-import { readGoalFit, type GoalFit } from "./goalFit";
++import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
+ import type { TestingDayPair } from "./testingDayPair";
+ import type { EntryVerdict } from "./nativeGIndex";
+ import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
+@@ -36,7 +36,9 @@ export function gIndexLines(reading: CrossReading): string[] {
+   const out = [`Statut : ${reading.gIndex.statusLabel}.`];
+   if (n.value != null) out.push(`Sortie native : ${reading.gIndex.display} · enveloppe ${reading.gIndex.envelope}. ${n.envelopeNote}`);
+   if (n.formula) out.push(`Calcul : ${n.formula}`);
+-  for (const e of n.entries) out.push(`Entrée — ${e.label} : ${e.display} · ${VERDICT_LABEL[e.verdict]} · ${e.provenance}${e.reason ? ` · ${e.reason}` : ""}`);
++  const missing = n.entries.filter(e => e.verdict === "absente" && e.display === "—" && !e.reason && e.provenance === "Absente du bilan");
++  for (const e of n.entries.filter(e=>!missing.includes(e))) out.push(`Entrée — ${e.label} : ${e.display} · ${VERDICT_LABEL[e.verdict]} · ${e.provenance}${e.reason ? ` · ${e.reason}` : ""}`);
++  if (missing.length) out.push(`Entrées absentes du bilan : ${missing.map(e=>e.label).join(" ; ")}.`);
+   out.push(...n.reasons.map((r) => `Raison : ${r}`));
+   out.push(`Comparaison aux deux repères historiques : ${n.comparison.relationLabel}. ${n.comparison.line}`);
+   for (const r of n.comparison.ranges) out.push(`${r.label} : ${range2(r.min, r.max)} · écart du point natif ${signed(r.gap)}.`);
+@@ -154,6 +156,54 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
++/** Presentation only: keep the complete structured projection for Compass and evidence inspection.
++ * Collapse only explicitly absent inputs. Rejected, conflicting, undocumented and recorded values
++ * always keep their detailed line, including an observation with no admissible number. */
++function observationSummary(reading:CrossReading) {
++  const absent=reading.rows.filter(r=>r.missingInput);
++  const detail=reading.rows.filter(r=>!r.missingInput);
++  const missing=absent.length ? "Observations sans donnée suffisante : "+absent.map(r=>r.label+" ("+r.provenance+")").join(" ; ")+".":null;
++  return {detail,missing};
++}
++function fitMissing(p:BetaProjection,r:GoalFitRow) {
++  const reading=p.readings.find(x=>x.sport===r.sport)?.reading;
++  if(r.relation!=="non_evalue"||r.display!=="Indéterminé"&&r.display!=="—")return false;
++  const key=r.id==="vma"?"aerobic":r.id==="csvma"?"utilisation":r.id.startsWith("tte-")?"tte":null;
++  if(key)return reading?.rows.some(x=>x.key===key&&x.missingInput)===true;
++  if(r.id.startsWith("gindex-"))return reading?.gIndex.native.entries.every(e=>e.verdict==="absente"&&e.display==="—"&&!e.reason)===true;
++  if(r.id.startsWith("durability-")){
++    const d=p.durabilityEvidence.find(x=>x.sport===r.sport);
++    return reading?.rows.some(x=>x.key==="durability"&&x.missingInput)===true
++      && d?.long.status==="absent" && d?.pair.status==="absent" && !d.laterPair;
++  }
++  return r.id==="swim"&&!p.otherNativeEvidence.some(e=>e.id==="css");
++}
++function goalFitSummary(p:BetaProjection,audience:"coach"|"athlete"):string[] {
++  const source=audience==="coach"?p.goalFit.coachLines:p.goalFit.athleteLines;
++  const out=source.slice(0,2);
++  const absent=p.goalFit.rows.filter(r=>fitMissing(p,r));
++  p.goalFit.rows.forEach((r,i)=>{if(!absent.includes(r))out.push(source[i+2]);});
++  for(const sport of ["bike","run","swim"] as const){
++    const rows=absent.filter(r=>r.sport===sport);
++    if(rows.length)out.push(SPORT_LABEL[sport]+" — non évalué, données insuffisantes : "+rows.map(r=>r.label+(audience==="coach"&&r.reference?" (repère interne disponible : "+r.reference+")":"")).join(" ; ")+". "+(audience==="coach"?"Conditions et entrées dans les observations.":"Ton coach ne les déduit pas de tes autres tests."));
++  }
++  return out;
++}
++function durabilitySummary(p:BetaProjection,audience:"coach"|"athlete"):string[]{
++  const out:string[]=[];
++  for(const d of p.durabilityEvidence){
++    const lines=audience==="coach"?d.coachLines:d.athleteLines;
++    if(d.long.status==="absent"&&d.pair.status==="absent"&&!d.laterPair){
++      // Keep the reasons (including an unavailable scope or invalid snapshot date), without two full rows.
++      out.push(SPORT_LABEL[d.sport]+" — pas de résultat Best20 ni deux blocs exploitable : "+d.long.detail+" "+d.pair.detail);
++    }else out.push(...lines.slice(0,-1));
++  }
++  if(p.durabilityEvidence.length){
++    const lines=p.durabilityEvidence[0][audience==="coach"?"coachLines":"athleteLines"];
++    out.push(lines[lines.length-1]);
++  }
++  return out;
++}
+ const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.detail}`;
+ // The unrecognized profile goal may be legacy free text; keep it literal in Markdown exports.
+ const mdLiteral = (text: string) => text.replace(/([\\`*_{}\[\]<>|])/g, "\\$1");
+@@ -181,20 +231,21 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+   if(p.vo2Evidence.length) L.push("### VO₂max : provenance du bilan (une seule observation par source)", "", ...p.vo2Evidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
+   if(p.otherNativeEvidence.length)L.push("### Autres repères du dossier", "", ...p.otherNativeEvidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
+   for (const { sport, reading } of p.readings) {
++    const observations=observationSummary(reading);
+     L.push(`## B.3 Lecture croisée — ${SPORT_LABEL[sport]}`, "", "### G-Index — lecteur natif expérimental", "", ...gIndexLines(reading).map((l) => `- ${l}`), "", "### Observations lues séparément", "",
+-      "| Observation | Valeur | État | Provenance et conditions |", "| --- | --- | --- | --- |",
+-      ...reading.rows.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
+-      "", ...coachInterpretation(reading).map((l) => `- ${l}`), "");
++      ...(observations.detail.length ? ["| Observation | Valeur | État | Provenance et conditions |", "| --- | --- | --- | --- |"] : []),
++      ...observations.detail.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
++      "", ...(observations.missing ? [mdLiteral(observations.missing),""] : []), ...coachInterpretation(reading).map((l) => `- ${l}`), "");
+   }
+-  if(p.durabilityEvidence.length)L.push("### Durabilité — observations natives distinctes", "", ...p.durabilityEvidence.flatMap(d=>d.coachLines).map(l=>"- "+mdLiteral(l)), "");
+-  L.push("### Goal Fit — adéquation par indicateur (non prescriptive)", "", ...p.goalFit.coachLines.map(l=>"- "+mdLiteral(l)), "");
++  if(p.durabilityEvidence.length)L.push("### Durabilité — observations natives distinctes", "", ...durabilitySummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
++  L.push("### Goal Fit — adéquation par indicateur (non prescriptive)", "", ...goalFitSummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
+   if(p.testingDayPair)L.push("### Deux Testing Days choisis — "+SPORT_LABEL[p.testingDayPair.sport], "", ...p.testingDayPair.coachLines.map(l=>"- "+mdLiteral(l)), "");
+   const missing = p.readings.flatMap(({ sport, reading }) => [
+     ...(reading.gIndex.status === "indetermine" ? [`${SPORT_LABEL[sport]} : G-Index indéterminé — ${reading.gIndex.native.reasons[0] ?? "entrées manquantes"}`] : []),
+     ...(reading.gIndex.status === "technique" || reading.gIndex.status === "exploratoire" || reading.gIndex.status === "garde_fou" ? [`${SPORT_LABEL[sport]} : G-Index non interprétable en l'état — ${reading.gIndex.native.reasons[0] ?? ""}`] : []),
+-    ...reading.rows.filter((r) => r.state === "indetermine" || r.limitations.length).map((r) => `${SPORT_LABEL[sport]} : ${r.label} — ${r.limitations.length ? r.limitations.join(" ") : r.provenance}`),
++    ...reading.rows.filter((r) => !r.missingInput && (r.state === "indetermine" || r.limitations.length)).map((r) => `${SPORT_LABEL[sport]} : ${r.label} — ${r.limitations.length ? r.limitations.join(" ") : r.provenance}`),
+   ]);
+-  L.push("## B.4 À confirmer avec le coach", "", ...(missing.length ? missing.map((m) => `- ${m}`) : ["- Aucune observation manquante."]), "",
++  L.push("## B.4 À confirmer avec le coach", "", "Les seules données absentes sont regroupées ci-dessus ; consulter la synthèse par discipline. Toute valeur refusée ou limitée reste lisible dans les observations.", ...(missing.length ? missing.map((m) => `- ${m}`) : ["- Aucun autre blocage détaillé."]), "",
+     "## B.5 Sources", "", ...BETA_SOURCES.map((s) => `- ${s.label} (PMID ${s.pmid}) — ${s.scope}`), "");
+   return L.join("\n");
+ }
+@@ -205,6 +256,13 @@ const MARK_STYLE = "border:2px dashed #2563eb;color:#1d4ed8;background:#eff6ff;p
+ const TH = "text-align:left;padding:6px 8px;border-bottom:1px solid #cbd5e1;font-size:11px;color:#475569";
+ const TD = "padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top";
+ 
++function observationTableHTML(reading:CrossReading) {
++  const {detail,missing}=observationSummary(reading);
++  const table=detail.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Observation</th><th style="${TH}">Valeur</th><th style="${TH}">État</th><th style="${TH}">Provenance</th></tr></thead><tbody>
++${detail.map((r) => `<tr><td style="${TD}">${esc(r.label)}</td><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.display)}</td><td style="${TD}">${esc(r.stateLabel)}${r.state !== "indetermine" && !r.independent ? " · entrée commune" : ""}${r.limitations.length ? " · lecture à confirmer" : ""}</td><td style="${TD}">${esc(r.provenance)}${r.gap ? `<br>${esc(r.gap)}` : ""}${r.limitations.length ? ul(r.limitations) : ""}${r.notes.length ? ul(r.notes) : ""}</td></tr>`).join("")}
++</tbody></table>`:"";
++  return table+(missing?`<p data-beta-missing="true" style="margin:6px 0;color:#475569">${esc(missing)}</p>`:"");
++}
+ /** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
+  * the same immutable beta projection and are placed beside the corresponding native sections. */
+ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "athlete") {
+@@ -217,12 +275,12 @@ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "a
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+ ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
+ ${p.otherNativeEvidence.length ? ul(p.otherNativeEvidence.map(e=>e.athleteLine)) : ""}
+-<h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(p.goalFit.athleteLines)}
++<h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(goalFitSummary(p,"athlete"))}
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}`),
+       evidence:"",
+       review:part("suivi","Ce que ton coach vérifie avec toi",`
+-${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(p.durabilityEvidence.flatMap(d=>d.athleteLines))}` : ""}
++${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(durabilitySummary(p,"athlete"))}` : ""}
+ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
+ <p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>`),
+     };
+@@ -240,14 +298,12 @@ ${p.stableNote ? `<p style="margin:6px 0 0;color:#475569;font-size:12px">${esc(p
+ ${p.vo2Evidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">VO₂max : provenance du bilan</h3>${ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail))}` : ""}
+ ${p.otherNativeEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Autres repères du dossier</h3>${ul(p.otherNativeEvidence.map(e=>e.label+" : "+e.detail))}` : ""}
+ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}` : ""}
+-${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Durabilité — observations natives distinctes</h3>${ul(p.durabilityEvidence.flatMap(d=>d.coachLines))}` : ""}
+-<h3 style="font-size:14px;margin:14px 0 4px">Goal Fit — adéquation par indicateur</h3>${ul(p.goalFit.coachLines)}
++${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Durabilité — observations natives distinctes</h3>${ul(durabilitySummary(p,"coach"))}` : ""}
++<h3 style="font-size:14px;margin:14px 0 4px">Goal Fit — adéquation par indicateur</h3>${ul(goalFitSummary(p,"coach"))}
+ ${p.readings.map(({ sport, reading }) => `<div style="margin-top:14px">
+ <h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]} — G-Index : ${esc(reading.gIndex.native.value == null ? reading.gIndex.statusLabel.toLowerCase() : `${reading.gIndex.display} · ${reading.gIndex.statusLabel.toLowerCase()}`)}</h3>
+ <div data-beta-gindex="${sport}">${ul(gIndexLines(reading))}</div>
+-<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Observation</th><th style="${TH}">Valeur</th><th style="${TH}">État</th><th style="${TH}">Provenance</th></tr></thead><tbody>
+-${reading.rows.map((r) => `<tr><td style="${TD}">${esc(r.label)}</td><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.display)}</td><td style="${TD}">${esc(r.stateLabel)}${r.state !== "indetermine" && !r.independent ? " · entrée commune" : ""}${r.limitations.length ? " · lecture à confirmer" : ""}</td><td style="${TD}">${esc(r.provenance)}${r.gap ? `<br>${esc(r.gap)}` : ""}${r.limitations.length ? ul(r.limitations) : ""}${r.notes.length ? ul(r.notes) : ""}</td></tr>`).join("")}
+-</tbody></table>${ul(coachInterpretation(reading))}</div>`).join("")}
++${observationTableHTML(reading)}${ul(coachInterpretation(reading))}</div>`).join("")}
+ <p style="margin:12px 0 0;color:#475569;font-size:11px">${BETA_SOURCES.map((s) => `${esc(s.label)} (PMID ${s.pmid})`).join(" · ")}</p>`),
+     review:part("suivi","Revue coach — vérifications avant le plan (non classées)",ul(p.reviewLines)),
+   };
+diff --git a/src/lib/beta/crossReading.ts b/src/lib/beta/crossReading.ts
+index d04b98b..2a4a1fe 100644
+--- a/src/lib/beta/crossReading.ts
++++ b/src/lib/beta/crossReading.ts
+@@ -23,6 +23,8 @@ export interface ObsGauge { min: number; max: number; value: number; caption: st
+ 
+ export interface ObsInput {
+   value: number | null;
++  /** Explicit missing input, not a rejected or conflicting observation. Presentation only. */
++  missingInput?: boolean;
+   quality?: MeasureQuality;
+   provenance?: string;
+   /** Observation dont celle-ci est calculée : elle n'est alors pas comptée comme indépendante. */
+@@ -71,6 +73,7 @@ export interface ObsRow {
+   display: string;
+   state: ObsState;
+   stateLabel: string;
++  missingInput: boolean;
+   provenance: string;
+   notes: string[];
+   limitations: string[];
+@@ -232,7 +235,7 @@ export function buildCrossReading(input: BetaInput): CrossReading {
+     const limitations = obs.limitations ?? [];
+     if (!known(obs.value)) {
+       return {
+-        key, label, display: "Indéterminé", state: "indetermine", stateLabel: STATE_LABEL.indetermine,
++        key, label, display: "Indéterminé", state: "indetermine", stateLabel: STATE_LABEL.indetermine, missingInput: obs.missingInput === true && !limitations.length,
+         provenance: obs.provenance?.trim() || "Donnée absente", notes, limitations, independent: false, inputs: obs.inputs ?? [], gauge: null, gap: null,
+       };
+     }
+@@ -268,7 +271,7 @@ export function buildCrossReading(input: BetaInput): CrossReading {
+       notes.push(`Calculée à partir de « ${LABELS[sport][parent]} » : affichée, mais non comptée comme observation indépendante.`);
+     }
+     return {
+-      key, label, display, state, stateLabel: STATE_LABEL[state],
++      key, label, display, state, stateLabel: STATE_LABEL[state], missingInput: false,
+       provenance: obs.provenance?.trim() || "Provenance non renseignée", notes, limitations, independent: !parent, inputs: obs.inputs ?? [], gauge: limitations.length ? null : obs.gauge ?? null, gap,
+     };
+   });
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index e7e5816..6fc54d3 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -3,7 +3,7 @@
+  * Elle ne lit aucune autre source, ne modifie pas l'objet reçu, n'enregistre rien et ne produit aucune
+  * entrée pour le diagnostic, les plans, le Brief ou Nolio. Voir AGENTS.md du dossier.
+  */
+-import { parseStoredCriticalMetrics, criticalForSessions } from "@/lib/criticalMetrics";
++import { parseStoredCriticalMetrics, criticalForSessions, criticalEnvelope } from "@/lib/criticalMetrics";
+ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
+ import { dateLimits, reviewCriticalFit } from "./criticalFitReview";
+ import { validTestDate } from "@/lib/testMeasurementReview";
+@@ -66,7 +66,7 @@ function sourceOf(snapshot: DossierSnapshot, field: string): string | null {
+ }
+ 
+ 
+-const absent = (provenance: string): ObsInput => ({ value: null, provenance });
++const absent = (provenance: string, missingInput = false): ObsInput => ({ value: null, provenance, missingInput });
+ 
+ export type StableLimiterDetail = {metric:string;value:number|null;target:number|null;note?:string|null};
+ 
+@@ -133,7 +133,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   };
+   const blockedDerived = (field: string) => rejected(field) || entryOf(field)?.verdict === "ecartee_natif";
+   const rawObservation = (field: string, value: number | null, label: string, input: string, missing: string): ObsInput =>
+-    value == null ? absent(missing)
++    value == null ? absent(missing, snapshot?.[field as keyof DossierSnapshot] == null)
+       : rejected(field) ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
+       : { value, quality: rawQuality(field), provenance: rawSource(field, label), inputs: [input], limitations: inputLimits(field) };
+   const blockedBy = (...fields: string[]) => fields.filter(blockedDerived).map(field => {
+@@ -172,7 +172,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   }
+   const eligibleReference = tteLimits.length ? null : reference;
+   const tte: BetaInput["tte"] = tteValue == null
+-    ? { value: null, provenance: "Aucune durée au seuil enregistrée dans le bilan", reference }
++    ? { value: null, provenance: "Aucune durée au seuil enregistrée dans le bilan", reference, missingInput: s[tteField] == null && tteRecord.value == null }
+     // Le type d'arrêt n'est pas enregistré de façon structurée : aucune mesure de TTE n'est déduite.
+     : { value: tteValue, quality: "enregistre", reference: eligibleReference, plannedStop: null, inputs: [tteField],
+         limitations: unique(tteLimits),
+@@ -181,6 +181,12 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+         provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · seuil déclaré ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}` };
+ 
+   const critical = sport === "bike" ? metrics.cycling : metrics.running;
++  // parseStoredCriticalMetrics intentionally drops invalid fits. Distinguish such
++  // an archive from no archive before compacting an unavailable observation.
++  const rawCritical = criticalEnvelope(s.critical_metrics)[sport==="bike"?"cycling":"running"];
++  const rawReserve = object(rawCritical).reserve;
++  const rejectedFit = rawCritical != null && !critical;
++  const archivedReserve = known(rawReserve) ? ` · valeur de réserve enregistrée : ${sport==="bike" ? round1(rawReserve/1000)+" kJ" : rawReserve+" m"}` : "";
+   const criticalOk = critical && critical.coachReview?.verdict !== "reject" ? critical : null;
+   const criticalIssues = criticalOk ? reviewCriticalFit(criticalOk, today, sport).limits : [];
+   // Do not call existing pure readers with malformed legacy JSON; retain the raw estimate for transparency.
+@@ -192,7 +198,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+   // A 5-min effort also used in the CP fit is a shared observation, not a second independent signal.
+   const sharedFiveMin = sport === "bike" && criticalOk?.efforts.some(e => e?.durationSec===300 && e.value===s.map5min_w && e.date===entryOf("map5min_w")?.date);
+   const capacity: ObsInput = !criticalOk || !known(criticalOk.reserve)
+-    ? absent(critical?.coachReview?.verdict === "reject" ? "Réserve écartée par le coach" : sport === "bike" ? "W′ non enregistré dans le bilan" : "D′ non enregistré dans le bilan")
++    ? absent(critical?.coachReview?.verdict === "reject" ? "Réserve écartée par le coach"+archivedReserve : rejectedFit ? "Archive du fit critique non admissible"+archivedReserve : sport === "bike" ? "W′ non enregistré dans le bilan" : "D′ non enregistré dans le bilan", rawCritical == null && !critical)
+     : { value: sport === "bike" ? round1(criticalOk.reserve / 1000) : Math.round(criticalOk.reserve),
+         quality: "estimation", inputs: [sport === "bike" ? "efforts de puissance critique" : "efforts de vitesse critique", ...(sharedFiveMin ? ["puissance 5 min"] : [])], limitations: capLimits,
+         provenance: `${bilan} · ajustement critique · ${validTestDate(criticalOk.latestEffortDate) ? "dernier effort du " + dayLabel(criticalOk.latestEffortDate) : "date de dernier effort invalide"} · ${admissibility.value && !capLimits.length ? "confirmé et admissible" : "non admissible : " + capLimits.join(" ; ")}` };
+@@ -207,13 +213,13 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+       ? { value: round1(ftp / p5min * 100), quality: "calcul", limitations: pairLimits("ftp", "map5min_w"), provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min"],
+           caveat: "La puissance 5 min n'est pas une PMA mesurée : ce rapport approche seulement FTP / PMA.",
+           gauge: { min: 50, max: 100, value: round1(ftp / p5min * 100), caption: "FTP en % de la puissance 5 min (fenêtre d'affichage 50–100 %)" } }
+-      : absent(ftp != null && p5min != null ? invalidUtilisation ? `Rapport non admissible : ${invalidUtilisation}` : "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan");
+-    durability = absent("Découplage puissance / FC non enregistré dans le bilan");
++      : absent(ftp != null && p5min != null ? invalidUtilisation ? `Rapport non admissible : ${invalidUtilisation}` : "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan", (s.ftp == null || s.map5min_w == null) && ![s.ftp,s.map5min_w].some(v=>v!=null&&(!known(v)||v<=0)));
++    durability = absent("Découplage puissance / FC non enregistré dans le bilan", true);
+     const invalidReserve = blockedBy("pmax_5s", "map5min_w");
+     reserve = p5s != null && p5min != null && !invalidReserve && p5s > p5min
+       ? { value: Math.round(p5s - p5min), quality: "calcul", limitations: pairLimits("pmax_5s", "map5min_w"), provenance: `${bilan} · puissance sur 5 s − puissance sur 5 min · ${rawSource("pmax_5s", "puissance 5 s")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["puissance 5 s", "puissance 5 min"],
+           gauge: { min: 0, max: p5s, value: p5min, caption: "Puissance 5 min dans la puissance 5 s : la réserve est la partie restante" } }
+-      : absent(p5s != null && p5min != null ? invalidReserve ? `Réserve non admissible : ${invalidReserve}` : "Puissance sur 5 s et sur 5 min incohérentes" : "Puissance sur 5 s ou sur 5 min absente du bilan");
++      : absent(p5s != null && p5min != null ? invalidReserve ? `Réserve non admissible : ${invalidReserve}` : "Puissance sur 5 s et sur 5 min incohérentes" : "Puissance sur 5 s ou sur 5 min absente du bilan", (s.pmax_5s == null || s.map5min_w == null) && ![s.pmax_5s,s.map5min_w].some(v=>v!=null&&(!known(v)||v<=0)));
+   } else {
+     const vma = num(s.vma), dist = num(s.sprint_15s_distance);
+     aerobic = rawObservation("vma", vma, "VMA du bilan", "VMA", "VMA absente du bilan");
+@@ -225,12 +231,12 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
+       ? { value: cs.ratioPct, quality: cs.status === "estimate" ? "estimation" : "calcul", limitations: csLimits, inputs: ["efforts de vitesse critique", "VMA"],
+           provenance: `${bilan} · vitesse critique ÷ VMA${validTestDate(cs.latestEffortDate) ? " · VC du " + dayLabel(cs.latestEffortDate) : ""} · ${rawSource("vma", "VMA")}${csLimits.length ? ` · non admissible : ${csLimits.join(" ; ")}` : ""}`,
+           ...(cs.usable && !csLimits.length ? { gauge: { min: 50, max: 100, value: cs.ratioPct, caption: "Vitesse critique en % de la VMA (fenêtre d'affichage 50–100 %)" } } : {}) }
+-      : absent(vma != null && invalidVma ? `Rapport non admissible : ${invalidVma}` : criticalIssues.length ? `Rapport non admissible : ${criticalIssues.join(" ; ")}` : "Vitesse critique ou VMA absente du bilan");
++      : absent(vma != null && invalidVma ? `Rapport non admissible : ${invalidVma}` : criticalIssues.length ? `Rapport non admissible : ${criticalIssues.join(" ; ")}` : rejectedFit ? "Archive du fit critique non admissible : rapport non interprétable" : critical?.coachReview?.verdict==="reject" ? "Fit critique écarté par le coach : rapport non interprétable" : "Vitesse critique ou VMA absente du bilan", rawCritical == null && !critical && s.vma == null);
+     const drift = num(s.run_hr_drift_pct);
+     durability = drift != null
+       ? { value: drift, quality: "enregistre", limitations: [...dateLimits(fieldMeta(s, "run_hr_drift_pct").testDate ?? fieldMeta(s, "run_hr_drift_pct").date, today, "de dérive cardiaque"), "Dérive cardiaque : protocole de découplage non établi."], provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
+-      : absent("Dérive cardiaque en course non enregistrée dans le bilan");
+-    reserve = absent("Vitesse maximale de sprint non enregistrée : la moyenne sur 15 s ne la remplace pas");
++      : absent("Dérive cardiaque en course non enregistrée dans le bilan", s.run_hr_drift_pct == null);
++    reserve = absent("Vitesse maximale de sprint non enregistrée : la moyenne sur 15 s ne la remplace pas", s.sprint_15s_distance == null);
+   }
+ 
+   return {
