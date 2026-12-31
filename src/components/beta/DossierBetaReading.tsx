@@ -1,3 +1,4 @@
+import {fitObstacleLabels,FIT_OBSTACLE_LABELS} from "@/lib/beta/goalFit";
 import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -192,9 +193,11 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
               <span className="text-xs text-muted-foreground">{SPORT_LABEL[r.sport]} · {r.label}</span>
               <span className="block text-base font-semibold tabular-nums">{r.display}</span>
               <span className="block text-xs text-muted-foreground">{r.reference??"Pas de repère applicable"} · {r.relation==="non_evalue"?"Non évalué":r.relation==="position_arithmetique"?"Écart arithmétique":r.relation==="position_experimentale"?"Position expérimentale":"Repère descriptif"}</span>
+              {r.obstacles.length>0&&<span className="block text-[11px] font-medium text-muted-foreground">{fitObstacleLabels(r).join(" · ")}</span>}
               {r.gap!=null&&<span className="block text-xs font-medium">{r.gap>0?"+":""}{r.gap.toLocaleString("fr-FR",{maximumFractionDigits:2})} {r.id==="ftpkg"?"W/kg":"km/h"} d'écart arithmétique</span>}
             </summary>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{r.detail}</p>
+            {r.obstacles.map((o,i)=><p key={i} className="mt-1 text-xs text-muted-foreground"><strong>{FIT_OBSTACLE_LABELS[o.kind]} :</strong> {o.detail}</p>)}
             {r.inputs.length>0&&<p className="mt-1 text-xs text-muted-foreground">Entrées : {r.inputs.join(", ")}</p>}
           </details>)}
         </div>

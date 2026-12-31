@@ -11,6 +11,7 @@ export type GoalFitContext = {
   key:string|null;
   ambition:DirectAmbition|null;
   reason:string|null;
+  reasonKind:"context"|"method"|null;
   age:number|null;
   ageNote:string;
 };
@@ -27,7 +28,8 @@ export function resolveGoalFitContext(ctx:{goal?:string|null;ambition?:string|nu
     :ctx.ambition==="world_class"?"Ambition Élite : l'ancienne grille extrapole le palier Qualifiable ; pas de comparaison directe retenue."
     :!ambition?"Ambition absente ou non reconnue : aucun niveau supposé."
     :invalidAge?"Âge déclaré hors de la population adulte de la grille TFCL : comparaison suspendue.":null;
-  return {family,key,ambition,reason,age,ageNote: age==null?"Âge absent ou hors champ : aucune correction d'âge supposée.":"Correction d'âge TTE de la grille TFCL, hypothèse non calibrée ; aucun percentile garanti."};
+  const reasonKind=reason==null?null:!raw||raw.toLowerCase().replace(/[\s_.-]/g,"")==="course"||!!family&&ctx.ambition!=="world_class"&&!ambition?"context":"method";
+  return {family,key,ambition,reason,reasonKind,age,ageNote: age==null?"Âge absent ou hors champ : aucune correction d'âge supposée.":"Correction d'âge TTE de la grille TFCL, hypothèse non calibrée ; aucun percentile garanti."};
 }
 
 export function existingTteReference(scope:GoalFitContext,sport:"bike"|"run"|"swim"):number|null {

@@ -1,4 +1,4 @@
-import {barWidth,visualSports,sharedInputs,signedBar,signedPct,fitStates,BEST20_CAPTION,type Best20Visual,type SharedInputVisual} from "./visualSummary";
+import {barWidth,visualSports,sharedInputs,signedBar,signedPct,fitStates,fitMatrix,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type SharedInputVisual} from "./visualSummary";
 /**
  * Projection bêta unique du dossier : le Compass, la hiérarchie, les rapports et le Brief bêta lisent
  * tous ce même objet, construit à partir du bilan de référence déjà choisi par TFCL 2.1.
@@ -14,7 +14,7 @@ import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNative
 import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
 import { readHoldEvidence,holdDisplay,HOLD_LIMIT,type HoldEvidence } from "./holdEvidence";
 import { readRaceDemand, durationLabel, type RaceDemand } from "./raceDemand";
-import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
+import { readGoalFit, fitObstacleLabels, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import {gIndexReviewNote,type EntryVerdict} from "./nativeGIndex";
 import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
@@ -207,7 +207,7 @@ function goalFitSummary(p:BetaProjection,audience:"coach"|"athlete"):string[] {
   p.goalFit.rows.forEach((r,i)=>{if(!absent.includes(r))out.push(source[i+2]);});
   for(const sport of ["bike","run","swim"] as const){
     const rows=absent.filter(r=>r.sport===sport);
-    if(rows.length)out.push(SPORT_LABEL[sport]+" — non évalué, données insuffisantes : "+rows.map(r=>r.label+(audience==="coach"&&r.reference?" (repère interne disponible : "+r.reference+")":"")).join(" ; ")+". "+(audience==="coach"?"Conditions et entrées dans les observations.":"Ton coach ne les déduit pas de tes autres tests."));
+    if(rows.length)out.push(SPORT_LABEL[sport]+" — non évalué, données insuffisantes : "+rows.map(r=>r.label+(audience==="coach"&&r.obstacles.length?" ["+fitObstacleLabels(r).join(" ; ")+"]":"")+(audience==="coach"&&r.reference?" (repère interne disponible : "+r.reference+")":"")).join(" ; ")+". "+(audience==="coach"?"Conditions et entrées dans les observations.":"Ton coach ne les déduit pas de tes autres tests."));
   }
   return out;
 }
@@ -301,6 +301,13 @@ function goalFitCoverageHTML(p:BetaProjection):string {
   const states=fitStates(p),total=p.goalFit.rows.length,colors=["#0369a1","#8b5cf6","#0d9488","#cbd5e1"];
   return `<div data-beta-goal-fit-coverage="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid"><b>Goal Fit · nature des lectures</b>${total?`<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#e2e8f0;margin:6px 0">${states.map((s,i)=>s.count?`<span style="width:${100*s.count/total}%;background:${colors[i]}"></span>`:"").join("")}</div>`:""}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:10px">${states.map((s,i)=>`<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${colors[i]};margin-right:4px"></span>${esc(s.label)} : <b>${s.count}</b></span>`).join("")}</div><p style="font-size:10px;color:#475569;margin:4px 0 0">${total} indicateurs · répartition des lectures, pas un score de forme. « Non évalué » ne signifie pas un déficit.</p></div>`;
 }
+function goalFitMatrixHTML(p:BetaProjection):string {
+  const rows=fitMatrix(p);
+  return `<div data-beta-fit-obstacle-matrix="true" style="margin:6px 0"><h4 style="font-size:12px;margin:6px 0">Pourquoi la comparaison est limitée</h4><p style="font-size:10px;color:#475569">${esc(FIT_MATRIX_NOTE)}</p>${(["bike","run","swim"] as const).map(sport=>{
+    const group=rows.filter(r=>r.sport===sport);
+    return group.length?`<table style="width:100%;border-collapse:collapse;font-size:10px;margin:5px 0;table-layout:fixed"><thead><tr style="background:#eff6ff"><th style="width:46%;text-align:left;padding:4px">${esc(SPORT_LABEL[sport])}</th>${FIT_MATRIX_COLUMNS.map(c=>`<th style="width:18%;text-align:center;padding:4px">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${group.map(r=>`<tr data-fit-obstacle-row="${esc(r.id)}" style="break-inside:avoid;border-bottom:1px solid #e2e8f0"><td style="padding:4px;overflow-wrap:anywhere">${esc(r.label)}<br><b>${esc(r.display)}</b><br><span style="color:#475569">${esc(r.relation)}</span></td>${r.cells.map(c=>`<td data-obstacle-kind="${c.kind}" data-present="${!!c.mark}" style="text-align:center;padding:4px;overflow-wrap:anywhere;${c.mark?c.kind==="evidence"?"background:#fef3c7;color:#78350f":c.kind==="context"?"background:#e0f2fe;color:#075985":"background:#e2e8f0;color:#334155":"color:#64748b"}">${esc(c.mark??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
+  }).join("")}</div>`;
+}
 function sharedInputsHTML(groups:SharedInputVisual[]|undefined):string {
   if(!groups?.length)return "";
   return `<div data-beta-shared-inputs="true" style="margin:7px 0"><h4 style="font-size:11px;margin:4px 0">Une donnée, plusieurs lectures</h4>${groups.map(g=>`<div data-beta-origin-kind="${g.originKind??"recorded"}" style="display:grid;grid-template-columns:minmax(0,0.8fr) 12px minmax(0,1.3fr);gap:4px;align-items:center;padding:6px;border:1px solid #dbeafe;border-radius:6px;break-inside:avoid;margin:4px 0"><div style="padding:5px;border:1px solid #cbd5e1;border-radius:4px;font-size:10px"><div>${esc(g.source.label)}</div><b style="font-size:12px">${esc(g.source.value)}</b><div style="color:#475569">${esc(g.source.state)}</div></div><b style="color:#0369a1">→</b><div>${g.outputs.map(o=>`<div style="padding:4px;background:#eff6ff;border-radius:4px;margin:3px 0;font-size:10px"><div>${esc(o.label)}</div><b>${esc(o.value)}</b><div style="color:#475569">${esc(o.state)}</div></div>`).join("")}</div></div>`).join("")}<p style="font-size:10px;color:#475569;margin:4px 0">Les flèches représentent des entrées communes aux calculs affichés : ni causalité physiologique, ni effet d'entraînement, ni vote supplémentaire.</p></div>`;
@@ -317,7 +324,7 @@ function holdEvidenceHTML(p:BetaProjection):string {
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${audience==="coach"?goalFitMatrixHTML(p):""}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
     const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=s.metrics.filter(m=>!visible.includes(m));
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;

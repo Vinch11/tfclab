@@ -4,7 +4,7 @@ import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
-import { barWidth,visualSports,signedBar,signedPct,fitStates,FIT_STATES,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual } from "@/lib/beta/visualSummary";
+import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual } from "@/lib/beta/visualSummary";
 
 const icons={bike:Bike,run:Footprints,swim:Waves};
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
@@ -47,14 +47,33 @@ function HoldEvidenceCard({h}:{h:HoldEvidence}){
   </section>;
 }
 function GoalFitCoverage({projection}:{projection:BetaProjection}){
-  const states=fitStates(projection), total=projection.goalFit.rows.length;
+  const states=fitStates(projection), total=projection.goalFit.rows.length, matrix=fitMatrix(projection);
   return <section className="rounded-2xl border border-border/70 bg-card p-4" data-testid="beta-goal-fit-coverage">
     <h4 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary"/> Goal Fit · nature des lectures</h4>
     {total>0&&<div role="img" aria-label={states.map(s=>`${s.label} : ${s.count}`).join(" ; ")} className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted">
       {states.filter(s=>s.count).map(s=><div key={s.relation} style={{width:`${100*s.count/total}%`}} className={fitStyle[s.relation]}/>)}</div>}
     <div className="mt-3 grid grid-cols-2 gap-2">{states.map(s=><div key={s.relation} className="flex items-center gap-1.5"><span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${fitStyle[s.relation]}`}/><span className="text-[11px] leading-tight text-muted-foreground">{s.label}</span><b className="ml-auto text-sm tabular-nums">{s.count}</b></div>)}</div>
     <p className="mt-2 text-xs text-muted-foreground">{total} indicateurs · répartition des lectures, pas un score de forme. « Non évalué » ne signifie pas un déficit.</p>
-    <details className="mt-2 border-t border-border/60 pt-2"><summary className="cursor-pointer text-xs font-medium">Voir les indicateurs</summary><div className="mt-2 space-y-1.5">{projection.goalFit.rows.map(r=><details key={r.id} className="rounded-lg border border-border/60 px-2 py-1.5"><summary className="cursor-pointer text-xs"><span className="font-medium">{SPORT_LABEL[r.sport]}{r.label===SPORT_LABEL[r.sport]?"":` · ${r.label}`}</span><span className="flex items-center gap-1.5 text-muted-foreground"><span aria-hidden className={`size-2 rounded-sm ${fitStyle[r.relation]}`}/>{FIT_STATES[r.relation]}</span></summary><p className="mt-1 text-[11px] text-muted-foreground">{r.display} · {r.detail}</p></details>)}</div></details>
+    <div className="mt-4 border-t border-border/60 pt-3" data-testid="beta-fit-obstacle-matrix">
+      <h5 className="text-sm font-semibold">Pourquoi la comparaison est limitée</h5>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{FIT_MATRIX_NOTE}</p>
+      <div className="mt-2 space-y-3">{(["bike","run","swim"] as const).map(sport=>{
+        const rows=matrix.filter(r=>r.sport===sport);
+        if(!rows.length)return null;
+        return <section key={sport} className="min-w-0 rounded-xl border border-border/60 p-2" aria-label={SPORT_LABEL[sport]}>
+          <div className="grid grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,0.8fr))] items-center gap-1 border-b border-border/60 pb-1.5 text-[10px] font-medium text-muted-foreground">
+            <span className="text-foreground">{SPORT_LABEL[sport]}</span>{FIT_MATRIX_COLUMNS.map(c=><span key={c.kind} className="text-center break-words">{c.label}</span>)}
+          </div>
+          {rows.map(r=><details key={r.id} className="border-b border-border/40 last:border-0" data-testid={`beta-fit-obstacle-${r.id}`}>
+            <summary className="grid cursor-pointer grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,0.8fr))] items-center gap-1 py-2 text-[10px]">
+              <span className="min-w-0 break-words"><span className="block font-medium text-xs">{r.label}</span><span className="block font-semibold tabular-nums">{r.display}</span><span className="block text-muted-foreground">{r.relation}</span></span>
+              {r.cells.map(c=><span key={c.kind} data-obstacle-kind={c.kind} data-present={!!c.mark} aria-label={c.mark?c.label:"Aucune limite de cette nature signalée"} className={`rounded px-0.5 py-1 text-center break-words leading-tight ${!c.mark?"text-muted-foreground/60":c.kind==="evidence"?"bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200":c.kind==="context"?"bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200":"bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100"}`}>{c.mark??"—"}</span>)}
+            </summary>
+            <div className="pb-2 space-y-1 text-[11px] text-muted-foreground">{r.cells.filter(c=>c.details.length).map(c=><p key={c.kind}><strong>{c.label} :</strong> {c.details.join(" ")}</p>)}<p>{projection.goalFit.rows.find(v=>v.id===r.id)?.detail}</p></div>
+          </details>)}
+        </section>;
+      })}</div>
+    </div>
   </section>;
 }
 
