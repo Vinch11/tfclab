@@ -17,6 +17,11 @@ import { readNativeGIndex, sourceEntry, type NativeSnapshot } from "./nativeGInd
 export interface DossierSnapshot extends NativeSnapshot {
   id?: string;
   vo2max?: number | null;
+  /** Same-distance declared records already carried by the selected snapshot. */
+  time_5k_sec?: number | null; time_5k_date?: string | null;
+  time_10k_sec?: number | null; time_10k_date?: string | null;
+  time_half_sec?: number | null; time_half_date?: string | null;
+  time_marathon_sec?: number | null; time_marathon_date?: string | null;
   css?: number | null;
   run_economy_score?: number | null;
   /** In-memory provenance marker from useCloudData; not proof of a measurement. */
@@ -74,6 +79,8 @@ export interface DossierContext {
   goal: string | null | undefined;
   ambition: string;
   age?: number | null;
+  /** Raw exact profile goal/ambition chrono entry, never a forecast or inferred target. */
+  performanceGoal?: unknown;
   /** Reference CSS in athlete.refs, separate from the selected snapshot. */
   profileCss?: number | null;
   /** Priorités affichées par TFCL 2.1, reprises telles quelles. */

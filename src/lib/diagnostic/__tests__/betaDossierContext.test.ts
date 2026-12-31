@@ -112,3 +112,16 @@ it("transmet les seules familles de tests historiques du dossier sans les fusion
  expect(c.archiveTests[0]).toBe(t);
  expect(c.snapshot).toBe(old);
 });
+
+it("lit uniquement le chrono du couple objectif et ambition déclarés, sans défaut Ironman ni autre athlète",()=>{
+  reader.read.mockReturnValue({limiters:[]});
+  const refs={ambition:"Confirmé",compassPerformance:{"IM:age_group":{minutes:600},"Semi:age_group":{minutes:90},"Semi:elite":{minutes:75}}};
+  const get=(goal:string|null,r:unknown)=>readBetaDossierContext({...athlete,goal,refs:r as DbAthlete["refs"]},[old],[],[],storage)!;
+  expect(get("Semi",refs).performanceGoal).toEqual({minutes:90});
+  expect(get("IM",refs).performanceGoal).toEqual({minutes:600});
+  expect(get(null,refs).performanceGoal).toBeUndefined();
+  expect(get("Semi",{...refs,ambition:null}).performanceGoal).toBeUndefined();
+  expect(get("Semi",{...refs,ambition:"elite"}).performanceGoal).toEqual({minutes:75});
+  expect(get("Semi",{ambition:"Confirmé"}).performanceGoal).toBeUndefined();
+  expect(refs.compassPerformance["Semi:age_group"].minutes).toBe(90);
+});

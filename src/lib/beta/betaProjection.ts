@@ -12,6 +12,7 @@ import { limiterReviewLine, reviewStableLimiter, REVIEW_STATES, type LimiterRevi
 import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
 import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNativeEvidence";
 import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
+import { readRaceDemand, durationLabel, type RaceDemand } from "./raceDemand";
 import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import {gIndexReviewNote,type EntryVerdict} from "./nativeGIndex";
@@ -70,6 +71,7 @@ export interface BetaProjection {
   vo2Evidence: Vo2Evidence[];
   otherNativeEvidence: OtherNativeEvidence[];
   goalFit: GoalFit;
+  raceDemand: RaceDemand|null;
   durabilityEvidence: DurabilityEvidence[];
   testingDayPair:TestingDayPair|null;
   readings: { sport: DossierSport; reading: CrossReading }[];
@@ -98,6 +100,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   const durabilityEvidence=readings.flatMap(({sport})=>sport!=="swim"?[readDurabilityEvidence(snapshot,sport,{...ctx,today:validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10)})]:[]);
   const otherNativeEvidence=readOtherNativeEvidence(snapshot,ctx,readings.map(r=>r.sport),validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10));
   const goalFit=readGoalFit(snapshot,ctx,readings,durabilityEvidence,otherNativeEvidence);
+  const raceDemand=readRaceDemand(snapshot,ctx,readings);
   const hierarchy: BetaHierarchyRow[] = stable.map((label, i) => ({
     kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent." + (/vo[₂2]\s*max/i.test(label) && vo2Evidence.length ? " " + vo2Evidence.map(e=>e.label+" : "+e.detail).join(" ") : ""),
   }));
@@ -167,7 +170,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   if(otherNativeEvidence.length)reviewLines.push("Autres repères : "+otherNativeEvidence.map(e=>e.label+" "+e.display).join(" ; ")+". Contrôle : relire l'origine du champ et le protocole déjà enregistré ; ni score indépendant, ni glycolyse natation, ni coût énergétique mesuré déduit.");
   reviewLines.push("Après la revue : consigner la décision du coach dans le processus habituel si justifiée. En l’état, les observations manquantes ou conflictuelles restent non évaluées ; vérifier les traces existantes, aucun nouveau Testing Day obligatoire.");
-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, goalFit, durabilityEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
+  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, goalFit, raceDemand, durabilityEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
 }
 
@@ -254,6 +257,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
   }
   if(p.durabilityEvidence.length)L.push("### Durabilité — observations natives distinctes", "", ...durabilitySummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
   L.push("### Goal Fit — adéquation par indicateur (non prescriptive)", "", ...goalFitSummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
+  if(p.raceDemand)L.push("### Chrono cible du profil — calcul descriptif","",...p.raceDemand.lines.map(l=>"- "+mdLiteral(l)),"");
   if(p.testingDayPair)L.push("### Deux Testing Days choisis — "+SPORT_LABEL[p.testingDayPair.sport], "", ...p.testingDayPair.coachLines.map(l=>"- "+mdLiteral(l)), "");
   const missing = p.readings.flatMap(({ sport, reading }) => [
     ...(reading.gIndex.status === "indetermine" ? [`${SPORT_LABEL[sport]} : G-Index indéterminé — ${reading.gIndex.native.reasons[0] ?? "entrées manquantes"}`] : []),
@@ -292,11 +296,16 @@ function sharedInputsHTML(groups:SharedInputVisual[]|undefined):string {
   if(!groups?.length)return "";
   return `<div data-beta-shared-inputs="true" style="margin:7px 0"><h4 style="font-size:11px;margin:4px 0">Une donnée, plusieurs lectures</h4>${groups.map(g=>`<div style="display:grid;grid-template-columns:minmax(0,0.8fr) 12px minmax(0,1.3fr);gap:4px;align-items:center;padding:6px;border:1px solid #dbeafe;border-radius:6px;break-inside:avoid;margin:4px 0"><div style="padding:5px;border:1px solid #cbd5e1;border-radius:4px;font-size:10px"><div>${esc(g.source.label)}</div><b style="font-size:12px">${esc(g.source.value)}</b><div style="color:#475569">${esc(g.source.state)}</div></div><b style="color:#0369a1">→</b><div>${g.outputs.map(o=>`<div style="padding:4px;background:#eff6ff;border-radius:4px;margin:3px 0;font-size:10px"><div>${esc(o.label)}</div><b>${esc(o.value)}</b><div style="color:#475569">${esc(o.state)}</div></div>`).join("")}</div></div>`).join("")}<p style="font-size:10px;color:#475569;margin:4px 0">Les flèches représentent des entrées communes aux calculs affichés : ni causalité physiologique, ni effet d'entraînement, ni vote supplémentaire.</p></div>`;
 }
+function raceDemandHTML(p:BetaProjection):string {
+  const d=p.raceDemand;if(!d)return "";
+  const colors={swim:"#38bdf8",bike:"#0369a1",run:"#0d9488",remainder:"#94a3b8"};
+  return `<div data-beta-race-demand="${d.status}" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid"><b>Chrono cible du profil</b>${d.target?`<p style="font-size:16px;margin:4px 0;font-weight:600">${esc(d.target)}</p>`:""}${d.parts.length&&d.totalMinutes?`<div style="display:flex;height:10px;border-radius:4px;overflow:hidden;background:#e2e8f0;margin:6px 0">${d.parts.map(r=>`<span style="width:${100*r.minutes/d.totalMinutes!}%;background:${colors[r.kind]}"></span>`).join("")}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:10px">${d.parts.map(r=>`<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${colors[r.kind]}"></span> ${esc(r.label)} · <b>${esc(durationLabel(r.minutes*60))}</b></span>`).join("")}</div>`:""}${d.recordSeconds!=null&&d.totalMinutes!=null?`<div style="margin:6px 0">${([["Chrono enregistré",d.recordSeconds,"#94a3b8"],["Chrono cible",d.totalMinutes*60,"#0369a1"]] as const).map(([label,seconds,color])=>`<div style="display:flex;justify-content:space-between;font-size:10px"><span>${label}</span><b>${esc(durationLabel(seconds))}</b></div><div style="height:6px;background:#e2e8f0;border-radius:4px;margin:3px 0"><div style="height:6px;background:${color};border-radius:4px;width:${100*seconds/Math.max(d.recordSeconds!,d.totalMinutes!*60)}%"></div></div>`).join("")}<p style="font-size:10px;color:#475569;margin:2px 0">Même distance · durée, échelle commune à partir de zéro</p></div>`:""}${ul(d.lines)}</div>`;
+}
 /** Print-safe summary using the identical display rows and same-unit bars as the on-screen cards. */
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${raceDemandHTML(p)}${visualSports(p).map(s=>{
     const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=s.metrics.filter(m=>!visible.includes(m));
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;

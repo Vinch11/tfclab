@@ -1,0 +1,11 @@
+# Bêta — lire le chrono cible sans prédire la course (31/12/2026)
+
+The existing Compass profile already supports a personal time target keyed by its objective and ambition. The beta had not used that entry. This patch projects the exact existing entry through the common read-only boundary, not a simulator, race-A selector, training target or new field. Missing goal and ambition never select the stable IM default or a different key.
+
+- Road: use the nominal distance and explicit chrono (distance / time); compare only an existing same-distance record with a valid nonfuture record date. An undated record stays visible but contributes no time gap. Chrono record is a historical declaration, not a current race result.
+- Triathlon: the total time cannot determine the splits. Show only explicitly entered splits, remaining unallocated time (not transitions) and an explicitly entered bike wattage, if present. A CAP average follows its explicit split and nominal format. Never compare a fresh road time to a triathlon split.
+- Ratio to the documented fresh VMA reuses the already existing admissible observation and its limitations. It is not %VO₂max or an estimate of sustainable intensity. No new physiological norm, score, threshold, rank, training target, forecast or prescription.
+- Same projection into Compass visual cards, both PDF report inserts and Brief B; charts represent elapsed time on a common zero-based scale or shares of the declared total, not a readiness score. No change to stable Brief A, Goal Fit rows, limiter hierarchy, G-Index, zone or plan engines.
+- Synthetic unit tests cover road, nonmatching/invalid/missing chronology, declared and missing split, absent objective/ambition, and exact key isolation. Browser fixtures cover road and triathlon at desktop and mobile viewport, with no overflow. A private reread of the five already extracted dossiers shows the previous reference, Goal Fit, hierarchy, G-Index and durability unchanged, and no exact profile chrono loaded in the four real dossiers. Synthetic Nico has no supported declared goal. No real datum, name or report was committed. This is technical verification, not prospective validation of goal attainment.
+
+No deployment, migration, Lovable AI call, additional data fetch or athlete write in this patch.

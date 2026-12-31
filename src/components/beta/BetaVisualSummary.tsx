@@ -1,3 +1,4 @@
+import {durationLabel,type RaceDemand} from "@/lib/beta/raceDemand";
 import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
@@ -9,6 +10,29 @@ const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 const evidenceStyle={retained:"border-sky-600/50 bg-sky-50/50 dark:bg-sky-900/15",excluded:"border-amber-500/60 bg-amber-50/40 dark:bg-amber-900/10",unverified:"border-border bg-card",absent:"border-dashed border-border/80 bg-muted/30"};
 const fitStyle={position_arithmetique:"bg-sky-600 dark:bg-sky-400",position_experimentale:"bg-violet-500 dark:bg-violet-400",repere_descriptif:"bg-teal-500 dark:bg-teal-400",non_evalue:"bg-slate-400/40 dark:bg-slate-500/50"};
 
+const raceColors={swim:"bg-sky-400",bike:"bg-sky-700",run:"bg-teal-500",remainder:"bg-slate-400"};
+function RaceDemandCard({d}:{d:RaceDemand}){
+  return <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-4" data-testid="beta-race-demand" data-status={d.status}>
+    <h4 className="text-sm font-semibold">Chrono cible du profil</h4>
+    {d.target?<p className="mt-1 text-2xl font-semibold tabular-nums">{d.target}</p>:<p className="mt-1 text-sm text-muted-foreground">{d.lines[0]}</p>}
+    {d.parts.length>0&&d.totalMinutes!=null&&<div className="mt-3" data-testid="beta-race-splits">
+      <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>{d.parts.map(p=><span key={p.kind} className={raceColors[p.kind]} style={{width:100*p.minutes/d.totalMinutes!+"%"}}/>)}</div>
+      <div className="mt-2 grid grid-cols-2 gap-2">{d.parts.map(p=><div key={p.kind} className="min-w-0 text-xs"><span className="flex items-center gap-1.5 text-muted-foreground"><span aria-hidden className={`size-2 shrink-0 rounded-sm ${raceColors[p.kind]}`}/>{p.label}</span><b className="block tabular-nums">{durationLabel(p.minutes*60)}</b></div>)}</div>
+    </div>}
+    {d.family==="triathlon"&&d.target&&!d.parts.length&&<p className="mt-2 text-xs text-muted-foreground">Aucun split déclaré : aucune allure déduite du chrono global.</p>}
+    {d.recordSeconds!=null&&d.totalMinutes!=null&&<div className="mt-3 space-y-1.5" data-testid="beta-road-chrono-bars">
+      {([["Chrono enregistré",d.recordSeconds,"bg-slate-400"],["Chrono cible",d.totalMinutes*60,"bg-sky-600"]] as const).map(([label,seconds,color])=><div key={label}><div className="flex flex-wrap justify-between gap-1 text-xs"><span>{label}</span><b className="tabular-nums">{durationLabel(seconds)}</b></div><div className="mt-1 h-2 rounded-full bg-muted" aria-hidden><div className={`h-full rounded-full ${color}`} style={{width:100*seconds/Math.max(d.recordSeconds!,d.totalMinutes!*60)+"%"}}/></div></div>)}
+      <p className="text-[11px] text-muted-foreground">Même distance · durée, échelle commune à partir de zéro</p>
+    </div>}
+    {(d.pace||d.bikeWatts||d.recorded)&&<div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {d.pace&&<div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">{d.family==="triathlon"?"Allure du split CAP déclaré":"Allure cible"}</p><p className="font-semibold tabular-nums">{d.pace} · {fmt(d.speed!)} km/h</p>{d.vmaFraction!=null&&<p className="text-xs text-muted-foreground">{fmt(d.vmaFraction)} % de la VMA documentée · à frais</p>}</div>}
+      {d.recorded&&<div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Chrono enregistré · même distance</p><p className="font-semibold tabular-nums">{d.recorded}</p>{d.recordGap&&<p className="text-xs text-muted-foreground">{d.recordGap}</p>}</div>}
+      {d.bikeWatts!=null&&<div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Puissance vélo envisagée</p><p className="font-semibold tabular-nums">{fmt(d.bikeWatts)} W</p></div>}
+    </div>}
+    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{d.note}</p>
+    {d.lines.length>2&&<details className="mt-2 border-t border-border/60 pt-2"><summary className="cursor-pointer text-xs font-medium">Conditions de lecture</summary><ul className="mt-1 space-y-1 text-xs text-muted-foreground">{d.lines.slice(1,-1).map(l=><li key={l}>{l}</li>)}</ul></details>}
+  </section>;
+}
 function GoalFitCoverage({projection}:{projection:BetaProjection}){
   const states=fitStates(projection), total=projection.goalFit.rows.length;
   return <section className="rounded-2xl border border-border/70 bg-card p-4" data-testid="beta-goal-fit-coverage">
@@ -80,6 +104,7 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
       </div>
       <GoalFitCoverage projection={projection}/>
     </div>
+    {projection.raceDemand&&<RaceDemandCard d={projection.raceDemand}/>}
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">
       {sports.map(({sport,metrics,pairs,links,best20,shared})=>{const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
