@@ -11,7 +11,7 @@ import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
 import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 import { existingTteReference, resolveGoalFitContext } from "./goalFitContext";
 import { known, type BetaInput, type ObsInput } from "./crossReading";
-import { readNativeGIndex, type NativeSnapshot } from "./nativeGIndex";
+import { readNativeGIndex, sourceEntry, type NativeSnapshot } from "./nativeGIndex";
 
 /** Champs du bilan lus par la bêta (sous-ensemble de la ligne `snapshots`). */
 export interface DossierSnapshot extends NativeSnapshot {
@@ -99,10 +99,11 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   const bilan = dayLabel(s.date) ? `Bilan du ${dayLabel(s.date)}` : "Bilan";
   const metrics = parseStoredCriticalMetrics(s.critical_metrics);
   const gIndex = readNativeGIndex(snapshot, sport, { goal: ctx.goal, ambition: ctx.ambition, today, age: ctx.age });
-  // Distinguish an explicitly rejected protocol, a documented estimate and an entry
-  // whose origin is simply unknown. Rejection must propagate to dependent observations,
-  // not merely remove the field from the glycolytic estimate.
-  const entryOf = (field: string) => gIndex.entries.find(e => e.field === field);
+  // Source/protocol rejection propagates to dependent observations. A historical
+  // estimator's numerical guard does not invalidate an otherwise documented
+  // power window or its purely mechanical relations.
+  const nativeEntryOf = (field:string) => gIndex.entries.find(e => e.field === field);
+  const entryOf = (field: string) => sourceEntry(nativeEntryOf(field));
   const rawQuality = (field: string): NonNullable<ObsInput["quality"]> => {
     const entry = entryOf(field);
     if (entry?.verdict === "utilisee" && entry.calculated) return "calcul";
@@ -118,6 +119,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
       ...(rawQuality(field) === "enregistre" ? [`${entry.label} : provenance non vérifiée.`, ...(entry.reason ? [entry.reason] : [])] : []),
       ...(rawQuality(field) === "estimation" ? [`${entry.label} : valeur dérivée, non indépendante du test d'origine.`] : []),
       ...dateLimits(entry.date, today, entry.label),
+      ...(gIndex.powerConflicts??[]).filter(c=>c.fields.includes(field)).map(c=>c.detail),
     ];
   };
   const pairLimits = (...fields: string[]): string[] => {
@@ -128,8 +130,9 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     return unique(limits);
   };
   const rawSource = (field: string, label: string): string => {
-    const entry = entryOf(field);
-    return entry ? `${bilan} · ${label} · ${entry.provenance}${entry.reason ? " · " + entry.reason : ""}` : `${bilan} · ${label} · provenance non vérifiée`;
+    const entry = entryOf(field), native=nativeEntryOf(field);
+    const modelNote=native?.verdict==="ecartee_natif"&&native.sourceBeforeNativeGuard?` · Écartée du seul G-Index : ${native.reason??"garde numérique historique"}. L'observation mécanique garde ses propres conditions de lecture.`:"";
+    return entry ? `${bilan} · ${label} · ${entry.provenance}${entry.reason ? " · " + entry.reason : ""}${modelNote}` : `${bilan} · ${label} · provenance non vérifiée`;
   };
   const rejected = (field: string) => {
     const verdict = entryOf(field)?.verdict;

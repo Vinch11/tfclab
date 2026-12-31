@@ -55,7 +55,17 @@ export interface NativeEntry {
   reason: string | null;
   /** Seuil calculé à partir d’entrées documentées, pas une mesure directe. */
   calculated?: boolean;
+  /** A model-specific exclusion is not a rejection of the underlying field protocol. */
+  sourceBeforeNativeGuard?: { reason:string|null };
 }
+
+/** Restore only the source-level admission of an entry explicitly excluded by
+ * the historical estimator, never a non-maximal/estimated/invalid raw field. */
+export function sourceEntry(e:NativeEntry|undefined):NativeEntry|undefined {
+  return e?.verdict==="ecartee_natif"&&e.sourceBeforeNativeGuard
+    ? {...e,verdict:"utilisee",reason:e.sourceBeforeNativeGuard.reason}:e;
+}
+export type PowerConflict={kind:"power_order"|"threshold_order";fields:[string,string];detail:string};
 
 export type Relation = "au_dessus" | "en_dessous" | "dans" | "indetermine" | "non_evalue";
 export interface ReferenceRange { label: string; min: number; max: number; /** Écart signé du point natif à la plage (0 dedans). */ gap: number }
@@ -97,6 +107,8 @@ export interface NativeGIndex {
   entries: NativeEntry[];
   reasons: string[];
   nativeWarnings: string[];
+  /** Existing power-order guards with explicit field dependencies. */
+  powerConflicts?:PowerConflict[];
   /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
   shortPowerRatios?: ShortPowerRatio[];
   /** Mean 15 s speed relative to independently documented field VMA, not maximal sprint speed/ASR. */
@@ -104,6 +116,30 @@ export interface NativeGIndex {
   /** Mesure lactate protocolaire du bilan : référence séparée, jamais requalifiée en G-Index. */
   lactateReference: string | null;
   comparison: Comparison;
+}
+
+/** Separate the work a coach can do on an existing dossier from a defect
+ * of the estimator itself. This is not a test prescription or a new score. */
+export function gIndexReviewNote(g:NativeGIndex):string {
+  if(g.sport==="swim")return "Sans objet pour la natation.";
+  const required=g.sport==="bike"?["ftp","p30s_w","map5min_w"]:["sprint_15s_distance","vma","pace_threshold_sec_per_km"];
+  const sources=g.entries.map(e=>sourceEntry(e)!);
+  const missing=sources.filter(e=>required.includes(e.field)&&e.verdict==="absente").map(e=>e.label);
+  const excluded=sources.filter(e=>e.verdict==="ecartee").map(e=>e.label+(e.reason?" ("+e.reason+")":""));
+  const unverified=sources.filter(e=>e.verdict==="utilisee"&&(!e.date||!!e.reason||!e.provenance.startsWith("Provenance déclarée :")&&!/^(Bike Day|Track Day|Tri Day) du bilan/.test(e.provenance))).map(e=>e.label+(e.reason?" ("+e.reason+")":""));
+  const lines=[
+    ...(missing.length?["Entrées absentes pour le rejeu : "+missing.join(", ")+". Relire les archives existantes si disponibles."]:[]),
+    ...(excluded.length?["Entrées écartées au niveau de la source : "+excluded.join(", ")+". Vérifier leurs protocoles et dates."]:[]),
+    ...(unverified.length?["Origines, protocoles ou dates à vérifier : "+unverified.join(", ")+"."]:[]),
+    ...(g.powerConflicts?.length?["Conflits entre efforts : "+g.powerConflicts.map(c=>c.detail).join(" ")+" Vérifier les traces concernées, sans invalider les autres observations par association."]:[]),
+  ];
+  if(g.sport==="run") lines.push("Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.");
+  else if(g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))lines.push("Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.");
+  if(g.entries.some(e=>e.verdict==="ecartee_natif"))lines.push("Exclusion propre à l'estimateur : ne pas effacer une observation de terrain ni ses rapports descriptifs lorsque leurs propres conditions sont remplies.");
+  if(g.status==="indetermine"&&!missing.length&&!excluded.length&&!g.powerConflicts?.length&&g.reasons[0])lines.push(g.reasons[0]);
+  if(g.status==="exploratoire")lines.push("Couverture partielle : aucun rapprochement avec une couverture différente ; pas de test supplémentaire imposé.");
+  if(!lines.length)lines.push("Relire les dates, les protocoles et les entrées retenues ; une sortie arithmétique ne valide pas la dominante glycolytique.");
+  return lines.join(" ");
 }
 
 export interface NativeContext { goal?: string | null; ambition?: string | null; today?: string; age?:number|null }
@@ -371,15 +407,17 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
   if (a.ftp.value == null) return base("bike", "indetermine", ["FTP absente ou écartée : l'estimateur natif ne peut pas être rejoué."], entries, lactate);
   // Cohérence de la courbe : 5 s ≥ 30 s ≥ 60 s ≥ 5 min > FTP, sur les seules entrées présentes.
   const chain = [a.pmax, a.p30, a.p60, a.p5].filter((x) => x.value != null);
+  const powerConflicts:PowerConflict[]=[];
   for (let i = 0; i + 1 < chain.length; i++) {
     if ((chain[i].value as number) < (chain[i + 1].value as number)) {
-      return base("bike", "indetermine", [`Entrées incohérentes : ${chain[i].entry.label} (${chain[i].entry.display}) inférieure à ${chain[i + 1].entry.label} (${chain[i + 1].entry.display}).`], entries, lactate);
+      powerConflicts.push({kind:"power_order",fields:[chain[i].entry.field,chain[i+1].entry.field],detail:`Entrées incohérentes : ${chain[i].entry.label} (${chain[i].entry.display}) inférieure à ${chain[i + 1].entry.label} (${chain[i + 1].entry.display}).`});
     }
   }
-  const last = chain[chain.length - 1];
-  if (last && (last.value as number) <= a.ftp.value) {
-    return base("bike", "indetermine", [`Entrées incohérentes : ${last.entry.label} (${last.entry.display}) n'est pas supérieure à la FTP (${a.ftp.entry.display}).`], entries, lactate);
-  }
+  // Keep the native rule, but retain ALL conflicts. A 30/60 s ordering issue
+  // is not by itself a conflict with independently documented FTP and mass.
+  for(const x of [...chain].reverse())if((x.value as number)<=a.ftp.value)
+    powerConflicts.push({kind:"threshold_order",fields:[x.entry.field,"ftp"],detail:`Entrées incohérentes : ${x.entry.label} (${x.entry.display}) n'est pas supérieure à la FTP (${a.ftp.entry.display}).`});
+  if(powerConflicts.length)return {...base("bike","indetermine",powerConflicts.map(c=>c.detail),entries,lactate),powerConflicts};
   // Capture before the native CP guard can mutate the entry verdicts.
   const shortPower=shortPowerRatios(a.ftp,a.p30,a.p60,today);
   if (a.p30.value == null || a.p5.value == null) {
@@ -390,7 +428,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
     return { ...base("bike", "indetermine", ["Entrées insuffisantes pour l'estimateur natif (il faut la FTP et au moins deux puissances parmi 5 s, 30 s, 60 s, 5 min)."], entries, lactate), nativeWarnings: res.warnings,shortPowerRatios:shortPower };
   }
   const reasons: string[] = [];
-  const drop = (x: Admitted, reason: string) => { x.entry.verdict = "ecartee_natif"; x.entry.reason = reason; reasons.push(`${x.entry.label} : ${reason}`); };
+  const drop = (x: Admitted, reason: string) => { x.entry.sourceBeforeNativeGuard={reason:x.entry.reason}; x.entry.verdict = "ecartee_natif"; x.entry.reason = reason; reasons.push(`${x.entry.label} : ${reason}`); };
   if (a.pmax.value != null && res.warnings.some((w) => w.startsWith("Pmax_5s ignorée"))) drop(a.pmax, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   if (a.p5.value != null && res.warnings.some((w) => w.startsWith("MAP5min ignorée"))) drop(a.p5, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   const cpQuality = res.components?.cpResult?.dataQuality ?? null;

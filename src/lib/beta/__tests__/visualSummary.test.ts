@@ -59,6 +59,17 @@ describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
     expect(html).toContain("760 W");expect(html).toContain("270 W");expect(html).toContain("Rapport mécanique descriptif");
     expect(betaReportSectionsHTML(p,"athlete").decision).toContain('data-beta-visual-summary="true"');
   });
+  it("encode séparément les conflits entre efforts et les exclusions propres au modèle",()=>{
+    const date="2026-12-20";
+    const snapshot={date,ftp:250,p30s_w:620,p60s_w:430,map5min_w:320,pmax_5s:1350,
+      field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,250)}};
+    const p=buildBetaProjection(snapshot,ctx),v=visualSports(p)[0];
+    const sprint=v.links.find(m=>m.label==="Puissance 5 s");
+    expect(sprint).toMatchObject({evidence:"excluded",value:expect.stringMatching(/1.*350 W/),state:"Écartée du G-Index uniquement · protocole déclaré"});
+    const q=buildBetaProjection({...snapshot,pmax_5s:950,p30s_w:420,p60s_w:500},ctx),w=visualSports(q)[0];
+    expect(w.links.find(m=>m.label==="Puissance 30 s")).toMatchObject({evidence:"unverified",state:"Conflit de cohérence · à vérifier"});
+    expect(w.links.find(m=>m.label==="FTP")?.state).toBe("Retenue · protocole déclaré");
+  });
   it("trace le Goal Fit seulement depuis les valeurs d'origine avec protocole et masse admissibles",()=>{
     const date="2026-12-20", s={date,ftp:270,weight_kg:75,field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,270),weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date}}};
     const p=buildBetaProjection(s,ctx), fit=p.goalFit.rows.find(r=>r.id==="ftpkg")!;

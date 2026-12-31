@@ -13,7 +13,7 @@ import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNative
 import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
 import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
-import type { EntryVerdict } from "./nativeGIndex";
+import {gIndexReviewNote,type EntryVerdict} from "./nativeGIndex";
 import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
 import { testArchiveReviewLines } from "./testArchiveReview";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
@@ -121,7 +121,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   for (const { sport, reading } of readings) {
     const g = reading.gIndex;
     const verification = ["technique", "indetermine", "exploratoire", "garde_fou"].includes(g.status)
-      ? [...new Set([g.native.entries.find(e => e.field === "ftp")?.reason, g.native.reasons[0]].filter(Boolean))].join(" ") : "";
+      ? gIndexReviewNote(g.native) : "";
     const admissibility=g.status==="non_applicable"?"Non applicable, aucune hypothèse de limiteur."
       :g.status==="piste"?"Hypothèse directionnelle : écart expérimental aux repères internes, insuffisance non démontrée."
       :g.status==="caracteristique"?"Caractéristique calculée : aucun déficit directionnel démontré."
@@ -154,7 +154,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     const fitLine=fit.map(r=>`${r.label} : ${r.display} — ${r.relation==="position_arithmetique"?"écart arithmétique au repère interne":r.relation==="repere_descriptif"?"repère descriptif":"non évalué"}`).join(" ; ");
     reviewLines.push(`${label} · Capacité et utilisation : ${fitLine||"pas de comparaison applicable"}. Contrôle : relire provenance, dates et protocoles des valeurs/fits existants ; les rapports dérivés partagent leurs entrées, pas de cumul de déficits.`);
     const reserve=reading.rows.filter(r=>["sprint","reserve","capacity"].includes(r.key)).map(r=>`${r.label} ${r.display} (${r.stateLabel}${r.limitations.length?", à vérifier":""})`).join(" ; ");
-    reviewLines.push(`${label} · Réserve et G-Index : ${reserve||"données absentes"} ; G-Index ${reading.gIndex.statusLabel}. Contrôle : vérifier la couverture et les entrées retenues dans le détail natif ; ne pas assimiler réserve mécanique, fit critique et glycolyse ni les compter comme déficits distincts.`);
+    reviewLines.push(`${label} · Réserve et G-Index : ${reserve||"données absentes"} ; G-Index ${reading.gIndex.statusLabel}. Contrôle : ${gIndexReviewNote(reading.gIndex.native)} Ne pas assimiler réserve mécanique, fit critique et glycolyse ni les compter comme déficits distincts.`);
     const d=durabilityEvidence.find(v=>v.sport===sport);
     const tte=reading.rows.find(r=>r.key==="tte");
     reviewLines.push(`${label} · Tenue de l’effort : durée au seuil ${tte?.display??"—"} (${tte?.stateLabel??"non évaluée"}), Best20 ${d?durabilityDisplay(d.long):"—"}, deux blocs ${d?durabilityDisplay(d.pair):"—"}. Contrôle : type d’arrêt, conditions et fenêtres des sorties déjà enregistrées ; aucune TTE déduite des blocs, aucun transfert de sport ni seuil de classement.`);

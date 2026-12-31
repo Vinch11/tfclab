@@ -20,6 +20,30 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(p.readings[0].reading.gIndex.native.value).toBe(q.readings[0].reading.gIndex.native.value);
     expect(p.hierarchy.slice(0,2).map(r=>[r.rank,r.label])).toEqual([[1,"FTP/kg"],[2,"VMA"]]);
   });
+  it("isole un conflit entre efforts courts sans invalider une FTP indépendante, mais bloque les conflits directs",()=>{
+    const p=buildBetaProjection({...bike,p30s_w:420,p60s_w:500},ctx);
+    const g=p.readings[0].reading.gIndex.native;
+    expect(g.status).toBe("indetermine");
+    expect(g.powerConflicts?.map(c=>c.fields)).toEqual([["p30s_w","p60s_w"]]);
+    expect(row(p,"ftpkg")).toMatchObject({gap:-0.625,relation:"position_arithmetique"});
+    expect(row(p,"ftpkg").detail).toContain("ne concerne pas directement la FTP");
+    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
+    const report=betaReportChapterHTML(p,"coach"), brief=betaBriefMarkdown("PRESCRIPTION STABLE",p,"Fictif");
+    for(const v of [report,brief,p.reviewLines.join(" ")])expect(v).toContain("Conflits entre efforts");
+    const q=buildBetaProjection({...bike,p30s_w:420,p60s_w:500,map5min_w:240},ctx);
+    expect(q.readings[0].reading.gIndex.native.powerConflicts?.some(c=>c.fields.includes("ftp"))).toBe(true);
+    expect(row(q,"ftpkg").gap).toBeNull();
+    expect(row(q,"ftpkg").detail).toContain("directement lié à la FTP");
+  });
+  it("distingue la donnée manquante de la limite structurelle CAP dans la revue",()=>{
+    const p=buildBetaProjection(bike,ctx);
+    const review=p.reviewLines.join(" ");
+    expect(review).toContain("Limite du modèle CAP");
+    expect(review).toContain("refaire un test ne corrige pas");
+    expect(review).toContain("Entrées absentes pour le rejeu");
+    expect(betaReportChapterHTML(p,"coach")).toContain("Limite du modèle CAP");
+    expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("Limite du modèle CAP");
+  });
   it("conserve l'arithmétique mais refuse le repère comparatif si la masse n'est pas prouvée ou contemporaine",()=>{
     for(const m of [{},{...mass,estimate:true},{...mass,unit:"lb"},{...mass,testDate:"2026-10-10"},{...mass,date:"2026-12-19"},{...mass,testDate:"2026-11-25"}]){
       const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},{...ctx,today:"2027-01-02"});

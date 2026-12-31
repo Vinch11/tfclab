@@ -21,6 +21,36 @@ const read = (s: DossierSnapshot, sport: "bike" | "run") => buildCrossReading(do
 const row = (r: ReturnType<typeof read>, k: string) => r.rows.find(x => x.key === k)!;
 
 describe("provenance des observations et propagation aux dérivés", () => {
+  it("préserve une observation sprint et sa réserve mécanique malgré une exclusion numérique du G-Index", () => {
+    const r=read({...bike,pmax_5s:1350},"bike");
+    expect(r.gIndex.native.entries.find(x=>x.field==="pmax_5s")?.verdict).toBe("ecartee_natif");
+    expect(r.gIndex.native.comparison.ranges).toEqual([]);
+    expect(row(r,"sprint").state).toBe("mesure");
+    expect(row(r,"sprint").display.replace(/\s/g,"")).toBe("1350W");
+    expect(row(r,"reserve").display.replace(/\s/g,"")).toBe("1030W");
+    expect(row(r,"reserve").provenance).toContain("Écartée du seul G-Index");
+    const rejected=read({...bike,pmax_5s:1350,field_sources:{...bike.field_sources as object,pmax_5s:{source:"bike_track_day",nonMaximal:true}}},"bike");
+    expect(rejected.gIndex.native.entries.find(x=>x.field==="pmax_5s")?.verdict).toBe("ecartee");
+    expect(row(rejected,"sprint").state).toBe("indetermine");
+    expect(row(rejected,"reserve").state).toBe("indetermine");
+    const unknown=read({...bike,pmax_5s:1350,source:"manual",field_sources:{...bike.field_sources as object,pmax_5s:{}}},"bike");
+    expect(row(unknown,"sprint").state).toBe("enregistre");
+    expect(row(unknown,"reserve").gauge).toBeNull();
+    expect(row(unknown,"reserve").limitations.length).toBeGreaterThan(0);
+  });
+  it("conserve la puissance 5 min et ses rapports sans valider le modèle",()=>{
+    const r=read({...bike,map5min_w:390},"bike");
+    expect(r.gIndex.native.entries.find(x=>x.field==="map5min_w")?.verdict).toBe("ecartee_natif");
+    expect(row(r,"aerobic").state).toBe("mesure");
+    expect(row(r,"aerobic").display).toBe("390 W");
+    expect(row(r,"utilisation").display).toBe("64,1 %");
+    expect(row(r,"reserve").display).toBe("560 W");
+    expect(r.gIndex.native.comparison.ranges).toEqual([]);
+    const conflict=read({...bike,p60s_w:300},"bike");
+    expect(row(conflict,"utilisation").gauge).toBeNull();
+    expect(row(conflict,"reserve").gauge).toBeNull();
+    expect(row(conflict,"aerobic").limitations.join(" ")).toContain("Entrées incohérentes");
+  });
   it("n'affiche pas un sprint 10 s sous le libellé 5 s ni dans la réserve", () => {
     const s = { ...bike, field_sources: { ...bike.field_sources as object, pmax_5s: { source: "bike_track_day", durationSec: 10 } } };
     const r = read(s, "bike");

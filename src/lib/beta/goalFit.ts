@@ -67,7 +67,9 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       const ftpLimits=ftp?.verdict==="utilisee"&&ftp.provenance.startsWith("Provenance déclarée :")?
         dateLimits(ftp.date,today,"FTP"):[ftp?.reason??"FTP : provenance ou protocole non vérifié."];
       const limits=[...(scope.reason?[scope.reason]:scope.family!=="triathlon"?[noRef]:[]),...ftpLimits,...mass.limits];
-      if(g.native.reasons.some(r=>r.startsWith("Entrées incohérentes"))) limits.push("Conflit de cohérence entre FTP et puissances enregistrées.");
+      const ftpConflict=g.native.powerConflicts?.some(c=>c.fields.includes("ftp"))===true;
+      const otherPowerConflict=g.native.powerConflicts?.some(c=>!c.fields.includes("ftp"))===true;
+      if(ftpConflict) limits.push("Conflit de cohérence directement lié à la FTP et aux puissances enregistrées.");
       if(ftp?.date&&mass.date&&Math.abs(Date.parse(ftp.date)-Date.parse(mass.date))/86400000>CRITICAL_POLICY.maxDateSpanDays)
         limits.push(`FTP et masse à plus de ${CRITICAL_POLICY.maxDateSpanDays} jours d'écart : garde technique existante.`);
       const ftpMeta=obj(obj(s.field_sources).ftp);
@@ -78,7 +80,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       const p=numericPosition(ratio,target,"W/kg",limits);
       const display=ratio==null?`FTP ${ftp?.display??"—"} · masse ${pos(s.weight_kg)?fmt(s.weight_kg)+" (enregistrée)":"—"}`:`${fmt(ratio)} W/kg (calcul sur valeurs enregistrées)`;
       rows.push({id:"ftpkg",sport,label:"FTP / masse",display,reference:p.reference,gap:p.gap,plot:p.plot,relation:p.relation,
-        detail:`${p.line} ${ftp?.provenance??"FTP absente"} ; ${mass.detail}${mass.date?" du "+mass.date:""}. Le relief, l'aérodynamique et la durée modifient la pertinence de W/kg ; ce n'est pas un objectif de poids.`,
+        detail:`${p.line} ${ftp?.provenance??"FTP absente"} ; ${mass.detail}${mass.date?" du "+mass.date:""}.${otherPowerConflict&&!ftpConflict?" Un conflit entre efforts de puissance ne concerne pas directement la FTP : voir la lecture du G-Index séparément. Cela ne valide pas les efforts en conflit.":""} Le relief, l'aérodynamique et la durée modifient la pertinence de W/kg ; ce n'est pas un objectif de poids.`,
         athleteLine:`À vélo : ${display}. ${p.reference?"Le repère interne est "+p.reference+". ":""}${p.gap==null?"Les données ou l'objectif ne permettent pas de situer ce rapport.":"L'écart arithmétique est "+signed(p.gap,"W/kg")+", sans verdict sur ta course."} Ton coach tient aussi compte du parcours et de l'endurance ; ce n'est pas une invitation à perdre du poids.`,
         inputs:["FTP","masse"]});
     }else{

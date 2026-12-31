@@ -3,7 +3,7 @@
 import type { BetaProjection } from "./betaProjection";
 import type { DossierSport } from "./fromDossier";
 import { durabilityDisplay, type Best20Point } from "./durabilityEvidence";
-import type { NativeEntry } from "./nativeGIndex";
+import {sourceEntry,type NativeEntry,type PowerConflict} from "./nativeGIndex";
 
 export interface VisualMetric {label:string; value:string; state:string; detail:string; evidence?:"retained"|"excluded"|"unverified"|"absent";}
 export interface VisualPair {label:string; firstLabel:string; first:number; secondLabel:string; second:number; unit:string; detail:string;}
@@ -23,13 +23,15 @@ export const fitStates=(p:BetaProjection)=>Object.entries(FIT_STATES).map(([rela
 export const BEST20_CAPTION="Variation enregistrée du meilleur effort de 20 min entre les deux fenêtres. Zéro = même valeur ; négatif = puissance/vitesse plus faible en fin de sortie. Conditions et effort volontaire non contrôlés : ni tendance physiologique certifiée, ni classement.";
 
 /** Entry admission (to the legacy arithmetic) is not scientific validation. */
-function rawMetric(e:NativeEntry,label=e.label):VisualMetric {
+function rawMetric(e:NativeEntry,label=e.label,conflicts:PowerConflict[]=[]):VisualMetric {
   const absent=e.verdict==="absente"||e.verdict==="non_transmise";
   const excluded=e.verdict==="ecartee"||e.verdict==="ecartee_natif";
-  const verified=e.provenance.startsWith("Provenance déclarée :")&&!e.reason;
-  const evidence=absent?"absent":excluded?"excluded":verified?"retained":"unverified";
-  const state=absent?e.verdict==="non_transmise"?"Non transmise":"Absente":e.verdict==="ecartee_natif"?"Écartée par le calcul natif":excluded?"Écartée du calcul":verified?"Retenue · protocole déclaré":"Entrée retenue · source à vérifier";
-  return {label,value:e.display||"—",state,evidence,detail:[e.provenance,e.reason].filter(Boolean).join(" · ")};
+  const raw=sourceEntry(e)!;
+  const verified=raw.provenance.startsWith("Provenance déclarée :")&&!raw.reason;
+  const linked=conflicts.filter(c=>c.fields.includes(e.field));
+  const evidence=absent?"absent":excluded?"excluded":linked.length?"unverified":verified?"retained":"unverified";
+  const state=absent?e.verdict==="non_transmise"?"Non transmise":"Absente":e.verdict==="ecartee_natif"?"Écartée du G-Index uniquement · "+(verified?"protocole déclaré":"source à vérifier"):excluded?"Écartée du calcul":linked.length?"Conflit de cohérence · à vérifier":verified?"Retenue · protocole déclaré":"Entrée retenue · source à vérifier";
+  return {label,value:e.display||"—",state,evidence,detail:[e.provenance,e.reason,raw!==e?raw.reason:null,...linked.map(c=>c.detail)].filter(Boolean).join(" · ")};
 }
 /** Graph only explicit shared dependencies of the existing projection. Edges do
  * not imply an intervention effect, an independent vote or a validated output. */
@@ -48,7 +50,7 @@ function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVisual[]{
     }
     for(const r of n.shortPowerRatios??[])if(e.field==="ftp"||e.field===`p${r.durationSec}s_w`)outputs.push({label:`Puissance ${r.durationSec} s / FTP`,value:`${fmt(r.pct)} %`,state:"Rapport mécanique descriptif"});
     if(n.sprintMeanRatio&&(e.field==="vma"||e.field==="sprint_15s_distance"))outputs.push({label:"Moyenne 15 s / VMA",value:`${fmt(n.sprintMeanRatio.pct)} %`,state:"Rapport mécanique descriptif"});
-    return outputs.length>1?[{source:rawMetric(e),outputs}]:[];
+    return outputs.length>1?[{source:rawMetric(e,e.label,n.powerConflicts),outputs}]:[];
   });
 }
 export function visualSports(p:BetaProjection):VisualSport[] {
@@ -59,7 +61,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
     const row=(key:string,label?:string,field?:string)=>{
       const r=reading.rows.find(v=>v.key===key), entry=field?n.entries.find(e=>e.field===field):undefined;
       if(r&&(r.display==="Indéterminé"||r.display==="—")&&entry&&entry.display!=="—"&&entry.display!==""){
-        const raw=rawMetric(entry,label??r.label);
+        const raw=rawMetric(entry,label??r.label,n.powerConflicts);
         metrics.push({...raw,state:"Valeur enregistrée · "+raw.state,detail:[raw.detail,r.provenance,...r.limitations,...r.notes].filter(Boolean).join(" · ")});
       }else if(r)metrics.push({label:label??r.label,value:r.display,state:r.stateLabel+(r.limitations.length?" · à confirmer":""),detail:[r.provenance,...r.limitations,...r.notes].join(" · ")});
     };
@@ -69,7 +71,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
     }else{
       if(sport==="bike"){
         const ftp=n.entries.find(e=>e.field==="ftp");
-        metrics.push(ftp?rawMetric(ftp,"FTP"):{label:"FTP",value:"—",state:"Donnée absente",detail:"Aucune FTP transmise."});
+        metrics.push(ftp?rawMetric(ftp,"FTP",n.powerConflicts):{label:"FTP",value:"—",state:"Donnée absente",detail:"Aucune FTP transmise."});
         const fit=p.goalFit.rows.find(r=>r.id==="ftpkg");
         if(fit)metrics.push({label:"FTP / masse",value:fit.display.startsWith("FTP ")?"—":fit.display.replace(/ \(calcul sur valeurs enregistrées\)$/,""),state:fit.relation==="non_evalue"?"Calcul enregistré · comparaison suspendue":"Calcul · repère interne",detail:fit.detail});
       }
@@ -89,7 +91,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       }
       // A source map is not a gauge: even unqualified numbers can be shown as
       // recorded inputs, but they must not be joined into a quantitative curve.
-      for(const e of n.entries)links.push(rawMetric(e));
+      for(const e of n.entries)links.push(rawMetric(e,e.label,n.powerConflicts));
       for(const r of n.shortPowerRatios??[])pairs.push({label:`Puissance ${r.durationSec} s / FTP · ${fmt(r.pct)} %`,firstLabel:`${r.durationSec} s`,first:r.watts,secondLabel:"FTP",second:r.ftpWatts,unit:"W",detail:`Rapport mécanique descriptif ; effort ${r.date}, FTP ${r.ftpDate}. Ni G-Index ni catégorie glycolytique.`});
       if(n.sprintMeanRatio){const r=n.sprintMeanRatio;pairs.push({label:`Vitesse moyenne 15 s / VMA · ${fmt(r.pct)} %`,firstLabel:"Moyenne 15 s",first:r.meanKmh,secondLabel:"VMA",second:r.vmaKmh,unit:"km/h",detail:"Rapport mécanique descriptif : ni vitesse maximale de sprint, ni réserve de vitesse, ni G-Index."});}
     }
