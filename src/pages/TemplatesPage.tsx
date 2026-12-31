@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL } from "@/lib/declaredObjective";
 import { computePotentielEffectifRich, type PotentielPhysiologiqueEffectif } from "@/lib/potentielPhysiologiqueEffectif";
 import { mapSnapshotToV2 } from "@/lib/mapSnapshotToV2";
 /**
@@ -830,7 +831,7 @@ function AthleteProfilePanel({
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           <span className="font-semibold">{athlete.name}</span>
-          <Badge variant="outline">{athlete.goal || "IM"}</Badge>
+          <Badge variant="outline">{declaredObjective(athlete.goal) || NO_OBJECTIVE_LABEL}</Badge>
         </div>
         
         <div className="grid grid-cols-2 gap-3">
@@ -1277,7 +1278,7 @@ export default function TemplatesPage() {
 
   // Compute athlete metrics
   const athleteMetrics = useMemo(() => {
-    if (!selectedAthlete || !selectedSnapshot) {
+    if (!declaredObjective(selectedAthlete?.goal) || !selectedSnapshot) {
       return { 
         vlamaxEffectif: { value: null, source: "unknown", confidence: 0 }, 
         tteEffectif: { value: null, source: "unknown", confidence: 0 }, 
@@ -1391,7 +1392,7 @@ export default function TemplatesPage() {
 
   // Build AthleteTruthRunning for GoalWeekSuggester synchronization
   const athleteTruthRunning = useMemo(() => {
-    if (!selectedAthlete || !selectedSnapshot) return undefined;
+    if (!declaredObjective(selectedAthlete?.goal) || !selectedSnapshot) return undefined;
     
     // Calculate age from birth_date
     let age: number | null = null;
@@ -1474,7 +1475,7 @@ export default function TemplatesPage() {
   // Compute CAP Injury Risk — moteur canonique (fatigue + charge incluses,
   // Cluster 3) au lieu du sous-total VLamax+TTE seul.
   const capInjuryRisk = useMemo(() => {
-    if (!staffMode || !selectedAthlete) return null;
+    if (!staffMode || !declaredObjective(selectedAthlete?.goal)) return null;
     return computeCAPInjuryRiskIndex({
       vlamaxValue: athleteMetrics.vlamaxEffectif.value,
       tteValue: athleteMetrics.tteEffectif.value,
@@ -1487,7 +1488,7 @@ export default function TemplatesPage() {
 
   // v9: Wahoo Context for session interpretation
   const wahooContext = useMemo<WahooAthleteContext | null>(() => {
-    if (!selectedAthlete) return null;
+    if (!declaredObjective(selectedAthlete?.goal)) return null;
     return {
       vlamaxEffectif: athleteMetrics.vlamaxEffectif.value,
       vlamaxSeuil: getVLamaxThreshold(selectedAthlete.goal),
@@ -1501,7 +1502,7 @@ export default function TemplatesPage() {
 
   // v9: Wahoo Suggestions Engine
   const wahooSuggestions = useMemo<SuggestionEngineOutput | null>(() => {
-    if (!selectedAthlete || !staffMode) return null;
+    if (!declaredObjective(selectedAthlete?.goal) || !staffMode) return null;
     
     const fatigueState = (selectedSnapshot as any)?.fatigue_state;
     let fatigueStatus: "low" | "moderate" | "high" | "unknown" = "unknown";
@@ -1833,7 +1834,7 @@ export default function TemplatesPage() {
                     <SelectContent>
                       {athletes.map((a) => (
                         <SelectItem key={a.id} value={a.id}>
-                          {a.nom} ({a.objectif || "IM"})
+                          {a.nom} ({declaredObjective(a.objectif) || NO_OBJECTIVE_LABEL})
                         </SelectItem>
                       ))}
                     </SelectContent>

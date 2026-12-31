@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
 import { staffLactateUpdate } from "@/lib/vlamaxEvidence";
 // =============================================
 // PROFIL PHYSIOLOGIQUE MANAGER - Gestion des Profils Two For Coaching Lab™ (Cloud)
@@ -67,7 +68,7 @@ function isTriathlonObjective(goal: string | null | undefined): boolean {
 interface SnapshotManagerProps {
   athleteId: string;
   athleteName: string;
-  athleteGoal: string;
+  athleteGoal: string | null;
   activeSnapshotId?: string | null;
   staffMode?: boolean; // ✅ Mode Staff pour VLamax mesurée
 }
@@ -1001,7 +1002,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const renderSnapshotCard = (s: DbSnapshot) => {
     const { profile, score } = deriveMetabolicProfile(s.vlamax ?? null, s.vo2max ?? null);
 
-    const insights = generateTwoForCoachingInsights(
+    const insights = declaredObjective(athleteGoal) ? generateTwoForCoachingInsights(
       {
         id: s.id,
         athlete_id: s.athlete_id,
@@ -1018,7 +1019,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
         coach_notes: s.coach_notes ?? undefined,
       },
       athleteGoal,
-    );
+    ) : [NO_OBJECTIVE_EXPLANATION];
 
     const isActive = s.id === activeSnapshotId;
 
@@ -1112,23 +1113,23 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
     if (!A || !B) return <p className="text-muted-foreground">Sélectionnez deux snapshots à comparer.</p>;
 
-    const tteA = computeTTEEffectif({
+    const tteA = declaredObjective(athleteGoal) ? computeTTEEffectif({
       ftp: A.ftp ?? null,
       tss_7d: A.tss_7d ?? null,
       tte_mode: (A.tte_mode as any) ?? "LOAD",
       tte_observed_min: A.tte_observed_min ?? null,
       tte_observed_min_run: (A as any).tte_observed_min_run ?? null,
       objectif: athleteGoal,
-    });
+    }) : null;
 
-    const tteB = computeTTEEffectif({
+    const tteB = declaredObjective(athleteGoal) ? computeTTEEffectif({
       ftp: B.ftp ?? null,
       tss_7d: B.tss_7d ?? null,
       tte_mode: (B.tte_mode as any) ?? "LOAD",
       tte_observed_min: B.tte_observed_min ?? null,
       tte_observed_min_run: (B as any).tte_observed_min_run ?? null,
       objectif: athleteGoal,
-    });
+    }) : null;
 
     const rows = [
       { label: "VO₂max", a: A.vo2max, b: B.vo2max },
@@ -1136,11 +1137,12 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       { label: "FTP (W)", a: A.ftp, b: B.ftp },
       { label: "VMA (km/h)", a: A.vma, b: B.vma },
       { label: "Poids (kg)", a: A.weight_kg, b: B.weight_kg },
-      { label: "TTE (min)", a: tteA.tte_min, b: tteB.tte_min },
+      { label: athleteGoal ? "TTE (min)" : "Durée observée vélo (min)", a: tteA?.tte_min ?? A.tte_observed_min, b: tteB?.tte_min ?? B.tte_observed_min },
+      ...(!athleteGoal ? [{ label: "Durée observée course (min)", a: A.tte_observed_min_run, b: B.tte_observed_min_run }] : []),
       { label: "Confiance", a: A.confidence, b: B.confidence },
     ];
 
-    const insightsB = generateTwoForCoachingInsights(
+    const insightsB = declaredObjective(athleteGoal) ? generateTwoForCoachingInsights(
       {
         id: B.id,
         athlete_id: B.athlete_id,
@@ -1156,7 +1158,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
         coach_notes: B.coach_notes ?? undefined,
       },
       athleteGoal,
-    );
+    ) : [NO_OBJECTIVE_EXPLANATION];
 
     return (
       <div className="space-y-4">

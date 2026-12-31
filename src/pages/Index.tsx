@@ -1,3 +1,5 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_OPTION } from "@/lib/declaredObjective";
+import { UnassignedObjectiveProfile } from "@/components/UnassignedObjectiveProfile";
 import { SplashScreen } from "@/components/SplashScreen";
 import { useDashboardAnalysis } from "@/hooks/useDashboardAnalysis";
 import { comparisonGoals, performanceGoalKey } from "@/lib/coachingCompass/performanceComparison";
@@ -230,6 +232,7 @@ import {
   getAthleteAmbition,
   getRunningTimeHint,
   normalizeAmbitionLevel,
+  readExplicitAmbitionLevel,
 } from "@/types/ambitionLevel";
 import { deriveRaceTargets, mapObjectiveToSport } from "@/lib/deriveRaceTargets";
 
@@ -381,7 +384,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isHiddenDialogOpen, setIsHiddenDialogOpen] = useState(false);
   const [newAthleteName, setNewAthleteName] = useState("");
-  const [newAthleteGoal, setNewAthleteGoal] = useState("IM");
+  const [newAthleteGoal, setNewAthleteGoal] = useState(NO_OBJECTIVE_OPTION);
   const [newAthleteBirthDate, setNewAthleteBirthDate] = useState("");
   const [profileChoiceOpen, setProfileChoiceOpen] = useState(false);
   const [profileChoiceAthlete, setProfileChoiceAthlete] = useState<{ id: string; nom: string } | null>(null);
@@ -457,7 +460,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       id: dbAthlete.id,
       nom: dbAthlete.name,
       sexe: (dbAthlete.sex as "M" | "F") || (refs.sexe as "M" | "F") || "M", // ✅ FIX: Priorité colonne DB
-      objectif: (dbAthlete.goal as any) || "IM",
+      objectif: declaredObjective(dbAthlete.goal) as ObjectifType | null,
       ambition: legacyAmbition,
       // ✅ FIX: Mapper fatPct (format Cloud) vers masse_grasse (format legacy)
       masse_grasse: typeof refs.fatPct === "number" ? refs.fatPct : 
@@ -492,12 +495,13 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   const tte = tteEffectif.tte_min;
 
   // ✅ DECISION RELIABILITY ENGINE - Score de confiance décisionnelle
-  const decisionReliability = useMemo<DecisionReliabilityResult>(() => {
+  const decisionReliability = useMemo<DecisionReliabilityResult | null>(() => {
+    if (!declaredObjective(currentAthlete?.goal)) return null;
     return computeFullDRE({
       snapshotId: effectiveCloudSnapshot?.id ?? "",
       athleteId: currentAthlete?.id ?? "",
       coachId: user?.id ?? "",
-      objective: currentAthlete?.goal || "IM",
+      objective: currentAthlete.goal,
       
       vlamax: vlamaxEffectif.value,
       vlamaxConfidence: vlamaxEffectif.confidence,
@@ -539,7 +543,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
 
   const unifiedLimiterResult = useMemo<UnifiedLimiterResult | null>(() => {
     if (dashDiagnostic) return dashDiagnostic.limiter;
-    if (!currentAthlete) return null;
+    if (!declaredObjective(currentAthlete?.goal)) return null;
     return detectUnifiedLimiter({
       vo2max: effectiveCloudSnapshot?.vo2max ?? null,
       ftpKg: ftp_kg,
@@ -554,7 +558,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       economyScore: effectiveCloudSnapshot?.run_economy_score ?? null,
       availabilityScore: null,
       hasHealthAlerts: false,
-      objectif: currentAthlete.goal || "IM",
+      objectif: currentAthlete.goal,
       ambition: currentAmbition,
       age: currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null,
       vma: effectiveCloudSnapshot?.vma ?? null,
@@ -605,10 +609,10 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
 
   // ✅ LORANG STRATEGY — Pour Coaching Compass
   const lorangStrategyForCompass = useMemo<LorangStrategyResult | null>(() => {
-    if (!currentAthlete || !effectiveCloudSnapshot) return null;
+    if (!declaredObjective(currentAthlete?.goal) || !effectiveCloudSnapshot) return null;
     // ✅ AUDIT FIX : cibles VLamax/TTE/VO2max issues de la source unique (objectif × ambition × sport)
     const sportForTargets = isRunningOnly ? "run" : "bike";
-    const goalForTargets = currentAthlete.goal || "IM";
+    const goalForTargets = currentAthlete.goal;
     const vlamaxTarget = getVLamaxOptimal(goalForTargets, currentAmbition, sportForTargets);
     const tteTarget = getTTETargetByAmbition(goalForTargets, currentAmbition, currentAthlete.birth_date ? calculateAge(currentAthlete.birth_date) : null);
     // Same objective/ambition/age target as the diagnostic.
@@ -739,7 +743,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       toast.error("Nom requis");
       return;
     }
-    const athlete = await addAthlete(newAthleteName.trim(), newAthleteGoal, { ambition: DEFAULT_AMBITION } as any);
+    const athlete = await addAthlete(newAthleteName.trim(), declaredObjective(newAthleteGoal), { ambition: null } as any);
     if (athlete) {
       // Si date de naissance fournie, mettre à jour l'athlète
       if (newAthleteBirthDate) {
@@ -748,7 +752,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       setSelectedAthleteId(athlete.id);
       const createdName = newAthleteName.trim();
       setNewAthleteName("");
-      setNewAthleteGoal("IM");
+      setNewAthleteGoal(NO_OBJECTIVE_OPTION);
       setNewAthleteBirthDate("");
       setIsAddDialogOpen(false);
       // Étape finale "Choix du profil"
@@ -824,6 +828,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value={NO_OBJECTIVE_OPTION}>{NO_OBJECTIVE_LABEL}</SelectItem>
                         <SelectItem value="IM">Ironman</SelectItem>
                         <SelectItem value="703">70.3 / Half</SelectItem>
                         <SelectItem value="Marathon">Marathon</SelectItem>
@@ -855,13 +860,13 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                   {/* Athlètes visibles */}
                   {visibleAthletes.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
-                      {a.nom} ({a.objectif || "IM"})
+                      {a.nom} ({a.objectif || NO_OBJECTIVE_LABEL})
                     </SelectItem>
                   ))}
                   {/* Athlète sélectionné s'il est masqué (pour permettre le changement) */}
                   {selectedAthleteId && !visibleAthletes.some((a) => a.id === selectedAthleteId) && (
                     <SelectItem key={selectedAthleteId} value={selectedAthleteId} className="text-muted-foreground">
-                      {athletes.find((a) => a.id === selectedAthleteId)?.nom} ({athletes.find((a) => a.id === selectedAthleteId)?.objectif || "IM"}) — masqué
+                      {athletes.find((a) => a.id === selectedAthleteId)?.nom} ({athletes.find((a) => a.id === selectedAthleteId)?.objectif || NO_OBJECTIVE_LABEL}) — masqué
                     </SelectItem>
                   )}
                 </SelectContent>
@@ -1085,7 +1090,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                             >
                               <div>
                                 <p className="text-sm font-medium">{a.nom}</p>
-                                <p className="text-xs text-muted-foreground">{a.objectif || "IM"}</p>
+                                <p className="text-xs text-muted-foreground">{a.objectif || NO_OBJECTIVE_LABEL}</p>
                               </div>
                               <Button
                                 size="sm"
@@ -1144,7 +1149,8 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="IM">Ironman</SelectItem>
+                            <SelectItem value={NO_OBJECTIVE_OPTION}>{NO_OBJECTIVE_LABEL}</SelectItem>
+                        <SelectItem value="IM">Ironman</SelectItem>
                             <SelectItem value="703">70.3 / Half</SelectItem>
                             <SelectItem value="Marathon">Marathon</SelectItem>
                             <SelectItem value="Semi">Semi-Marathon</SelectItem>
@@ -1321,7 +1327,8 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
 
   // Express profiles have a dedicated reading of estimates until they have a full reference assessment.
   const isExpress = effectiveCloudSnapshot?.source === "finisher-express";
-  const visibleTab = isExpress && activeTab !== "configuration" ? "dashboard" : activeTab;
+  const goalMissing = currentAthlete != null && !declaredObjective(currentAthlete.goal);
+  const visibleTab = (isExpress || goalMissing) && activeTab !== "configuration" ? "dashboard" : activeTab;
 
   const renderContent = () => {
     if (!legacyAthlete || athletes.length === 0) {
@@ -1377,7 +1384,8 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="IM">Ironman</SelectItem>
+                          <SelectItem value={NO_OBJECTIVE_OPTION}>{NO_OBJECTIVE_LABEL}</SelectItem>
+                        <SelectItem value="IM">Ironman</SelectItem>
                           <SelectItem value="703">70.3 / Half</SelectItem>
                           <SelectItem value="Marathon">Marathon</SelectItem>
                           <SelectItem value="Semi">Semi-Marathon</SelectItem>
@@ -1495,7 +1503,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           },
         ];
 
-        const fullCompass = isExpress && effectiveCloudSnapshot ? <ExpressDashboard snapshot={effectiveCloudSnapshot} /> :
+        const fullCompass = goalMissing ? <UnassignedObjectiveProfile snapshot={effectiveCloudSnapshot} athleteId={currentAthlete.id} /> : isExpress && effectiveCloudSnapshot ? <ExpressDashboard snapshot={effectiveCloudSnapshot} /> :
           dashboardInput && <CoachingCompassCard input={dashboardInput} athleteName={currentAthlete.name} staffMode={staffMode}
             onSavePerformanceGoal={async goal => {
               const refs = currentAthlete.refs && typeof currentAthlete.refs === "object" && !Array.isArray(currentAthlete.refs) ? currentAthlete.refs as Record<string, unknown> : {};
@@ -1508,6 +1516,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           athletes={athletes.filter(a => !a.is_hidden || a.id === currentAthlete.id)}
           onSelectAthlete={setSelectedAthleteId}
           ambition={currentAmbition}
+          ambitionDeclared={readExplicitAmbitionLevel((betaAthlete?.refs as any)?.ambition)}
           onAmbitionChange={updateCurrentAthleteAmbition}
           onGoalChange={async (goal, options) => {
             await updateAthleteGoal(goal, { ...options, raceFormat: options?.raceFormat ?? null });
@@ -1531,8 +1540,8 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"}
             priorities={readRacePriorities(currentAthlete.refs)}
             onPriority={(raceId, priority) => updateAthlete(currentAthlete.id, { refs: withRacePriority(currentAthlete.refs, raceId, priority) as Parameters<typeof updateAthlete>[1]["refs"] })} /><SnapshotManager athleteId={currentAthlete.id} athleteName={currentAthlete.name}
-            athleteGoal={currentAthlete.goal || "IM"} activeSnapshotId={currentAthlete.active_snapshot_id} staffMode={staffMode} /></>}
-          analyses={<SortableSectionsContainer tabId="dashboard" tabLabel="Analyses complémentaires" sections={dashboardSections} />}
+            athleteGoal={declaredObjective(currentAthlete.goal)} activeSnapshotId={currentAthlete.active_snapshot_id} staffMode={staffMode} /></>}
+          analyses={goalMissing ? <><UnassignedObjectiveProfile snapshot={effectiveCloudSnapshot} athleteId={currentAthlete.id} /><SnapshotEvolutionChart snapshots={snapshots.filter(s => s.athlete_id === currentAthlete.id)} athleteName={currentAthlete.name} /></> : <SortableSectionsContainer tabId="dashboard" tabLabel="Analyses complémentaires" sections={dashboardSections} />}
           alert={isAlertVisible && pendingSync?.athleteId === currentAthlete.id && <PlanSyncAlert
             athleteName={pendingSync.athleteName} athleteId={pendingSync.athleteId} changes={pendingSync.changes}
             onDismiss={() => dismissSync(pendingSync.athleteId)} />}
@@ -1549,7 +1558,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
                 athlete={currentAthlete}
                 snapshots={snapshots}
                 snapshot={effectiveCloudSnapshot}
-                athleteGoal={currentAthlete.goal || "IM"}
+                athleteGoal={declaredObjective(currentAthlete.goal)}
                 onUpdate={() => loadData()}
                 onNavigateToProfile={() => navigate(`/athlete/${currentAthlete.id}`)}
                 onNavigateToCAPTest={() => navigate("/diagnostic/testing-week-cap")}
@@ -2123,7 +2132,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       {/* Main content */}
       <div className="max-w-7xl mx-auto">
         {/* Tab navigation bar */}
-        {visibleTab !== "configuration" && !isExpress && legacyAthlete && athletes.length > 0 && (
+        {visibleTab !== "configuration" && !isExpress && !goalMissing && legacyAthlete && athletes.length > 0 && (
           <div className="workspace-tabs flex gap-1 p-1 rounded-lg bg-muted/50 mb-3">
             {[
               { id: "dashboard", label: "Dashboard", icon: "📊" },
@@ -2157,7 +2166,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           <SnapshotManager
             athleteId={currentAthlete.id}
             athleteName={currentAthlete.name}
-            athleteGoal={currentAthlete.goal || "IM"}
+            athleteGoal={declaredObjective(currentAthlete.goal)}
             activeSnapshotId={currentAthlete.active_snapshot_id}
             staffMode={staffMode}
           />
@@ -2166,7 +2175,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
 
       <footer className="border-t border-border mt-8 sm:mt-12 py-4 sm:py-6 safe-area-inset-bottom">
         <div className="container mx-auto px-4 text-center text-xs sm:text-sm text-muted-foreground">
-          <AssistantDrawer selectedAthleteId={selectedAthleteId} currentPage={visibleTab} inlineTrigger={visibleTab === "dashboard"} />
+          {!goalMissing && <AssistantDrawer selectedAthleteId={selectedAthleteId} currentPage={visibleTab} inlineTrigger={visibleTab === "dashboard"} />}
           <p>Two For Coaching Lab • Analyse physiologique & décision coaching</p>
         </div>
       </footer>
@@ -2193,7 +2202,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       )}
 
       {/* Bilan pré-objectif TFCL */}
-      {currentAthlete && (
+      {currentAthlete && !goalMissing && (
           <RaceReadinessReportDialog
             open={readinessOpen}
             onOpenChange={setReadinessOpen}

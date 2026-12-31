@@ -1,3 +1,4 @@
+import { declaredObjective } from "@/lib/declaredObjective";
 // =============================================
 // CONTEXT GLOBAL ATHLÈTES — VERSION CLOUD (Supabase ONLY)
 // Remplace l'ancien AthleteContext (localStorage/Nolio)
@@ -6,7 +7,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect, ReactNode } from "react";
 import { useCloudDataContext } from "@/contexts/CloudDataContext";
 import type { Json } from "@/integrations/supabase/types";
-import { normalizeAmbitionLevel, DEFAULT_AMBITION } from "@/types/ambitionLevel";
+import { normalizeAmbitionLevel, readExplicitAmbitionLevel } from "@/types/ambitionLevel";
 
 // API exposée aux pages (compatible avec ton AthleteEditPage actuel)
 interface AthleteContextType {
@@ -99,12 +100,13 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
       return {
         id: a.id,
         nom: a.name,
-        objectif: a.goal || "IM",
+        objectif: declaredObjective(a.goal),
         refs,
         vo2max: a.vo2max ?? null,
         active_snapshot_id: a.active_snapshot_id ?? null,
         dateNaissance: a.birth_date ?? null,
         ambition: normalizeAmbitionLevel(refs.ambition),
+        declaredAmbition: readExplicitAmbitionLevel((a.refs as any)?.ambition),
         is_hidden: a.is_hidden ?? false,
         // legacy compat :
         historique: [],
@@ -154,10 +156,10 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
 
   const addAthlete = async (athlete: any) => {
     const refs = normalizeRefs(athlete.refs);
-    refs.ambition = normalizeAmbitionLevel(athlete.ambition);
+    refs.ambition = athlete.ambition == null ? null : normalizeAmbitionLevel(athlete.ambition);
     const created = await dbAddAthlete(
       athlete.nom || "Nouvel athlète",
-      athlete.objectif || "IM",
+      declaredObjective(athlete.objectif),
       refs as Json,
       athlete.vo2max ?? null,
       athlete.sexe || refs.sexe || null, // FIX: Passer le sexe à la création
@@ -168,10 +170,10 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
 
   const updateAthlete = async (athlete: any) => {
     const refs = normalizeRefs(athlete.refs);
-    refs.ambition = normalizeAmbitionLevel(athlete.ambition);
+    refs.ambition = athlete.ambition == null ? null : normalizeAmbitionLevel(athlete.ambition);
     return await dbUpdateAthlete(athlete.id, {
       name: athlete.nom,
-      goal: athlete.objectif,
+      goal: declaredObjective(athlete.objectif),
       refs: refs as Json,
       vo2max: athlete.vo2max ?? null,
       birth_date: athlete.dateNaissance || null,

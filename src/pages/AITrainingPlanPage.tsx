@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
 import { PlanBriefChoice } from "@/components/plan/PlanBriefChoice";
 import { briefCriticalSpeed } from "@/lib/aiBrief/aiBrief";
 import { planBriefPrompt, readPlanBrief, withPlanBrief } from "@/lib/aiBrief/planBrief";
@@ -33,7 +34,7 @@ import { restoreCoachLimiterOrder, restoreStructuredPlan } from "@/lib/plan/rest
  */
 
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -504,6 +505,32 @@ export const NON_DEROGABLE_RULES = new Set([
 ]);
 
 export default function AITrainingPlanPage() {
+  const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
+  // Do not initialise a prescription form with a fabricated race. Existing plans remain in their libraries.
+  if (currentAthlete && !declaredObjective(currentAthlete.objectif)) {
+    return <AppLayout title="Planification IA" showBack>
+      <Card className="max-w-2xl mx-auto">
+        <CardHeader><CardTitle>{NO_OBJECTIVE_LABEL}</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <Select value={currentAthlete.id} onValueChange={setSelectedAthleteId}>
+            <SelectTrigger aria-label="Changer d’athlète"><SelectValue /></SelectTrigger>
+            <SelectContent>{athletes.map(a => <SelectItem key={a.id} value={a.id}>{a.nom}</SelectItem>)}</SelectContent>
+          </Select>
+          <p className="text-sm text-muted-foreground">{NO_OBJECTIVE_EXPLANATION} Aucun plan IA ou DET ne sera généré sans objectif choisi.</p>
+          <Button asChild><Link to={"/athlete/" + currentAthlete.id}>Définir l’objectif</Link></Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link to="/planning/ai-brief">Brief descriptif</Link></Button>
+            <Button asChild variant="outline"><Link to="/planning/plan-library">Plans enregistrés</Link></Button>
+            <Button asChild variant="outline"><Link to="/planning/nolio-plan">Plan rangé dans Nolio</Link></Button>
+          </div>
+        </CardContent>
+      </Card>
+    </AppLayout>;
+  }
+  return <ObjectiveTrainingPlanPage />;
+}
+
+function ObjectiveTrainingPlanPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();

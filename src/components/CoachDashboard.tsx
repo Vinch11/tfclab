@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -22,6 +23,7 @@ type Props = {
   athletes: { id: string; nom: string }[];
   onSelectAthlete: (id: string) => void;
   ambition: AmbitionLevel;
+  ambitionDeclared?: AmbitionLevel | null;
   onAmbitionChange: (level: AmbitionLevel) => void;
   onGoalChange: ComponentProps<typeof QuickObjectiveSelector>["onGoalChange"];
   snapshot: DbSnapshot | null;
@@ -58,7 +60,7 @@ function displayDate(value?: string) {
 const actionClass = "dashboard-action group flex min-h-14 min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-primary";
 const arrow = <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary" />;
 
-export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, onAmbitionChange, onGoalChange,
+export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, ambitionDeclared, onAmbitionChange, onGoalChange,
   snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, profileGroups, factors, profileChip, states, compass, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
   const [search, setSearch] = useSearchParams();
   const { theme } = useTheme();
@@ -99,8 +101,9 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
       <Link to={terrainLink()}><Sparkles className="shrink-0 text-primary" /> Profil de départ Nolio / Garmin <ArrowRight className="ml-auto shrink-0" /></Link>
     </Button>
   );
-  const title = express ? "Premiers repères physiologiques" : flow?.title ?? "Renseigner le premier bilan";
-  const detail = express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
+  const goalMissing = !declaredObjective(athlete.goal);
+  const title = goalMissing ? NO_OBJECTIVE_LABEL : express ? "Premiers repères physiologiques" : flow?.title ?? "Renseigner le premier bilan";
+  const detail = goalMissing ? NO_OBJECTIVE_EXPLANATION : express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
     flow?.detail ?? "Ajoute les résultats de terrain pour comparer le profil de cet athlète à son objectif.";
   const profileFirst = !!profile && !!flow && !express && !!snapshot;
   const instrumentBoard = cockpit && profileFirst && !!profileGroups?.length;
@@ -123,7 +126,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
       <div className="dashboard-reference-links mt-auto w-full border-t pt-1">
         {nextRace && <Link to={coursesLink()} className="my-2 block text-sm leading-relaxed hover:opacity-80" aria-label={"Prochaine course : " + nextRace.name + ", voir et modifier les courses"}><span className="block text-xs text-muted-foreground">Prochaine course · {displayDate(nextRace.date)}</span><strong>{nextRace.name}</strong> <span className="text-xs font-medium text-primary underline">Modifier</span></Link>}
         {onOpenEditions && <button type="button" onClick={onOpenEditions} className={actionClass + " w-full"}><FolderOpen aria-hidden className="size-5 shrink-0 text-primary" /> Rapports coach et athlète {arrow}</button>}
-        <button type="button" onClick={onOpenReport} className={actionClass + " w-full"}><Flag className="size-5 shrink-0 text-primary" /> Bilan pré-objectif {arrow}</button>
+        {!goalMissing && <button type="button" onClick={onOpenReport} className={actionClass + " w-full"}><Flag className="size-5 shrink-0 text-primary" /> Bilan pré-objectif {arrow}</button>}
         <Link to="/diagnostic/tests" className={actionClass}><FlaskConical className="size-5 shrink-0 text-primary" /> Tests de terrain {arrow}</Link>
       </div>
     </section>
@@ -172,8 +175,8 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
           </div>
           <label className="min-w-0 flex-1 sm:max-w-56">
             <span className="text-xs font-medium text-muted-foreground">Ambition</span>
-            <Select value={ambition} onValueChange={level => onAmbitionChange(level as AmbitionLevel)}>
-              <SelectTrigger aria-label="Modifier l’ambition" className="mt-1 h-11"><SelectValue /></SelectTrigger>
+            <Select value={goalMissing && ambitionDeclared === null ? "" : ambition} onValueChange={level => onAmbitionChange(level as AmbitionLevel)}>
+              <SelectTrigger aria-label="Modifier l’ambition" className="mt-1 h-11"><SelectValue placeholder="Non renseignée" /></SelectTrigger>
               <SelectContent>{AMBITION_LEVELS_ORDERED.map(level => <SelectItem key={level} value={level}>{getAmbitionDefinition(level).label}</SelectItem>)}</SelectContent>
             </Select>
           </label>
@@ -210,7 +213,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
           </div>}
           <div id={instrumentBoard ? "cockpit-profile-detail" : undefined} className="dashboard-profile-panel ui-card min-w-0 rounded-3xl border bg-card p-4 sm:p-7">{profile}</div>
           {factors}
-          <DashboardLimiters flow={flow} states={states} objective={getObjectifLabel((athlete.goal ?? "IM") as ObjectifType)} ambition={getAmbitionDefinition(ambition).label} />
+          <DashboardLimiters flow={flow} states={states} objective={getObjectifLabel(athlete.goal)} ambition={getAmbitionDefinition(ambition).label} />
           {!cockpit && <>
             <div className="flex flex-wrap gap-2">
               <Button asChild className="min-h-11"><Link to={linkTo("compass")}><Compass /> Levier et décision du Compass <ArrowRight /></Link></Button>
@@ -228,7 +231,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, o
             {fatigueWarning && <p className="priority-warning rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{fatigueWarning}</p>}
             <div className="flex flex-wrap gap-2">
               <Button asChild className="min-h-11">
-                <Link to={linkTo(snapshot ? "compass" : "bilans")}>{express ? "Voir les estimations" : snapshot ? "Ouvrir le Compass" : "Créer le bilan"} <ArrowRight /></Link>
+                <Link to={linkTo(snapshot ? "compass" : "bilans")}>{goalMissing && snapshot ? "Voir les repères du bilan" : express ? "Voir les estimations" : snapshot ? "Ouvrir le Compass" : "Créer le bilan"} <ArrowRight /></Link>
               </Button>
               <Button asChild variant="outline" className="min-h-11">
                 <Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link>

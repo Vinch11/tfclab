@@ -1,3 +1,5 @@
+import { declaredObjective } from "@/lib/declaredObjective";
+import { UnassignedObjectiveProfile } from "@/components/UnassignedObjectiveProfile";
 /**
  * BRIEF IA — page coach (07/12/2026).
  *
@@ -87,7 +89,7 @@ export default function AiBriefPage() {
       raceGoals: raceGoals ?? [],
       limiters,
       sprintPolicy,
-      raceAthlete: raceCardAthlete(athlete, athleteSnapshots, today, athleteTests),
+      raceAthlete: declaredObjective(athlete.goal) ? raceCardAthlete(athlete, athleteSnapshots, today, athleteTests) : null,
       today,
     }, stored);
   }, [athlete, athleteSnapshots, athleteTests, raceGoals, limiters, sprintPolicy, stored, today]);
@@ -118,7 +120,7 @@ export default function AiBriefPage() {
   const markdown = useMemo(() => brief ? renderAiBriefMarkdown(brief) : "", [brief]);
   const fileName = `Brief_IA_${(athlete?.name ?? "athlete").replace(/[^\p{L}\p{N}]+/gu, "_")}.md`;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(markdown); toast.success("Brief copié : collez-le dans ChatGPT ou Claude avec Nolio connecté"); }
+    try { await navigator.clipboard.writeText(markdown); toast.success(brief?.objectiveMissing ? "Brief descriptif copié (non prescriptif)" : "Brief copié : collez-le dans ChatGPT ou Claude avec Nolio connecté"); }
     catch { toast.error("Copie impossible dans ce navigateur : utilisez Télécharger"); }
   };
   const download = () => {
@@ -144,11 +146,22 @@ export default function AiBriefPage() {
         <Link to="/planning" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="size-4" /> Planification</Link>
         <div className="space-y-1">
           <h1 className="text-lg sm:text-2xl font-bold">Brief IA</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">{athlete?.name ?? "Aucun athlète sélectionné"} · dossier de prescription à confier à une IA connectée à Nolio</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">{athlete?.name ?? "Aucun athlète sélectionné"} · {brief?.objectiveMissing ? "Lecture descriptive, non prescriptive" : "dossier de prescription à confier à une IA connectée à Nolio"}</p>
         </div>
 
         {!athlete || !brief ? (
           <Card><CardContent className="p-6 text-sm text-muted-foreground text-center">Choisissez un athlète pour préparer son brief.</CardContent></Card>
+        ) : brief.objectiveMissing ? (
+          <>
+            <UnassignedObjectiveProfile snapshot={getEffectiveSnapshot(athlete, athleteSnapshots)} athleteId={athlete.id} />
+            {betaDossier && <DossierBetaReading view="brief" onCopyBetaBrief={copyBeta} onDownloadBetaBrief={downloadBeta} {...betaDossier} />}
+            <div className="flex flex-wrap gap-2">
+              <Button className="min-h-11 gap-2" onClick={copy}><ClipboardCopy className="size-4" /> Copier le brief descriptif</Button>
+              <Button variant="outline" className="min-h-11 gap-2" onClick={download}><Download className="size-4" /> Télécharger (.md)</Button>
+              <Button asChild variant="outline" className="min-h-11 gap-2"><Link to="/planning/nolio-plan"><CalendarRange className="size-4" /> Plan rangé dans Nolio</Link></Button>
+            </div>
+            <p className="text-sm text-muted-foreground">Aucun plan à générer à partir de cette lecture. Les données et consignes déjà enregistrées sont conservées.</p>
+          </>
         ) : (
           <>
             {/* Brief bêta : conclusions expérimentales séparées ; le Brief de TFCL 2.1 et ses limiteurs restent inchangés. */}

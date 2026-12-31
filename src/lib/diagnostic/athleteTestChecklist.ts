@@ -162,7 +162,7 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
       row.message = "CS non validée ou périmée. Elle reste visible sans recalcul des zones.";
     }
   }
-  if (isLongObjective(input.objectif)) {
+  if (input.objectif && isLongObjective(input.objectif)) {
     for (const sport of [bike ? "bike" : null, run ? "run" : null] as const) {
       if (!sport) continue;
       const d = durability[sport];
