@@ -104,3 +104,18 @@ describe("Accueil coach", () => {
     expect(screen.getByRole("heading", { name: "Renseigner le premier bilan" })).toBeVisible();
   });
 });
+
+it("en Bêta remplace uniquement le profil et classement historiques du tableau de bord, sans changer l'athlète et ses actions",()=>{
+  openDashboard({snapshot,flow,profile:<p>Radar stable</p>,factors:<p>Facteurs stables</p>,betaOverview:<p>Hiérarchie Bêta commune</p>,compass:<p>Compass bêta détaillé</p>},"/?compass=stable");
+  expect(screen.getByText("Hiérarchie Bêta commune")).toBeVisible();
+  expect(screen.queryByText("Radar stable")).toBeNull();
+  expect(screen.queryByText("Facteurs stables")).toBeNull();
+  expect(screen.queryByRole("region",{name:"Limiteurs hiérarchisés"})).toBeNull();
+  expect(screen.getByText("Bilan de référence")).toBeVisible();
+  expect(screen.getByRole("link",{name:"Plan d’entraînement"})).toHaveAttribute("href","/planning/ai-plan");
+  expect(screen.getByRole("link",{name:"Ouvrir le Compass bêta"})).toHaveAttribute("href","/?vue=compass");
+  fireEvent.click(screen.getByRole("link",{name:"Ouvrir le Compass bêta"}));
+  expect(screen.getByText("Compass bêta détaillé")).toBeVisible();
+  fireEvent.click(screen.getByRole("link",{name:"Retour au tableau de bord"}));
+  expect(screen.getByText("Hiérarchie Bêta commune")).toBeVisible();
+});

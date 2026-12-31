@@ -251,6 +251,28 @@ export function DossierBetaReading({ view, athleteId, athleteName, className, on
   return body;
 }
 
+/** Dashboard overview reuses the same projection and ladder as Compass, without
+ * presenting the stable factor-gap radar as a beta decision. No new computation. */
+export function BetaDashboardOverview({athleteName,...input}:DossierBetaInput & {athleteId:string;athleteName:string}){
+  const {testingDaySelection,setTestingDaySelection}=useVersionMode();
+  const projection=useBetaProjection(input);
+  useEffect(()=>{
+    if(testingDaySelection&&testingDaySelection.athleteId!==input.athleteId)setTestingDaySelection?.(null);
+  },[input.athleteId,testingDaySelection,setTestingDaySelection]);
+  if(!projection)return null;
+  const hasComparison=projection.goalFit.rows.some(r=>r.relation!=="non_evalue");
+  return <section aria-label="Tableau de bord bêta" data-testid="beta-dashboard-overview" data-athlete-id={input.athleteId} data-snapshot-id={input.snapshot?.id??""}>
+    <ExperimentalZone title="Tableau de bord bêta" testId="beta-dashboard-zone">
+      <div className="space-y-3">
+        <p className="text-sm font-medium">{athleteName} · {projection.bilanLabel}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{projection.profileContextLabel}. {ACTIONS_NOTE}</p>
+        {!hasComparison&&<p data-testid="beta-dashboard-goal-fit" className="text-xs leading-relaxed text-muted-foreground">Goal Fit : aucun indicateur comparable aux repères en l’état. Ce manque de couverture ne constitue pas un verdict sur la préparation.</p>}
+        <HierarchyLadder rows={projection.hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote}/>
+      </div>
+    </ExperimentalZone>
+  </section>;
+}
+
 /**
  * Vue Compass en bêta : le Compass bêta est la vue sélectionnée, le Compass de TFCL 2.1 reste à un onglet,
  * inchangé. En TFCL 2.1, seul le Compass stable est rendu. Le choix d'onglet vit dans l'adresse, rien n'est enregistré.

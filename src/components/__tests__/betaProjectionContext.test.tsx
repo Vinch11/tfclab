@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
+import { DossierBetaReading, BetaDashboardOverview } from "@/components/beta/DossierBetaReading";
 vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
 afterEach(cleanup);
 describe("contexte d'ambition sans valeur supposée", () => {
@@ -138,4 +138,18 @@ it("rend les archives historiques dans la même revue coach sans changer les ran
     expect(screen.getByTestId("goal-fit-gindex-run").textContent).toContain("Non évalué");
     rendered.unmount();
   }
+});
+
+it("le tableau de bord, le Compass et les rapports affichent la même hiérarchie sans fabriquer un résultat",()=>{
+ const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",stableHierarchy:["FTP/kg"],snapshot:{id:"ref",date:"2026-10-15",ftp:250}};
+ const dashboard=render(<MemoryRouter><BetaDashboardOverview {...props}/></MemoryRouter>);
+ const hierarchy=screen.getByTestId("dossier-beta-hierarchy").textContent;
+ expect(screen.getByTestId("beta-dashboard-overview").getAttribute("data-snapshot-id")).toBe("ref");
+ expect(screen.getByTestId("beta-dashboard-goal-fit").textContent).toContain("aucun indicateur comparable");
+ dashboard.unmount();
+ for(const view of ["compass","reports","brief"] as const){
+  const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+  expect(screen.getByTestId("dossier-beta-hierarchy").textContent).toBe(hierarchy);
+  rendered.unmount();
+ }
 });

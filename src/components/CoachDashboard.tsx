@@ -44,6 +44,8 @@ type Props = {
   /** Factor states against the ideal, used by the ranked hierarchy. */
   states?: FactorStates | null;
   compass: ReactNode;
+  /** Optional read-only beta overview; Stable layout is unchanged when absent. */
+  betaOverview?: ReactNode;
   analyses: ReactNode;
   bilans: ReactNode;
   onOpenReport: () => void;
@@ -61,7 +63,7 @@ const actionClass = "dashboard-action group flex min-h-14 min-w-0 items-center g
 const arrow = <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-muted-foreground group-hover:text-primary" />;
 
 export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, ambitionDeclared, onAmbitionChange, onGoalChange,
-  snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, profileGroups, factors, profileChip, states, compass, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
+  snapshot, coverage, flow, fatigueWarning, nextRace, alert, profile, profileGroups, factors, profileChip, states, compass, betaOverview, analyses, bilans, onOpenReport, onOpenEditions }: Props) {
   const [search, setSearch] = useSearchParams();
   const { theme } = useTheme();
   const cockpit = theme === "cockpit";
@@ -81,6 +83,12 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, a
     const query = new URLSearchParams(search);
     if (view) query.set("vue", view);
     else query.delete("vue");
+    return { search: query.toString() };
+  };
+  const betaCompassLink = () => {
+    const query = new URLSearchParams(search);
+    query.set("vue", "compass");
+    query.delete("compass");
     return { search: query.toString() };
   };
   // Lien vers la carte « Courses et objectifs » de l'onglet Fiche athlète, ouverte.
@@ -106,7 +114,7 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, a
   const detail = goalMissing ? NO_OBJECTIVE_EXPLANATION : express ? "Le bilan Express présente les zones de fréquence cardiaque et les estimations disponibles." :
     flow?.detail ?? "Ajoute les résultats de terrain pour comparer le profil de cet athlète à son objectif.";
   const profileFirst = !!profile && !!flow && !express && !!snapshot;
-  const instrumentBoard = cockpit && profileFirst && !!profileGroups?.length;
+  const instrumentBoard = !betaOverview && cockpit && profileFirst && !!profileGroups?.length;
   const reference = (
     <section className="dashboard-reference flex min-w-0 flex-col items-start gap-3 rounded-3xl border bg-card p-5 sm:p-6">
       <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList aria-hidden className="size-5 text-muted-foreground" /> Bilan de référence</h2>
@@ -201,7 +209,16 @@ export function CoachDashboard({ athlete, athletes, onSelectAthlete, ambition, a
         {activePanel === "compass" ? compass : activePanel === "bilans" ? bilans : analyses}
       </section> : <>
         {alert}
-        {profileFirst ? <>
+        {betaOverview ? <>
+          {fatigueWarning && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{fatigueWarning}</p>}
+          {betaOverview}
+          <div className="flex flex-wrap gap-2">
+            <Button asChild className="min-h-11"><Link to={betaCompassLink()}><Compass /> Ouvrir le Compass bêta <ArrowRight /></Link></Button>
+            <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-plan"><CalendarDays /> Plan d’entraînement</Link></Button>
+            <Button asChild variant="outline" className="min-h-11"><Link to="/planning/ai-brief"><FileText /> Brief IA</Link></Button>
+          </div>
+          {reference}
+        </> : profileFirst ? <>
           {fatigueWarning && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{fatigueWarning}</p>}
           {instrumentBoard && flow && profileGroups && <CockpitPerformanceBoard
             groups={profileGroups} states={states} flow={flow} athleteName={athlete.name} coverage={coverage}

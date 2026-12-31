@@ -13,7 +13,7 @@ import { format } from "date-fns";
 import { computeCoachingCompass } from '@/lib/coachingCompass';
 import { getVo2maxTarget } from '@/lib/v2/unifiedLimiterDetection';
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
-import { BetaCompassView } from "@/components/beta/DossierBetaReading";
+import { BetaCompassView, BetaDashboardOverview } from "@/components/beta/DossierBetaReading";
 import { useVersionMode } from "@/components/beta/VersionSwitch";
 import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -1536,6 +1536,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           states={!isExpress && dashboardInput && dashboardCompass ? buildFactorStates(dashboardInput, dashboardCompass) : null}
           factors={!isExpress && dashboardInput && dashboardCompass ? <DashboardFactorStates input={dashboardInput} compass={dashboardCompass} /> : null}
           profileChip={!isExpress ? to => <ProfileCompletenessChip athleteId={currentAthlete.id} to={to} showLine /> : undefined}
+          betaOverview={betaDossier ? <BetaDashboardOverview {...betaDossier} /> : undefined}
           compass={betaDossier ? <BetaCompassView stable={fullCompass} {...betaDossier} /> : fullCompass}
           bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"}
             priorities={readRacePriorities(currentAthlete.refs)}
