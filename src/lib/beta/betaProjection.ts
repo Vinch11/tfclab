@@ -14,6 +14,7 @@ import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import type { EntryVerdict } from "./nativeGIndex";
 import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
+import { testArchiveReviewLines } from "./testArchiveReview";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
 import { dossierInput, sportsForGoal, type DossierContext, type DossierSnapshot, type DossierSport } from "./fromDossier";
@@ -139,6 +140,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     "Avant de décider du plan — confronter les rangs stables aux sources du bilan, à l’objectif et à l’ambition déclarés. Vérifier les exclusions/consignes du coach ; aucune séance ni dose n’est proposée ici.",
     ...(goalFit.rows.length && !goalFit.rows.some(r=>r.relation!=="non_evalue")?["Goal Fit : aucun de ses indicateurs n’autorise actuellement une comparaison aux repères. Ce manque de couverture ne signifie ni objectif irréaliste ni absence de limiteur. Les observations descriptives et les rangs stables restent distincts."]:[]),
     ...missingEvidenceArchiveLines(snapshot,ctx,readings),
+    ...testArchiveReviewLines(snapshot,ctx,readings),
     "Potentiel de progression et phase de saison : non établis par un bilan isolé. Même deux Testing Days comparables ne donnent qu’un écart arithmétique, pas une réponse attendue à l’entraînement. Le coach situe ces observations dans le calendrier existant.",
   ];
   for (const {sport,reading} of readings) {

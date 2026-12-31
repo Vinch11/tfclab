@@ -82,6 +82,8 @@ export interface DossierContext {
   today?: string;
   athleteId?: string;
   durabilityTests?: readonly import("./durabilityEvidence").DurabilityTestRecord[];
+  /** Historical test inventory only; no links or values inferred for the reference. */
+  archiveTests?: readonly import("./testArchiveReview").ArchiveTestRecord[];
   /** Other already loaded athlete-scoped bilans: presence inventory only, never merged into the reference. */
   comparisonSnapshots?: readonly import("./testingDayPair").PairSnapshot[];
 }

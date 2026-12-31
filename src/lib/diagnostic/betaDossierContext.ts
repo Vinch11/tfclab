@@ -32,6 +32,7 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
     // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
     comparisonSnapshots: scoped.snapshots,
     durabilityTests: scoped.tests.filter(t=>t.type===durabilityProtocol),
+    archiveTests: scoped.tests.filter(t=>t.type==="TTE"||t.type==="VLAMAX"),
     stableHierarchy: ranked.map(l=>l.metric),
     stableLimiterDetails: ranked.map(({metric,value,target,note})=>({metric,value,target,note})),
   };

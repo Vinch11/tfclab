@@ -102,3 +102,13 @@ it("la CSS profil reste une référence distincte et suit le dossier sélectionn
  expect(buildBetaProjection(first.snapshot,first).otherNativeEvidence.find(e=>e.id==="css")?.display).toContain("96 s/100 m (profil, hors bilan)");
  expect(buildBetaProjection(next.snapshot,next).otherNativeEvidence.find(e=>e.id==="css")?.display).toContain("89 s/100 m (profil, hors bilan)");
 });
+
+it("transmet les seules familles de tests historiques du dossier sans les fusionner",()=>{
+ reader.read.mockReturnValue({limiters:[]});
+ const t={athlete_id:athlete.id,type:"TTE"} as DbTest;
+ const u={...t,type:"VLAMAX"};
+ const c=readBetaDossierContext(athlete,[old],[t,u,{...t,athlete_id:"other"},{...t,type:"autre"}],[],storage)!;
+ expect(c.archiveTests).toEqual([t,u]);
+ expect(c.archiveTests[0]).toBe(t);
+ expect(c.snapshot).toBe(old);
+});

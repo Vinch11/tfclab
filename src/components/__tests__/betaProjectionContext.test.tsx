@@ -123,3 +123,19 @@ it("rend le rapport vitesse moyenne sur 15 s / VMA uniquement comme observation 
     rendered.unmount();
   }
 });
+
+it("rend les archives historiques dans la même revue coach sans changer les rangs ni les comparaisons",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-10-25",
+    stableHierarchy:["FTP/kg"],snapshot:{id:"reference",date:"2026-10-15",ftp:250},
+    archiveTests:[{id:"sprint-old",athlete_id:"fiction",date:"2026-06-05T15:10:00Z",type:"VLAMAX",sport:"run",
+      raw:{category:"CAP_TEST",source:"CAP_TESTING_WEEK",dayKey:"D1",sprint_attempts:[111,116],bestDistance:116}}]};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const review=screen.getByTestId("beta-review-agenda");
+    expect(review.textContent).toContain("Sprint 15 s CAP : 1 fiche historique, date d’enregistrement UTC 05/06/2026");
+    expect(review.textContent).not.toContain("116");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
+    expect(screen.getByTestId("goal-fit-gindex-run").textContent).toContain("Non évalué");
+    rendered.unmount();
+  }
+});

@@ -10,6 +10,7 @@ import { ACTIONS_NOTE, PROFILE_CONTEXT_NOTE, SPORT_LABEL, buildBetaProjection, t
 import {readTestingDayPair,type PairSnapshot} from "@/lib/beta/testingDayPair";
 import {TestingDaySelector} from "@/components/beta/TestingDaySelector";
 import {durabilityDisplay,type DurabilityTestRecord} from "@/lib/beta/durabilityEvidence";
+import type {ArchiveTestRecord} from "@/lib/beta/testArchiveReview";
 import {validTestDate} from "@/lib/testMeasurementReview";
 import type { DossierSnapshot,StableLimiterDetail } from "@/lib/beta/fromDossier";
 
@@ -25,6 +26,7 @@ export interface DossierBetaInput {
   athleteId?:string;
   comparisonSnapshots?:readonly PairSnapshot[];
   durabilityTests?:readonly DurabilityTestRecord[];
+  archiveTests?:readonly ArchiveTestRecord[];
   /** Rangs structurés de référence du Brief IA TFCL 2.1 (ordre/exclusions validés du coach). */
   stableHierarchy?: string[];
   stableLimiterDetails?: readonly StableLimiterDetail[];
@@ -35,16 +37,16 @@ export interface DossierBetaInput {
 /** Projection bêta du dossier ouvert ; null en TFCL 2.1, pour que rien de bêta ne soit calculé ni utilisé. */
 export function useBetaProjection(input: DossierBetaInput | null): BetaProjection | null {
   const { beta,testingDaySelection } = useVersionMode();
-  const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots,durabilityTests=input?.durabilityTests;
+  const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots,durabilityTests=input?.durabilityTests,archiveTests=input?.archiveTests;
   const profileCss = input?.profileCss;
   const goal = input?.goal, ambition = input?.ambition, age = input?.age, snapshot = input?.snapshot, today = input?.today;
   const key = JSON.stringify(input?.stableHierarchy ?? []);
   const detailKey = JSON.stringify(input?.stableLimiterDetails ?? []);
   const enabled = beta && input !== null;
   return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
-    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, today, athleteId, comparisonSnapshots, durabilityTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
+    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, today, athleteId, comparisonSnapshots, durabilityTests, archiveTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
       athleteId&&comparisonSnapshots ? readTestingDayPair(testingDaySelection,comparisonSnapshots,athleteId,validTestDate(today)?today:new Date().toISOString().slice(0,10)):null) : null,
-    [enabled, goal, ambition, age, profileCss, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,testingDaySelection]);
+    [enabled, goal, ambition, age, profileCss, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,archiveTests,testingDaySelection]);
 }
 
 interface Props extends DossierBetaInput {
