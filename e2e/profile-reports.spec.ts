@@ -202,3 +202,22 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await returned.close();
   expect(writes).toEqual([]);
 });
+
+test("aperçu rapport : la copie de sessionStorage manquante est récupérée depuis l'onglet d'origine",async({page,context})=>{
+  await context.route('https://fonts.googleapis.com/**',route=>route.fulfill({contentType:'text/css',body:''}));
+  await context.route('**/rest/v1/**',route=>route.fulfill({json:[]}));
+  await context.addInitScript(()=>{
+    const read=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(key:string){
+      if(location.pathname==="/print-preview"&&key.startsWith("tfc:printPreview:"))return null;
+      return read.call(this,key);
+    };
+  });
+  await page.goto('/__e2e/dashboard-profile');
+  await page.getByRole('button',{name:'Rapports coach et athlète'}).click();
+  const report=await openProfileReport(page,"coach");
+  await expect(report.locator("main.edition")).toContainText("Camille");
+  await expect(report.locator("#lecture-coach")).toBeVisible();
+  expect(await report.evaluate(()=>{const key=new URLSearchParams(location.search).get("d");return !!key&&sessionStorage.getItem(key)===null;})).toBe(true);
+  await report.close();
+});

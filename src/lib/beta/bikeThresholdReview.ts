@@ -24,7 +24,7 @@ export function readBikeThresholdReview(snapshot:{ftp?:number|null;critical_metr
   const reference=parseStoredCriticalMetrics(envelope).cycling;
   const kept=review.referenceKept===true&&!!candidate;
   const raw=criticalEnvelope(review.p20);
-  const p20=finitePower(raw.valueW)&&finitePower(raw.ftpConventionW)&&raw.durationSec===1200&&raw.measurement==="power"&&raw.unit==="W"&&
+  const p20:BikeThresholdReviewReading["p20"]=finitePower(raw.valueW)&&finitePower(raw.ftpConventionW)&&raw.durationSec===1200&&raw.measurement==="power"&&raw.unit==="W"&&
      Math.abs(raw.ftpConventionW-raw.valueW*0.95)<1e-8&&(raw.source==="manual"||raw.source==="nolio")
      ?{watts:raw.valueW,convention:raw.ftpConventionW,date:validTestDate(raw.testDate)?raw.testDate:null,source:raw.source}:null;
   if(!kept&&!p20)return null;
