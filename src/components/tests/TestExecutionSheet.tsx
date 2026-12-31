@@ -39,7 +39,7 @@ import {
 } from "@/data/testProtocolsLibrary";
 import { toast } from "sonner";
 import { Checkbox } from '@/components/ui/checkbox';
-import { reviewedTte } from '@/lib/testMeasurementReview';
+import { MANUAL_TTE_CAPTURE, reviewManualTte } from '@/lib/testMeasurementReview';
 
 interface TestExecutionSheetProps {
   test: IntegratedTestProtocol;
@@ -81,7 +81,9 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
     if (!allRequiredFieldsFilled) return null;
     return test.compute(inputValues);
   }, [test, inputValues, allRequiredFieldsFilled]);
-  const tteReviewed = reviewedTte({ ...computedResult?.rawData, ...documentation, ...review, conditionsConfirmed: allConditionsMet }, test.sport);
+  const captureTte = test.category==="TTE"?{captureProtocol:MANUAL_TTE_CAPTURE,protocolCapped:review.protocolCapped??false}: {};
+  const tteReview = reviewManualTte({ ...computedResult?.rawData, ...documentation, ...review, ...captureTte, conditionsConfirmed: allConditionsMet }, test.sport, new Date().toISOString().slice(0,10));
+  const tteReviewed = tteReview.ok;
   
   const handleNext = () => {
     const nextIndex = currentStepIndex + 1;
@@ -109,13 +111,14 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
         ...computedResult.rawData,
         ...documentation,
         ...review,
+        ...captureTte,
         conditionsConfirmed: allConditionsMet,
         protocol: test.name,
         conditions: test.validityConditions.filter(c => conditionsChecked[c.id]).map(c => c.label).join(' · '),
         confidence: computedResult.confidence,
         ...(test.category === 'VLAMAX' ? { estimatedVlamax: computedResult.result?.normalizedValue } : {}),
       });
-      toast.success("Test enregistré avec succès");
+
     } catch (error) {
       toast.error("Erreur lors de l'enregistrement");
     } finally {
@@ -133,7 +136,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
                 <Target className="w-4 h-4 text-primary" />
                 Objectif du test
               </h3>
-              <p className="text-sm text-muted-foreground">{test.objective}</p>
+              <p className="text-sm text-muted-foreground">{test.category==="TTE"?"Documenter la durée d’un effort continu, l’intensité réellement tenue et le motif d’arrêt au seuil déclaré. Une observation terrain, pas une mesure de glycolyse.":test.objective}</p>
             </div>
             
             <div className="grid grid-cols-2 gap-3">
@@ -386,8 +389,8 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
           <div className="space-y-4">
             <section className="space-y-3 border-b border-border pb-4">
               <h3 className="font-semibold text-sm">Provenance du test</h3>
-              {[['testDate', 'Date réelle du test', 'date'], ['sensor', 'Capteur / appareil', 'text'], ['notes', 'Conditions et observations', 'text'], ...(test.category === 'TTE' ? [['thresholdReference', 'Test préalable du seuil · valeur et unité', 'text'], ['thresholdDate', 'Date du test préalable du seuil', 'date']] : [])].map(([key, label, type]) => <div key={key} className="space-y-1"><Label htmlFor={`review-${key}`}>{label}</Label><Input id={`review-${key}`} type={type} value={documentation[key] ?? ''} onChange={e => setDocumentation(p => ({ ...p, [key]: e.target.value }))} /></div>)}
-              {test.category === 'TTE' && <div className="space-y-3">{[['thresholdConfirmed', 'Seuil préalablement validé dans ce sport'], ['continuousConfirmed', 'Effort continu sans interruption ni récupération'], ['exhaustionConfirmed', 'Arrêt par épuisement, pas un arrêt volontaire'], ['protocolCapped', 'Plafond prévu du protocole atteint']].map(([key, label]) => <label key={key} className="flex items-start gap-3 text-sm min-h-11"><Checkbox checked={review[key] ?? false} onCheckedChange={v => setReview(p => ({ ...p, [key]: v === true }))} /><span>{label}</span></label>)}<p className="text-xs text-muted-foreground">Sans ces confirmations et un test préalable daté, la durée reste à vérifier et ne remplace pas le TTE du bilan.</p></div>}
+              {[['testDate', 'Date réelle du test', 'date'], ['sensor', 'Capteur / appareil', 'text'], ['notes', 'Conditions et observations', 'text'], ...(test.category === 'TTE' ? [['thresholdReference', 'Identification / source du test préalable du seuil', 'text'], ['thresholdDate', 'Date du test préalable du seuil', 'date']] : [])].map(([key, label, type]) => <div key={key} className="space-y-1"><Label htmlFor={`review-${key}`}>{label}</Label><Input id={`review-${key}`} type={type} value={documentation[key] ?? ''} onChange={e => setDocumentation(p => ({ ...p, [key]: e.target.value }))} /></div>)}
+              {test.category === 'TTE' && <div className="space-y-3" data-testid="manual-tte-review">{[['thresholdConfirmed', 'La cible chiffrée saisie correspond au seuil préalablement validé dans ce sport'], ['continuousConfirmed', 'Effort continu sans interruption ni récupération'], ['exhaustionConfirmed', 'Arrêt par épuisement, pas un arrêt volontaire'], ['protocolCapped', 'Plafond prévu du protocole atteint']].map(([key, label]) => <label key={key} className="flex items-start gap-3 text-sm min-h-11"><Checkbox checked={review[key] ?? false} onCheckedChange={v => setReview(p => ({ ...p, [key]: v === true }))} /><span>{label}</span></label>)}<p className="text-xs text-muted-foreground">La cible et la moyenne réelle, le seuil préalable daté et les conditions sont nécessaires. Le bilan ne sera complété que si sa valeur et sa date de seuil correspondent exactement. La fiche reste enregistrable séparément.</p>{tteReview.ok===false&&<p className="text-xs text-muted-foreground" role="status">{tteReview.reason}</p>}</div>}
             </section>
             {computedResult?.ok ? (
               <>
@@ -441,7 +444,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-2">
-                        {computedResult.calculationTrace.filter(step => !/confiance|confidence|malus/i.test(step.step)).map((step, index) => (
+                        {computedResult.calculationTrace.filter(step => !/confiance|confidence|malus/i.test(step.step) && (test.category!=="TTE"||!/catégorie/i.test(step.step))).map((step, index) => (
                           <div 
                             key={index} 
                             className="flex items-start gap-3 p-2 rounded-lg bg-muted/30"
@@ -482,7 +485,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
                   </CardHeader>
                   <CardContent>
                     <ul className="space-y-2">
-                      {test.tfclImpact.map((impact, i) => (
+                      {test.tfclImpact.filter(impact=>test.category!=="TTE"||!/vlamax|glycol/i.test(impact.parameter)).map((impact, i) => (
                         <li key={i} className="flex items-center justify-between text-sm">
                           <span>{impact.parameter}</span>
                           <Badge variant="outline" className="text-primary border-primary/30">
@@ -521,7 +524,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
   };
   
   return (
-    <Sheet open onOpenChange={() => onClose()}>
+    <Sheet open onOpenChange={()=>{if(!isSaving)onClose();}}>
       <SheetContent side="bottom" className="h-[95vh] flex flex-col p-0">
         <SheetHeader className="px-4 py-3 border-b shrink-0">
           <div className="flex items-center justify-between">
@@ -536,7 +539,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
                 </div>
               </div>
             </SheetTitle>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={onClose} disabled={isSaving}>
               <X className="w-5 h-5" />
             </Button>
           </div>
@@ -551,7 +554,7 @@ export function TestExecutionSheet({ test, athlete, onClose, onSave }: TestExecu
           <Button
             variant="outline"
             onClick={handleBack}
-            disabled={currentStepIndex === 0}
+            disabled={currentStepIndex === 0 || isSaving}
             className="gap-2"
           >
             <ChevronLeft className="w-4 h-4" />

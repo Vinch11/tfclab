@@ -3,7 +3,7 @@
  * Page principale avec 3 onglets : Bibliothèque, Tests Réalisés, Historique
  */
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { 
@@ -44,7 +44,8 @@ import { NolioFitPickerDialog } from "@/components/NolioFitPickerDialog";
 import { IntegratedTestProtocol, INTEGRATED_TESTS_LIBRARY } from "@/data/testProtocolsLibrary";
 import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
-import { reviewedTte, validTestDate } from '@/lib/testMeasurementReview';
+import { MANUAL_TTE_CAPTURE, reviewManualTte, validTestDate } from '@/lib/testMeasurementReview';
+import { manualTteSnapshotPatch } from '@/lib/diagnostic/manualTteCapture';
 import { pickReferenceSnapshot } from '@/lib/referenceSnapshot';
 
 export default function TestsPage() {
@@ -96,6 +97,9 @@ export default function TestsPage() {
   }, [snapshots, selectedAthlete]);
   
   const completedTestsCount = athleteTests.length;
+  const captureIdentity=selectedAthlete&&activeTest?selectedAthlete.id+":"+activeTest.id:null;
+  const activeCaptureIdentity=useRef(captureIdentity);
+  activeCaptureIdentity.current=captureIdentity;
   
   const handleStartTest = (test: IntegratedTestProtocol) => {
     setActiveTest(test);
@@ -114,7 +118,9 @@ export default function TestsPage() {
     const tteMinutes = testData.tte_minutes as number | null;
     const fatmaxW = testData.fatmaxW as number | null;
     const economyScore = testData.economyScore as number | null;
-    const tteReviewed = reviewedTte(testData, activeTest.sport);
+    const today=new Date().toISOString().slice(0,10);
+    const tteCapture=activeTest.category==="TTE"?{...testData,captureProtocol:MANUAL_TTE_CAPTURE}:testData;
+    let tteLinked=false;
     
     // Déterminer la valeur VLamax à stocker selon le type de test
     let vlamaxValue: number | null = null;
@@ -125,7 +131,7 @@ export default function TestsPage() {
     // Enrichir les raw data avec les métadonnées du protocole
     // IMPORTANT: category est la clé pour le mapping dans useCalibration
     const enrichedRawData = {
-      ...testData,
+      ...tteCapture,
       protocolId: activeTest.id,
       category: activeTest.category, // VLAMAX, TTE, FATMAX, ECONOMY
       sport: activeTest.sport,
@@ -147,7 +153,7 @@ export default function TestsPage() {
     };
     
     // Utiliser la catégorie comme type pour faciliter le mapping
-    await addTest(
+    const savedTest=await addTest(
       selectedAthlete.id,
       activeTest.category, // Utiliser la catégorie (VLAMAX, TTE, etc.) pour le mapping
       activeTest.name,
@@ -158,22 +164,27 @@ export default function TestsPage() {
       null
     );
 
+    if(!savedTest?.id||savedTest.athlete_id!==selectedAthlete.id||savedTest.type!==activeTest.category||savedTest.sport!==activeTest.sport)throw new Error("Fiche de test non confirmée.");
+    if(activeTest.category==="TTE"){
+      const linked=manualTteSnapshotPatch(tteCapture,activeTest.sport,currentSnapshot,selectedAthlete.id,savedTest.id,today);
+      if(linked.ok===true){
+        try {
+          const updated=await updateSnapshot(currentSnapshot!.id,linked.patch,linked.expectedUpdatedAt);
+          tteLinked=updated===true;
+          if(!updated)toast.warning("Test enregistré ; mise à jour du bilan non confirmée.");
+        } catch {
+          toast.warning("Test enregistré ; mise à jour du bilan non confirmée.");
+        }
+      } else {
+        toast.info("Fiche TTE enregistrée séparément. "+linked.reason);
+      }
+    }
+
     // === Écriture directe au snapshot (parité avec FIT / CAPTestSheet / labo) ===
-    // TTE / FatMax / Économie / VLamax haute confiance -> propager au snapshot actif
+    // Économie CAP : comportement existant, indépendant de la capture TTE.
     if (currentSnapshot) {
       const snapshotUpdates: Record<string, unknown> = {};
       const isRun = activeTest.sport === "run";
-
-      if (activeTest.category === "TTE" && tteReviewed && tteMinutes && tteMinutes > 0) {
-        if (isRun) {
-          snapshotUpdates.tte_observed_min_run = tteMinutes;
-        } else {
-          snapshotUpdates.tte_observed_min = tteMinutes;
-          // `tte_mode` est le drapeau VÉLO : un test course ne doit pas le passer
-          // à OBSERVED (sinon la durabilité vélo s'affiche "mesurée" sans valeur).
-          snapshotUpdates.tte_mode = "OBSERVED";
-        }
-      }
 
       if (activeTest.category === "ECONOMY" && economyScore && economyScore > 0 && isRun) {
         snapshotUpdates.run_economy_score = economyScore;
@@ -201,7 +212,10 @@ export default function TestsPage() {
         "P30";
 
       const userId = (await supabase.auth.getUser()).data.user?.id;
-      if (userId) {
+      // A raw TTE sheet may be archived without a reliable effort day, but
+      // must not acquire today's date in the dated calibration inventory.
+      const hasTteDate=validTestDate(testData.testDate)&&testData.testDate<=today;
+      if (userId&&(activeTest.category!=="TTE"||hasTteDate)) {
         await supabase.from("calibration_evidence").insert({
           athlete_id: selectedAthlete.id,
           coach_id: userId,
@@ -210,9 +224,9 @@ export default function TestsPage() {
           evidence_type: evidenceType,
           raw_values: enrichedRawData as Json,
           protocol_quality: Math.max(1, Math.min(5, Math.round(activeTest.reliabilityScore * 5))),
-          validity: activeTest.category === 'TTE' && tteReviewed ? 'OK' : 'CHECK',
+          validity: activeTest.category === 'TTE' && tteLinked ? 'OK' : 'CHECK',
           confidence_evidence: confidence,
-          used_in_calibration: activeTest.category === 'TTE' && tteReviewed,
+          used_in_calibration: activeTest.category === 'TTE' && tteLinked,
           calibration_weight: confidence,
           notes: `Test manuel • ${activeTest.name}`,
         });
@@ -221,8 +235,7 @@ export default function TestsPage() {
       if (import.meta.env.DEV) console.error("calibration_evidence insert failed", e);
     }
 
-    handleCloseTest();
-    toast.success("Test enregistré avec succès");
+    if(activeCaptureIdentity.current===captureIdentity)handleCloseTest();
   };
 
   // Handler for FIT import
@@ -499,7 +512,7 @@ export default function TestsPage() {
               
               <TabsContent value="library" className="mt-6">
                 <details open={modules.some(m=>m===requested) || undefined}><summary>Protocoles de terrain ciblés</summary><TestSessionsNolioExport key={String(requested)+selectedAthleteId} routes={modules} ftp={currentSnapshot?.ftp} pace={currentSnapshot?.pace_threshold_sec_per_km} /></details>
-                {selectedAthlete && <FieldHoldForm key={selectedAthlete.id} athleteId={selectedAthlete.id} ftp={currentSnapshot?.ftp} pace={currentSnapshot?.pace_threshold_sec_per_km} initialSport={requested === "hold-run" ? "run" : "bike"} />}
+                {selectedAthlete && <FieldHoldForm key={selectedAthlete.id+":"+currentSnapshot?.id+":"+currentSnapshot?.updated_at} athleteId={selectedAthlete.id} ftp={currentSnapshot?.ftp} pace={currentSnapshot?.pace_threshold_sec_per_km} initialSport={requested === "hold-run" ? "run" : "bike"} />}
                 <TestLibraryView
                   tests={INTEGRATED_TESTS_LIBRARY}
                   sportFilter={sportFilter}
@@ -509,14 +522,14 @@ export default function TestsPage() {
               
               <TabsContent value="completed" className="mt-6">
                 <CompletedTestsView
-                  tests={athleteTests as any}
+                  tests={athleteTests}
                   sportFilter={sportFilter}
                 />
               </TabsContent>
               
               <TabsContent value="history" className="mt-6">
                 <TestHistoryView
-                  tests={athleteTests as any}
+                  tests={athleteTests.map(t=>({...t,raw:t.raw&&typeof t.raw==="object"&&!Array.isArray(t.raw)?t.raw:null}))}
                   sportFilter={sportFilter}
                 />
               </TabsContent>
@@ -528,6 +541,7 @@ export default function TestsPage() {
       {/* Test Execution Sheet */}
       {activeTest && selectedAthlete && (
         <TestExecutionSheet
+          key={captureIdentity}
           test={activeTest}
           athlete={selectedAthlete}
           onClose={handleCloseTest}

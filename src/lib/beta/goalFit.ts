@@ -102,8 +102,8 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
     }
     const tte=get("tte"), ref=existingTteReference(scope,sport);
     rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (table historique TFCL non calibrée)`,gap:null,relation:"non_evalue",
-      detail:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")} ${tte?.provenance??""}. ${scope.ageNote}`,
-      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir.`,
+      detail:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:tte?.state==="duree_declaree"?"Épuisement déclaré, durée de terrain : aucune comparaison calibrée.":"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")} ${tte?.provenance??""}. ${scope.ageNote}`,
+      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. ${tte?.state==="duree_declaree"?"Le type d’arrêt est déclaré ; cette durée n’établit pas à elle seule ta limite physiologique.":"Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir."}`,
       inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"]});
     const cmp=g.native.comparison;
     rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,

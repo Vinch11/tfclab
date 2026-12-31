@@ -54,7 +54,7 @@ export interface BetaInput {
    * Durée tenue au seuil (min). `plannedStop` : true = arrêt prévu (borne inférieure), false = épuisement,
    * absent = type d'arrêt inconnu (durée observée, pas une mesure de TTE). `reference` = repère TFCL existant, non calibré.
    */
-  tte: ObsInput & { plannedStop?: boolean | null; reference?: number | null };
+  tte: ObsInput & { plannedStop?: boolean | null; declaredExhaustion?:boolean; reference?: number | null };
   /** FTP/PMA (vélo) ou CS/VMA (course), en %. */
   utilisation: ObsInput;
   /** Découplage puissance ou vitesse / fréquence cardiaque, en %. */
@@ -65,7 +65,7 @@ export interface BetaInput {
   capacity: ObsInput;
 }
 
-export type ObsState = "mesure" | "estimation" | "enregistre" | "calcul" | "proxy" | "borne" | "duree_observee" | "indetermine" | "non_applicable";
+export type ObsState = "mesure" | "estimation" | "enregistre" | "calcul" | "proxy" | "borne" | "duree_observee" | "duree_declaree" | "indetermine" | "non_applicable";
 
 export interface ObsRow {
   key: ObsKey;
@@ -119,6 +119,7 @@ const STATE_LABEL: Record<ObsState, string> = {
   proxy: "Indicateur indirect",
   borne: "Borne inférieure",
   duree_observee: "Durée enregistrée · arrêt inconnu",
+  duree_declaree: "Durée enregistrée · épuisement déclaré",
   indetermine: "Indéterminé",
   non_applicable: "Non applicable",
 };
@@ -247,7 +248,10 @@ export function buildCrossReading(input: BetaInput): CrossReading {
     if (obs.caveat) notes.push(obs.caveat);
     if (key === "tte") {
       const t = input.tte;
-      if (t.plannedStop === true) {
+      if(t.declaredExhaustion===true){
+        state="duree_declaree";
+        notes.push("Épuisement et conditions déclarés par le coach ; durée de terrain, pas une TTE physiologique certifiée.");
+      } else if (t.plannedStop === true) {
         state = "borne";
         display = `≥ ${fr(obs.value)} ${unit}`;
         notes.push("Arrêt planifié : la durée réelle jusqu'à l'épuisement est inconnue, seule une borne inférieure est observée.");
@@ -255,7 +259,7 @@ export function buildCrossReading(input: BetaInput): CrossReading {
         state = "duree_observee";
         notes.push("Type d'arrêt non enregistré (épuisement ou arrêt prévu) : c'est une durée observée, pas une mesure de TTE.");
       }
-      if (known(t.reference) && !limitations.length) {
+      if (known(t.reference) && !limitations.length && !t.declaredExhaustion) {
         const d = obs.value - t.reference;
         if (t.plannedStop == null) {
           gap = `Repère existant ${fr(t.reference)} min (non calibré) : écart non concluant tant que le type d'arrêt est inconnu.`;
@@ -313,7 +317,7 @@ export function coachInterpretation(r: CrossReading): string[] {
     out.push(tte.state === "indetermine"
       ? "TTE indéterminée : elle ne renseigne pas le G-Index et le G-Index ne la remplace pas."
       : tte.limitations.length ? `Durée enregistrée ${tte.display} : lien avec le seuil actuel ou protocole à vérifier ; aucune conclusion de TTE.`
-      : `${tte.state === "duree_observee" ? "Durée au seuil déclaré" : "TTE"} ${tte.display} (${tte.stateLabel.toLowerCase()})${tte.gap ? ` — ${tte.gap}` : ""} Observation lue séparément du G-Index : l'une n'explique pas l'autre.`);
+      : `${(tte.state === "duree_observee"||tte.state==="duree_declaree") ? "Durée au seuil déclaré" : "TTE"} ${tte.display} (${tte.stateLabel.toLowerCase()})${tte.gap ? ` — ${tte.gap}` : ""} Observation lue séparément du G-Index : l'une n'explique pas l'autre.`);
   }
   const dur = row(r, "durability");
   if (dur) {
@@ -367,6 +371,8 @@ export function athleteInterpretation(r: CrossReading): string[] {
   if (tte && tte.state !== "indetermine") {
     out.push(tte.limitations.length
       ? `Une durée de ${tte.display} est enregistrée, mais il manque des informations sur sa date, son intensité ou son protocole. Ton coach ne la considère pas comme ta durée limite au seuil actuel.`
+      : tte.state === "duree_declaree"
+      ? `Ton coach a déclaré un arrêt par épuisement après ${tte.display} à l’intensité documentée. Cette durée de terrain ne certifie pas ta limite physiologique.`
       : tte.state === "duree_observee"
       ? `Ton bilan indique ${tte.display} au seuil déclaré. On ne sait pas si tu es allé au bout ou si l'effort s'est arrêté comme prévu : ce n'est donc pas encore ta limite.`
       : tte.state === "borne"
