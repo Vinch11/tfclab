@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL } from "@/lib/declaredObjective";
 /**
  * QuickObjectiveSelector - Sélecteur rapide d'objectif pour le header
  * Avec modale pour saisir le nom, la date et le format de la course
@@ -165,7 +166,7 @@ export function QuickObjectiveSelector({
   };
 
   const sportIcon = currentGoal ? OBJECTIF_ICONS[currentGoal] : null;
-  const label = currentGoal ? getObjectifLabel(currentGoal as ObjectifType) : "Objectif";
+  const label = declaredObjective(currentGoal) ? getObjectifLabel(currentGoal) : NO_OBJECTIVE_LABEL;
   const selectedGoalLabel = selectedGoal ? getObjectifLabel(selectedGoal as ObjectifType) : "";
   const selectedGoalIcon = selectedGoal ? OBJECTIF_ICONS[selectedGoal] || "🎯" : "🎯";
 

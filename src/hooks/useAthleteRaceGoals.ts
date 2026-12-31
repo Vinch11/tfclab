@@ -165,7 +165,7 @@ export function useAthleteRaceGoals(athleteId: string | null) {
   // UPDATE ATHLETE GOAL (main goal field) + ADD TO HISTORY
   // ═══════════════════════════════════════════════════════════════════════════
 
-  const updateAthleteGoal = useCallback(async (goal: ObjectifType, options?: { 
+  const updateAthleteGoal = useCallback(async (goal: ObjectifType | null, options?: {
     raceName?: string; 
     raceDate?: string;
     raceFormat?: RaceFormat | null;
@@ -228,7 +228,7 @@ export function useAthleteRaceGoals(athleteId: string | null) {
       }
 
       // 2. Add to race goals history (unless skipped or already exists recently)
-      if (!options?.skipHistory) {
+      if (goal && !options?.skipHistory) {
         // Check if this goal type was already added in the last 7 days
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -284,7 +284,7 @@ export function useAthleteRaceGoals(athleteId: string | null) {
       queryClient.invalidateQueries({ queryKey: ['cloud-data'] });
       await loadData();
       
-      toast.success(`Objectif mis à jour: ${goal}`);
+      toast.success(goal ? `Objectif mis à jour: ${goal}` : "Objectif principal retiré (courses conservées)");
       return true;
     } catch (error) {
       console.error('Error updating athlete goal:', error);

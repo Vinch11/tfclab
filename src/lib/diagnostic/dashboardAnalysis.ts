@@ -1,3 +1,4 @@
+import { declaredObjective } from "@/lib/declaredObjective";
 import { computeDiagnostic, type DiagnosticInput } from "@/engines/diagnostic";
 import type { DbAthlete, DbCheckin, DbSnapshot, DbTest } from "@/hooks/useCloudData";
 import { calculateAge } from "@/lib/ageAdjustment";
@@ -45,8 +46,8 @@ export function buildDashboardAnalysis({
   const ftpKg = computeFtpKg(effectiveRefs);
   const age = calculateAge(athlete?.birth_date);
   const ambition = getAthleteAmbition(athlete);
-  const goal = athlete?.goal || "IM";
-  const vlamaxEffectif: VLamaxEffectif = athlete ? computeVLamaxEffectif({
+  const goal = declaredObjective(athlete?.goal);
+  const vlamaxEffectif: VLamaxEffectif = athlete && goal ? computeVLamaxEffectif({
     athleteId: athlete.id,
     objectif: goal,
     activeSnapshotId: snapshot?.id,
@@ -59,7 +60,7 @@ export function buildDashboardAnalysis({
     currentAthlete: athlete, effectiveCloudSnapshot: snapshot, effectiveRefs, currentAmbition: ambition,
     ftpKg, vlamaxEffectif, age,
   };
-  if (!athlete || !snapshot) {
+  if (!athlete || !snapshot || !goal) {
     const tteEffectif: TTEEffectif = { tte_min: 0, source: "unknown", confidence: 0, label: "TTE (non disponible)" };
     return {
       ...base, dashDiagnostic: null, profileInput: null, dashboardCompleteness: null,

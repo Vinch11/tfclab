@@ -1,3 +1,4 @@
+import { declaredObjective } from "@/lib/declaredObjective";
 // =============================================
 // HOOK CLOUD DATA - Load/Save from Lovable Cloud
 // =============================================
@@ -197,7 +198,7 @@ export function useCloudData() {
   }, [loadData]);
 
   // ========== ATHLETES ==========
-  const addAthlete = async (name: string, goal: string, refs: Json = {}, vo2max: number | null = null, sex: string | null = null) => {
+  const addAthlete = async (name: string, goal: string | null, refs: Json = {}, vo2max: number | null = null, sex: string | null = null) => {
     if (!user) return null;
     
     // Validate input data
@@ -210,7 +211,7 @@ export function useCloudData() {
     const insertData: TablesInsert<"athletes"> = {
       coach_id: user.id,
       name: validated.name,
-      goal: validated.goal ?? null,
+      goal: declaredObjective(validated.goal),
       refs: (validated.refs as Json) ?? {},
       vo2max: (validated.vo2max as number | null) ?? null,
       sex: validated.sex ?? null,
@@ -406,6 +407,8 @@ export function useCloudData() {
 
     const insertPayload: TablesInsert<"snapshots"> = {
       ...validated,
+      // Do not let the database default (703) invent a goal for an unassigned profile.
+      ...(athleteForSport && !declaredObjective(goal) && !declaredObjective(validated.objectif) ? { objectif: null } : {}),
       id: crypto.randomUUID(),
       ...(finalSport ? { sport_main: finalSport } : {}),
       coach_id: user.id,
