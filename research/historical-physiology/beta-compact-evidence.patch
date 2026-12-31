@@ -254,7 +254,7 @@ index d04b98b..2a4a1fe 100644
      };
    });
 diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
-index e7e5816..6fc54d3 100644
+index e7e5816..82e1af5 100644
 --- a/src/lib/beta/fromDossier.ts
 +++ b/src/lib/beta/fromDossier.ts
 @@ -3,7 +3,7 @@
@@ -302,7 +302,7 @@ index e7e5816..6fc54d3 100644
 +  const rawCritical = criticalEnvelope(s.critical_metrics)[sport==="bike"?"cycling":"running"];
 +  const rawReserve = object(rawCritical).reserve;
 +  const rejectedFit = rawCritical != null && !critical;
-+  const archivedReserve = known(rawReserve) ? ` · valeur de réserve enregistrée : ${sport==="bike" ? round1(rawReserve/1000)+" kJ" : rawReserve+" m"}` : "";
++  const archivedReserve = typeof rawReserve === "number" && known(rawReserve) ? ` · valeur de réserve enregistrée : ${sport==="bike" ? round1(rawReserve/1000)+" kJ" : rawReserve+" m"}` : "";
    const criticalOk = critical && critical.coachReview?.verdict !== "reject" ? critical : null;
    const criticalIssues = criticalOk ? reviewCriticalFit(criticalOk, today, sport).limits : [];
    // Do not call existing pure readers with malformed legacy JSON; retain the raw estimate for transparency.
