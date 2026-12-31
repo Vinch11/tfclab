@@ -11,6 +11,9 @@ import { format } from "date-fns";
 import { computeCoachingCompass } from '@/lib/coachingCompass';
 import { getVo2maxTarget } from '@/lib/v2/unifiedLimiterDetection';
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
+import { BetaCompassView } from "@/components/beta/DossierBetaReading";
+import { useVersionMode } from "@/components/beta/VersionSwitch";
+import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { usePersistedDialogState } from "@/hooks/usePersistedFormState";
 import { SidebarLayout } from "@/components/SidebarLayout";
@@ -237,7 +240,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
   const location = useLocation();
 
   // ✅ Cloud data pour les données brutes (snapshots, tests, checkins)
-  const { snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, plans, getPlan } = useCloudDataContext();
+  const { athletes: cloudAthletes, snapshots, tests, checkins, loading, loadData, addAthlete, updateAthlete, deleteAthlete, addTest, deleteTest, updateSnapshot: rawUpdateSnapshot, addCheckin, updateCheckin, plans, getPlan } = useCloudDataContext();
   
   // ✅ Plan Sync — détecte les changements de métriques clés
   const { pendingSync, isAlertVisible, detectKeyMetricChanges, dismissSync } = usePlanSnapshotSync();
@@ -276,6 +279,10 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
     vlamaxEffectif, tteEffectif, tteEffectifRun, cpResultForLimiter, wprimeKjForLimiter,
     targetRaceDurationMin, dashDiagnostic, profileInput, dashboardCompleteness: coverage,
   } = useDashboardAnalysis();
+  const { beta } = useVersionMode();
+  const betaAthlete = cloudAthletes.find(a => a.id === currentAthlete?.id);
+  const betaDossier = useMemo(() => beta ? readBetaDossierContext(betaAthlete, snapshots, tests, checkins, localStorage) : null,
+    [beta, betaAthlete, snapshots, tests, checkins]);
   const dashboardCompleteness = coverage ?? { score: 0, manquants: ["Bilan de référence"] };
 
   // ✅ Race Goals - Gestion des objectifs de course (après currentAthlete)
@@ -1520,7 +1527,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           states={!isExpress && dashboardInput && dashboardCompass ? buildFactorStates(dashboardInput, dashboardCompass) : null}
           factors={!isExpress && dashboardInput && dashboardCompass ? <DashboardFactorStates input={dashboardInput} compass={dashboardCompass} /> : null}
           profileChip={!isExpress ? to => <ProfileCompletenessChip athleteId={currentAthlete.id} to={to} showLine /> : undefined}
-          compass={fullCompass}
+          compass={betaDossier ? <BetaCompassView stable={fullCompass} {...betaDossier} /> : fullCompass}
           bilans={<>{!isExpress && <AthleteProfileCompleteness key={currentAthlete.id} athleteId={currentAthlete.id} />}<AthleteRacesCard key={"races-" + currentAthlete.id} athleteId={currentAthlete.id} currentGoal={currentAthlete.goal} open={new URLSearchParams(location.search).get("courses") === "1"}
             priorities={readRacePriorities(currentAthlete.refs)}
             onPriority={(raceId, priority) => updateAthlete(currentAthlete.id, { refs: withRacePriority(currentAthlete.refs, raceId, priority) as Parameters<typeof updateAthlete>[1]["refs"] })} /><SnapshotManager athleteId={currentAthlete.id} athleteName={currentAthlete.name}
@@ -2167,6 +2174,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
       {/* Export Tools - triggered from sidebar */}
       {exportOpen && currentAthlete && (
         <ExportTools key={currentAthlete.id}
+          betaDossier={betaDossier}
           dashboardInput={dashboardInput}
           checkins={checkins}
           athlete={currentAthlete}

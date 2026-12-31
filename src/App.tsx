@@ -18,6 +18,7 @@ import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import AuthPage from "./pages/AuthPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import Index from "./pages/Index";
+import { BetaCoachGate, VersionModeProvider } from "@/components/beta/VersionSwitch";
 
 
 
@@ -66,6 +67,7 @@ const TriTestDayPage = lazy(() => import("./pages/TriTestDayPage"));
 const TrailSimulationPage = lazy(() => import("./pages/TrailSimulationPage"));
 const EvolutionPage = lazy(() => import("./pages/EvolutionPage"));
 const PlanQAPage = lazy(() => import("./pages/PlanQAPage"));
+const BetaPage = lazy(() => import("./pages/BetaPage"));
 const MobileNavHarness = lazy(() => import("./pages/__e2e/MobileNavHarness"));
 const PrintPreviewPage = lazy(() => import("./pages/PrintPreviewPage"));
 const PrintExportHarness = lazy(() => import("./pages/__e2e/PrintExportHarness"));
@@ -109,6 +111,7 @@ export default function App() {
           <BrowserRouter>
             <ScrollToTop />
             <AuthProvider>
+              <VersionModeProvider>
               <AppErrorBoundary>
               <Suspense fallback={<SplashScreen label="Ouverture de la page…" />}>
                 <SectionSurface>
@@ -177,6 +180,8 @@ export default function App() {
                   <Route path="/planning/ai-brief" element={<ProtectedRoute><AiBriefPage /></ProtectedRoute>} />
                   <Route path="/planning/fiche-coach" element={<ProtectedRoute><CoachSheetPage /></ProtectedRoute>} />
                   <Route path="/planning/nolio-plan" element={<ProtectedRoute><NolioPlanPage /></ProtectedRoute>} />
+                  {/* Bêta scientifique : coach uniquement, sans fiche athlète ni moteur (voir src/lib/beta/AGENTS.md) */}
+                  <Route path="/beta" element={<AuthGate><BetaCoachGate><BetaPage /></BetaCoachGate></AuthGate>} />
                   <Route path="/debug/plan-qa" element={<ProtectedRoute><CoachOnlyGate><PlanQAPage /></CoachOnlyGate></ProtectedRoute>} />
                   {/* Dev-only — harness Playwright, jamais dans un build de prod (import.meta.env.DEV statiquement false). Pas de ProtectedRoute : exprès, voir MobileNavHarness.tsx. */}
                   {import.meta.env.DEV && <Route path="/__e2e/mobile-nav" element={<MobileNavHarness />} />}
@@ -225,6 +230,7 @@ export default function App() {
                 </SectionSurface>
               </Suspense>
               </AppErrorBoundary>
+              </VersionModeProvider>
             </AuthProvider>
           </BrowserRouter>
         </TooltipProvider>

@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VersionBadge } from "@/components/VersionBadge";
+import { CoachVersionSwitch, useVersionMode } from "@/components/beta/VersionSwitch";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -32,6 +33,7 @@ export function SidebarLayout({
   onExportClick,
 }: SidebarLayoutProps) {
   const isMobile = useIsMobile();
+  const { coach } = useVersionMode();
   const { logoUrl } = useAppLogo();
 
   return (
@@ -54,7 +56,7 @@ export function SidebarLayout({
             {/* Mobile: show logo + app title */}
             <div className="md:hidden flex items-center gap-1.5">
               <img src={logoUrl} alt="TFCLab" className="h-5 w-5 rounded-sm" />
-              <span className="text-sm font-semibold text-foreground/90 tracking-tight">TFCLab</span>
+              <span className={cn("text-sm font-semibold text-foreground/90 tracking-tight", coach && "hidden min-[360px]:inline")}>TFCLab</span>
             </div>
 
             {/* Staff mode indicator badge - refined */}
@@ -66,8 +68,9 @@ export function SidebarLayout({
                 Expert
               </Badge>
             )}
-            <div className="ml-auto flex items-center gap-2">
-              <VersionBadge />
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              <CoachVersionSwitch className="shrink-0" />
+              <VersionBadge className={coach ? "hidden sm:inline-flex" : ""} />
               <ThemeToggle />
             </div>
           </header>

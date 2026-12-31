@@ -1,0 +1,39 @@
+/** Read-only adapter at the stable diagnostic boundary. Beta readers do not fetch or invoke engines. */
+import type { DbAthlete, DbSnapshot, DbTest, DbCheckin } from "@/hooks/useCloudData";
+import { briefLimiters } from "@/lib/aiBrief/briefLimiters";
+import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
+import { calculateAge } from "@/lib/ageAdjustment";
+import { durabilityProtocol } from "@/lib/diagnostic/durabilityDay";
+import { readExplicitAmbitionLevel } from "@/types/ambitionLevel";
+
+/** Canonical reference ranks are the structured Brief diagnostic, with the committed coach order/exclusions.
+ * Manual free-text overrides remain authoritative in the stable Brief; no experimental rank modifies them.
+ * Every beta surface receives the same raw, athlete-scoped snapshot and same scope for the stable reader.
+ */
+export function readBetaDossierContext(athlete: DbAthlete | null | undefined, snapshots: DbSnapshot[],
+  tests: DbTest[], checkins: DbCheckin[], storage: Pick<Storage, "getItem">) {
+  if (!athlete) return null;
+  const scoped = {
+    athlete,
+    snapshots: snapshots.filter(s => s.athlete_id === athlete.id),
+    tests: tests.filter(t => t.athlete_id === athlete.id),
+    checkins: checkins.filter(c => c.athlete_id === athlete.id),
+  };
+  const { limiters } = briefLimiters(scoped, storage);
+  const ranked=limiters.filter(l=>l.status==="limiting");
+  // The stable reader retains its existing default. Beta must not treat a default as declared evidence.
+  const refs = athlete.refs;
+  const declaredAmbition = refs && typeof refs === "object" && !Array.isArray(refs) ? refs.ambition : null;
+  return {
+    athleteId: athlete.id, athleteName: athlete.name, goal: athlete.goal,
+    profileCss: refs && typeof refs === "object" && !Array.isArray(refs) && typeof refs.css === "number" ? refs.css : null,
+    ambition: readExplicitAmbitionLevel(declaredAmbition) ?? "", age: calculateAge(athlete.birth_date),
+    snapshot: pickReferenceSnapshot(scoped.snapshots, athlete.id, athlete.active_snapshot_id),
+    // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
+    comparisonSnapshots: scoped.snapshots,
+    durabilityTests: scoped.tests.filter(t=>t.type===durabilityProtocol),
+    stableHierarchy: ranked.map(l=>l.metric),
+    stableLimiterDetails: ranked.map(({metric,value,target,note})=>({metric,value,target,note})),
+  };
+}
+export type BetaDossierContext = NonNullable<ReturnType<typeof readBetaDossierContext>>;

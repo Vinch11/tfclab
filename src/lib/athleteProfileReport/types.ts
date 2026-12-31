@@ -139,6 +139,7 @@ export interface ReportTargetProgress {
 }
 
 export interface AthleteProfileReportInput {
+  betaProjection?: import("../beta/betaProjection").BetaProjection|null;
   brief?: import('../reportKit/reportBrief').ReportBrief;
   calendar?: import('../reportKit/reportBrief').CalendarEntry[] | null;
   /** `gauge` : CSS comparée au repère de l'objectif (même cadran que « Ton profil en un regard »). */

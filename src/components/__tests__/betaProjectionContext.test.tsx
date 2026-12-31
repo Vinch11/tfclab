@@ -1,0 +1,93 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { DossierBetaReading } from "@/components/beta/DossierBetaReading";
+vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
+afterEach(cleanup);
+describe("contexte d'ambition sans valeur supposée", () => {
+  it("garde la lecture accessible sur les trois surfaces même sans ambition déclarée", () => {
+    const props = { athleteId: "fictif", athleteName: "Fictif", goal: "IM", ambition: "", snapshot: null };
+    for (const view of ["compass", "reports", "brief"] as const) {
+      const rendered = render(<MemoryRouter><DossierBetaReading view={view} {...props} /></MemoryRouter>);
+      expect(screen.getByTestId("dossier-beta")).toBeTruthy();
+      expect(screen.getByText(/Objectif du profil : Ironman · Ambition : non renseignée ou non reconnue/)).toBeTruthy();
+      rendered.unmount();
+    }
+  });
+});
+
+it("rend la même réserve de lecture sur Compass, hiérarchie, rapports et Brief sans jauge de TTE", () => {
+  const snapshot = { date: "2026-12-20", source: "bike_track_day", ftp: 270, map5min_w: 310,
+    p30s_w: 760, p60s_w: 500, pmax_5s: 1050, tte_observed_min: 38,
+    field_sources: { ftp: { source: "cp_test" }, tte_observed_min: { refW: 210, testDate: "2026-12-20" } } };
+  const props = { athleteId: "fictif", athleteName: "Fictif", goal: "IM", ambition: "competitor", snapshot, today: "2026-12-30" };
+  for (const view of ["compass", "reports", "brief"] as const) {
+    const rendered = render(<MemoryRouter><DossierBetaReading view={view} {...props} /></MemoryRouter>);
+    expect(screen.getAllByText(/Durée tenue à un autre seuil/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("dossier-beta-rank-piste").textContent).toContain("autre seuil");
+    if (view === "compass") {
+      const row = within(screen.getByTestId("dossier-beta-bike")).getByTestId("beta-axis-tte");
+      expect(row.textContent).toContain("comparaison suspendue");
+      expect(row.querySelector('[role="img"]')).toBeNull();
+    }
+    rendered.unmount();
+  }
+});
+
+it("rend une seule observation VO₂max non attribuée dans les lectures triathlon et conserve le rang stable",()=>{
+  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",
+    snapshot:{date:"2026-12-20",source:"bike_track_day",vo2max:55},stableHierarchy:["VO₂max"]};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    expect(screen.getAllByTestId("dossier-beta-vo2")).toHaveLength(1);
+    expect(screen.getByTestId("dossier-beta-vo2").textContent).toContain("55 ml/kg/min · Valeur enregistrée · discipline non documentée");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("discipline non documentée");
+    rendered.unmount();
+  }
+});
+
+it("rend un même écart Goal Fit conditionnel sur les trois surfaces",()=>{
+  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"],
+    snapshot:{date:"2026-12-20",ftp:270,weight_kg:80,field_sources:{ftp:{source:"test_20min",testDate:"2026-12-20",durationSec:1200,measurement:"power",estimate:false,maximal:true,testPowerW:284},
+      weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:"2026-12-20"}}}};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const card=screen.getByTestId("goal-fit-ftpkg");
+    expect(card.textContent).toContain("3,38 W/kg");
+    expect(card.textContent).toContain("4 W/kg");
+    expect(card.textContent).toContain("Écart arithmétique");
+    expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("Goal Fit");
+    rendered.unmount();
+  }
+});
+
+it("rend avec le même bilan les deux blocs existants sur les trois surfaces sans verdict de Goal Fit",()=>{
+ const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",stableHierarchy:["Durabilité"],
+   snapshot:{date:"2026-12-20"},durabilityTests:[{athlete_id:"fictif",type:"tfcl-durability-paired-v1",sport:"bike",
+     raw:{day:"2026-12-15",sport:"bike",between:80,target:"200",early:"200",late:"200",hr1:140,hr2:150,rpe1:3,rpe2:5,context:"Conditions fictives"}}]};
+ for(const view of ["compass","reports","brief"] as const){
+  const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+  expect(screen.getByTestId("durability-bike").textContent).toContain("+6,7 %");
+  expect(screen.getByTestId("durability-run").textContent).not.toContain("+6,7 %");
+  expect(screen.getByTestId("goal-fit-durability-bike").textContent).toContain("Non évalué");
+  expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("+6,7 %");
+  rendered.unmount();
+ }
+});
+
+it("montre les mêmes repères CSS et économie existants sur les trois surfaces",()=>{
+ const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",stableHierarchy:["CSS","Économie CAP"],
+   snapshot:{date:"2026-12-20",source:"swim_pool_day",css:90,critical_metrics:{poolDay:{poolMetres:25,t200:170,t400:350}},run_economy_score:62,run_economy_score_source:"measured"}};
+ for(const view of ["compass","reports","brief"] as const){
+  const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+  expect(screen.getByTestId("beta-native-css").textContent).toContain("90 s/100 m");
+  expect(screen.getByTestId("beta-native-css").textContent).toContain("Date du test de CSS absente");
+  expect(screen.getByTestId("beta-native-economy").textContent).toContain("62 /100");
+  expect(screen.getByTestId("beta-native-economy").textContent).toContain("ne certifie pas une mesure");
+  expect(screen.getByTestId("goal-fit-swim").textContent).toContain("Non évalué");
+  expect(screen.getByTestId("goal-fit-economy").textContent).toContain("Non évalué");
+  expect(screen.getAllByTestId("dossier-beta-rank-stable")).toHaveLength(2);
+  if(view==="reports") expect(screen.getByTestId("dossier-beta-reports-note").textContent).not.toContain("dernier chapitre");
+  rendered.unmount();
+ }
+});
