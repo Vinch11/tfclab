@@ -107,3 +107,19 @@ it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index 
     rendered.unmount();
   }
 });
+
+it("rend le rapport vitesse moyenne sur 15 s / VMA uniquement comme observation mécanique",()=>{
+  const date="2026-10-15";
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"Semi",ambition:"competitor",today:"2026-10-25",
+    snapshot:{date,vma:17,pace_threshold_sec_per_km:250,sprint_15s_distance:110,
+      field_sources:{vma:{source:"vma_test"},pace_threshold_sec_per_km:{source:"test_20min"},sprint_15s_distance:{source:"track_day",protocol:"Sprint 15 s maximal déclaré",durationSec:15,testDate:date,measurement:"distance",estimate:false,maximal:true}},
+      critical_metrics:{trackSprints:{date,flying15Metres:110},trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}}};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const cap=within(screen.getByTestId("dossier-beta-run"));
+    expect(cap.getByTestId("beta-sprint-mean-ratio").textContent).toContain("155,3 %");
+    expect(cap.getByTestId("beta-sprint-mean-ratio").textContent).toContain("ni ASR, ni G-Index");
+    expect(cap.getByTestId("beta-gindex").getAttribute("data-status")).toBe("garde_fou");
+    rendered.unmount();
+  }
+});

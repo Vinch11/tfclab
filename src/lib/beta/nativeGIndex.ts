@@ -71,6 +71,15 @@ export interface ShortPowerRatio {
   ftpDate: string;
 }
 
+export interface SprintMeanRatio {
+  distanceM: number;
+  meanKmh: number;
+  vmaKmh:number;
+  pct:number;
+  sprintDate:string;
+  vmaDate:string;
+}
+
 export interface NativeGIndex {
   sport: NativeSport;
   status: NativeStatus;
@@ -90,6 +99,8 @@ export interface NativeGIndex {
   nativeWarnings: string[];
   /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
   shortPowerRatios?: ShortPowerRatio[];
+  /** Mean 15 s speed relative to independently documented field VMA, not maximal sprint speed/ASR. */
+  sprintMeanRatio?: SprintMeanRatio;
   /** Mesure lactate protocolaire du bilan : référence séparée, jamais requalifiée en G-Index. */
   lactateReference: string | null;
   comparison: Comparison;
@@ -302,12 +313,13 @@ function datesIssue(entries: NativeEntry[], today: string): string[] {
 /** The historical CP quality guard can zero score weights, but does not invalidate
  * a documented raw maximal power independently. Only comparable documented pairs
  * from this same reference dossier are eligible for descriptive division. */
+function documentedDatedEntry(x:Admitted):x is Admitted & {value:number;entry:NativeEntry & {date:string}}{
+  return x.value!=null&&x.entry.verdict==="utilisee"&&!x.unknownSource&&!x.derived&&validTestDate(x.entry.date);
+}
 function shortPowerRatios(ftp: Admitted, p30: Admitted, p60: Admitted, today:string):ShortPowerRatio[] {
-  const admitted=(x:Admitted):x is Admitted & {value:number;entry:NativeEntry & {date:string}}=>
-    x.value!=null&&x.entry.verdict==="utilisee"&&!x.unknownSource&&!x.derived&&validTestDate(x.entry.date);
-  if(!admitted(ftp))return [];
+  if(!documentedDatedEntry(ftp))return [];
   return ([[30,p30],[60,p60]] as const).flatMap(([durationSec,x])=>{
-    if(!admitted(x)||x.value<=ftp.value||datesIssue([ftp.entry,x.entry],today).length)return [];
+    if(!documentedDatedEntry(x)||x.value<=ftp.value||datesIssue([ftp.entry,x.entry],today).length)return [];
     return [{durationSec,watts:x.value,ftpWatts:ftp.value,pct:Math.round(1000*x.value/ftp.value)/10,date:x.entry.date,ftpDate:ftp.entry.date}];
   });
 }
@@ -315,6 +327,21 @@ export function shortPowerRatioLines(g:NativeGIndex):string[]{
   return (g.shortPowerRatios??[]).map(r=>`Puissance ${r.durationSec} s / FTP : ${r.pct.toLocaleString("fr-FR",{maximumFractionDigits:1})} % (${r.watts} W / ${r.ftpWatts} W ; effort du ${frDay(r.date)}, seuil du ${frDay(r.ftpDate)}). Rapport mécanique descriptif, ni G-Index ni catégorie glycolytique.`);
 }
 
+/** A 15 s mean velocity is NOT maximal sprint velocity or ASR. The
+ * division by independently documented field VMA is only a mechanical ratio.
+ * It remains separate from the CAP formula even when that formula is blocked. */
+function sprintMeanRatio(sprint:Admitted,vma:Admitted,today:string):SprintMeanRatio|undefined{
+  if(!documentedDatedEntry(sprint)||!documentedDatedEntry(vma)||datesIssue([sprint.entry,vma.entry],today).length)return undefined;
+  const meanKmh=sprint.value*3.6/15;
+  if(meanKmh<=vma.value)return undefined; // an allegedly maximal 15 s mean that does not exceed VMA is not comparable
+  return {distanceM:sprint.value,meanKmh,vmaKmh:vma.value,pct:Math.round(1000*meanKmh/vma.value)/10,sprintDate:sprint.entry.date,vmaDate:vma.entry.date};
+}
+export function sprintMeanRatioLine(g:NativeGIndex):string|null{
+  const r=g.sprintMeanRatio;
+  if(!r)return null;
+  const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+  return `Vitesse moyenne sur 15 s / VMA : ${fmt(r.pct)} % (${fmt(r.meanKmh)} km/h sur ${fmt(r.distanceM)} m ; VMA ${fmt(r.vmaKmh)} km/h ; sprint du ${frDay(r.sprintDate)}, VMA du ${frDay(r.vmaDate)}). Rapport mécanique descriptif, ni vitesse maximale de sprint, ni ASR, ni G-Index.`;
+}
 function downstream(sport: "bike" | "run", s: NativeSnapshot, fields: Record<string, number | null>, today: string) {
   // Même estimateur aval que TFCL 2.1, sur une copie réduite aux entrées retenues : ni tests, ni historique,
   // ni objectif, ni mesure lactate (qui reste une référence séparée).
@@ -513,8 +540,9 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
   };
   const all = [a.sprint, a.vma, a.pace];
   const entries = all.map((x) => x.entry);
+  const sprintRatio=sprintMeanRatio(a.sprint,a.vma,today);
   const missing = all.filter((x) => x.value == null);
-  if (missing.length) return base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label + (x.entry.reason ? " (" + x.entry.reason + ")" : "")).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate);
+  if (missing.length) return {...base("run", "indetermine", [`Entrée absente ou écartée : ${missing.map((x) => x.entry.label + (x.entry.reason ? " (" + x.entry.reason + ")" : "")).join(", ")}. Le lecteur natif course exige le sprint 15 s, la VMA et l'allure soutenue du même bilan.`], entries, lactate),sprintMeanRatio:sprintRatio};
   const thresholdKmh = 3600 / (a.pace.value as number);
   if (thresholdKmh > (a.vma.value as number)) {
     return base("run", "indetermine", [`Entrées incohérentes : l'allure soutenue (${thresholdKmh.toFixed(1)} km/h) dépasse la VMA (${a.vma.entry.display}).`], entries, lactate);
@@ -538,7 +566,7 @@ function run(s: NativeSnapshot, today: string): NativeGIndex {
     envelopeNote: down ? `Enveloppe heuristique = intervalle aval seul (${fr2(down.low)}–${fr2(down.high)}) : l'estimateur amont de course ne fournit pas d'intervalle. Ce n'est pas un intervalle de confiance statistique.`
       : "Aucun intervalle natif disponible pour ces entrées.",
     scale: { min: 0.2, max: 0.9 }, formula: `Estimateur course (${est.sources.join(" + ")}) — ${SCALE_NOTE}. TTE, économie de course, puissance et vélo ne sont pas transmis.`,
-    entries, reasons, nativeWarnings: est.details ? [est.details] : [], lactateReference: lactate,
+    entries, reasons, nativeWarnings: est.details ? [est.details] : [], sprintMeanRatio:sprintRatio, lactateReference: lactate,
     comparison: NO_COMPARISON("Garde-fou de recherche : aucune comparaison aux repères, aucune priorité n'est tirée de cette sortie."),
   };
 }

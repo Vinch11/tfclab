@@ -63,3 +63,43 @@ describe("CAP : relecture des mesures sources Track Day sans écrire le bilan",(
     expect(entry(bad,"sprint_15s_distance").verdict).toBe("ecartee");
   });
 });
+
+describe("rapport descriptif vitesse moyenne 15 s / VMA",()=>{
+  it("transmet le rapport documenté sans lever le garde-fou ni assimiler la moyenne à l'ASR",()=>{
+    const r=read(s);
+    expect(r.sprintMeanRatio).toMatchObject({distanceM:110,meanKmh:26.4,vmaKmh:17,pct:155.3,sprintDate:date,vmaDate:date});
+    expect(r.status).toBe("garde_fou");
+    expect(r.comparison.ranges).toEqual([]);
+    const p=buildBetaProjection(s,{...ctx,stableHierarchy:["VMA"]});
+    for(const text of [betaBriefMarkdown("STABLE EXACT",p,"Fictif").split("# Partie B")[1],betaReportChapterHTML(p,"coach")]){
+      expect(text).toContain("155,3 %");
+      expect(text).toContain("ni ASR, ni G-Index");
+    }
+    expect(betaReportChapterHTML(p,"athlete")).toContain("155,3 % de ta VMA");
+    expect(p.hierarchy.filter(h=>h.kind==="stable").map(h=>h.label)).toEqual(["VMA"]);
+    expect(p.hierarchy.find(h=>h.kind==="gindex")?.rank).toBeNull();
+    expect(p.readings[0].reading.rows.find(r=>r.key==="reserve")?.state).toBe("indetermine");
+  });
+  it("compare les capacités mécaniques à VMA égale sans conclure sur la glycolyse",()=>{
+    const other={...s,sprint_15s_distance:100,critical_metrics:{...s.critical_metrics as object,trackSprints:{date,flying15Metres:100,surface:"piste"}}};
+    expect(read(other).sprintMeanRatio?.pct).toBe(141.2);
+    expect(read(s).sprintMeanRatio?.pct).toBeGreaterThan(read(other).sprintMeanRatio!.pct);
+    expect(read(other).status).toBe("garde_fou");
+    expect(read(other).comparison.ranges).toEqual([]);
+  });
+  it("conserve l'observation si l'allure soutenue est absente, sans calculer le G-Index",()=>{
+    const r=read({...s,pace_threshold_sec_per_km:null});
+    expect(r.sprintMeanRatio?.pct).toBe(155.3);
+    expect(r.status).toBe("indetermine");
+    expect(r.value).toBeNull();
+  });
+  it("bloque les dates non comparables, VMA dérivée du 1500 ou sprint non documenté",()=>{
+    const fields=s.field_sources as Record<string,unknown>;
+    for(const bad of [
+      {...s,field_sources:{...fields,sprint_15s_distance:{source:"track_day"}}},
+      {...s,field_sources:{...fields,vma:{source:"estimated_1500",testDate:date}}},
+      {...s,field_sources:{...fields,sprint_15s_distance:{...(fields.sprint_15s_distance as object),testDate:"2026-11-18"}},critical_metrics:{...s.critical_metrics as object,trackSprints:{date:"2026-11-18",flying15Metres:110}}},
+      {...s,sprint_15s_distance:60,critical_metrics:{...s.critical_metrics as object,trackSprints:{date,flying15Metres:60}}},
+    ])expect(read(bad).sprintMeanRatio).toBeUndefined();
+  });
+});
