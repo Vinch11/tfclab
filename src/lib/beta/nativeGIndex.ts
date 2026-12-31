@@ -113,6 +113,9 @@ export interface NativeGIndex {
   powerConflicts?:PowerConflict[];
   /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
   shortPowerRatios?: ShortPowerRatio[];
+  /** Numerical counterfactual at the existing historical branch switch.
+   * The adjacent 1 W probe is not a measurement, error bar or physiological norm. */
+  tierBoundaryProbe?: {field:"ftp"|"map5min_w";recordedW:number;adjacentW:number;recordedOutput:number;adjacentOutput:number|null}[];
   /** Mean 15 s speed relative to independently documented field VMA, not maximal sprint speed/ASR. */
   sprintMeanRatio?: SprintMeanRatio;
   /** Mesure lactate protocolaire du bilan : référence séparée, jamais requalifiée en G-Index. */
@@ -137,6 +140,7 @@ export function gIndexReviewNote(g:NativeGIndex,today:string):string {
     ...datesIssue(sources,today),
   ];
   if(g.sport==="run") lines.push("Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.");
+  else if(g.tierBoundaryProbe?.length)lines.push("Limite du modèle vélo : bascule discontinue de ses pondérations lorsque FTP / puissance 5 min franchit 85 %. Le test numérique à 1 W de distance n'est pas une nouvelle mesure ; compléter le dossier ne corrige pas cette limite. Aucun repère directionnel.");
   else if(g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))lines.push("Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.");
   if(g.entries.some(e=>e.verdict==="ecartee_natif"))lines.push("Exclusion propre à l'estimateur : ne pas effacer une observation de terrain ni ses rapports descriptifs lorsque leurs propres conditions sont remplies.");
   if(g.status==="indetermine"&&!missing.length&&!excluded.length&&!g.powerConflicts?.length&&g.reasons[0])lines.push(g.reasons[0]);
@@ -408,6 +412,36 @@ function union(a: { low: number; high: number } | null, b: { low: number; high: 
   return { low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
 }
 
+/**
+ * Historical Score G changes weights discontinuously at rfm > .85. Check
+ * the adjacent watt on the actual stored scale only when that exact branch
+ * changes. No generic uncertainty margin or physiological threshold is
+ * introduced. Keep the native recorded output and envelope untouched.
+ */
+function probeBikeTierBoundary(input:{ftp:number;map5min_w:number;p30s_w:number;p60s_w:number;pmax_5s:number},output:number):NonNullable<NativeGIndex["tierBoundaryProbe"]>{
+  const hybrid=(ftp:number,p5:number)=>ftp/p5>0.85; // exact existing computeScoreG tier rule
+  const side=hybrid(input.ftp,input.map5min_w);
+  const probes:NonNullable<NativeGIndex["tierBoundaryProbe"]>=[];
+  for(const field of ["map5min_w","ftp"] as const){
+    const recordedW=input[field];
+    for(const delta of [-1,1]){
+      const adjacentW=recordedW+delta;
+      const neighbor={...input,[field]:adjacentW};
+      if(!(neighbor.ftp>0&&neighbor.map5min_w>neighbor.ftp&&neighbor.p60s_w>=neighbor.map5min_w)||
+        hybrid(neighbor.ftp,neighbor.map5min_w)===side)continue;
+      const alternative=computeVLamaxBikeV2Enhanced(neighbor);
+      const next=alternative.formula==="insufficient"||!(alternative.value>0)?null:alternative.value;
+      if(next!==output)probes.push({field,recordedW,adjacentW,recordedOutput:output,adjacentOutput:next});
+    }
+  }
+  return probes;
+}
+function tierProbeNote(probes:NonNullable<NativeGIndex["tierBoundaryProbe"]>):string{
+  return "Garde-fou de recherche vélo : la pondération historique change brusquement au passage de FTP / puissance 5 min = 85 %."+
+    probes.map(p=>` Test numérique (non mesuré) : ${p.field==="ftp"?"FTP":"puissance 5 min"} ${p.recordedW} → ${p.adjacentW} W, sortie ${fr2(p.recordedOutput)} → ${p.adjacentOutput==null?"indéterminée":fr2(p.adjacentOutput)}.`).join("")+
+    " Aucune comparaison directionnelle ni conclusion glycolytique sur ce bilan ; les puissances documentées restent distinctes.";
+}
+
 function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGIndex {
   const lactate = finite(s.vlamax) && s.vlamax > 0 && hasBikeVlamaxMeasurementEvidence(s)
     ? `Mesure lactate déclarée à vélo : ${fr2(s.vlamax)} mmol/L/s — référence séparée, non utilisée par le lecteur natif.` : null;
@@ -508,7 +542,17 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
     entries, reasons, nativeWarnings: res.warnings, shortPowerRatios:shortPower, lactateReference: lactate,
     comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères ni à un bilan de couverture différente, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
   };
-  if (status === "rejeu_strict" && envelope) g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
+  if (status === "rejeu_strict" && envelope) {
+    // All five values are present after a strict replay; no provenance is
+    // assigned to the adjacent numerical counterfactual.
+    const probes=probeBikeTierBoundary({ftp:a.ftp.value!,map5min_w:a.p5.value!,p30s_w:a.p30.value!,p60s_w:a.p60.value!,pmax_5s:a.pmax.value!},res.value);
+    if(probes.length){
+      const note=tierProbeNote(probes);
+      g.status="garde_fou";g.statusLabel=NATIVE_STATUS_LABEL.garde_fou;
+      g.tierBoundaryProbe=probes;g.reasons.unshift(note);
+      g.comparison=NO_COMPARISON("Limite du modèle : bascule discontinue de pondération à 85 % FTP / puissance 5 min, constatée par le test numérique adjacent. Aucun repère directionnel.");
+    }else g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
+  }
   return g;
 }
 

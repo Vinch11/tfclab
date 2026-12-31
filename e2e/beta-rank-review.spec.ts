@@ -100,3 +100,19 @@ test("Goal Fit : matrice des limites visible, sans confondre absence de preuve e
   await expect(vma).toContainText("VMA non établie");
   expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+
+test("G-Index vélo : comparaison suspendue au changement de pondération, test numérique distinct du bilan",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?tier");
+  const card=page.getByTestId("beta-visual-bike").getByTestId("beta-tier-boundary");
+  await expect(card).toContainText("Sortie du bilan");
+  await expect(card).toContainText("0,51");
+  await expect(card).toContainText("Test numérique (non mesuré)");
+  await expect(card).toContainText("0,46");
+  await expect(card).toContainText("295 W");
+  await expect(card).toContainText("294 W");
+  const reading=page.getByTestId("dossier-beta-bike").getByTestId("beta-gindex");
+  await expect(reading).toHaveAttribute("data-status","garde_fou");
+  await expect(reading.getByTestId("beta-gindex-comparison")).toContainText("Aucun repère directionnel");
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
