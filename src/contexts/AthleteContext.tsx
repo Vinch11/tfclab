@@ -96,7 +96,8 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
   // "UI athletes" : on expose une forme proche de ton ancien type Athlete
   const athletes = useMemo(() => {
     return (dbAthletes || []).map((a) => {
-      const refs = normalizeRefs(a.refs as any);
+      const refs = normalizeRefs(a.refs);
+      const rawRefs = a.refs && typeof a.refs === "object" && !Array.isArray(a.refs) ? a.refs : null;
       return {
         id: a.id,
         nom: a.name,
@@ -106,7 +107,7 @@ export function AthleteProvider({ children }: { children: ReactNode }) {
         active_snapshot_id: a.active_snapshot_id ?? null,
         dateNaissance: a.birth_date ?? null,
         ambition: normalizeAmbitionLevel(refs.ambition),
-        declaredAmbition: readExplicitAmbitionLevel((a.refs as any)?.ambition),
+        declaredAmbition: readExplicitAmbitionLevel(rawRefs?.ambition),
         is_hidden: a.is_hidden ?? false,
         // legacy compat :
         historique: [],

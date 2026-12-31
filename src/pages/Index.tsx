@@ -1516,7 +1516,7 @@ const Index = ({ renderLab }: { renderLab?: (input: LabProjection | null) => Rea
           athletes={athletes.filter(a => !a.is_hidden || a.id === currentAthlete.id)}
           onSelectAthlete={setSelectedAthleteId}
           ambition={currentAmbition}
-          ambitionDeclared={readExplicitAmbitionLevel((betaAthlete?.refs as any)?.ambition)}
+          ambitionDeclared={readExplicitAmbitionLevel(betaAthlete?.refs && typeof betaAthlete.refs === "object" && !Array.isArray(betaAthlete.refs) ? betaAthlete.refs.ambition : null)}
           onAmbitionChange={updateCurrentAthleteAmbition}
           onGoalChange={async (goal, options) => {
             await updateAthleteGoal(goal, { ...options, raceFormat: options?.raceFormat ?? null });
