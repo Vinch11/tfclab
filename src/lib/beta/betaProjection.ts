@@ -321,10 +321,10 @@ function holdEvidenceHTML(p:BetaProjection):string {
   return p.holdEvidence.map(h=>`<section data-beta-hold-evidence="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid"><b>Tenue au seuil · ${esc(SPORT_LABEL[h.sport])}</b><p style="font-size:11px">${esc(h.reference)}</p>${h.windows.map(w=>`<div style="margin:5px 0"><b>${esc(w.label)} · ${esc(holdDisplay(w))}</b>${w.status!=="non_evalue"?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0">${([["Borne inférieure déclarée",w.low,"≥"],["Borne supérieure déclarée",w.high,"≤"]] as const).map(([label,v,op])=>`<div style="border:1px solid #cbd5e1;padding:5px;border-radius:5px"><span style="font-size:10px">${label}</span><div style="font-weight:600">${v==null?"—":esc(op+" "+v.toLocaleString("fr-FR",{maximumFractionDigits:2})+" min")}</div></div>`).join("")}</div>`:""}<p style="font-size:10px">${esc(w.note)}${w.excluded?" · "+w.excluded+" fiche(s) écartée(s).":""}</p></div>`).join("")}${h.unattached?`<p>${h.unattached} fiche(s) non rattachable(s).</p>`:""}<p style="font-size:10px;color:#475569">${esc(HOLD_LIMIT)}</p></section>`).join("");
 }
 /** Print-safe summary using the identical display rows and same-unit bars as the on-screen cards. */
-function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
+function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete",includePriority=true):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${audience==="coach"?goalFitMatrixHTML(p):""}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${audience==="coach"?goalFitMatrixHTML(p):""}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${visualSports(p).map(s=>{
     const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=s.metrics.filter(m=>!visible.includes(m));
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;
@@ -337,9 +337,23 @@ function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):stri
     return `<div style="margin:8px 0 12px"><h3 style="font-size:14px;margin:4px 0">${SPORT_LABEL[s.sport]}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${visible.map(m=>`<div style="border:1px solid #dbeafe;border-radius:8px;padding:7px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:14px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div>${absent.length?`<p style="font-size:10px;color:#475569">Sans valeur : ${absent.map(m=>esc(m.label)).join(" · ")}</p>`:""}${track}${best20ChartHTML(s.best20)}${audience==="coach"?sharedInputsHTML(s.shared):""}${sourceMap}${s.pairs.map(r=>{const max=Math.max(r.first,r.second);return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">${esc(r.label)}</figcaption>${([[r.firstLabel,r.first,"#0369a1"],[r.secondLabel,r.second,"#93c5fd"]] as const).map(([label,v,color])=>`<div style="display:flex;justify-content:space-between;font-size:10px"><span>${esc(label)}</span><b>${fmt(v)} ${esc(r.unit)}</b></div><div style="height:6px;border-radius:5px;background:#e2e8f0;margin:3px 0"><div style="height:6px;background:${color};border-radius:5px;width:${barWidth(v,max)}%"></div></div>`).join("")}<div style="display:flex;justify-content:space-between;font-size:9px;color:#475569"><span>0</span><span>${fmt(max)} ${esc(r.unit)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(r.detail)}</p></figure>`}).join("")}</div>`;
   }).join("")}</div>`;
 }
+/** Presentation-only, deliberately no ranking of the experimental observations.
+ * The full edition and Brief B retain all original evidence/review lines. */
+function decisionRankTableHTML(p:BetaProjection):string {
+  const num=(n:number|null)=>n==null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:2});
+  const ranked=p.hierarchy.filter(r=>r.kind==="stable");
+  const open=p.hierarchy.filter(r=>r.kind!=="stable");
+  const review=(r:BetaHierarchyRow)=>r.review?`<b data-beta-rank-review="${r.review.state}">${esc(REVIEW_STATES[r.review.state])}</b>${r.review.observations.map(o=>`<div>${esc(o.label)} : <strong>${esc(o.value)}</strong> · ${esc(o.status)}</div>`).join("")}`:"";
+  return `<div data-beta-decision-ranks="true">
+  <h3 style="font-size:14px;margin:10px 0 4px">Priorités structurées du Brief Stable</h3>
+  ${ranked.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang du Brief</th><th style="${TH}">Facteur</th><th style="${TH}">Lecture des preuves en Bêta</th></tr></thead><tbody>${ranked.map(r=>`<tr style="break-inside:avoid"><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD}"><b>${esc(r.label)}</b>${r.stableComparison?`<div style="font-size:10px;color:#475569">Valeur / cible Stable : ${num(r.stableComparison.value)} / ${num(r.stableComparison.target)} (unité non transmise)</div>`:""}</td><td style="${TD}">${review(r)}</td></tr>`).join("")}</tbody></table>`:`<p>${esc(p.stableNote??"Aucun rang transmis.")}</p>`}
+  <h3 style="font-size:14px;margin:10px 0 4px">Hypothèses non classées</h3>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${open.map(r=>{const reading=r.kind==="gindex"?p.readings.find(({sport})=>(r.label==="G-Index"&&p.readings.length===1)||r.label===`G-Index · ${SPORT_LABEL[sport]}`)?.reading:null; const g=reading?.gIndex;return `<div data-beta-unranked="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:7px;break-inside:avoid"><b>${esc(r.label)}</b><div style="font-size:10px;color:#475569">${esc(r.rankLabel)}</div>${g?`<strong>${esc(g.statusLabel)}</strong>${g.native.value!=null?`<div>Sortie native : ${esc(g.display)} · enveloppe ${esc(g.envelope)}</div>`:""}<p style="font-size:10px;margin:3px 0">${esc(g.native.comparison.relationLabel)} · ${esc(g.native.comparison.line)}</p>`:`<p style="font-size:10px;margin:3px 0">${esc(r.detail)}</p>`}</div>`;}).join("")}</div></div>`;
+}
+export type BetaCoachReportDetail="decision"|"complete";
 /** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
  * the same immutable beta projection and are placed beside the corresponding native sections. */
-export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "athlete") {
+export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "athlete", detail:BetaCoachReportDetail="complete") {
   const part=(id:string,title:string,body:string)=>`<section id="beta-${id}" data-beta-native="${audience}" class="edition-section" style="border-top:2px solid #bfdbfe;margin:16px 0;padding-top:10px;font-size:12px;line-height:1.45;color:#0f172a">
 <div style="${MARK_STYLE}">${esc(BETA_MARK)}</div><h2 style="font-size:18px;margin:12px 0 6px">${esc(title)}</h2>${body}</section>`;
   if(audience==="athlete") {
@@ -358,6 +372,30 @@ ${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LAB
 ${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(durabilitySummary(p,"athlete"))}` : ""}
 ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
 <p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>`),
+    };
+  }
+  if(detail==="decision"){
+    const reviewRows=p.hierarchy.filter(r=>r.kind==="stable"&&r.review);
+    const reviewTable=reviewRows.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Facteur du Brief</th><th style="${TH}">Contrôle de la preuve</th></tr></thead><tbody>${reviewRows.map(r=>`<tr style="break-inside:avoid"><td style="${TD}"><b>${esc(r.label)}</b></td><td style="${TD}">${esc(r.review!.check)}</td></tr>`).join("")}</tbody></table>`:"";
+    return {
+      decision:part("decision","Hiérarchie bêta des limiteurs",`
+<p>${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
+<p style="color:#475569">${esc(ACTIONS_NOTE)} ${esc(PROFILE_CONTEXT_NOTE)}</p>
+${decisionRankTableHTML(p)}
+<p style="font-size:11px;color:#475569">Aucun reclassement : les preuves ne permettent pas de pondérer les écarts et la pertinence relative entre indicateurs. Le G-Index n’est pas une VLamax mesurée.</p>
+${betaVisualSummaryHTML(p,"coach",false)}
+<p data-beta-detail="decision" style="font-size:11px;color:#475569">Édition décisionnelle : les preuves détaillées, les références scientifiques et les contrôles d’archives restent disponibles dans le rapport coach avec annexe scientifique et dans le Brief Bêta.</p>`),
+      evidence:part("preuves","Repères et conditions d’interprétation",`
+${p.vo2Evidence.length?ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail)):""}
+${p.otherNativeEvidence.length?ul(p.otherNativeEvidence.map(e=>e.label+" : "+e.detail)):""}
+${p.testingDayPair?`<h3>Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}`:""}
+${p.durabilityEvidence.length?`<h3>Durabilité — observations natives distinctes</h3>${ul(durabilitySummary(p,"coach"))}`:""}
+${p.readings.map(({sport,reading})=>`<h3 style="font-size:14px;margin:10px 0 4px">${SPORT_LABEL[sport]}</h3>${reading.gIndex.status==="non_applicable"?"":ul([reading.gIndex.statusLabel+": "+reading.gIndex.native.comparison.line,...reading.gIndex.native.reasons])}${observationTableHTML(reading)}`).join("")}
+<p style="font-size:11px;color:#475569">Les états du Goal Fit sont expliqués dans la matrice en début de rapport. Une comparaison non évaluée n’est pas un déficit ; une limite méthodologique ne se résout pas nécessairement par un nouveau test.</p>`),
+      review:part("suivi","Revue coach — vérifications avant le plan (non classées)",`
+${reviewTable}
+${ul(p.reviewLines.filter(line=>line.includes(" · Réserve et G-Index :")))}
+<p style="font-size:11px;color:#475569">Relire les sources, dates et protocoles et les consignes du coach. Le potentiel de progression, la phase de saison et la réponse à l’entraînement ne sont pas établis par un bilan isolé. Aucune séance ni dose prescrite.</p>`),
     };
   }
   return {
