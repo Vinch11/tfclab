@@ -4,7 +4,7 @@ import type { OtherNativeEvidence } from "./otherNativeEvidence";
 import { getFtpKgTargetByAmbition,getVmaTargetByAmbition } from "@/lib/physiologicalTargets";
 import { CS_VMA_ZONE,CS_VMA_REFERENCE_NOTE } from "@/lib/criticalSpeedVmaReference";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { validTestDate, reviewedMassCapture } from "@/lib/testMeasurementReview";
 import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import { resolveGoalFitContext,existingTteReference,type GoalFitContext } from "./goalFitContext";
 import type { DossierContext,DossierSnapshot,DossierSport } from "./fromDossier";
@@ -40,16 +40,17 @@ function massEvidence(s:DossierSnapshot,today:string) {
   const unitOk=meta.unit==null || typeof meta.unit==="string"&&meta.unit.trim().toLowerCase()==="kg";
   // Nolio terrain reader verifies POIDS in kg before storing an observed declaration.
   // 'nonMaximal' on that capture says nothing about a body-mass observation.
-  const storedNolio=declared==="nolio"&&meta.assistant==="nolio_terrain"&&typeof meta.protocol==="string"&&meta.protocol.startsWith("Nolio · POIDS · ")&&meta.estimate===false;
-  const declaredMass=["manual","lab"].includes(declared)&&meta.measurement==="mass"&&meta.unit==="kg"&&meta.estimate===false;
+  const storedNolio=!Object.prototype.hasOwnProperty.call(meta,"captureProtocol")&&declared==="nolio"&&meta.assistant==="nolio_terrain"&&typeof meta.protocol==="string"&&meta.protocol.startsWith("Nolio · POIDS · ")&&meta.estimate===false;
+  const versioned=Object.prototype.hasOwnProperty.call(meta,"captureProtocol");
+  const declaredMass=versioned?reviewedMassCapture(meta,s.weight_kg):["manual","lab"].includes(declared)&&meta.measurement==="mass"&&meta.unit==="kg"&&meta.estimate===false;
   const declaration=readEvidenceDate(meta);
   const limits=[...(!pos(s.weight_kg)?["Masse positive absente du bilan."]:[]),
     ...(!unitOk?["Unité de masse incompatible : aucune conversion supposée."]:[]),
-    ...(!storedNolio&&!declaredMass?["Origine et nature de la masse non documentées."]:[]),
+    ...(!storedNolio&&!declaredMass?[versioned?"Déclaration de masse non concordante avec la valeur ou le protocole enregistré.":"Origine et nature de la masse non documentées."]:[]),
     ...(declaration.conflict?["Dates de masse contradictoires."]:[]),
     ...dateLimits(declaration.date,today,"de masse")];
   const date=declaration.date;
-  const detail=storedNolio?"Masse déclarée Nolio en kg (capture terrain, pas une pesée certifiée)":declaredMass?"Masse en kg déclarée et documentée":"Masse enregistrée, provenance non vérifiée";
+  const detail=storedNolio?"Masse déclarée Nolio en kg (capture terrain, pas une pesée certifiée)":declaredMass?(versioned?"Mesure de masse déclarée au coach avec date et valeur, non certifiée par TFCL":"Masse en kg déclarée et documentée"):"Masse enregistrée, provenance non vérifiée";
   return {limits,date,unitOk,detail};
 }
 function numericPosition(value:number|null,target:number|null,unit:string,limits:string[]) {
