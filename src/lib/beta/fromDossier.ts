@@ -82,6 +82,8 @@ export interface DossierContext {
   today?: string;
   athleteId?: string;
   durabilityTests?: readonly import("./durabilityEvidence").DurabilityTestRecord[];
+  /** Other already loaded athlete-scoped bilans: presence inventory only, never merged into the reference. */
+  comparisonSnapshots?: readonly import("./testingDayPair").PairSnapshot[];
 }
 
 export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSport, ctx: DossierContext): BetaInput {

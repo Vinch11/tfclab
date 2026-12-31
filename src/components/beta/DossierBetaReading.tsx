@@ -42,7 +42,7 @@ export function useBetaProjection(input: DossierBetaInput | null): BetaProjectio
   const detailKey = JSON.stringify(input?.stableLimiterDetails ?? []);
   const enabled = beta && input !== null;
   return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
-    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, today, athleteId, durabilityTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
+    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, today, athleteId, comparisonSnapshots, durabilityTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
       athleteId&&comparisonSnapshots ? readTestingDayPair(testingDaySelection,comparisonSnapshots,athleteId,validTestDate(today)?today:new Date().toISOString().slice(0,10)):null) : null,
     [enabled, goal, ambition, age, profileCss, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,testingDaySelection]);
 }

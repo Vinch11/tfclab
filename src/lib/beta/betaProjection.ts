@@ -13,6 +13,7 @@ import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "
 import { readGoalFit, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import type { EntryVerdict } from "./nativeGIndex";
+import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
 import { dossierInput, sportsForGoal, type DossierContext, type DossierSnapshot, type DossierSport } from "./fromDossier";
@@ -136,6 +137,8 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   // under their source families; never sum gaps or infer training responsiveness.
   const reviewLines = [
     "Avant de décider du plan — confronter les rangs stables aux sources du bilan, à l’objectif et à l’ambition déclarés. Vérifier les exclusions/consignes du coach ; aucune séance ni dose n’est proposée ici.",
+    ...(goalFit.rows.length && !goalFit.rows.some(r=>r.relation!=="non_evalue")?["Goal Fit : aucun de ses indicateurs n’autorise actuellement une comparaison aux repères. Ce manque de couverture ne signifie ni objectif irréaliste ni absence de limiteur. Les observations descriptives et les rangs stables restent distincts."]:[]),
+    ...missingEvidenceArchiveLines(snapshot,ctx,readings),
     "Potentiel de progression et phase de saison : non établis par un bilan isolé. Même deux Testing Days comparables ne donnent qu’un écart arithmétique, pas une réponse attendue à l’entraînement. Le coach situe ces observations dans le calendrier existant.",
   ];
   for (const {sport,reading} of readings) {
@@ -272,7 +275,7 @@ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "a
     return {
       decision:part("profil","Ton profil — nouvelle lecture expérimentale",`
 <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones. Aucune nouvelle priorité : les pistes ne deviennent pas des limiteurs tant que les données et leur pertinence ne sont pas établies.</p>
-<p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+<p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
 ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
 ${p.otherNativeEvidence.length ? ul(p.otherNativeEvidence.map(e=>e.athleteLine)) : ""}
 <h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(goalFitSummary(p,"athlete"))}
