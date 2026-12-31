@@ -1,8 +1,49 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fileURLToPath } from 'node:url';
 
 GlobalWorkerOptions.workerSrc = fileURLToPath(new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url));
+
+
+/** Keep the existing five-second render assertion. On failure log only
+ * transport state and structure, never the body or session document. */
+async function openProfileReport(page:Page,audience:"athlète"|"coach"):Promise<Page> {
+  const events:string[]=[];
+  const onPage=(popup:Page)=>{
+    popup.on("pageerror",error=>events.push("pageerror: "+error.name+" "+error.message.slice(0,160)));
+    popup.on("requestfailed",request=>events.push("requestfailed: "+request.resourceType()+" ("+(request.failure()?.errorText??"")+")"));
+  };
+  const ctx=page.context();
+  ctx.on("page",onPage);
+  let report:Page|undefined;
+  try {
+    [report]=await Promise.all([
+      ctx.waitForEvent("page"),
+      page.getByRole("button",{name:new RegExp("^Rapport "+audience)}).click(),
+    ]);
+    await expect(report.locator("main.edition")).toBeVisible();
+    await expect(report).toHaveURL(/\/print-preview\?d=/);
+    return report;
+  } catch(error) {
+    // All fixtures are fictitious. Inspect only the transport metadata
+    // (no document contents, IDs, URL query or auth information).
+    const inspect=(p:Page)=>p.evaluate(()=>{
+      const body=document.body?.innerText??"";
+      let sizes:number[]|null=null,requestedSize:number|null=null;
+      try{
+        sizes=Object.keys(sessionStorage).filter(k=>k.startsWith("tfc:printPreview:")).map(k=>sessionStorage.getItem(k)?.length??0);
+        const key=new URLSearchParams(location.search).get("d");
+        if(key?.startsWith("tfc:printPreview:"))requestedSize=sessionStorage.getItem(key)?.length??0;
+      }catch{/* Storage may be unavailable in the new tab. */}
+      return {location:location.pathname,ready:document.readyState,main:!!document.querySelector("main.edition"),
+        appShell:!!document.getElementById("root"),opening:body.includes("Ouverture de la page"),bodyLength:body.length,
+        missing:body.includes("Document introuvable"),opener:!!window.opener,documentSizes:sizes,requestedSize};
+    }).catch(()=>({unavailable:true}));
+    console.error("PRINT_TRANSPORT_DIAGNOSTIC",JSON.stringify({audience,source:await inspect(page),
+      popup:report?await inspect(report):null,events:events.slice(0,12)}));
+    throw error;
+  } finally {ctx.off("page",onPage);}
+}
 
 test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et ordinateur', async ({page, context, browserName}) => {
   // The document also supports system fonts when the external font CDN is unavailable.
@@ -19,12 +60,7 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
     if (!(await page.getByRole('dialog').isVisible())) {
       await page.getByRole('button', {name:'Rapports coach et athlète'}).click();
     }
-    const [report] = await Promise.all([
-      context.waitForEvent('page'),
-      page.getByRole('button', {name: new RegExp('^Rapport ' + audience)}).click(),
-    ]);
-    await expect(report.locator('main.edition')).toBeVisible();
-    await expect(report).toHaveURL(/\/print-preview\?d=/);
+    const report=await openProfileReport(page,audience as "athlète"|"coach");
     await expect(report.locator('main')).toContainText('Camille');
     if (audience === 'coach') await expect(report.locator('main')).toContainText('Enchaînement spécifique');
     else await expect(report.locator('main')).not.toContainText('Enchaînement spécifique');
@@ -85,4 +121,84 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
     }
     await report.close();
   }
+});
+
+test('Bêta : même profil, rapport décisionnel par défaut, annexe complète et retour Stable sans écriture', async ({page,context})=>{
+  test.setTimeout(60_000); // four independent native report openings
+  const writes:string[]=[];
+  await context.route('**/*',async route=>{
+    const url=new URL(route.request().url()), method=route.request().method();
+    if(url.hostname==='localhost'||url.hostname==='127.0.0.1')return route.continue();
+    if(url.pathname.includes('/rest/v1/')){
+      if(!['GET','HEAD','OPTIONS'].includes(method)){writes.push(method+' '+url.pathname);return route.abort();}
+      if(url.pathname.endsWith('/profiles'))return route.fulfill({json:[{role:'STAFF_COACH'}]});
+      if(url.pathname.endsWith('/training_plan'))return route.fulfill({json:[
+        {date:'2027-01-04',phase:'Endurance',custom_workout_title:'Sortie vélo régulière'},
+        {date:'2027-01-12',phase:'Allure de course',custom_workout_title:'Enchaînement spécifique'},
+      ]});
+      return route.fulfill({json:[]});
+    }
+    if(url.pathname.includes('/auth/v1/')||url.pathname.includes('/functions/v1/')){
+      if(!['GET','HEAD','OPTIONS'].includes(method))writes.push(method+' '+url.pathname);
+      return route.fulfill({status:401,json:{message:'Offline test'}});
+    }
+    if(url.hostname==='fonts.googleapis.com')return route.fulfill({contentType:'text/css',body:''});
+    // Isolated fixture: no access to a real coach account, athletes or Nolio.
+    return route.abort();
+  });
+  await page.goto('/__e2e/dashboard-profile?beta-reports=1');
+  const selector=page.getByTestId('version-switch');
+  const stable=selector.getByRole('button',{name:'TFCL 2.1'}), beta=selector.getByRole('button',{name:'Bêta'});
+  const openDialog=async()=>page.getByRole('button',{name:'Rapports coach et athlète'}).click();
+  const closeDialog=async()=>{await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);};
+  const appendix=page.getByRole('switch',{name:'Inclure l’annexe scientifique Bêta'});
+  await expect(stable).toHaveAttribute('aria-pressed','true');
+  await openDialog();
+  await expect(appendix).toHaveCount(0);
+  const original=await openProfileReport(page,'coach');
+  await expect(original.locator('main')).toContainText('Camille');
+  await expect(original.locator('[data-beta-native]')).toHaveCount(0);
+  const originalText=await original.locator('main').innerText();
+  await original.close();
+  await closeDialog();
+
+  await beta.click();
+  await expect(beta).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-reference-snapshot]')).toHaveAttribute('data-reference-snapshot','s1');
+  await openDialog();
+  await expect(appendix).not.toBeChecked();
+  const fold=page.getByTestId('dossier-beta-fold');
+  await expect(fold).toBeVisible();
+  // Exact same scoped athlete/bilan before the native renderer is opened.
+  await fold.locator(':scope > summary').click();
+  const reading=page.getByTestId('dossier-beta');
+  await expect(reading).toHaveAttribute('data-athlete-id','a1');
+  await expect(reading).toHaveAttribute('data-snapshot-id','s1');
+  await fold.locator(':scope > summary').click();
+  const compact=await openProfileReport(page,'coach');
+  await expect(compact.locator('main')).toContainText('Camille');
+  await expect(compact.locator('[data-beta-detail="decision"]')).toHaveCount(1);
+  await expect(compact.locator('[data-beta-decision-ranks]')).toBeVisible();
+  await expect(compact.locator('#lecture-coach')).toContainText('hors hiérarchie du Brief');
+  expect(await compact.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  await compact.close();
+
+  await appendix.click();
+  await expect(appendix).toBeChecked();
+  const complete=await openProfileReport(page,'coach');
+  await expect(complete.locator('main')).toContainText('Camille');
+  await expect(complete.locator('[data-beta-detail="decision"]')).toHaveCount(0);
+  await expect(complete.locator('#beta-decision')).toBeVisible();
+  await complete.close();
+  await closeDialog();
+
+  await stable.click();
+  await expect(stable).toHaveAttribute('aria-pressed','true');
+  await openDialog();
+  await expect(appendix).toHaveCount(0);
+  const returned=await openProfileReport(page,'coach');
+  await expect(returned.locator('[data-beta-native]')).toHaveCount(0);
+  expect(await returned.locator('main').innerText()).toBe(originalText);
+  await returned.close();
+  expect(writes).toEqual([]);
 });
