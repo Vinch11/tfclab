@@ -1,3 +1,4 @@
+import {barWidth,visualSports} from "./visualSummary";
 /**
  * Projection bêta unique du dossier : le Compass, la hiérarchie, les rapports et le Brief bêta lisent
  * tous ce même objet, construit à partir du bilan de référence déjà choisi par TFCL 2.1.
@@ -55,6 +56,8 @@ export interface BetaHierarchyRow {
   rank: number | null;
   rankLabel: string;
   detail: string;
+  /** Original stable values, no inferred unit, no beta target. */
+  stableComparison?: {value:number|null;target:number|null};
 }
 
 export interface BetaProjection {
@@ -98,6 +101,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   for (const ranked of hierarchy) {
     const source=ctx.stableLimiterDetails?.find(r=>r.metric===ranked.label);
     if(source){
+      ranked.stableComparison={value:Number.isFinite(source.value)?source.value:null,target:Number.isFinite(source.target)?source.target:null};
       const fmt=(n:number|null)=>typeof n==="number"&&Number.isFinite(n)?n.toLocaleString("fr-FR",{maximumFractionDigits:2}):"non transmise";
       ranked.detail+=` Valeur stable ${fmt(source.value)} · cible stable ${fmt(source.target)} (champs d'origine, arrondis à l'affichage, unité non transmise séparément). ${source.note??""}`;
     }
@@ -268,6 +272,21 @@ ${detail.map((r) => `<tr><td style="${TD}">${esc(r.label)}</td><td style="${TD};
 </tbody></table>`:"";
   return table+(missing?`<p data-beta-missing="true" style="margin:6px 0;color:#475569">${esc(missing)}</p>`:"");
 }
+/** Print-safe summary using the identical display rows and same-unit bars as the on-screen cards. */
+function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
+  const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
+  const selected=p.hierarchy.find(r=>r.kind==="stable");
+  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span></div>`:""}${visualSports(p).map(s=>{
+    const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
+    const absent=s.metrics.filter(m=>!visible.includes(m));
+    const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;
+    const track=n?.scale&&n.value!=null&&n.envelope?(()=>{
+      const min=n.scale.min,max=n.scale.max,at=(v:number)=>barWidth(v-min,max-min);
+      return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">G-Index · sortie et enveloppe technique</figcaption><div style="position:relative;height:18px;margin:6px 2px"><div style="position:absolute;top:7px;left:0;right:0;height:5px;background:#e2e8f0;border-radius:4px"></div>${n.comparison.ranges.map((r,i)=>`<div style="position:absolute;left:${at(r.min)}%;width:${Math.max(0,at(r.max)-at(r.min))}%;height:15px;top:2px;border:1px ${i?"dotted":"dashed"} #475569;border-radius:4px"></div>`).join("")}<div style="position:absolute;top:7px;height:5px;background:#93c5fd;left:${at(n.envelope!.low)}%;width:${Math.max(0,at(n.envelope!.high)-at(n.envelope!.low))}%"></div><div style="position:absolute;top:1px;height:17px;width:3px;background:#0369a1;left:${at(n.value!)}%"></div></div><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569"><span>${fmt(min)}</span> <span>Échelle héritée non validée</span> <span>${fmt(max)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Sortie ${esc(g!.display)} · enveloppe ${esc(g!.envelope)}. Trait : résultat natif ; bande : enveloppe heuristique${n.comparison.ranges.length?" ; cadres : repères historiques non calibrés":""}.</p></figure>`;
+    })():"";
+    return `<div style="margin:8px 0 12px"><h3 style="font-size:14px;margin:4px 0">${SPORT_LABEL[s.sport]}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${visible.map(m=>`<div style="border:1px solid #dbeafe;border-radius:8px;padding:7px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:14px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div>${absent.length?`<p style="font-size:10px;color:#475569">Sans valeur : ${absent.map(m=>esc(m.label)).join(" · ")}</p>`:""}${track}${s.pairs.map(r=>{const max=Math.max(r.first,r.second);return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">${esc(r.label)}</figcaption>${([[r.firstLabel,r.first,"#0369a1"],[r.secondLabel,r.second,"#93c5fd"]] as const).map(([label,v,color])=>`<div style="display:flex;justify-content:space-between;font-size:10px"><span>${esc(label)}</span><b>${fmt(v)} ${esc(r.unit)}</b></div><div style="height:6px;border-radius:5px;background:#e2e8f0;margin:3px 0"><div style="height:6px;background:${color};border-radius:5px;width:${barWidth(v,max)}%"></div></div>`).join("")}<div style="display:flex;justify-content:space-between;font-size:9px;color:#475569"><span>0</span><span>${fmt(max)} ${esc(r.unit)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(r.detail)}</p></figure>`}).join("")}</div>`;
+  }).join("")}</div>`;
+}
 /** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
  * the same immutable beta projection and are placed beside the corresponding native sections. */
 export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "athlete") {
@@ -278,6 +297,7 @@ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "a
       decision:part("profil","Ton profil — nouvelle lecture expérimentale",`
 <p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones. Aucune nouvelle priorité : les pistes ne deviennent pas des limiteurs tant que les données et leur pertinence ne sont pas établies.</p>
 <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
+${betaVisualSummaryHTML(p,"athlete")}
 ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
 ${p.otherNativeEvidence.length ? ul(p.otherNativeEvidence.map(e=>e.athleteLine)) : ""}
 <h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(goalFitSummary(p,"athlete"))}
@@ -294,6 +314,7 @@ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans c
     decision:part("decision","Hiérarchie bêta des limiteurs",`
 <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(ACTIONS_NOTE)}</p>
 <p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
+${betaVisualSummaryHTML(p,"coach")}
 <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
 <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
 ${p.hierarchy.map((r) => `<tr><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD};font-weight:600">${esc(r.label)}</td><td style="${TD}">${esc(r.detail)}</td></tr>`).join("")}

@@ -103,6 +103,7 @@ it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index 
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("256 %");
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
     expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
+    expect(within(screen.getByTestId("beta-visual-bike")).getAllByTestId("beta-visual-pair")).toHaveLength(2);
     expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
     rendered.unmount();
   }
@@ -146,6 +147,8 @@ it("le tableau de bord, le Compass et les rapports affichent la même hiérarchi
  const hierarchy=screen.getByTestId("dossier-beta-hierarchy").textContent;
  expect(screen.getByTestId("beta-dashboard-overview").getAttribute("data-snapshot-id")).toBe("ref");
  expect(screen.getByTestId("beta-dashboard-goal-fit").textContent).toContain("aucun indicateur comparable");
+ expect(screen.getByTestId("beta-visual-summary").textContent).toContain("250 W");
+ expect(screen.queryAllByTestId("beta-visual-pair")).toHaveLength(0);
  dashboard.unmount();
  for(const view of ["compass","reports","brief"] as const){
   const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);

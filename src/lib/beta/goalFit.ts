@@ -14,6 +14,8 @@ import type { CrossReading } from "./crossReading";
 export type GoalFitRow = {
   id:string; sport:DossierSport; label:string; display:string;
   reference:string|null; gap:number|null;
+  /** Same-unit values for a display-only chart; only when the comparison is admitted. */
+  plot?:{value:number; reference:number; unit:string};
   relation:"non_evalue"|"position_arithmetique"|"position_experimentale"|"repere_descriptif";
   detail:string; athleteLine:string; inputs:string[];
 };
@@ -44,7 +46,7 @@ function massEvidence(s:DossierSnapshot,today:string) {
 }
 function numericPosition(value:number|null,target:number|null,unit:string,limits:string[]) {
   const gap=value!=null&&Number.isFinite(value)&&target!=null&&Number.isFinite(target)&&!limits.length?value-target:null;
-  return {gap,reference:target==null?null:`${fmt(target)} ${unit} (table historique TFCL par ambition, non calibrée)`,
+  return {gap,plot:gap==null?undefined:{value:value!,reference:target!,unit},reference:target==null?null:`${fmt(target)} ${unit} (table historique TFCL par ambition, non calibrée)`,
     relation:gap==null?"non_evalue" as const:"position_arithmetique" as const,
     line:gap==null?`Non évalué — ${limits.join(" ")||noRef}`:`Écart arithmétique au repère : ${signed(gap,unit)}. Ni insuffisance démontrée ni prédiction de performance.`};
 }
@@ -75,7 +77,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       const target=allowed&&scope.family==="triathlon"?getFtpKgTargetByAmbition(scope.key!,scope.ambition!):null;
       const p=numericPosition(ratio,target,"W/kg",limits);
       const display=ratio==null?`FTP ${ftp?.display??"—"} · masse ${pos(s.weight_kg)?fmt(s.weight_kg)+" (enregistrée)":"—"}`:`${fmt(ratio)} W/kg (calcul sur valeurs enregistrées)`;
-      rows.push({id:"ftpkg",sport,label:"FTP / masse",display,reference:p.reference,gap:p.gap,relation:p.relation,
+      rows.push({id:"ftpkg",sport,label:"FTP / masse",display,reference:p.reference,gap:p.gap,plot:p.plot,relation:p.relation,
         detail:`${p.line} ${ftp?.provenance??"FTP absente"} ; ${mass.detail}${mass.date?" du "+mass.date:""}. Le relief, l'aérodynamique et la durée modifient la pertinence de W/kg ; ce n'est pas un objectif de poids.`,
         athleteLine:`À vélo : ${display}. ${p.reference?"Le repère interne est "+p.reference+". ":""}${p.gap==null?"Les données ou l'objectif ne permettent pas de situer ce rapport.":"L'écart arithmétique est "+signed(p.gap,"W/kg")+", sans verdict sur ta course."} Ton coach tient aussi compte du parcours et de l'endurance ; ce n'est pas une invitation à perdre du poids.`,
         inputs:["FTP","masse"]});
@@ -85,7 +87,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
         ...(!vma||vma.state==="indetermine"||vma.state==="enregistre"||vma.state==="estimation"?["VMA non établie par un test admissible."]:[]),...(vma?.limitations??[])];
       const target=allowed&&scope.family==="road"?getVmaTargetByAmbition(scope.key!,scope.ambition!):null;
       const p=numericPosition(pos(s.vma)?s.vma:null,target,"km/h",limits);
-      rows.push({id:"vma",sport,label:"VMA",display:vma?.display??"—",reference:p.reference,gap:p.gap,relation:p.relation,
+      rows.push({id:"vma",sport,label:"VMA",display:vma?.display??"—",reference:p.reference,gap:p.gap,plot:p.plot,relation:p.relation,
         detail:`${p.line} ${vma?.provenance??"VMA absente"}. Une VMA de terrain n'est pas une prédiction de chrono ; économie et endurance comptent aussi.`,
         athleteLine:`En course : VMA ${vma?.display??"—"}. ${p.reference?"Repère interne "+p.reference+". ":""}${p.gap==null?"Pas de comparaison fiable pour cette donnée.":"Écart arithmétique "+signed(p.gap,"km/h")+", à mettre en perspective avec ton endurance et ton économie de course."}`,
         inputs:["VMA"]});

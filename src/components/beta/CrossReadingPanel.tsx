@@ -52,7 +52,7 @@ const pct = (v: number, min: number, max: number) => `${Math.max(0, Math.min(100
 const dec2 = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Sortie native sur l'échelle héritée de l'estimateur : point, enveloppe heuristique et, s'ils sont évalués, les deux repères historiques. */
-function GIndexTrack({ reading }: { reading: CrossReading }) {
+export function GIndexTrack({ reading }: { reading: CrossReading }) {
   const n = reading.gIndex.native;
   if (!n.scale || n.value == null) return null;
   const { min, max } = n.scale;

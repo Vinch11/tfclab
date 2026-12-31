@@ -11,6 +11,7 @@ import {readTestingDayPair,type PairSnapshot} from "@/lib/beta/testingDayPair";
 import {TestingDaySelector} from "@/components/beta/TestingDaySelector";
 import {durabilityDisplay,type DurabilityTestRecord} from "@/lib/beta/durabilityEvidence";
 import type {ArchiveTestRecord} from "@/lib/beta/testArchiveReview";
+import {BetaVisualSummary} from "@/components/beta/BetaVisualSummary";
 import {validTestDate} from "@/lib/testMeasurementReview";
 import type { DossierSnapshot,StableLimiterDetail } from "@/lib/beta/fromDossier";
 
@@ -76,7 +77,8 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">{r.label}</span>
-              <span className="block text-xs leading-snug text-muted-foreground">{r.detail}</span>
+              <>{r.stableComparison&&<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground"><span>Valeur Stable <b className="text-foreground">{r.stableComparison.value?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span><span>Cible Stable <b className="text-foreground">{r.stableComparison.target?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span></span>}</>
+              <details className="mt-0.5 text-xs text-muted-foreground"><summary className="cursor-pointer font-medium">Justification et données</summary><p className="mt-1 leading-snug">{r.detail}</p></details>
             </span>
           </li>
         ))}
@@ -90,7 +92,7 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
         {group("Rangs stables de référence · Brief IA TFCL 2.1", rows.filter((r) => r.kind === "stable"), "dossier-beta-stable-ranks", note)}
         {group("Nouvelles pistes à examiner · non classées", rows.filter((r) => r.kind !== "stable"), "dossier-beta-pistes", null)}
       </div>
-      <p className="mt-3 text-xs leading-snug text-muted-foreground" data-testid="dossier-beta-rerank-note">{rerankNote}</p>
+      <details className="mt-3 text-xs leading-snug text-muted-foreground" data-testid="dossier-beta-rerank-note"><summary className="cursor-pointer font-medium">Comment sont établis les rangs ?</summary><p className="mt-1">{rerankNote}</p></details>
     </div>
   );
 }
@@ -112,6 +114,9 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
         {sameDossierNote ? "Même dossier que TFCL 2.1 : " : ""}<span className="font-medium text-foreground">{athleteName}</span> · {bilanLabel}. {ACTIONS_NOTE}
         <span className="block mt-1" data-testid="dossier-beta-profile-context">{profileContextLabel}. {PROFILE_CONTEXT_NOTE}</span>
       </p>
+      <BetaVisualSummary projection={projection}/>
+      <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+      <details className="rounded-2xl border border-border/60 p-3 sm:p-4" data-testid="beta-deep-reading"><summary className="cursor-pointer text-sm font-semibold">Analyse détaillée par discipline et provenance</summary><div className="mt-3 space-y-3">
       {projection.vo2Evidence.length > 0 && <section data-testid="dossier-beta-vo2" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
         <h4 className="text-sm font-medium text-foreground">VO₂max : provenance du bilan</h4>
         {projection.vo2Evidence.map(e=><div key={e.label}><p className="text-sm font-medium">{e.label}</p><p className="text-xs leading-relaxed text-muted-foreground">{e.detail}</p></div>)}
@@ -184,7 +189,7 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
           </details>)}
         </div>
       </section>
-      <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+      </div></details>
       <details className="rounded-2xl bg-card p-3 sm:p-4" data-testid="beta-review-agenda">
         <summary className="cursor-pointer text-sm font-medium">Revue coach · vérifications avant le plan (non classées)</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">{projection.reviewLines.map(l=><li key={l}>{l}</li>)}</ul>
@@ -267,6 +272,7 @@ export function BetaDashboardOverview({athleteName,...input}:DossierBetaInput & 
         <p className="text-sm font-medium">{athleteName} · {projection.bilanLabel}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">{projection.profileContextLabel}. {ACTIONS_NOTE}</p>
         {!hasComparison&&<p data-testid="beta-dashboard-goal-fit" className="text-xs leading-relaxed text-muted-foreground">Goal Fit : aucun indicateur comparable aux repères en l’état. Ce manque de couverture ne constitue pas un verdict sur la préparation.</p>}
+        <BetaVisualSummary projection={projection}/>
         <HierarchyLadder rows={projection.hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote}/>
       </div>
     </ExperimentalZone>
