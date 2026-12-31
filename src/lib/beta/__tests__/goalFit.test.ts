@@ -92,3 +92,54 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(JSON.stringify(bike)).toBe(before);
   });
 });
+
+describe("Goal Fit : inventaire séparé des limites sans nouveau classement",()=>{
+  it("distingue le contexte absent de données documentées : pas de faux déficit",()=>{
+    const p=buildBetaProjection(bike,{...ctx,goal:null});
+    expect(row(p,"ftpkg").relation).toBe("non_evalue");
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["context"]);
+    const p2=buildBetaProjection(bike,ctx);
+    expect(row(p2,"ftpkg").obstacles).toEqual([]);
+  });
+  it("sépare les preuves manquantes de l’absence de repère VMA pour un triathlon",()=>{
+    const p=buildBetaProjection({date,ftp:270,weight_kg:80,vma:17},ctx);
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["evidence"]);
+    expect(row(p,"vma").obstacles.map(o=>o.kind)).toEqual(["method","evidence"]);
+    expect(row(p,"vma").gap).toBeNull();
+    expect(p.hierarchy[0].review?.observations[0].status).toContain("Données à vérifier");
+    expect(betaReportChapterHTML(p,"coach")).toContain('data-beta-fit-obstacle-matrix="true"');
+    expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("Données à vérifier");
+  });
+  it("un manque de norme ne devient pas un manque de données si la mesure n'est pas directement comparable",()=>{
+    const run:DossierSnapshot={date,vma:17,field_sources:{vma:{source:"vma_test"}},critical_metrics:{trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}};
+    const p=buildBetaProjection(run,ctx);
+    expect(row(p,"vma").obstacles.map(o=>o.kind)).toEqual(["method"]);
+    expect(row(p,"vma").relation).toBe("non_evalue");
+    expect(row(p,"vma").display).toContain("17");
+  });
+  it("la masse suit le même contrat de date explicite que les autres preuves",()=>{
+    const {testDate,...rest}=mass;
+    for(const m of [{...rest,date:testDate},{...mass,date:testDate}]){
+      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+      expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
+    }
+    for(const m of [{...mass,date:null},{...rest,date:null},{...mass,date:"2026-12-19"}]){
+      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+      expect(row(p,"ftpkg").gap).toBeNull();
+      expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toContain("evidence");
+    }
+  });
+  it("une ambition hors grille constitue une limite de méthode, pas une information à inventer",()=>{
+    const p=buildBetaProjection(bike,{...ctx,ambition:"world_class"});
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["method"]);
+    expect(row(p,"ftpkg").reference).toBeNull();
+  });
+});
+it("une VMA enregistrée mais exclue reste visible dans la matrice, sans comparaison",()=>{
+  const p=buildBetaProjection({date,vma:15,field_sources:{vma:{source:"calculator",estimate:true}}},{...ctx,goal:"Marathon"});
+  const v=row(p,"vma");
+  expect(v.display).toContain("15 km/h");
+  expect(v.display).toContain("comparaison suspendue");
+  expect(v.gap).toBeNull();
+  expect(v.obstacles.map(o=>o.kind)).toEqual(["evidence"]);
+});

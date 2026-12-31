@@ -84,3 +84,19 @@ test("Bêta : fiche TTE manuelle documentée, pas de TTE certifiée ni de jauge 
   await expect(ranks.nth(1)).toContainText("Rang 2");
   expect(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+test("Goal Fit : matrice des limites visible, sans confondre absence de preuve et limite de méthode",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html");
+  const matrix=page.getByTestId("beta-fit-obstacle-matrix");
+  await expect(matrix).toBeVisible();
+  const ftp=matrix.getByTestId("beta-fit-obstacle-ftpkg");
+  await expect(ftp).toContainText("3,38 W/kg");
+  await expect(ftp.locator('[data-obstacle-kind="evidence"]')).toHaveAttribute("data-present","false");
+  const vma=matrix.getByTestId("beta-fit-obstacle-vma");
+  await expect(vma.locator('[data-obstacle-kind="method"]')).toHaveAttribute("data-present","true");
+  await expect(vma.locator('[data-obstacle-kind="evidence"]')).toHaveAttribute("data-present","true");
+  await vma.locator("summary").click();
+  await expect(vma).toContainText("Pas de repère VMA routier transféré");
+  await expect(vma).toContainText("VMA non établie");
+  expect(await matrix.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});

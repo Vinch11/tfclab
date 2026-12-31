@@ -5,7 +5,7 @@
 import type { CrossReading } from "./crossReading";
 import type { DossierSport } from "./fromDossier";
 import {holdDisplay,type HoldEvidence} from "./holdEvidence";
-import type { GoalFit } from "./goalFit";
+import {fitObstacleLabels,type GoalFit} from "./goalFit";
 import type { Vo2Evidence } from "./vo2Evidence";
 import type { OtherNativeEvidence } from "./otherNativeEvidence";
 import {durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
@@ -28,7 +28,7 @@ const sportLabel:Record<DossierSport,string>={bike:"Vélo",run:"CAP",swim:"Natat
 const normalize=(label:string)=>label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/₂/g,"2").replace(/′/g,"'").trim();
 const unavailable=(value:string)=>!value||value==="—"||value==="Indéterminé";
 const nonCovered=():LimiterReview=>({state:"non_couvert",observations:[],check:"Aucune règle de lecture spécifique dans la Bêta. Relire le diagnostic Stable et son origine ; ne pas assimiler ce rang à une autre capacité."});
-const fitObservation=(row:GoalFit["rows"][number])=>({label:row.label,value:row.display,status:row.relation==="position_arithmetique"?"Repère interne":row.relation==="repere_descriptif"?"Repère descriptif":"Comparaison non évaluée"});
+const fitObservation=(row:GoalFit["rows"][number])=>({label:row.label,value:row.display,status:row.relation==="position_arithmetique"?"Repère interne":row.relation==="repere_descriptif"?"Repère descriptif":"Comparaison non évaluée"+(row.obstacles.length?" · "+fitObstacleLabels(row).join(" · "):"")});
 
 /** Stable rank is deliberately not an input: evidence cannot reorder it. */
 export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {

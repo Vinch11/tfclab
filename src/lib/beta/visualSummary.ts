@@ -1,5 +1,6 @@
 /** Read-only visual presentation of the existing projection. No extra metric,
  * target, confidence score or normalized cross-sport axis. */
+import {FIT_OBSTACLE_LABELS,type FitObstacle} from "./goalFit";
 import type { BetaProjection } from "./betaProjection";
 import type { DossierSport } from "./fromDossier";
 import { durabilityDisplay, type Best20Point } from "./durabilityEvidence";
@@ -20,6 +21,18 @@ export function signedBar(n:number,axis:number){
 }
 export const FIT_STATES={position_arithmetique:"Écart arithmétique",position_experimentale:"Position expérimentale",repere_descriptif:"Repère descriptif",non_evalue:"Non évalué"} as const;
 export const fitStates=(p:BetaProjection)=>Object.entries(FIT_STATES).map(([relation,label])=>({relation:relation as keyof typeof FIT_STATES,label,count:p.goalFit.rows.filter(r=>r.relation===relation).length}));
+/** A three-column inventory of reasons, not a count of physiological deficits. */
+export const FIT_MATRIX_COLUMNS=[
+  {kind:"context",label:"Contexte",mark:"À préciser"},
+  {kind:"evidence",label:"Données",mark:"À vérifier"},
+  {kind:"method",label:"Méthode",mark:"Limite"},
+] as const;
+export type FitMatrixRow={id:string;sport:DossierSport;label:string;display:string;relation:string;cells:{kind:FitObstacle["kind"];label:string;mark:string|null;details:string[]}[]};
+export function fitMatrix(p:BetaProjection):FitMatrixRow[]{
+  return p.goalFit.rows.map(r=>({id:r.id,sport:r.sport,label:r.label,display:r.display,relation:FIT_STATES[r.relation],
+    cells:FIT_MATRIX_COLUMNS.map(c=>{const details=r.obstacles.filter(o=>o.kind===c.kind).map(o=>o.detail);return {...c,label:FIT_OBSTACLE_LABELS[c.kind],mark:details.length?c.mark:null,details};})}));
+}
+export const FIT_MATRIX_NOTE="Plusieurs limites peuvent concerner la même lecture. Une case vide ne certifie pas la donnée ; une limite de méthode ne se résout pas en refaisant simplement un test.";
 export const BEST20_CAPTION="Variation enregistrée du meilleur effort de 20 min entre les deux fenêtres. Zéro = même valeur ; négatif = puissance/vitesse plus faible en fin de sortie. Conditions et effort volontaire non contrôlés : ni tendance physiologique certifiée, ni classement.";
 
 /** Entry admission (to the legacy arithmetic) is not scientific validation. */
