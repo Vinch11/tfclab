@@ -1,0 +1,641 @@
+diff --git a/src/components/ExportTools.tsx b/src/components/ExportTools.tsx
+index 1d9326d..ec73b46 100644
+--- a/src/components/ExportTools.tsx
++++ b/src/components/ExportTools.tsx
+@@ -62,7 +62,7 @@ import { computeFullDRE, type DecisionReliabilityResult } from "@/lib/v2/decisio
+ import { computeCAPInjuryRiskIndex, getCAPRiskIcon } from "@/lib/capInjuryRisk";
+ import type { BetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
+ import { DossierBetaReading, useBetaProjection } from "@/components/beta/DossierBetaReading";
+-import { withBetaChapter } from "@/lib/beta/betaProjection";
++import { betaReportSectionsHTML, type BetaProjection } from "@/lib/beta/betaProjection";
+ import { calculateAge, computeAgeAdjustmentIndex, type AgeAdjustmentIndex, interpretVLamaxByAge, getAgeNutritionAdjustment, getAgeAdjustedVLamaxProfil, getVLamaxAgeStatus, type VLamaxProfil } from "@/lib/ageAdjustment";
+ import { AmbitionLevel, DEFAULT_AMBITION, getAmbitionDefinition, AMBITION_LEVELS_ORDERED, AMBITION_DEFINITIONS } from "@/types/ambitionLevel";
+ import { getTargetsForAmbition, getVLamaxRange, AMBITION_TARGETS } from "@/lib/physiologicalTargets";
+@@ -4254,7 +4254,7 @@ function buildExecutiveSummaryHTML(payload: ExportPayload): string {
+ /** Annexes autorisées dans le rapport coach : faits enregistrés uniquement, aucun calcul de modèle. */
+ export const COACH_FACTUAL_APPENDICES: ReadonlySet<keyof ReportSections> = new Set<keyof ReportSections>(['historique', 'tests', 'fitImports', 'checkins']);
+ 
+-function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = [], functionalAssessments: Assessment[] = []): string {
++function buildStaffGradeReportHTML(payload: ExportPayload, performance: PerformanceReportInput, logoBase64: string, options: ExportOptions = { sections: DEFAULT_REPORT_SECTIONS }, calibrationEvidences: CalibrationEvidence[] = [], functionalAssessments: Assessment[] = [], betaProjection:BetaProjection|null=null): string {
+   const { 
+     athlete, effectiveSnapshot, effectiveRefs, 
+     vlamax, tte, potentielPhysiologique,
+@@ -8329,6 +8329,8 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
+   nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
+   const gridPreview = anchoredGridPreviewHTML(payload);
+   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
++  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach'):null;
++  if(betaSections)nav.push(['beta-decision','Lecture bêta']);
+   nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
+   // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
+   const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
+@@ -8338,13 +8340,13 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
+     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
+     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
+     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
+-    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}
++    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}${betaSections?.decision??''}
+     ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
+     ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
+     ${gridPreview}
+ 
+-    ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}
+-    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}
++    ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}${betaSections?.evidence??''}
++    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}${betaSections?.review??''}
+     ${buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences)}
+     ${functionalSection}
+     ${toc}${appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
+@@ -9796,6 +9798,7 @@ export function ExportTools({ betaDossier, dashboardInput, athlete, snapshots, t
+       if (snapshot?.source === "finisher-express") {
+         html = buildExpressEdition({ coach: kind === "coach", name: athlete.name, goal: getObjectifLabel(athlete.goal), ambition: opts.ambitionLabel,
+             date: snapshot.date, logo: logoBase64, snapshot, calendar: payload.calendar,
++            betaProjection:kind==="performance"?null:betaProjection,
+             functional: kind === "athlete" ? toAthleteFunctional(functionalPick) : null,
+             coachFunctionalHTML: kind === "coach" ? functionalCoachSectionHTML(functional.data ?? [], athlete.id) : "",
+             sport: payload.coachingCompass.presentation?.sport === "run" ? "run" : "bike",
+@@ -9804,17 +9807,15 @@ export function ExportTools({ betaDossier, dashboardInput, athlete, snapshots, t
+       } else {
+         const performance = computePerformanceReport(payload, opts);
+         if (kind === "coach") {
+-          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? []);
++          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? [], betaProjection);
+         } else if (kind === "athlete") {
+           const profile = mapExportPayloadToProfileReport(payload, opts);
+           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
+-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick) });
++          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection });
+         } else {
+           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
+         }
+       }
+-      // Bêta : chapitre expérimental ajouté en fin de rapport coach et athlète, sans toucher au reste.
+-      if (betaProjection && kind !== "performance") html = withBetaChapter(html, betaProjection, kind);
+       openPrintableHTML(html, { filenameHint: `rapport-${betaProjection && kind !== "performance" ? "BETA-" : ""}${kind}-${athlete.name.replace(/\s+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
+         includeInstructions: true, responsive: true });
+       toast.success("Rapport ouvert", { id: toastId });
+diff --git a/src/components/beta/DossierBetaReading.tsx b/src/components/beta/DossierBetaReading.tsx
+index 603eba0..86b9d07 100644
+--- a/src/components/beta/DossierBetaReading.tsx
++++ b/src/components/beta/DossierBetaReading.tsx
+@@ -11,7 +11,7 @@ import {readTestingDayPair,type PairSnapshot} from "@/lib/beta/testingDayPair";
+ import {TestingDaySelector} from "@/components/beta/TestingDaySelector";
+ import {durabilityDisplay,type DurabilityTestRecord} from "@/lib/beta/durabilityEvidence";
+ import {validTestDate} from "@/lib/testMeasurementReview";
+-import type { DossierSnapshot } from "@/lib/beta/fromDossier";
++import type { DossierSnapshot,StableLimiterDetail } from "@/lib/beta/fromDossier";
+ 
+ export type DossierBetaView = "compass" | "brief" | "reports";
+ 
+@@ -26,6 +26,7 @@ export interface DossierBetaInput {
+   durabilityTests?:readonly DurabilityTestRecord[];
+   /** Rangs structurés de référence du Brief IA TFCL 2.1 (ordre/exclusions validés du coach). */
+   stableHierarchy?: string[];
++  stableLimiterDetails?: readonly StableLimiterDetail[];
+   /** Date de lecture ; seulement fixée par les scénarios d'essai, pour des résultats reproductibles. */
+   today?: string;
+ }
+@@ -36,11 +37,12 @@ export function useBetaProjection(input: DossierBetaInput | null): BetaProjectio
+   const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots,durabilityTests=input?.durabilityTests;
+   const goal = input?.goal, ambition = input?.ambition, age = input?.age, snapshot = input?.snapshot, today = input?.today;
+   const key = JSON.stringify(input?.stableHierarchy ?? []);
++  const detailKey = JSON.stringify(input?.stableLimiterDetails ?? []);
+   const enabled = beta && input !== null;
+   return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
+-    ? buildBetaProjection(snapshot, { goal, ambition, age, today, athleteId, durabilityTests, stableHierarchy: JSON.parse(key) },
++    ? buildBetaProjection(snapshot, { goal, ambition, age, today, athleteId, durabilityTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
+       athleteId&&comparisonSnapshots ? readTestingDayPair(testingDaySelection,comparisonSnapshots,athleteId,validTestDate(today)?today:new Date().toISOString().slice(0,10)):null) : null,
+-    [enabled, goal, ambition, age, snapshot, key, today,athleteId,comparisonSnapshots,durabilityTests,testingDaySelection]);
++    [enabled, goal, ambition, age, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,testingDaySelection]);
+ }
+ 
+ interface Props extends DossierBetaInput {
+@@ -123,7 +125,7 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+           )}
+           {view === "reports" && (
+             <div className="grid gap-2 sm:grid-cols-2">
+-              {([["Rapport coach · annexe bêta", coachInterpretation(reading)], ["Rapport athlète · chapitre bêta", athleteInterpretation(reading)]] as const).map(([title, lines]) => (
++              {([["Rapport coach · lecture bêta", coachInterpretation(reading)], ["Rapport athlète · lecture bêta", athleteInterpretation(reading)]] as const).map(([title, lines]) => (
+                 <div key={title} className="rounded-2xl bg-card p-3" data-testid="dossier-beta-report-text">
+                   <p className="mb-1 text-xs font-semibold text-foreground">{title}</p>
+                   <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+@@ -147,6 +149,10 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+               <summary className="cursor-pointer text-xs text-muted-foreground">{label} <span className="block text-base font-semibold tabular-nums text-foreground">{durabilityDisplay(r)}</span></summary>
+               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{r.detail}</p>
+             </details>)}
++            {d.laterPair&&<details data-testid="durability-later-pair">
++              <summary className="cursor-pointer text-xs text-muted-foreground">Observation pairée postérieure — hors bilan <span className="block text-base font-semibold tabular-nums text-foreground">{durabilityDisplay(d.laterPair)}</span></summary>
++              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{d.laterPair.detail} Cette observation ne remplace pas celle du bilan et ne change ni son Goal Fit ni son rang.</p>
++            </details>}
+             <p className="text-xs text-muted-foreground">{d.coachLines.at(-1)}</p>
+           </div>)}
+         </div>
+@@ -168,6 +174,10 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
+         </div>
+       </section>
+       <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
++      <details className="rounded-2xl bg-card p-3 sm:p-4" data-testid="beta-review-agenda">
++        <summary className="cursor-pointer text-sm font-medium">Revue coach · vérifications avant le plan (non classées)</summary>
++        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">{projection.reviewLines.map(l=><li key={l}>{l}</li>)}</ul>
++      </details>
+       {view === "brief" && (
+         <>
+           <p className="text-xs leading-relaxed text-muted-foreground">
+diff --git a/src/lib/athleteProfileReport/__tests__/athleteReportNextBilan.test.ts b/src/lib/athleteProfileReport/__tests__/athleteReportNextBilan.test.ts
+index 4d6e54a..6350628 100644
+--- a/src/lib/athleteProfileReport/__tests__/athleteReportNextBilan.test.ts
++++ b/src/lib/athleteProfileReport/__tests__/athleteReportNextBilan.test.ts
+@@ -47,3 +47,18 @@ describe('rapport athlète du 04/12/2026', () => {
+     expect(svg).toContain('Repère · 100 g/h');
+   });
+ });
++
++it("insère la projection dans la structure native sans modifier le contenu stable", async()=>{
++  const {buildBetaProjection}=await import("../../beta/betaProjection");
++  const projection=buildBetaProjection({date:"2026-11-25",ftp:250},{goal:"IM",ambition:"competitor",today:"2026-11-26"});
++  const stable=buildAthleteProfileReportHTML(base);
++  const beta=buildAthleteProfileReportHTML({...base as object,betaProjection:projection} as never);
++  const parse=(html:string)=>new DOMParser().parseFromString(html.slice(html.indexOf("<main"),html.lastIndexOf("</main>")+7),"text/html");
++  const b=parse(beta),s=parse(stable);
++  expect(b.querySelectorAll('[data-beta-native="athlete"]')).toHaveLength(2);
++  expect(b.querySelector("#beta-profil")!.compareDocumentPosition(b.querySelector("#preparation")!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
++  expect(b.querySelector("#beta-suivi")!.compareDocumentPosition(b.querySelector("#suivi")!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
++  expect(b.querySelector("[data-beta-chapter]")).toBeNull();
++  b.querySelectorAll("[data-beta-native],a[href^='#beta-']").forEach(el=>el.remove());
++  expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(s.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
++});
+diff --git a/src/lib/athleteProfileReport/buildAthleteProfileReportHTML.ts b/src/lib/athleteProfileReport/buildAthleteProfileReportHTML.ts
+index 85c25ae..bebe7d9 100644
+--- a/src/lib/athleteProfileReport/buildAthleteProfileReportHTML.ts
++++ b/src/lib/athleteProfileReport/buildAthleteProfileReportHTML.ts
+@@ -15,6 +15,8 @@ import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceI
+ import { COACH_LABEL, FORECAST_LABEL } from '../raceSimulation/raceIntensityCarbs';
+ import { FUNCTIONAL_CSS, FUNCTIONAL_NAV, functionalChapterHTML } from '../functionalAssessment/athleteReport';
+ 
++import { betaReportSectionsHTML } from "../beta/betaProjection";
++
+ const guide: Record<string, string> = {
+   vma: 'Ta vitesse maximale aérobie aide à situer l’effort que représente ton allure de course. On la relira avec ton prochain résultat sur le terrain.',
+   vo2max: 'Ce chiffre décrit la quantité d’oxygène que ton corps peut utiliser pendant un effort intense. Ton allure ou ta puissance sur le terrain nous dit comment tu utilises cette capacité.',
+@@ -138,7 +140,9 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
+     : 'Voici, pour chaque discipline de ta course, l’intensité visée, les glucides que ton corps devrait brûler et ceux à prévoir.';
+   const fuels = visualChapter('carburants', fuelTitle, fuelDeck, curve + carbs);
+   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
++  const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,'athlete'):null;
+   const nav:[string,string][]=[['portrait','Ton profil']];
++  if(betaSections)nav.push(['beta-profil','Lecture bêta']);
+   if (portrait) nav.push(['empreinte','Tes jauges']);
+   if (terrain) nav.push(['terrain','Tes tests']);
+   if (fuels) nav.push(['carburants','Tes carburants']);
+@@ -150,5 +154,5 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
+   if (movement) nav.push(FUNCTIONAL_NAV);
+   nav.push(['suivi','Ton prochain bilan']);
+   return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
+-    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
++    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${betaSections?.decision??""}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
+ }
+diff --git a/src/lib/athleteProfileReport/types.ts b/src/lib/athleteProfileReport/types.ts
+index d06fe2b..2544801 100644
+--- a/src/lib/athleteProfileReport/types.ts
++++ b/src/lib/athleteProfileReport/types.ts
+@@ -139,6 +139,7 @@ export interface ReportTargetProgress {
+ }
+ 
+ export interface AthleteProfileReportInput {
++  betaProjection?: import("../beta/betaProjection").BetaProjection|null;
+   brief?: import('../reportKit/reportBrief').ReportBrief;
+   calendar?: import('../reportKit/reportBrief').CalendarEntry[] | null;
+   /** `gauge` : CSS comparée au repère de l'objectif (même cadran que « Ton profil en un regard »). */
+diff --git a/src/lib/beta/AGENTS.md b/src/lib/beta/AGENTS.md
+index 354cf01..1f50199 100644
+--- a/src/lib/beta/AGENTS.md
++++ b/src/lib/beta/AGENTS.md
+@@ -3,7 +3,7 @@
+ - TFCL 2.1 and Bêta are two readings of the same dossier: `BetaCompassView` switches the displayed Compass to the beta reader, while keeping the unchanged stable Compass available and receives the athlete and the reference snapshot object that screen already selected, never a copy, a second fetch or a second store. Why: both versions must show the same athlete, history and actions.
+ - The version is a presentation state only: `lib/beta/versionMode` keeps the single value "beta" in the tab's session storage, active only for a `STAFF_COACH`; it never writes an athlete, a snapshot or refs, never changes navigation, athlete selection or access rights, and stable is the default. Why: switching versions must not write or transmit anything.
+ - One projection (`betaProjection.buildBetaProjection`) feeds the four beta surfaces: Compass block, limiter hierarchy, report chapters and Brief bêta. The hierarchy repeats the stable ranks unchanged and always lists the G-Index, « rang à confirmer ». Why: the four surfaces must tell the same story and the index must never disappear.
+-- Beta output never feeds the diagnostic, limiter ranking, IA/DET plans, zones or Nolio. Reports get a marked chapter appended only in beta (`withBetaChapter`); the Brief bêta is a separate document whose part A is the stable Brief verbatim and whose part B is experimental and forbidden for prescription; the usual Brief buttons still give the stable Brief. Why: an unvalidated reading must not silently change prescriptions; activating validated beta rules later needs a separate coach decision.
++- Beta output never feeds the diagnostic, limiter ranking, IA/DET plans, zones or Nolio. Reports receive marked beta-only inserts next to native decision, evidence and follow-up sections (`betaReportSectionsHTML`); the Brief bêta is a separate document whose part A is the stable Brief verbatim and whose part B is experimental and forbidden for prescription; the usual Brief buttons still give the stable Brief. Why: an unvalidated reading must not silently change prescriptions; activating validated beta rules later needs a separate coach decision.
+ - Nothing under `lib/beta`, `components/beta` or `pages/BetaPage` imports Supabase, Nolio, athlete contexts or diagnostic/plan engines; `fromDossier` only projects the snapshot it is given, with existing pure readers. `/beta` holds fictitious trial scenarios only. Why: the beta must not open its own data path or call an engine.
+ - The G-Index stays its own potential limiter: never inferred from TTE, FTP/PMA, CS/VMA or durability, read via the existing native estimate on the shared dossier, with explicit provenance, valid field dates, non-maximal/estimated/unknown sources and protocol mismatches handled conservatively; partial or technical results are not compared to the historical targets, never ranked while `G_INDEX_PROJECTION_VALIDATED` is false, and no threshold, weight, class or 0–100 score is defined here. Why: its validity is still uncertain (Quittmann 2025, PMID 41171430); the existing formulas are replayed without new coefficients; the CAP discontinuity and redundant inputs remain under a guard, and research arithmetic is not scientific validation.
+ - An observation derived from another one is displayed but not counted as independent; a planned-stop TTE is a lower bound, decoupling a proxy, ASR/APR and W′/D′ are not glycolysis, and a mechanical utilisation fraction is not a fraction of VO₂max. Why: avoid double counting and unsupported causal readings.
+@@ -24,4 +24,6 @@
+ 
+ - Goal Fit uses only the existing TFCL coaching landmarks for explicitly recognised road distances or triathlon formats and one of the four direct declared ambition levels. No legacy fallback from generic Course to Semi or from unknown goal to 70.3; no world_class extrapolation, no transfer of the triathlon TTE target to fresh running, no unsupported trail/start-to-run comparison. The intrinsic G-Index remains untouched. Numeric FTP/kg and VMA gaps require their own current, documented inputs and reuse the technical date/spacing policy. A documented Nolio POIDS declaration does not certify a weigh-in. CS/VMA is a descriptive fresh-run reference, not a goal-specific norm. TTE with unknown stop, durability and swimming remain unevaluated for fit; dependencies are exposed, stable ranks only annotated, no extra vote, calibrated probability or prescription.
+ 
+-- Durability reads two existing, separate sources without new fetch: long-session best20 v2 estimates saved in the selected snapshot and athlete-scoped two-block `tfcl-durability-paired-v1` tests dated through that snapshot. Check the stored aggregate and the interval implied by independent rounding, not the original streams (unavailable); preserve unverified stored values. Distinguish later associated sessions from the day of the bilan; exclude newer paired tests and ambiguous dates/sport/doubles. Replay native decoupling arithmetic only, with the recorded conditions/target not certified. Negative best20 and positive decoupling have different conventions, no common score, no classified physiological deficit, cross-sport or TTE inference, no additional vote or required test. Mechanical resistance and brick effects remain unevaluated without structured evidence.
++- Durability reads two existing, separate sources without new fetch: long-session best20 v2 estimates saved in the selected snapshot and athlete-scoped two-block `tfcl-durability-paired-v1` tests dated through that snapshot. Check the stored aggregate and the interval implied by independent rounding, not the original streams (unavailable); preserve unverified stored values. Distinguish later associated sessions from the day of the bilan; keep newer paired tests independently labelled outside the bilan and block ambiguous dates/sport/doubles. Replay native decoupling arithmetic only, with the recorded conditions/target not certified. Negative best20 and positive decoupling have different conventions, no common score, no classified physiological deficit, cross-sport or TTE inference, no additional vote or required test. Mechanical resistance and brick effects remain unevaluated without structured evidence.
++
++- Contextual hierarchy quotes exact stable structured value/target/note when supplied, with unchanged order/exclusions; the G-Index is distinct but depends on shared signals and stays unranked. Evidence review groups correlated inputs without votes, no inter-indicator comparison, no stage/response inference. Reports use native insert slots (including Express); Brief B gives a non-prescriptive review agenda; stable A and actions remain unchanged. Paired observations after the bilan are separately labelled, never incorporated into Goal Fit or stable ranking.
+diff --git a/src/lib/beta/__tests__/betaProjection.test.ts b/src/lib/beta/__tests__/betaProjection.test.ts
+index 971c834..7932729 100644
+--- a/src/lib/beta/__tests__/betaProjection.test.ts
++++ b/src/lib/beta/__tests__/betaProjection.test.ts
+@@ -87,3 +87,37 @@ describe("cohérence des quatre surfaces", () => {
+     expect(low.readings[0].reading.gIndex.display).not.toBe(bike.gIndex.display);
+   });
+ });
++
++describe("lecture contextualisée des rangs existants et des hypothèses", () => {
++  it("transmet les valeurs et cibles exactes du rang stable sans qualifier une mesure ni inventer d'unité", () => {
++    const q = buildBetaProjection(snapshot, {...ctx, stableHierarchy:["FTP/kg"], stableLimiterDetails:[{metric:"FTP/kg",value:2.9,target:3.8,note:"Repère ajusté natif"}]});
++    const row=q.hierarchy[0];
++    expect(row.rank).toBe(1);
++    expect(row.detail).toContain("2,9");
++    expect(row.detail).toContain("3,8");
++    expect(row.detail).toContain("Repère ajusté natif");
++    expect(row.detail).toContain("pas une validation scientifique");
++  });
++  it("ne qualifie pas le G-Index d'indépendant des entrées communes et distingue non admissible et direction expérimentale", () => {
++    const missing=buildBetaProjection(snapshot,ctx);
++    expect(missing.hierarchy.find(h=>h.kind==="gindex")?.detail).toContain("Non admissible au classement");
++    expect(missing.hierarchy.find(h=>h.kind==="gindex")?.detail).not.toContain("Limiteur potentiel indépendant");
++    expect(missing.rerankNote).toContain("même premier");
++    const swim=buildBetaProjection(null,{goal:"Natation",ambition:"competitor"});
++    expect(swim.hierarchy.find(h=>h.kind==="gindex")).toMatchObject({rank:null,rankLabel:"Sans objet"});
++    const q=buildBetaProjection({date:"2026-12-20",source:"bike_track_day",field_sources:{...syntheticBikePowerEvidence("2026-12-20"),ftp:syntheticFtpEvidence("2026-12-20",270)},ftp:270,map5min_w:310,p60s_w:500,p30s_w:760,pmax_5s:1050},{...ctx,today:"2026-12-30"});
++    expect(q.hierarchy.find(h=>h.kind==="gindex")?.detail).toContain("Hypothèse directionnelle");
++    expect(q.hierarchy.find(h=>h.kind==="gindex")?.detail).toContain("entrées communes");
++    expect(q.hierarchy.find(h=>h.kind==="gindex")?.rank).toBeNull();
++  });
++  it("propose des vérifications coach non prescriptives communes au rapport et au Brief, sans prétendre une progression", () => {
++    const q=buildBetaProjection(snapshot,ctx);
++    expect(q.reviewLines.length).toBeGreaterThan(2);
++    for(const text of [betaBriefMarkdown("PARTIE A EXACTE",q,"Fictif").split("# Partie B")[1],betaReportChapterHTML(q,"coach")]){
++      expect(text).toContain("Avant de décider du plan");
++      expect(text).toContain("Potentiel de progression et phase de saison");
++      expect(text).toContain("aucune séance");
++    }
++    expect(betaReportChapterHTML(q,"athlete")).toContain("Aucune nouvelle priorité");
++  });
++});
+diff --git a/src/lib/beta/__tests__/durabilityEvidence.test.ts b/src/lib/beta/__tests__/durabilityEvidence.test.ts
+index 7bd0a6a..16ba176 100644
+--- a/src/lib/beta/__tests__/durabilityEvidence.test.ts
++++ b/src/lib/beta/__tests__/durabilityEvidence.test.ts
+@@ -70,3 +70,21 @@ it("un zéro ou une amélioration arithmétique restent des descriptifs, jamais
+  expect(sport(p,"run").pair.value).toBeLessThan(0);
+  expect(p.goalFit.rows.filter((r:any)=>r.id.startsWith("durability")).every((r:any)=>r.relation==="non_evalue")).toBe(true);
+ });
++
++it("rend le test postérieur séparément, sans le substituer ni changer Goal Fit, et bloque un doublon",()=>{
++  const early=pair(), later=pair("bike","2026-12-23");
++  later.raw.hr2=160;
++  const before=read(snapshot,[early]), after=read(snapshot,[early,later,pair("run","2026-12-29"),pair("bike","2026-12-25","other")]);
++  expect(sport(after).pair.value).toBe(sport(before).pair.value);
++  expect(sport(after).laterPair).toMatchObject({status:"descriptif",date:"2026-12-23"});
++  expect(sport(after).laterPair.value).toBeCloseTo(12.5);
++  expect(sport(after,"run").pair.value).toBeNull();
++  expect(sport(after,"run").laterPair.date).toBe("2026-12-29");
++  expect(after.goalFit.rows.map((r:any)=>[r.id,r.relation,r.gap,r.display])).toEqual(before.goalFit.rows.map((r:any)=>[r.id,r.relation,r.gap,r.display]));
++  for(const t of [betaBriefMarkdown("STABLE EXACT",after,"Fictif").split("# Partie B")[1],betaReportChapterHTML(after,"coach"),betaReportChapterHTML(after,"athlete")]){
++    expect(t).toContain("Observation pairée postérieure — hors bilan");
++    expect(t).toContain("+12,5 %");
++  }
++  expect(sport(read(snapshot,[early,later,later])).laterPair.value).toBeNull();
++  expect(sport(read(snapshot,[early])).laterPair).toBeNull();
++});
+diff --git a/src/lib/beta/betaProjection.ts b/src/lib/beta/betaProjection.ts
+index 6b01d98..bbd4e04 100644
+--- a/src/lib/beta/betaProjection.ts
++++ b/src/lib/beta/betaProjection.ts
+@@ -22,7 +22,7 @@ export const ACTIONS_NOTE = "Plans IA et DET, zones et envois Nolio utilisent to
+ export const RANK_TO_CONFIRM = "Rang à confirmer";
+ export const PROFILE_CONTEXT_NOTE = "Les comparaisons bêta se rapportent à l'objectif actuel du profil, qui peut différer de la course A datée du Brief stable.";
+ 
+-export const RERANK_NOTE = "Aucun reclassement n'est proposé : il n'est pas scientifiquement possible aujourd'hui de reclasser les limiteurs à partir de ces lectures. Les rangs structurés du Brief IA TFCL 2.1 (ordre et exclusions enregistrés du coach) restent la référence ; les pistes ci-dessous sont à examiner, pas des priorités.";
++export const RERANK_NOTE = "Aucun reclassement n'est établi : pas de méthode validée pour comparer les écarts, la pertinence et la confiance entre indicateurs. Le G-Index est une piste distincte en vélo et CAP qui pourrait devenir prioritaire, même premier, si des preuves de validité et de pertinence relative le justifient. Ce n'est pas le cas aujourd'hui. Les rangs structurés du Brief IA TFCL 2.1 (ordre et exclusions du coach) restent la référence de prescription, pas une validation scientifique.";
+ export const VERDICT_LABEL: Record<EntryVerdict, string> = { utilisee: "utilisée", ecartee: "écartée", ecartee_natif: "écartée par l'estimateur", absente: "absente", non_transmise: "non transmise" };
+ 
+ const signed = (v: number) => (v === 0 ? "dans la plage" : `${v > 0 ? "+" : "−"}${Math.abs(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+@@ -63,6 +63,8 @@ export interface BetaProjection {
+   readings: { sport: DossierSport; reading: CrossReading }[];
+   /** Rangs stables de référence, puis nouvelles pistes à examiner (jamais classées). */
+   hierarchy: BetaHierarchyRow[];
++  /** Agenda de vérification, non classé, commun aux quatre surfaces ; jamais une prescription. */
++  reviewLines: string[];
+   rerankNote: string;
+   /** Phrase affichée quand TFCL 2.1 ne transmet aucune priorité classée à cet écran. */
+   stableNote: string | null;
+@@ -85,12 +87,21 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+   const hierarchy: BetaHierarchyRow[] = stable.map((label, i) => ({
+     kind: "stable", label, rank: i + 1, rankLabel: `Rang ${i + 1}`, detail: "Rang structuré du Brief IA TFCL 2.1, repris sans changement ; les consignes manuelles du coach prévalent." + (/vo[₂2]\s*max/i.test(label) && vo2Evidence.length ? " " + vo2Evidence.map(e=>e.label+" : "+e.detail).join(" ") : ""),
+   }));
++  // Legacy values/targets are exact source fields (not measurements or beta reference targets).
++  for (const ranked of hierarchy) {
++    const source=ctx.stableLimiterDetails?.find(r=>r.metric===ranked.label);
++    if(source){
++      const fmt=(n:number|null)=>typeof n==="number"&&Number.isFinite(n)?n.toLocaleString("fr-FR",{maximumFractionDigits:2}):"non transmise";
++      ranked.detail+=` Valeur stable ${fmt(source.value)} · cible stable ${fmt(source.target)} (champs d'origine, arrondis à l'affichage, unité non transmise séparément). ${source.note??""}`;
++    }
++    ranked.detail+=" Ce rang est une décision de référence du moteur/coach, pas une validation scientifique.";
++  }
+   // Contextualise an existing rank; Goal Fit is not an extra limiter or a second vote.
+   for(const ranked of hierarchy){
+     const row=goalFit.rows.find(r=>r.id==="ftpkg"&&/ftp\s*\/\s*(?:kg|masse)/i.test(ranked.label)
+       ||r.id==="vma"&&/^vma\b/i.test(ranked.label)
+       ||r.id==="csvma"&&/(?:vitesse critique|cs\s*\/\s*vma)/i.test(ranked.label));
+-    if(/durabilit[ée]|d[ée]couplage/i.test(ranked.label))ranked.detail+=" Les lectures de durabilité bêta restent descriptives, sans second vote : "+durabilityEvidence.map(d=>SPORT_LABEL[d.sport]+" Best20 "+durabilityDisplay(d.long)+" ; deux blocs "+durabilityDisplay(d.pair)).join(" · ")+". Aucun reclassement.";
++    if(/durabilit[ée]|d[ée]couplage/i.test(ranked.label))ranked.detail+=" La durabilité est relue séparément par sport et par méthode (observations distinctes, aucune équivalence supposée avec ce rang, aucun second vote) : "+durabilityEvidence.map(d=>SPORT_LABEL[d.sport]+" Best20 "+durabilityDisplay(d.long)+" ; deux blocs "+durabilityDisplay(d.pair)).join(" · ")+". Aucun reclassement.";
+     if(row)ranked.detail+=` Goal Fit : ${row.display}. ${row.reference??""} ${row.detail} Aucun reclassement.`;
+   }
+   // Nouvelles pistes à examiner. Le G-Index y figure toujours, pour chaque discipline lue, sans rang tant que sa validité n'est pas admise.
+@@ -98,9 +109,15 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+     const g = reading.gIndex;
+     const verification = ["technique", "indetermine", "exploratoire", "garde_fou"].includes(g.status)
+       ? [...new Set([g.native.entries.find(e => e.field === "ftp")?.reason, g.native.reasons[0]].filter(Boolean))].join(" ") : "";
++    const admissibility=g.status==="non_applicable"?"Non applicable, aucune hypothèse de limiteur."
++      :g.status==="piste"?"Hypothèse directionnelle : écart expérimental aux repères internes, insuffisance non démontrée."
++      :g.status==="caracteristique"?"Caractéristique calculée : aucun déficit directionnel démontré."
++      :"Non admissible au classement : résultat absent ou conditions d'interprétation non établies.";
++    const used=g.native.entries.filter(e=>e.verdict==="utilisee").map(e=>e.label);
++    const dependency=used.length?` Entrées retenues : ${used.join(", ")}. Ce lecteur est distinct, mais ses entrées communes avec le profil aérobie, la réserve et/ou les fits critiques ne sont pas un deuxième vote.`:"";
+     hierarchy.push({
+-      kind: "gindex", label: readings.length > 1 ? `G-Index · ${SPORT_LABEL[sport]}` : "G-Index", rank: null, rankLabel: RANK_TO_CONFIRM,
+-      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} Limiteur potentiel indépendant : ni classé ni retiré tant que sa validité n'est pas établie.`,
++      kind: "gindex", label: readings.length > 1 ? `G-Index · ${SPORT_LABEL[sport]}` : "G-Index", rank: null, rankLabel: g.status==="non_applicable"?"Sans objet":RANK_TO_CONFIRM,
++      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
+     });
+     const tte = reading.rows.find((r) => r.key === "tte");
+     if (tte?.state === "duree_observee") {
+@@ -108,7 +125,26 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
+         detail: tte.limitations.length ? `${tte.display} enregistrées, lecture à confirmer : ${tte.limitations.join(" ")}` : `${tte.display} au seuil déclaré, type d'arrêt inconnu : préciser si l'effort est allé à l'épuisement avant d'en faire une lecture de TTE.` });
+     }
+   }
+-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, goalFit, durabilityEvidence, testingDayPair, readings, hierarchy, rerankNote: RERANK_NOTE,
++  // This is a review agenda, not a second ordered ladder. Group correlated observations
++  // under their source families; never sum gaps or infer training responsiveness.
++  const reviewLines = [
++    "Avant de décider du plan — confronter les rangs stables aux sources du bilan, à l’objectif et à l’ambition déclarés. Vérifier les exclusions/consignes du coach ; aucune séance ni dose n’est proposée ici.",
++    "Potentiel de progression et phase de saison : non établis par un bilan isolé. Même deux Testing Days comparables ne donnent qu’un écart arithmétique, pas une réponse attendue à l’entraînement. Le coach situe ces observations dans le calendrier existant.",
++  ];
++  for (const {sport,reading} of readings) {
++    if(sport==="swim")continue;
++    const label=SPORT_LABEL[sport];
++    const fit=goalFit.rows.filter(r=>r.sport===sport&&["ftpkg","vma","csvma"].includes(r.id));
++    const fitLine=fit.map(r=>`${r.label} : ${r.display} — ${r.relation==="position_arithmetique"?"écart arithmétique au repère interne":r.relation==="repere_descriptif"?"repère descriptif":"non évalué"}`).join(" ; ");
++    reviewLines.push(`${label} · Capacité et utilisation : ${fitLine||"pas de comparaison applicable"}. Contrôle : relire provenance, dates et protocoles des valeurs/fits existants ; les rapports dérivés partagent leurs entrées, pas de cumul de déficits.`);
++    const reserve=reading.rows.filter(r=>["sprint","reserve","capacity"].includes(r.key)).map(r=>`${r.label} ${r.display} (${r.stateLabel}${r.limitations.length?", à vérifier":""})`).join(" ; ");
++    reviewLines.push(`${label} · Réserve et G-Index : ${reserve||"données absentes"} ; G-Index ${reading.gIndex.statusLabel}. Contrôle : vérifier la couverture et les entrées retenues dans le détail natif ; ne pas assimiler réserve mécanique, fit critique et glycolyse ni les compter comme déficits distincts.`);
++    const d=durabilityEvidence.find(v=>v.sport===sport);
++    const tte=reading.rows.find(r=>r.key==="tte");
++    reviewLines.push(`${label} · Tenue de l’effort : durée au seuil ${tte?.display??"—"} (${tte?.stateLabel??"non évaluée"}), Best20 ${d?durabilityDisplay(d.long):"—"}, deux blocs ${d?durabilityDisplay(d.pair):"—"}. Contrôle : type d’arrêt, conditions et fenêtres des sorties déjà enregistrées ; aucune TTE déduite des blocs, aucun transfert de sport ni seuil de classement.`);
++  }
++  reviewLines.push("Après la revue : consigner la décision du coach dans le processus habituel si justifiée. En l’état, les observations manquantes ou conflictuelles restent non évaluées ; vérifier les traces existantes, aucun nouveau Testing Day obligatoire.");
++  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, goalFit, durabilityEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
+     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
+ }
+ 
+@@ -135,6 +171,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
+     "## B.2 Hiérarchie bêta des limiteurs", "", "### Rangs stables de référence (Brief IA TFCL 2.1)", "", ...(p.stableNote ? [`- ${p.stableNote}`] : []),
+     ...p.hierarchy.filter((r) => r.kind === "stable").map((r) => `- ${hierarchyLine(r)}`), "", "### Nouvelles pistes à examiner (non classées)", "",
+     ...p.hierarchy.filter((r) => r.kind !== "stable").map((r) => `- ${hierarchyLine(r)}`), "", `> ${p.rerankNote}`, "");
++  L.push("### Revue coach — quoi, pourquoi, comment, quand, contrôle (ordre non prioritaire)", "", ...p.reviewLines.map(l=>"- "+mdLiteral(l)), "");
+   if(p.vo2Evidence.length) L.push("### VO₂max : provenance du bilan (une seule observation par source)", "", ...p.vo2Evidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
+   for (const { sport, reading } of p.readings) {
+     L.push(`## B.3 Lecture croisée — ${SPORT_LABEL[sport]}`, "", "### G-Index — lecteur natif expérimental", "", ...gIndexLines(reading).map((l) => `- ${l}`), "", "### Observations lues séparément", "",
+@@ -161,45 +198,56 @@ const MARK_STYLE = "border:2px dashed #2563eb;color:#1d4ed8;background:#eff6ff;p
+ const TH = "text-align:left;padding:6px 8px;border-bottom:1px solid #cbd5e1;font-size:11px;color:#475569";
+ const TD = "padding:6px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top";
+ 
+-/** Chapitre ajouté en fin de rapport, en bêta seulement ; le reste du rapport est celui de TFCL 2.1. */
+-export function betaReportChapterHTML(p: BetaProjection, audience: "coach" | "athlete"): string {
+-  const head = `<section data-beta-chapter="${audience}" style="break-before:page;page-break-before:always;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;font-size:13px;line-height:1.5;max-width:820px;margin:24px auto;padding:0 16px">
+-<div style="${MARK_STYLE}">${esc(BETA_MARK)}</div>`;
+-  if (audience === "athlete") {
+-    return `${head}
+-<h2 style="font-size:20px;margin:16px 0 4px">Une lecture en cours d'étude</h2>
+-<p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones.</p>
++/** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
++ * the same immutable beta projection and are placed beside the corresponding native sections. */
++export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "athlete") {
++  const part=(id:string,title:string,body:string)=>`<section id="beta-${id}" data-beta-native="${audience}" class="edition-section" style="border-top:2px solid #bfdbfe;margin:16px 0;padding-top:10px;font-size:12px;line-height:1.45;color:#0f172a">
++<div style="${MARK_STYLE}">${esc(BETA_MARK)}</div><h2 style="font-size:18px;margin:12px 0 6px">${esc(title)}</h2>${body}</section>`;
++  if(audience==="athlete") {
++    return {
++      decision:part("profil","Ton profil — nouvelle lecture expérimentale",`
++<p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones. Aucune nouvelle priorité : les pistes ne deviennent pas des limiteurs tant que les données et leur pertinence ne sont pas établies.</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}.</p>
+ ${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
+-${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(p.durabilityEvidence.flatMap(d=>d.athleteLines))}` : ""}
+ <h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(p.goalFit.athleteLines)}
+-${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
+ ${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
+-${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}
+-<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>
+-</section>`;
++${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}`),
++      evidence:"",
++      review:part("suivi","Ce que ton coach vérifie avec toi",`
++${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(p.durabilityEvidence.flatMap(d=>d.athleteLines))}` : ""}
++${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
++<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>`),
++    };
+   }
+-  return `${head}
+-<h2 style="font-size:20px;margin:16px 0 4px">Annexe bêta — lecture croisée et hiérarchie des limiteurs</h2>
++  return {
++    decision:part("decision","Hiérarchie bêta des limiteurs",`
+ <p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(ACTIONS_NOTE)}</p>
+ <p style="margin:0 0 8px">${esc(p.profileContextLabel)}. ${esc(PROFILE_CONTEXT_NOTE)}</p>
++<p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
++<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
++${p.hierarchy.map((r) => `<tr><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD};font-weight:600">${esc(r.label)}</td><td style="${TD}">${esc(r.detail)}</td></tr>`).join("")}
++</tbody></table>
++${p.stableNote ? `<p style="margin:6px 0 0;color:#475569;font-size:12px">${esc(p.stableNote)}</p>` : ""}`),
++    evidence:part("preuves","Repères et conditions d’interprétation",`
+ ${p.vo2Evidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">VO₂max : provenance du bilan</h3>${ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail))}` : ""}
+ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}` : ""}
+ ${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Durabilité — observations natives distinctes</h3>${ul(p.durabilityEvidence.flatMap(d=>d.coachLines))}` : ""}
+ <h3 style="font-size:14px;margin:14px 0 4px">Goal Fit — adéquation par indicateur</h3>${ul(p.goalFit.coachLines)}
+-<h3 style="font-size:14px;margin:14px 0 4px">Hiérarchie bêta des limiteurs</h3>
+-<p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
+-<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
+-${p.hierarchy.map((r) => `<tr><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD};font-weight:600">${esc(r.label)}</td><td style="${TD}">${esc(r.detail)}</td></tr>`).join("")}
+-</tbody></table>${p.stableNote ? `<p style="margin:6px 0 0;color:#475569;font-size:12px">${esc(p.stableNote)}</p>` : ""}
+ ${p.readings.map(({ sport, reading }) => `<div style="margin-top:14px">
+ <h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]} — G-Index : ${esc(reading.gIndex.native.value == null ? reading.gIndex.statusLabel.toLowerCase() : `${reading.gIndex.display} · ${reading.gIndex.statusLabel.toLowerCase()}`)}</h3>
+ <div data-beta-gindex="${sport}">${ul(gIndexLines(reading))}</div>
+ <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Observation</th><th style="${TH}">Valeur</th><th style="${TH}">État</th><th style="${TH}">Provenance</th></tr></thead><tbody>
+ ${reading.rows.map((r) => `<tr><td style="${TD}">${esc(r.label)}</td><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.display)}</td><td style="${TD}">${esc(r.stateLabel)}${r.state !== "indetermine" && !r.independent ? " · entrée commune" : ""}${r.limitations.length ? " · lecture à confirmer" : ""}</td><td style="${TD}">${esc(r.provenance)}${r.gap ? `<br>${esc(r.gap)}` : ""}${r.limitations.length ? ul(r.limitations) : ""}${r.notes.length ? ul(r.notes) : ""}</td></tr>`).join("")}
+ </tbody></table>${ul(coachInterpretation(reading))}</div>`).join("")}
+-<p style="margin:12px 0 0;color:#475569;font-size:11px">${BETA_SOURCES.map((s) => `${esc(s.label)} (PMID ${s.pmid})`).join(" · ")}</p>
+-</section>`;
++<p style="margin:12px 0 0;color:#475569;font-size:11px">${BETA_SOURCES.map((s) => `${esc(s.label)} (PMID ${s.pmid})`).join(" · ")}</p>`),
++    review:part("suivi","Revue coach — vérifications avant le plan (non classées)",ul(p.reviewLines)),
++  };
++}
++
++/** Composite legacy renderer for consumers without native report slots; live editions use the slots. */
++export function betaReportChapterHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
++  const {decision,evidence,review}=betaReportSectionsHTML(p,audience);
++  return `<section data-beta-chapter="${audience}" style="break-before:page;page-break-before:always;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;font-size:13px;line-height:1.5;max-width:820px;margin:24px auto;padding:0 16px">${decision}${evidence}${review}</section>`;
+ }
+ 
+ /** Ajoute le chapitre bêta à la fin d'un rapport déjà construit, sans toucher à son contenu. */
+diff --git a/src/lib/beta/durabilityEvidence.ts b/src/lib/beta/durabilityEvidence.ts
+index ba9991d..ee9ce30 100644
+--- a/src/lib/beta/durabilityEvidence.ts
++++ b/src/lib/beta/durabilityEvidence.ts
+@@ -7,7 +7,7 @@ import type { DossierSnapshot } from "./fromDossier";
+ 
+ export type DurabilityTestRecord = { athlete_id:string; type:string; sport?:string|null; raw:unknown };
+ type Readout = { status:"absent"|"enregistre"|"descriptif"; value:number|null; recorded:number|null; date:string|null; detail:string; athleteLine:string };
+-export type DurabilityEvidence = { sport:EnduranceSport; long:Readout; pair:Readout; coachLines:string[]; athleteLines:string[] };
++export type DurabilityEvidence = { sport:EnduranceSport; long:Readout; pair:Readout; laterPair:Readout|null; coachLines:string[]; athleteLines:string[] };
+ export const DURABILITY_LIMITS = "Résistance mécanique et enchaînement : non évalués sans charge préalable, transition et conditions documentées. Ni le TTE ni la dérive cardiaque isolée ne les établissent.";
+ const obj=(x:unknown):Record<string,unknown>=>x&&typeof x==="object"&&!Array.isArray(x)?x as Record<string,unknown>:{};
+ const json=(x:unknown)=>{ if(typeof x==="string"){try{return obj(JSON.parse(x));}catch{return {};}}return obj(x); };
+@@ -64,18 +64,19 @@ function longEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,today:s
+   return {status:"descriptif",value:recorded,recorded,date:actualLast,detail,athleteLine:`Sur ${rows.length} sorties longues, variation de la meilleure ${sport==="bike"?"puissance":"vitesse"} sur 20 min en fin de sortie : ${pct(recorded)}. Cela décrit ce que tu as réalisé, pas ce que tu aurais pu produire au maximum. Ton coach vérifie si les conditions étaient comparables.${timeNote}${caution}${stale}`};
+ }
+ 
+-function pairEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,tests:readonly DurabilityTestRecord[],athleteId:string|undefined,today:string):Readout {
+-  if(!athleteId)return no("Périmètre athlète non établi : aucun test pairé lu.");
+-  if(!validTestDate(snapshot?.date)||snapshot.date>today)return no("Date du bilan non admissible : aucun test pairé associé.");
++function pairEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,tests:readonly DurabilityTestRecord[],athleteId:string|undefined,today:string,window:"through"|"after"="through"):Readout|null {
++  if(!athleteId)return window==="after"?null:no("Périmètre athlète non établi : aucun test pairé lu.");
++  if(!validTestDate(snapshot?.date)||snapshot.date>today)return window==="after"?null:no("Date du bilan non admissible : aucun test pairé associé.");
+   const through=snapshot.date;
+   const rows=tests.filter(t=>t.athlete_id===athleteId&&t.type===durabilityProtocol)
+     .map(t=>({row:t,raw:json(t.raw)}))
+     .filter(({row,raw})=>raw.sport===sport||row.sport===sport||(!["bike","run"].includes(String(raw.sport))&&!["bike","run"].includes(String(row.sport))));
+   const undated=rows.some(({raw})=>!validTestDate(raw.day)||raw.day>today);
+   const later=rows.some(({raw})=>validTestDate(raw.day)&&raw.day>through&&raw.day<=today);
+-  const laterNote=later?" Des tests postérieurs au bilan existent : ils ne sont pas rattachés à ce jour de référence.":"";
++  if(window==="after"&&!later)return null;
++  const laterNote=window==="through"&&later?" Des tests postérieurs au bilan existent : ils ne sont pas rattachés à ce jour de référence.":"";
+   if(undated)return blocked("Au moins un test pairé du périmètre a une date réelle absente, invalide ou future ; sélection non fiable."+laterNote);
+-  const dated=rows.filter(({raw})=>validTestDate(raw.day)&&raw.day<=through).sort((a,b)=>String(b.raw.day).localeCompare(String(a.raw.day)));
++  const dated=rows.filter(({raw})=>validTestDate(raw.day)&&raw.day<=today&&(window==="through"?raw.day<=through:raw.day>through)).sort((a,b)=>String(b.raw.day).localeCompare(String(a.raw.day)));
+   if(!dated.length)return no("Aucun test pairé enregistré à la date du bilan."+laterNote);
+   const {row,raw}=dated[0],day=String(raw.day);
+   if(dated.filter(v=>v.raw.day===day).length!==1)return blocked("Plusieurs tests pairés le même dernier jour : impossibilité de choisir sans preuve.",day);
+@@ -88,8 +89,11 @@ function pairEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,tests:r
+   return {status:"descriptif",value,recorded:null,date:day,detail,athleteLine:`Deux blocs du ${day} : découplage ${pct(value)}. On compare la ${sport==="bike"?"puissance":"vitesse"} par battement avant et après ${raw.between} min d'effort. Un chiffre positif indique moins de puissance ou de vitesse par battement, mais ne prouve pas une baisse de capacité ; la chaleur, le terrain, l'intensité et le ravitaillement comptent.${laterNote}`};
+ }
+ export function readDurabilityEvidence(snapshot:DossierSnapshot|null,sport:EnduranceSport,ctx:{today:string;athleteId?:string;durabilityTests?:readonly DurabilityTestRecord[]}):DurabilityEvidence {
+-  const long=longEvidence(snapshot,sport,ctx.today),pair=pairEvidence(snapshot,sport,ctx.durabilityTests??[],ctx.athleteId,ctx.today);
++  const long=longEvidence(snapshot,sport,ctx.today),pair=pairEvidence(snapshot,sport,ctx.durabilityTests??[],ctx.athleteId,ctx.today)!;
++  const laterPair=pairEvidence(snapshot,sport,ctx.durabilityTests??[],ctx.athleteId,ctx.today,"after");
++  const laterLabel="Observation pairée postérieure — hors bilan";
++  const laterNote=" Cette observation ne remplace pas celle du bilan et ne change ni son Goal Fit ni son rang.";
+   const prefix=sportName(sport);
+-  return {sport,long,pair,coachLines:[`${prefix} · Sorties longues (Best20) : ${long.status==="enregistre"&&long.recorded!==null?durabilityDisplay(long)+". ":""}${long.detail}`,`${prefix} · Découplage (deux blocs) : ${pair.detail}`,DURABILITY_LIMITS],
+-    athleteLines:[`${prefix} · Sorties longues : ${long.athleteLine}`,`${prefix} · Deux blocs : ${pair.athleteLine}`,DURABILITY_LIMITS]};
++  return {sport,long,pair,laterPair,coachLines:[`${prefix} · Sorties longues (Best20) : ${long.status==="enregistre"&&long.recorded!==null?durabilityDisplay(long)+". ":""}${long.detail}`,`${prefix} · Découplage (deux blocs) : ${pair.detail}`,...(laterPair?[`${prefix} · ${laterLabel} : ${laterPair.detail}${laterNote}`]:[]),DURABILITY_LIMITS],
++    athleteLines:[`${prefix} · Sorties longues : ${long.athleteLine}`,`${prefix} · Deux blocs : ${pair.athleteLine}`,...(laterPair?[`${prefix} · ${laterLabel} : ${laterPair.athleteLine}${laterNote}`]:[]),DURABILITY_LIMITS]};
+ }
+diff --git a/src/lib/beta/fromDossier.ts b/src/lib/beta/fromDossier.ts
+index 50898b6..32289ad 100644
+--- a/src/lib/beta/fromDossier.ts
++++ b/src/lib/beta/fromDossier.ts
+@@ -60,12 +60,15 @@ function sourceOf(snapshot: DossierSnapshot, field: string): string | null {
+ 
+ const absent = (provenance: string): ObsInput => ({ value: null, provenance });
+ 
++export type StableLimiterDetail = {metric:string;value:number|null;target:number|null;note?:string|null};
++
+ export interface DossierContext {
+   goal: string | null | undefined;
+   ambition: string;
+   age?: number | null;
+   /** Priorités affichées par TFCL 2.1, reprises telles quelles. */
+   stableHierarchy?: string[];
++  stableLimiterDetails?: readonly StableLimiterDetail[];
+   today?: string;
+   athleteId?: string;
+   durabilityTests?: readonly import("./durabilityEvidence").DurabilityTestRecord[];
+diff --git a/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
+index 6c7e06b..9b38f11 100644
+--- a/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
++++ b/src/lib/diagnostic/__tests__/betaDossierCoachOrder.test.ts
+@@ -24,6 +24,7 @@ describe("la bêta reprend le vrai ordre structuré du Brief", () => {
+     expect(context.stableHierarchy).not.toContain(excluded);
+     const stable = briefLimiters({ athlete, snapshots: [snapshot], tests: [], checkins: [] }, storage);
+     expect(context.stableHierarchy).toEqual(stable.limiters.filter(l => l.status === "limiting").map(l => l.metric));
++    expect(context.stableLimiterDetails).toEqual(stable.limiters.filter(l=>l.status==="limiting").map(({metric,value,target,note})=>({metric,value,target,note})));
+     expect(JSON.stringify([...memory])).toBe(before);
+   });
+ });
+diff --git a/src/lib/diagnostic/betaDossierContext.ts b/src/lib/diagnostic/betaDossierContext.ts
+index 02a8bd1..a4b544d 100644
+--- a/src/lib/diagnostic/betaDossierContext.ts
++++ b/src/lib/diagnostic/betaDossierContext.ts
+@@ -20,6 +20,7 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
+     checkins: checkins.filter(c => c.athlete_id === athlete.id),
+   };
+   const { limiters } = briefLimiters(scoped, storage);
++  const ranked=limiters.filter(l=>l.status==="limiting");
+   // The stable reader retains its existing default. Beta must not treat a default as declared evidence.
+   const refs = athlete.refs;
+   const declaredAmbition = refs && typeof refs === "object" && !Array.isArray(refs) ? refs.ambition : null;
+@@ -30,7 +31,8 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
+     // Existing athlete-scoped records; no extra fetch or automatic historical profiling.
+     comparisonSnapshots: scoped.snapshots,
+     durabilityTests: scoped.tests.filter(t=>t.type===durabilityProtocol),
+-    stableHierarchy: limiters.filter(l => l.status === "limiting").map(l => l.metric),
++    stableHierarchy: ranked.map(l=>l.metric),
++    stableLimiterDetails: ranked.map(({metric,value,target,note})=>({metric,value,target,note})),
+   };
+ }
+ export type BetaDossierContext = NonNullable<ReturnType<typeof readBetaDossierContext>>;
+diff --git a/src/lib/reportKit/expressEdition.test.ts b/src/lib/reportKit/expressEdition.test.ts
+index 1895a88..14242b5 100644
+--- a/src/lib/reportKit/expressEdition.test.ts
++++ b/src/lib/reportKit/expressEdition.test.ts
+@@ -20,3 +20,19 @@ describe('rapports Express', () => {
+     expect(html).not.toContain('Aucune séance à venir');
+   });
+ });
++
++it("insère les lectures Express bêta près des repères et du suivi, sans les substituer",async()=>{
++ const {buildBetaProjection}=await import("../beta/betaProjection");
++ const snapshot={date:"2026-12-20",source:"finisher-express",fc_max:185,weight_kg:70};
++ const projection=buildBetaProjection(snapshot,{goal:"Marathon",ambition:"finisher",today:"2026-12-30"});
++ for(const coach of [true,false]){
++  const input={name:"Synthétique",goal:"Marathon",ambition:"Finisher",date:snapshot.date,logo:"",sport:"run" as const,snapshot,calendar:[],evidence:"<section id='staff-evidence'>Source fictive</section>",coach};
++  const parse=(html:string)=>new DOMParser().parseFromString(html.slice(html.indexOf("<main"),html.lastIndexOf("</main>")+7),"text/html");
++  const a=parse(buildExpressEdition(input)), b=parse(buildExpressEdition({...input,betaProjection:projection}));
++  expect(b.querySelectorAll("[data-beta-native]")).toHaveLength(coach?3:2);
++  expect(b.querySelector('[data-beta-native]')!.compareDocumentPosition(b.querySelector("#preparation")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
++  expect(b.querySelector("[data-beta-chapter]")).toBeNull();
++  b.querySelectorAll("[data-beta-native],a[href^='#beta-']").forEach(el=>el.remove());
++  expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(a.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
++ }
++});
+diff --git a/src/lib/reportKit/expressEdition.ts b/src/lib/reportKit/expressEdition.ts
+index 2ba6067..17e9dfe 100644
+--- a/src/lib/reportKit/expressEdition.ts
++++ b/src/lib/reportKit/expressEdition.ts
+@@ -9,7 +9,10 @@ import { INTENSITY_CARBS_TITLE } from '../raceSimulation/raceIntensityCarbs';
+ import { INTENSITY_CARBS_CSS, intensityCarbsHTML } from '../raceSimulation/raceIntensityCarbsHTML';
+ import type { ReportRaceIntensity } from '../raceSimulation/raceCardData';
+ 
++import {betaReportSectionsHTML,type BetaProjection} from "../beta/betaProjection";
++
+ interface ExpressEdition {
++  betaProjection?:BetaProjection|null;
+   coach: boolean;
+   name: string;
+   goal: string;
+@@ -33,6 +36,8 @@ export function buildExpressEdition(d: ExpressEdition): string {
+       : 'Ton histoire commence avec un premier bilan. Une sortie de référence avec ton coach donnera ensuite du sens à tes allures et à tes sensations.',
+     meta: [['Objectif', d.goal], ['Ambition', d.ambition], ['Bilan de référence', dateLabel(d.date)]], logo: d.logo, sport: d.sport });
+   const nav: [string, string][] = [['profil', 'Repères du bilan'], ...(d.race ? [['course', 'Course'] as [string, string]] : []), ['preparation', 'Préparation'], ['suivi', 'Prochain bilan']];
++  const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,d.coach?"coach":"athlete"):null;
++  if(betaSections)nav.splice(1,0,[d.coach?"beta-decision":"beta-profil","Lecture bêta"]);
+   const movement = d.coach ? d.coachFunctionalHTML ?? '' : functionalChapterHTML(d.functional, d.name);
+   if (movement) nav.splice(nav.length - 1, 0, d.coach ? ['bilan-fonctionnel', 'Bilan fonctionnel'] : FUNCTIONAL_NAV);
+   if (d.coach) nav.push(['staff-evidence', 'Mesures et sources']);
+@@ -49,8 +54,8 @@ export function buildExpressEdition(d: ExpressEdition): string {
+     body: `<main class="edition">${cover}${editionNav(nav)}<section class="edition-section" id="profil"><h2>Les premiers repères</h2>
+     <dl class="edition-meta">${metrics.map(([name, value, unit]) => `<div><dt>${name}</dt><dd>${value != null && value > 0 ? esc(value) + ' ' + unit : 'À renseigner'}</dd></div>`).join('')}</dl>
+     <p>La fréquence cardiaque et le poids donnent le contexte du bilan. Pour situer la capacité à tenir un effort ou choisir une priorité physiologique, il faut aussi un effort de référence dans le sport concerné.</p></section>
+-    ${race}
++    ${betaSections?.decision??""}${betaSections?.evidence??""}${race}
+     <section class="edition-section" id="preparation"><h2>${d.coach ? 'Calendrier de préparation' : 'Tes premières étapes'}</h2>${calendarPreview(d.calendar, !d.coach)}</section>
+     ${movement}<section class="edition-section" id="suivi"><h2>Au prochain bilan</h2><p>${d.coach ? 'Documenter la durée, le résultat et le ressenti d’un test de terrain adapté au niveau de l’athlète. Reprendre ensuite le Compass pour préciser la priorité.' : 'Avec ton coach, choisis un effort de référence adapté à ton expérience. Garde sa durée, ton résultat et ton ressenti sur 10. Ce sera ton point de comparaison pour la suite.'}</p></section>
+-    ${zones}${d.coach ? d.evidence : ''}<footer>Two For Coaching Lab · ${esc(d.name)}</footer></main>` });
++    ${betaSections?.review??""}${zones}${d.coach ? d.evidence : ''}<footer>Two For Coaching Lab · ${esc(d.name)}</footer></main>` });
+ }
