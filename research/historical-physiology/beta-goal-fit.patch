@@ -82,10 +82,10 @@ index 7e55bca..d0ffd4b 100644
        expect(`${f}: ${/from\s*["'][^"']*(?:integrations\/supabase|nolio)|\b(?:fetch|XMLHttpRequest)\s*\(|\b(?:supabase|nolio)\s*\./i.test(source)}`).toBe(`${f}: false`);
 diff --git a/src/lib/beta/__tests__/goalFit.test.ts b/src/lib/beta/__tests__/goalFit.test.ts
 new file mode 100644
-index 0000000..41f8cd4
+index 0000000..3f7eb99
 --- /dev/null
 +++ b/src/lib/beta/__tests__/goalFit.test.ts
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,70 @@
 +import {describe,it,expect} from "vitest";
 +import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
 +import {syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
@@ -151,6 +151,8 @@ index 0000000..41f8cd4
 +    expect(md.split("# Partie B")[0]).not.toContain("Goal Fit");
 +    expect(md.split("# Partie B")[0]).toContain("PRESCRIPTION STABLE");
 +    expect(athlete).toContain("pas une invitation à perdre du poids");
++    for(const text of [coach,md])expect(text).toContain("peut différer des cibles ajustées de TFCL 2.1");
++    expect(athlete).toContain("peuvent différer de ceux de ton rapport habituel");
 +    expect(JSON.stringify(bike)).toBe(before);
 +  });
 +});
@@ -295,7 +297,7 @@ index 7449c5e..a5991b4 100644
    const tteRecord = fieldMeta(s, tteField + "_record");
 diff --git a/src/lib/beta/goalFit.ts b/src/lib/beta/goalFit.ts
 new file mode 100644
-index 0000000..6bbc17f
+index 0000000..3afa69d
 --- /dev/null
 +++ b/src/lib/beta/goalFit.ts
 @@ -0,0 +1,116 @@
@@ -323,7 +325,7 @@ index 0000000..6bbc17f
 +const signed=(n:number,unit:string)=>`${n>0?"+":n<0?"−":""}${fmt(Math.abs(n))} ${unit}`;
 +const sports={bike:"Vélo",run:"CAP",swim:"Natation"} as const;
 +const noRef="Aucun repère direct pour cette discipline et cet objectif.";
-+const noVerdict="Repères internes TFCL non calibrés par sexe, âge, distance et ambition ; aucun score global, rang, chrono ou verdict de préparation.";
++const noVerdict="Repères internes TFCL non calibrés par sexe, âge, distance et ambition ; aucun score global, rang, chrono ou verdict de préparation. La table historique directe peut différer des cibles ajustées de TFCL 2.1 ; elle ne les remplace pas.";
 +function massEvidence(s:DossierSnapshot,today:string) {
 +  const meta=obj(obj(s.field_sources).weight_kg);
 +  const declared=typeof meta.source==="string"?meta.source.trim().toLowerCase():"";
@@ -343,7 +345,7 @@ index 0000000..6bbc17f
 +}
 +function numericPosition(value:number|null,target:number|null,unit:string,limits:string[]) {
 +  const gap=value!=null&&Number.isFinite(value)&&target!=null&&Number.isFinite(target)&&!limits.length?value-target:null;
-+  return {gap,reference:target==null?null:`${fmt(target)} ${unit} (repère TFCL existant, non calibré)`,
++  return {gap,reference:target==null?null:`${fmt(target)} ${unit} (table historique TFCL par ambition, non calibrée)`,
 +    relation:gap==null?"non_evalue" as const:"position_arithmetique" as const,
 +    line:gap==null?`Non évalué — ${limits.join(" ")||noRef}`:`Écart arithmétique au repère : ${signed(gap,unit)}. Ni insuffisance démontrée ni prédiction de performance.`};
 +}
@@ -396,7 +398,7 @@ index 0000000..6bbc17f
 +        inputs:["VMA","efforts de vitesse critique"]});
 +    }
 +    const tte=get("tte"), ref=existingTteReference(scope,sport);
-+    rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (repère TFCL non calibré)`,gap:null,relation:"non_evalue",
++    rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (table historique TFCL non calibrée)`,gap:null,relation:"non_evalue",
 +      detail:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")} ${tte?.provenance??""}. ${scope.ageNote}`,
 +      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir.`,
 +      inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"]});
@@ -412,7 +414,7 @@ index 0000000..6bbc17f
 +  if(scope.family==="triathlon"||readings.some(r=>r.sport==="swim"))
 +    rows.push({id:"swim",sport:"swim",label:"Natation",display:"—",reference:null,gap:null,relation:"non_evalue",detail:"Aucun repère Goal Fit natation retenu dans cette projection ; aucun verdict sur l'ensemble du triathlon.",athleteLine:"Natation : cette lecture n'évalue pas encore ton adéquation à l'objectif.",inputs:[]});
 +  const coachLines=[contextLine,noVerdict,...rows.map(r=>`${sports[r.sport]} · ${r.label} : ${r.display}. ${r.reference?"Repère : "+r.reference+". ":""}${r.detail} ${r.inputs.length?"Entrées : "+r.inputs.join(", ")+".":""}`)];
-+  const athleteLines=[scope.reason?"La comparaison à ton objectif reste non évaluée.":"On situe tes capacités par rapport à des repères de coaching, pas à une norme de réussite.","Les repères ne prédisent ni ton chrono ni ton classement.",...rows.map(r=>r.athleteLine)];
++  const athleteLines=[scope.reason?"La comparaison à ton objectif reste non évaluée.":"On situe tes capacités par rapport à des repères de coaching, pas à une norme de réussite.","Ces repères historiques peuvent différer de ceux de ton rapport habituel et ne les remplacent pas. Ils ne prédisent ni ton chrono ni ton classement.",...rows.map(r=>r.athleteLine)];
 +  return {contextLine,note:noVerdict,rows,coachLines,athleteLines};
 +}
 diff --git a/src/lib/beta/goalFitContext.ts b/src/lib/beta/goalFitContext.ts
