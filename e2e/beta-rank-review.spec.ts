@@ -31,4 +31,26 @@ test("Bêta : chrono route comparé sur la même distance, sans débordement",as
   await expect(demand.getByTestId("beta-road-chrono-bars")).toContainText("1 h 34 min 00 s");
   await expect(demand.getByTestId("beta-race-splits")).toHaveCount(0);
   expect(await demand.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  const family=page.locator('[data-origin-kind="track_6min"]');
+  await expect(family).toContainText("1800 m / 6 min");
+  await expect(family).toContainText("VO₂max du bilan");
+  await expect(family).toContainText("Allure cible / VMA");
+  expect(await family.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
+
+
+test("Bêta : FTP et W′ sont reliées au même ajustement CP confirmé",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?cp");
+  const family=page.locator('[data-origin-kind="cp_fit"]');
+  await expect(family).toContainText("Ajustement CP commun");
+  await expect(family).toContainText("270 W");
+  await expect(family).toContainText("W′");
+  await expect(family).toContainText("FTP / masse");
+  expect(await family.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  const ranks=page.getByTestId("dossier-beta-rank-stable");
+  await expect(ranks).toHaveCount(2);
+  await expect(ranks.nth(0)).toContainText("Rang 1");
+  await expect(ranks.nth(1)).toContainText("Rang 2");
+  await expect(ranks.nth(0)).toContainText("même ajustement CP");
+  await expect(ranks.nth(1)).toContainText("même ajustement CP");
 });

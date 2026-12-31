@@ -1,4 +1,4 @@
-import {barWidth,visualSports,signedBar,signedPct,fitStates,BEST20_CAPTION,type Best20Visual,type SharedInputVisual} from "./visualSummary";
+import {barWidth,visualSports,sharedInputs,signedBar,signedPct,fitStates,BEST20_CAPTION,type Best20Visual,type SharedInputVisual} from "./visualSummary";
 /**
  * Projection bêta unique du dossier : le Compass, la hiérarchie, les rapports et le Brief bêta lisent
  * tous ce même objet, construit à partir du bilan de référence déjà choisi par TFCL 2.1.
@@ -255,6 +255,10 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
       ...observations.detail.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
       "", ...(observations.missing ? [mdLiteral(observations.missing),""] : []), ...coachInterpretation(reading).map((l) => `- ${l}`), "");
   }
+  // Same source map as the Compass and coach PDF. Show only replayed origins here,
+  // avoiding a long second inventory of ordinary raw inputs.
+  const sourceFamilies=p.readings.flatMap(({sport})=>sharedInputs(p,sport).filter(g=>g.originKind).map(g=>`${SPORT_LABEL[sport]} · ${g.source.label} (${g.source.value} ; ${g.source.state}) → ${g.outputs.map(o=>o.label+" : "+o.value+" ("+o.state+")").join(" ; ")}. Même source, aucun vote supplémentaire.`));
+  if(sourceFamilies.length)L.push("### Origines communes — calculs liés, pas de preuves indépendantes","",...sourceFamilies.map(l=>"- "+mdLiteral(l)),"");
   if(p.durabilityEvidence.length)L.push("### Durabilité — observations natives distinctes", "", ...durabilitySummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
   L.push("### Goal Fit — adéquation par indicateur (non prescriptive)", "", ...goalFitSummary(p,"coach").map(l=>"- "+mdLiteral(l)), "");
   if(p.raceDemand)L.push("### Chrono cible du profil — calcul descriptif","",...p.raceDemand.lines.map(l=>"- "+mdLiteral(l)),"");
@@ -294,7 +298,7 @@ function goalFitCoverageHTML(p:BetaProjection):string {
 }
 function sharedInputsHTML(groups:SharedInputVisual[]|undefined):string {
   if(!groups?.length)return "";
-  return `<div data-beta-shared-inputs="true" style="margin:7px 0"><h4 style="font-size:11px;margin:4px 0">Une donnée, plusieurs lectures</h4>${groups.map(g=>`<div style="display:grid;grid-template-columns:minmax(0,0.8fr) 12px minmax(0,1.3fr);gap:4px;align-items:center;padding:6px;border:1px solid #dbeafe;border-radius:6px;break-inside:avoid;margin:4px 0"><div style="padding:5px;border:1px solid #cbd5e1;border-radius:4px;font-size:10px"><div>${esc(g.source.label)}</div><b style="font-size:12px">${esc(g.source.value)}</b><div style="color:#475569">${esc(g.source.state)}</div></div><b style="color:#0369a1">→</b><div>${g.outputs.map(o=>`<div style="padding:4px;background:#eff6ff;border-radius:4px;margin:3px 0;font-size:10px"><div>${esc(o.label)}</div><b>${esc(o.value)}</b><div style="color:#475569">${esc(o.state)}</div></div>`).join("")}</div></div>`).join("")}<p style="font-size:10px;color:#475569;margin:4px 0">Les flèches représentent des entrées communes aux calculs affichés : ni causalité physiologique, ni effet d'entraînement, ni vote supplémentaire.</p></div>`;
+  return `<div data-beta-shared-inputs="true" style="margin:7px 0"><h4 style="font-size:11px;margin:4px 0">Une donnée, plusieurs lectures</h4>${groups.map(g=>`<div data-beta-origin-kind="${g.originKind??"recorded"}" style="display:grid;grid-template-columns:minmax(0,0.8fr) 12px minmax(0,1.3fr);gap:4px;align-items:center;padding:6px;border:1px solid #dbeafe;border-radius:6px;break-inside:avoid;margin:4px 0"><div style="padding:5px;border:1px solid #cbd5e1;border-radius:4px;font-size:10px"><div>${esc(g.source.label)}</div><b style="font-size:12px">${esc(g.source.value)}</b><div style="color:#475569">${esc(g.source.state)}</div></div><b style="color:#0369a1">→</b><div>${g.outputs.map(o=>`<div style="padding:4px;background:#eff6ff;border-radius:4px;margin:3px 0;font-size:10px"><div>${esc(o.label)}</div><b>${esc(o.value)}</b><div style="color:#475569">${esc(o.state)}</div></div>`).join("")}</div></div>`).join("")}<p style="font-size:10px;color:#475569;margin:4px 0">Les flèches représentent des entrées communes aux calculs affichés : ni causalité physiologique, ni effet d'entraînement, ni vote supplémentaire.</p></div>`;
 }
 function raceDemandHTML(p:BetaProjection):string {
   const d=p.raceDemand;if(!d)return "";

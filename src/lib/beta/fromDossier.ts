@@ -226,7 +226,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     sprint = rawObservation("pmax_5s", p5s, "puissance sur 5 s", "puissance 5 s", "Puissance sur 5 s absente du bilan");
     const invalidUtilisation = blockedBy("ftp", "map5min_w");
     utilisation = ftp != null && p5min != null && !invalidUtilisation && ftp > 0 && p5min > ftp
-      ? { value: round1(ftp / p5min * 100), quality: "calcul", limitations: pairLimits("ftp", "map5min_w"), provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min"],
+      ? { value: round1(ftp / p5min * 100), quality: "calcul", limitations: pairLimits("ftp", "map5min_w"), provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min", ...(entryOf("ftp")?.calculationSource?.kind==="cp_fit"?["efforts de puissance critique"]:[])],
           caveat: "La puissance 5 min n'est pas une PMA mesurée : ce rapport approche seulement FTP / PMA.",
           gauge: { min: 50, max: 100, value: round1(ftp / p5min * 100), caption: "FTP en % de la puissance 5 min (fenêtre d'affichage 50–100 %)" } }
       : absent(ftp != null && p5min != null ? invalidUtilisation ? `Rapport non admissible : ${invalidUtilisation}` : "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan", (s.ftp == null || s.map5min_w == null) && ![s.ftp,s.map5min_w].some(v=>v!=null&&(!known(v)||v<=0)));

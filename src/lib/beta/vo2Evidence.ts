@@ -25,6 +25,8 @@ export interface Vo2Evidence {
   state:string;
   detail:string;
   athleteLine:string;
+  /** Strict replay of the same raw Track Day distance; never inferred from equal VMA. */
+  calculationSource?:{kind:"track_6min";date:string};
 }
 export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence[] {
   if(!s) return [];
@@ -66,7 +68,7 @@ export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence
     ];
     const label="VO₂max du bilan";
     const value=unitOK?`${format(s.vo2max)} ml/kg/min`:`${format(s.vo2max)} (unité non confirmée)`;
-    rows.push({label,display:value,state:kind+" · "+attribution+(dateLimits(date,today,"de VO₂max").length?" · date à vérifier":""),detail:`${value} · ${kind} · ${attribution}${date?` · test du ${day(date)}`:""}${trackMatch?" · dépendance : VMA (distance 6 min en m ÷ 100) × 3,5":protocol?" · protocole déclaré : "+protocol:""}${limits.length?" · "+limits.join(" "):""} Aucun nouveau classement bêta.`,
+    rows.push({label,display:value,...(trackMatch&&!trackConflict&&!declaration.conflict&&unitOK?{calculationSource:{kind:"track_6min" as const,date:track.date as string}}:{}),state:kind+" · "+attribution+(dateLimits(date,today,"de VO₂max").length?" · date à vérifier":""),detail:`${value} · ${kind} · ${attribution}${date?` · test du ${day(date)}`:""}${trackMatch?" · dépendance : VMA (distance 6 min en m ÷ 100) × 3,5":protocol?" · protocole déclaré : "+protocol:""}${limits.length?" · "+limits.join(" "):""} Aucun nouveau classement bêta.`,
       athleteLine:`VO₂max : ${value}. ${kind==="Mesure des gaz déclarée"?"Mesure en laboratoire déclarée.":estimated||watchColumn?"C'est une estimation, pas une mesure directe de l'oxygène.":"L'origine de cette valeur doit être précisée avant de l'interpréter."} ${trackMatch&&!trackConflict?"Elle vient du test de course de 6 minutes, pas d'un deuxième test indépendant.":sport&&!trackConflict?"Discipline déclarée : "+sport+".":"Elle ne décrit pas automatiquement ton niveau dans les deux sports."}${limits.length?" Ton coach vérifie sa provenance et sa date.":""}`});
   }
   if(positive(watch.value)){

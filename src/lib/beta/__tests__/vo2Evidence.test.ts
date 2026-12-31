@@ -1,3 +1,4 @@
+import {sharedInputs} from "../visualSummary";
 import {describe,it,expect} from "vitest";
 import {readVo2Evidence} from "../vo2Evidence";
 import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
@@ -61,4 +62,18 @@ it("une date explicitement inconnue ou contradictoire ne valide pas la mesure de
   const p=readVo2Evidence({...s,field_sources:{vo2max:{source:"estimated",protocol:"Estimation TFCL (3,5 × VMA, Track Day)",testDate:null}}},today)[0];
   expect(p.detail).not.toContain("Course à pied (calcul Track Day)");
   expect(p.detail).toContain("Date du test de VO₂max absente");
+});
+
+it("relie VMA de terrain et VO₂max seulement si le même 6 min est documenté des deux côtés",()=>{
+  const profile={...s,vma:17,field_sources:{...s.field_sources as object,vma:{source:"vma_test"}}};
+  const p=buildBetaProjection(profile,{...ctx,goal:"Marathon",stableHierarchy:["VMA","VO₂max"]});
+  const g=sharedInputs(p,"run").find(g=>g.originKind==="track_6min")!;
+  expect(g.source.value).toBe("1700 m / 6 min");
+  expect(g.outputs.map(v=>v.label)).toEqual(expect.arrayContaining(["VMA","VO₂max du bilan"]));
+  expect(p.hierarchy.slice(0,2).every(r=>r.review?.check.includes("même effort de 6 min"))).toBe(true);
+  for(const t of [betaBriefMarkdown("",p,"Fictif"),betaReportChapterHTML(p,"coach")])expect(t).toContain("Effort CAP 6 min commun");
+  const bad={...profile,field_sources:{...profile.field_sources,vma:{source:"lab",testDate:date,protocol:"test fictif",measurement:"speed",estimate:false}}};
+  expect(sharedInputs(buildBetaProjection(bad,ctx),"run").some(g=>g.originKind==="track_6min")).toBe(false);
+  const unknown=buildBetaProjection({...profile,vo2max:60},ctx);
+  expect(sharedInputs(unknown,"run").some(g=>g.originKind==="track_6min"&&g.outputs.some(o=>o.label==="VO₂max du bilan"))).toBe(false);
 });

@@ -1,3 +1,4 @@
+import {sharedInputs} from "../visualSummary";
 import {describe,it,expect} from "vitest";
 import {readNativeGIndex,type NativeSnapshot} from "../nativeGIndex";
 import {dossierInput} from "../fromDossier";
@@ -102,4 +103,21 @@ describe("rapport descriptif vitesse moyenne 15 s / VMA",()=>{
       {...s,sprint_15s_distance:60,critical_metrics:{...s.critical_metrics as object,trackSprints:{date,flying15Metres:60}}},
     ])expect(read(bad).sprintMeanRatio).toBeUndefined();
   });
+});
+
+it("montre le lien exact VC / seuil / D′ et ne le suppose pas pour un seuil issu de 20 min",()=>{
+  const p=buildBetaProjection(cs(),{...ctx,stableHierarchy:["Vitesse critique","D′"]});
+  const common=sharedInputs(p,"run").find(g=>g.originKind==="cs_fit")!;
+  expect(common.outputs.map(r=>r.label)).toEqual(expect.arrayContaining(["Allure soutenue (seuil)","D′","Vitesse critique / VMA"]));
+  expect(p.hierarchy.slice(0,2).every(r=>r.review?.check.includes("même ajustement"))).toBe(true);
+  for(const t of [betaBriefMarkdown("",p,"Fictif"),betaReportChapterHTML(p,"coach")])expect(t).toContain("Ajustement VC commun");
+  expect(sharedInputs(buildBetaProjection(s,ctx),"run").some(g=>g.originKind==="cs_fit")).toBe(false);
+});
+
+it("une date alias contredisant l'archive Track Day n'établit pas l'origine même si la VMA concorde",()=>{
+  const meta=s.field_sources as Record<string,unknown>;
+  for(const vma of [{source:"vma_test",date:"2026-12-19"},{source:"vma_test",testDate:date,date:null}]){
+    expect(entry({...s,field_sources:{...meta,vma}},"vma").calculationSource).toBeUndefined();
+  }
+  expect(entry({...s,field_sources:{...meta,vma:{source:"vma_test",date}}},"vma").calculationSource?.kind).toBe("track_6min");
 });

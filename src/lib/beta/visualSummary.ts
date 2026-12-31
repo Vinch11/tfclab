@@ -8,7 +8,7 @@ import {sourceEntry,type NativeEntry,type PowerConflict} from "./nativeGIndex";
 export interface VisualMetric {label:string; value:string; state:string; detail:string; evidence?:"retained"|"excluded"|"unverified"|"absent";}
 export interface VisualPair {label:string; firstLabel:string; first:number; secondLabel:string; second:number; unit:string; detail:string;}
 export interface Best20Visual {points:Best20Point[]; mean:number; axis:number;}
-export interface SharedInputVisual {source:VisualMetric; outputs:{label:string;value:string;state:string}[];}
+export interface SharedInputVisual {source:VisualMetric; originKind?:NonNullable<NativeEntry["calculationSource"]>["kind"]; outputs:{label:string;value:string;state:string}[];}
 export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[]; best20?:Best20Visual; shared?:SharedInputVisual[];}
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 export const barWidth=(value:number,max:number)=>Number.isFinite(value)&&Number.isFinite(max)&&max>0?Math.max(0,Math.min(100,100*value/max)):0;
@@ -36,22 +36,46 @@ function rawMetric(e:NativeEntry,label=e.label,conflicts:PowerConflict[]=[]):Vis
 /** Graph only explicit shared dependencies of the existing projection. Edges do
  * not imply an intervention effect, an independent vote or a validated output. */
 const INPUT_NAMES:Record<string,string>={ftp:"FTP",map5min_w:"puissance 5 min",pmax_5s:"puissance 5 s",vma:"VMA",sprint_15s_distance:"sprint 15 s"};
-function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVisual[]{
+export function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVisual[]{
   const reading=p.readings.find(r=>r.sport===sport)?.reading;if(!reading||sport==="swim")return [];
   const g=reading.gIndex,n=g.native;
-  return n.entries.flatMap(e=>{
+  const groups=n.entries.flatMap(e=>{
     if(!e.display||e.display==="—"||e.verdict==="absente"||e.verdict==="non_transmise")return [];
     const key=INPUT_NAMES[e.field];
     const outputs:SharedInputVisual["outputs"]=key?reading.rows.filter(r=>r.state!=="indetermine"&&r.inputs.includes(key)).map(r=>({label:r.label,value:r.display,state:r.stateLabel+(r.limitations.length?" · à confirmer":"")})):[];
-    if(e.verdict==="utilisee")outputs.push({label:"G-Index",value:n.value==null?"Indéterminé":g.display,state:g.statusLabel});
+    if(e.verdict==="utilisee"&&n.value!=null)outputs.push({label:"G-Index",value:n.value==null?"Indéterminé":g.display,state:g.statusLabel});
+    if(e.field==="vma"&&p.raceDemand?.vmaFraction!=null)outputs.push({label:"Allure cible / VMA",value:`${fmt(p.raceDemand.vmaFraction)} %`,state:"Rapport descriptif, VMA à frais"});
     if(e.field==="ftp"){
       const fit=p.goalFit.rows.find(r=>r.id==="ftpkg");
       if(fit&&fit.display.includes("W/kg"))outputs.push({label:fit.label,value:fit.display.replace(/ \(calcul sur valeurs enregistrées\)$/,""),state:FIT_STATES[fit.relation]});
     }
     for(const r of n.shortPowerRatios??[])if(e.field==="ftp"||e.field===`p${r.durationSec}s_w`)outputs.push({label:`Puissance ${r.durationSec} s / FTP`,value:`${fmt(r.pct)} %`,state:"Rapport mécanique descriptif"});
     if(n.sprintMeanRatio&&(e.field==="vma"||e.field==="sprint_15s_distance"))outputs.push({label:"Moyenne 15 s / VMA",value:`${fmt(n.sprintMeanRatio.pct)} %`,state:"Rapport mécanique descriptif"});
+    const origin=sourceEntry(e)?.calculationSource;
+    const relevant=origin?.kind==="cp_fit"||origin?.kind==="cs_fit"||origin?.kind==="track_6min";
+    if(relevant&&origin){
+      // A replayed derivation has a source even when the displayed field alone
+      // would hide that its sibling outputs share exactly the same raw test.
+      const sourceLabel=origin.kind==="cp_fit"?"Ajustement CP commun":origin.kind==="cs_fit"?"Ajustement VC commun":"Effort CAP 6 min commun";
+      const siblings:SharedInputVisual["outputs"]=[{label:e.label,value:e.display,state:"Calcul sur la source commune"},...outputs.filter(o=>o.label!==e.label)];
+      const addRow=(key:string)=>{
+        const r=reading.rows.find(r=>r.key===key);
+        if(r&&r.state!=="indetermine"&&!siblings.some(o=>o.label===r.label))siblings.push({label:r.label,value:r.display,state:r.stateLabel+(r.limitations.length?" · à confirmer":"")});
+      };
+      if(origin.kind==="cp_fit"||origin.kind==="cs_fit")addRow("capacity");
+      if(origin.kind==="cs_fit")addRow("utilisation");
+      if(origin.kind==="track_6min"){
+        const v=p.vo2Evidence.find(v=>v.calculationSource?.kind==="track_6min"&&v.calculationSource.date===origin.date);
+        if(v)siblings.push({label:v.label,value:v.display,state:"Estimation du même effort, pas mesure des gaz"});
+      }
+      const conflict=n.powerConflicts?.some(c=>c.fields.includes(e.field));
+      const sourceState="Calcul rejoué · "+origin.date+(conflict?" · conflit à vérifier":"");
+      return siblings.length>1?[{originKind:origin.kind,source:{label:sourceLabel,value:origin.display,state:sourceState,detail:e.provenance,evidence:conflict?"unverified" as const:"retained" as const},outputs:siblings}]:[];
+    }
     return outputs.length>1?[{source:rawMetric(e,e.label,n.powerConflicts),outputs}]:[];
   });
+  return groups;
+
 }
 export function visualSports(p:BetaProjection):VisualSport[] {
   const result:VisualSport[]=p.readings.map(({sport,reading})=>{

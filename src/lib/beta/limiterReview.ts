@@ -32,6 +32,15 @@ const fitObservation=(row:GoalFit["rows"][number])=>({label:row.label,value:row.
 /** Stable rank is deliberately not an input: evidence cannot reorder it. */
 export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   const metric=normalize(label);
+  const bike=e.readings.find(r=>r.sport==="bike")?.reading;
+  const run=e.readings.find(r=>r.sport==="run")?.reading;
+  const cpShared=bike?.gIndex.native.entries.some(v=>v.field==="ftp"&&v.calculationSource?.kind==="cp_fit")&&bike.rows.some(r=>r.key==="capacity"&&!unavailable(r.display));
+  const csShared=run?.gIndex.native.entries.some(v=>v.field==="pace_threshold_sec_per_km"&&v.calculationSource?.kind==="cs_fit")&&run.rows.some(r=>r.key==="capacity"&&!unavailable(r.display));
+  const vmaSource=run?.gIndex.native.entries.find(v=>v.field==="vma")?.calculationSource;
+  const vo2Shared=vmaSource?.kind==="track_6min"&&e.vo2Evidence.some(v=>v.calculationSource?.date===vmaSource.date);
+  const coupling=cpShared?" FTP calculée et W′ viennent du même ajustement CP ; relire cette source commune, pas deux preuves distinctes.":"";
+  const vcCoupling=csShared?" Allure seuil issue de la VC et D′ viennent du même ajustement ; relire la source commune.":"";
+  const vo2Coupling=vo2Shared?" VMA et VO₂max estimée proviennent du même effort de 6 min ; une seule source, pas deux tests.":"";
   const fitId=metric==="ftp/kg"||metric==="ftp / masse"?"ftpkg":metric==="vma"?"vma":["vitesse critique","cs/vma","vitesse critique / vma"].includes(metric)?"csvma":null;
   if(fitId){
     const row=e.goalFit.rows.find(r=>r.id===fitId);
@@ -40,7 +49,7 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
     const check=fitId==="ftpkg"?"Relire FTP et masse datées ; tenir compte du parcours et de l’endurance. Ce repère ne fixe pas un objectif de poids."
       :fitId==="vma"?"Relire le test de VMA indépendant et l’économie ; ne pas confondre vitesse aérobie de frais et performance après le vélo."
       :"Relire les efforts de VC et la VMA ; la même VMA intervient dans plusieurs lectures. Un ratio à frais ne démontre pas la tenue après le vélo.";
-    return {state,observations:[fitObservation(row)],check};
+    return {state,observations:[fitObservation(row)],check:check+(fitId==="ftpkg"?coupling:fitId==="vma"?vo2Coupling:vcCoupling)};
   }
   if(metric==="vlamax"){
     return {state:"distinct",observations:e.readings.filter(r=>r.sport!=="swim").map(({sport,reading})=>({
@@ -49,7 +58,7 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   }
   if(metric==="vo2max"){
     return {state:e.vo2Evidence.length?"descriptif":"suspendu",observations:e.vo2Evidence.map(r=>({label:r.label,value:r.display,status:r.state})),
-      check:"Distinguer mesure des gaz, estimation liée à un test et montre. Vérifier la discipline et la date ; ne pas compter une estimation de VMA/PMA comme une seconde capacité mesurée."};
+      check:"Distinguer mesure des gaz, estimation liée à un test et montre. Vérifier la discipline et la date ; ne pas compter une estimation de VMA/PMA comme une seconde capacité mesurée."+vo2Coupling};
   }
   if(metric==="tte"){
     const rows=e.readings.flatMap(({sport,reading})=>sport!=="swim"?reading.rows.filter(r=>r.key==="tte").map(r=>({label:sportLabel[sport]+" · durée au seuil",value:r.display,status:r.stateLabel+(r.limitations.length?" · à vérifier":"")})):[]);
@@ -67,7 +76,7 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
     const sport=metric==="d'"?"run":"bike";
     const r=e.readings.find(x=>x.sport===sport)?.reading.rows.find(x=>x.key==="capacity");
     return {state:r&&!unavailable(r.display)?"descriptif":"suspendu",observations:r?[{label:r.label,value:r.display,status:r.stateLabel+(r.limitations.length?" · à vérifier":"")}]:[],
-      check:"Relire l’ajustement des efforts critiques, ses dates et conditions. La réserve critique ne mesure pas directement la glycolyse et n’ajoute pas de vote indépendant."};
+      check:"Relire l’ajustement des efforts critiques, ses dates et conditions. La réserve critique ne mesure pas directement la glycolyse et n’ajoute pas de vote indépendant."+(sport==="bike"?coupling:vcCoupling)};
   }
   if(metric==="economie"||metric==="economie cap"||metric==="css"){
     const id=metric==="css"?"css":"economy", row=e.otherNativeEvidence.find(x=>x.id===id);
