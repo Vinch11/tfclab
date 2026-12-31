@@ -104,3 +104,58 @@ describe('compléter le bilan actuel sans en créer un nouveau (04/12/2026)', ()
     expect(fresh).toMatchObject({ completed: false, snapshot: { id: 'n1' } });
   });
 });
+
+describe("intégrité date et provenance du champ lors de la fusion", () => {
+  const base = {id:"fictif",athlete_id:"fiction",date:"2026-12-01",source:"manual",
+    ftp:250,p30s_w:610, pmax_5s:900,
+    field_sources:{p30s_w:{source:"power_meter",testDate:"2026-11-28",measurement:"power",durationSec:30,maximal:true,estimate:false},
+      pmax_5s:{source:"manual",testDate:null}}} as never;
+  const incoming = (value:unknown,testDate:unknown) => ({athlete_id:"fiction",date:"2026-12-04",source:"bike_track_day",
+    p30s_w:value,field_sources:{p30s_w:{source:"nolio",testDate,measurement:"power",durationSec:30,estimate:false}}} as never);
+  it("conserve la date réelle déclarée dans les deux modes, même si elle précède la campagne",()=>{
+    const day=incoming(620,"2026-11-28");
+    const before=JSON.stringify([base,day]);
+    const created=completeDaySnapshot(day,base).payload, completed=completeInPlace(day,base);
+    for(const result of [created,completed]){
+      expect(result.p30s_w).toBe(620);
+      expect(result.field_sources).toMatchObject({p30s_w:{source:"nolio",testDate:"2026-11-28",durationSec:30}});
+    }
+    expect(completed).not.toHaveProperty("date");
+    expect(JSON.stringify([base,day])).toBe(before);
+  });
+  it("ne substitue pas une date du formulaire à une déclaration inconnue ou malformée",()=>{
+    for(const date of [null,"2026-02-31"]){
+      const day=incoming(620,date);
+      for(const result of [completeDaySnapshot(day,base).payload,completeInPlace(day,base)])
+        expect(result.field_sources).toMatchObject({p30s_w:{testDate:date}});
+    }
+  });
+  it("ne donne pas à une valeur reprise la provenance entrante orpheline",()=>{
+    const day=incoming(null,"2026-12-04");
+    for(const result of [completeDaySnapshot(day,base).payload,completeInPlace(day,base)]){
+      expect(result.p30s_w).toBe(610);
+      expect(result.pmax_5s).toBe(900);
+      expect(result.field_sources).toMatchObject({p30s_w:{source:"power_meter",testDate:"2026-11-28",maximal:true},pmax_5s:{source:"manual",testDate:null}});
+    }
+  });
+  it("supprime aussi la dernière provenance entrante orpheline quand aucune provenance historique n'existe",()=>{
+    const old={id:"f",athlete_id:"fiction",date:"2026-12-01",source:"manual",weight_kg:75} as never;
+    const day={athlete_id:"fiction",date:"2026-12-04",source:"bike_track_day",weight_kg:null,
+      field_sources:{weight_kg:{source:"lab",testDate:"2026-12-04"}}} as never;
+    for(const result of [completeDaySnapshot(day,old).payload,completeInPlace(day,old)]){
+      expect(result.weight_kg).toBe(75);
+      expect(result.field_sources).toEqual({});
+    }
+  });
+  it("les deux voies de sauvegarde transmettent la même provenance sans autre écriture",async()=>{
+    const day=incoming(620,"2026-11-28"), updateSnapshot=vi.fn(async()=>true),addSnapshot=vi.fn(async()=>({id:"nouveau"})),setActiveSnapshot=vi.fn(async()=>true);
+    await saveDaySnapshot({day,snapshots:[base],activeSnapshotId:"fictif",addSnapshot,updateSnapshot,setActiveSnapshot,mode:"complete"});
+    expect(updateSnapshot).toHaveBeenCalledTimes(1);
+    expect(updateSnapshot).toHaveBeenCalledWith("fictif",expect.objectContaining({p30s_w:620,field_sources:expect.objectContaining({p30s_w:expect.objectContaining({testDate:"2026-11-28"})})}));
+    expect(addSnapshot).not.toHaveBeenCalled();
+    await saveDaySnapshot({day,snapshots:[base],activeSnapshotId:"fictif",addSnapshot,updateSnapshot,setActiveSnapshot,mode:"new"});
+    expect(addSnapshot).toHaveBeenCalledTimes(1);
+    expect(addSnapshot).toHaveBeenCalledWith(expect.objectContaining({p30s_w:620,field_sources:expect.objectContaining({p30s_w:expect.objectContaining({testDate:"2026-11-28"})})}));
+    expect(updateSnapshot).toHaveBeenCalledTimes(1);
+  });
+});

@@ -23,6 +23,11 @@ import { useAppLogo } from "@/hooks/useAppLogo";
 import { useTestFormPersistence } from "@/hooks/useTestFormPersistence";
 
 export default function TriTestDayPage() {
+  const { currentAthlete } = useAthletes();
+  return <TriTestDayForm key={currentAthlete?.id ?? 'none'} />;
+}
+
+function TriTestDayForm() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
@@ -52,7 +57,7 @@ export default function TriTestDayPage() {
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const storageKey = currentAthlete ? `tfcl_test_triday_${currentAthlete.id}` : null;
-  const { clear: clearForm, clearStorageOnly } = useTestFormPersistence(storageKey, {
+  const { clear: clearForm, clearStorageOnly, ready: formReady, isCurrentScope } = useTestFormPersistence(storageKey, {
     testDate: { value: testDate, set: setTestDate, default: todayISO() },
     distance: { value: distance, set: setDistance, default: "IM" },
     swimDone: { value: swimDone, set: setSwimDone, default: "⬜" },
@@ -80,6 +85,7 @@ export default function TriTestDayPage() {
   const vo2maxEst = num(vma) > 0 ? num(vma) * 3.5 : 0;
 
   const handleCreate = async () => {
+    if (!isCurrentScope()) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
@@ -102,6 +108,7 @@ export default function TriTestDayPage() {
     } as any,
       snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
+    if (!isCurrentScope()) return;
     if (snap) {
       clearStorageOnly();
       toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
@@ -289,7 +296,7 @@ export default function TriTestDayPage() {
               Examiner la VLamax estimée séparément à vélo et en course. Vérifier la tenue de l’allure après le vélo sur un enchaînement daté.
             </p>
             <DaySaveTarget base={saveBase} mode={saveMode} onModeChange={setSaveMode} />
-            <Button className="w-full" onClick={handleCreate} disabled={!currentAthlete}>
+            <Button className="w-full" onClick={handleCreate} disabled={!currentAthlete || !formReady}>
               {daySaveLabel(saveMode, saveBase)}
             </Button>
             <button

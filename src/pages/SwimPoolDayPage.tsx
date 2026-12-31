@@ -42,6 +42,11 @@ const fmtPace = (secPer100: number): string => {
 };
 
 export default function SwimPoolDayPage() {
+  const { currentAthlete } = useAthletes();
+  return <SwimPoolDayForm key={currentAthlete?.id ?? 'none'} />;
+}
+
+function SwimPoolDayForm() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
@@ -86,7 +91,7 @@ export default function SwimPoolDayPage() {
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const storageKey = currentAthlete ? `tfcl_test_poolday_${currentAthlete.id}` : null;
-  const { clear: clearForm, clearStorageOnly } = useTestFormPersistence(storageKey, {
+  const { clear: clearForm, clearStorageOnly, ready: formReady, isCurrentScope } = useTestFormPersistence(storageKey, {
     testDate: { value: testDate, set: setTestDate, default: todayISO() },
     poolLen: { value: poolLen, set: setPoolLen, default: "25" },
     weightKgManual: { value: weightKgManual, set: setWeightKgManual, default: "" },
@@ -123,9 +128,10 @@ export default function SwimPoolDayPage() {
     return { v25, v50, v100, vMax, css, cssPer100, ratioCssVmax };
   }, [t25, t50, t100, t400, t200]);
 
-  const canCreate = !!currentAthlete && calc.cssPer100 > 0;
+  const canCreate = formReady && !!currentAthlete && calc.cssPer100 > 0;
 
   const handleCreate = async () => {
+    if (!isCurrentScope()) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
@@ -146,6 +152,7 @@ export default function SwimPoolDayPage() {
     } as any,
       snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
+    if (!isCurrentScope()) return;
     if (snap) {
       clearStorageOnly();
       toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
