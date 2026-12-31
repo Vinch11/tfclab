@@ -3,6 +3,33 @@ export function validTestDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+/** Optional coach-declared mass measurement. A date is never taken from the bilan,
+ * and changing the numeric value invalidates the declaration. Not a certified weighing. */
+export const MASS_CAPTURE = "tfcl-mass-v1";
+export const EMPTY_MASS_DECLARATION = { mass_origin:"", mass_date:"", mass_confirmed_value:"" };
+type MassEvidence={captureProtocol:typeof MASS_CAPTURE;source:"manual"|"lab";measurement:"mass";unit:"kg";estimate:false;testDate:string;value:number;confirmed:true};
+export function captureMassDeclaration(form:Record<string,unknown>,today:string):{evidence:MassEvidence|null;error:string|null}{
+  const origin=form.mass_origin,date=form.mass_date,confirmed=form.mass_confirmed_value,raw=form.weight_kg;
+  if(!origin&&!date&&!confirmed)return {evidence:null,error:null};
+  const fail=(error:string)=>({evidence:null,error});
+  if(origin!=="manual"&&origin!=="lab")return fail("Préciser l’origine de la mesure de masse ou effacer la déclaration.");
+  if(!validTestDate(today)||!validTestDate(date)||date>today)return fail("Préciser la date réelle de la mesure de masse (non future).");
+  const value=typeof raw==="string"&&raw.trim()?Number(raw):NaN;
+  if(!Number.isFinite(value)||value<=0||confirmed!==raw)return fail("Confirmer cette valeur de masse et la date de mesure.");
+  return {evidence:{captureProtocol:MASS_CAPTURE,source:origin,measurement:"mass",unit:"kg",estimate:false,testDate:date,value,confirmed:true},error:null};
+}
+export function reviewedMassCapture(meta:Record<string,unknown>,value:unknown):boolean{
+  return meta.captureProtocol===MASS_CAPTURE
+    && (meta.source==="manual"||meta.source==="lab")&&meta.measurement==="mass"&&meta.unit==="kg"
+    && meta.estimate===false&&meta.confirmed===true
+    && typeof value==="number"&&Number.isFinite(value)&&value>0&&meta.value===value
+    && validTestDate(meta.testDate);
+}
+export function withMassDeclaration(sources:Record<string,unknown>,form:Record<string,unknown>,today:string){
+  const review=captureMassDeclaration(form,today);
+  return review.evidence?{...sources,weight_kg:review.evidence}:sources;
+}
+
 /** Coach declarations are necessary, never inferred from a test name or confidence. */
 function reviewedTteDeclarations(raw: Record<string, unknown>, sport: string): boolean {
   const duration = raw.tte_minutes;

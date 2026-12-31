@@ -4,6 +4,7 @@
  */
 import type {DbSnapshot} from "@/hooks/useCloudData";
 import type {Json} from "@/integrations/supabase/types";
+import {captureMassDeclaration, reviewedMassCapture} from "./testMeasurementReview";
 import {TTE_THRESHOLD_TOLERANCE} from "./snapshotTestDays";
 
 type Form=Record<string,unknown>;
@@ -139,6 +140,12 @@ export function snapshotEditPatch(base:DbSnapshot,before:Form,form:Form,candidat
       const value=own(patch,key)?patch[key]:prev[key];
       if(value!=null&&!knownDate(sources[key]))sources[key]={...meta(sources[key]),testDate:null};
     }
+  }
+  if(any(["mass_origin","mass_date","mass_confirmed_value"])){
+    const declaration=captureMassDeclaration(form,new Date().toISOString().slice(0,10));
+    const weight=own(patch,"weight_kg")?patch.weight_kg:prev.weight_kg;
+    if(declaration.evidence&&reviewedMassCapture(declaration.evidence,weight))
+      sources.weight_kg=declaration.evidence;
   }
   if(!same(sources,oldSources))patch.field_sources=sources as Json;
   return patch as Partial<DbSnapshot>;

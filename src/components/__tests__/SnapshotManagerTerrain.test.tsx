@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import type { DbSnapshot } from "@/contexts/CloudDataContext";
 import { SnapshotManager } from "../SnapshotManager";
 
@@ -15,7 +16,7 @@ vi.mock("@/hooks/useRaceProductLibrary", () => ({ useRaceProductLibrary: () => (
 vi.mock("@/components/LabImportDialog", () => ({ LabImportDialog: () => null }));
 vi.mock("@/components/NolioRestingHrHint", () => ({ NolioRestingHrHint: () => null }));
 vi.mock("@/components/SnapshotTestDays", () => ({
-  SnapshotTestDays: ({ formData }: { formData: Record<string, string> }) => <output aria-label="FTP du bilan">{formData.ftp}</output>,
+  SnapshotTestDays: ({ formData,onChange,renderExtra }: { formData: Record<string, string>;onChange:(k:string,v:string)=>void;renderExtra:(k:string)=>ReactNode }) => <><output aria-label="FTP du bilan">{formData.ftp}</output><input aria-label="Masse fictive" value={formData.weight_kg??""} onChange={e=>onChange("weight_kg",e.target.value)}/>{renderExtra("weight_kg")}</>,
 }));
 
 const fixture = { id: "reference", athlete_id: "demo", coach_id: "demo-coach", date: "2026-09-10", updated_at: "2026-09-10T12:05:00Z", source: "manual", ftp: 180 } as DbSnapshot;
@@ -72,7 +73,7 @@ it("ajoute uniquement le poids sélectionné au bilan actif et protège la versi
   openManager(fixture.id);
   const dialog=within(await screen.findByRole("dialog"));
   await waitFor(()=>expect(dialog.getByLabelText("Athlète Nolio")).toHaveValue("usr_demo"));
-  fireEvent.click(dialog.getByRole("checkbox",{name:/Je confirme/}));
+  fireEvent.click(dialog.getByRole("checkbox",{name:/Je confirme que cet athlète Nolio/}));
   fireEvent.click(dialog.getByRole("button",{name:"Analyser le profil"}));
   expect(await dialog.findByRole("checkbox",{name:"FTP déclarée"})).toBeDisabled();
   fireEvent.click(dialog.getByRole("checkbox",{name:"Poids"}));
@@ -130,11 +131,47 @@ it("une sélection terrain confirmée peut avancer la version sans effacer une n
   const dialog=within(await screen.findByRole("dialog"));
   fireEvent.change(dialog.getByLabelText("Notes coach"),{target:{value:"Note indépendante"}});
   await waitFor(()=>expect(dialog.getByLabelText("Athlète Nolio")).toHaveValue("usr_demo"));
-  fireEvent.click(dialog.getByRole("checkbox",{name:/Je confirme/}));
+  fireEvent.click(dialog.getByRole("checkbox",{name:/Je confirme que cet athlète Nolio/}));
   fireEvent.click(dialog.getByRole("button",{name:"Analyser le profil"}));
   fireEvent.click(await dialog.findByRole("checkbox",{name:"Poids"}));
   fireEvent.click(dialog.getByRole("button",{name:"Ajouter la sélection au bilan existant"}));
   await dialog.findByText(/Sélection enregistrée/);
   fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
   await waitFor(()=>expect(updateSnapshot).toHaveBeenLastCalledWith(fixture.id,{coach_notes:"Note indépendante"},nextVersion));
+});
+
+it("documente une masse existante sans réécrire sa valeur ni la date du bilan",async()=>{
+  sessionStorage.clear(); localStorage.clear(); vi.clearAllMocks();
+  getSnapshotsForAthlete.mockReturnValue([{...fixture,weight_kg:65,field_sources:{ftp:{source:"cp_test",testDate:"2026-09-10",raw:{fictif:true}}}}]);
+  invoke.mockResolvedValue({data:{complete:true,athletes:[]},error:null});
+  updateSnapshot.mockResolvedValue(true);
+  openManager(fixture.id);
+  const dialog=within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByText("Documenter la mesure de masse (facultatif)"));
+  fireEvent.change(dialog.getByLabelText("Origine de la mesure"),{target:{value:"manual"}});
+  fireEvent.change(dialog.getByLabelText("Date réelle de la mesure de masse"),{target:{value:"2026-09-08"}});
+  fireEvent.click(dialog.getByLabelText("Je confirme la valeur et la date de cette mesure."));
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  await waitFor(()=>expect(updateSnapshot).toHaveBeenCalledWith(fixture.id,{field_sources:{
+    ftp:{source:"cp_test",testDate:"2026-09-10",raw:{fictif:true}},
+    weight_kg:{captureProtocol:"tfcl-mass-v1",source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:"2026-09-08",value:65,confirmed:true}
+  }},fixture.updated_at));
+});
+it("une déclaration incomplète bloque l'enregistrement, puis une nouvelle valeur ne reprend pas une date antérieure",async()=>{
+  sessionStorage.clear(); localStorage.clear(); vi.clearAllMocks();
+  getSnapshotsForAthlete.mockReturnValue([{...fixture,weight_kg:65,field_sources:{weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:"2026-09-08"}}}]);
+  invoke.mockResolvedValue({data:{complete:true,athletes:[]},error:null});
+  updateSnapshot.mockResolvedValue(true);
+  openManager(fixture.id);
+  const dialog=within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByText("Documenter la mesure de masse (facultatif)"));
+  fireEvent.change(dialog.getByLabelText("Origine de la mesure"),{target:{value:"manual"}});
+  fireEvent.change(dialog.getByLabelText("Date réelle de la mesure de masse"),{target:{value:"2026-09-09"}});
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  expect(updateSnapshot).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByLabelText("Je confirme la valeur et la date de cette mesure."));
+  fireEvent.change(dialog.getByLabelText("Masse fictive"),{target:{value:"66"}});
+  expect(dialog.getByLabelText("Date réelle de la mesure de masse")).toHaveValue("");
+  fireEvent.click(dialog.getByRole("button",{name:"Sauvegarder"}));
+  await waitFor(()=>expect(updateSnapshot).toHaveBeenCalledWith(fixture.id,{weight_kg:66,field_sources:{weight_kg:{testDate:null}}},fixture.updated_at));
 });

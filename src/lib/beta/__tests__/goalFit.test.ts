@@ -143,3 +143,15 @@ it("une VMA enregistrée mais exclue reste visible dans la matrice, sans compara
   expect(v.gap).toBeNull();
   expect(v.obstacles.map(o=>o.kind)).toEqual(["evidence"]);
 });
+
+
+it("une déclaration de masse versionnée est liée exactement à la valeur et ne certifie pas une provenance physique",()=>{
+  const meta={...mass,captureProtocol:"tfcl-mass-v1",value:80,confirmed:true};
+  const project=(m:object)=>buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+  expect(row(project(meta),"ftpkg").gap).toBeCloseTo(-0.625);
+  expect(row(project(meta),"ftpkg").detail).toContain("non certifiée par TFCL");
+  for(const m of [{...meta,value:81},{...meta,confirmed:false},{...meta,captureProtocol:"tfcl-mass-v2"},{...meta,testDate:"2026-12-31"},{...meta,date:"2026-12-19"}]){
+    expect(row(project(m),"ftpkg").gap).toBeNull();
+    expect(row(project(m),"ftpkg").obstacles.some(o=>o.kind==="evidence")).toBe(true);
+  }
+});
