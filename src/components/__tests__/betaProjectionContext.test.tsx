@@ -156,3 +156,18 @@ it("le tableau de bord, le Compass et les rapports affichent la même hiérarchi
   rendered.unmount();
  }
 });
+
+it("rend la nature de la lecture dans chaque rang, et la priorité en tête, sans reclassement",()=>{
+  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",
+    snapshot:{date:"2026-12-20",ftp:250,weight_kg:75},stableHierarchy:["FTP/kg","VLamax","FatMax"]};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const ranks=screen.getAllByTestId("dossier-beta-rank-stable");
+    expect(ranks.map(r=>within(r).getByTestId("beta-rank-review").getAttribute("data-review-state"))).toEqual(["suspendu","distinct","non_couvert"]);
+    expect(screen.getByTestId("beta-priority-review")).toHaveTextContent("Comparaison non évaluée");
+    expect(ranks[0]).toHaveTextContent("Rang 1");
+    expect(ranks[1]).toHaveTextContent("Pas d’équivalence");
+    expect(ranks[2]).toHaveTextContent("Non relu par la Bêta");
+    rendered.unmount();
+  }
+});

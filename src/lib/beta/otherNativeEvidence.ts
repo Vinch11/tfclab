@@ -4,7 +4,7 @@
 import { criticalEnvelope } from "@/lib/criticalMetrics";
 import { validTestDate } from "@/lib/testMeasurementReview";
 import { computeRunEconomyScore } from "@/lib/runningEconomySnapshot";
-import { dateLimits } from "./criticalFitReview";
+import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import type { DossierSnapshot, DossierContext, DossierSport } from "./fromDossier";
 
 const obj=(x:unknown):Record<string,unknown>=>x!=null&&typeof x==="object"&&!Array.isArray(x)?x as Record<string,unknown>:{};
@@ -14,8 +14,8 @@ const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
 const day=(v:string)=>v.split("-").reverse().join("/");
 const same=(a:number,b:number)=>Math.abs(a-b)<=32*Number.EPSILON*Math.max(1,Math.abs(a),Math.abs(b));
 const source=(raw:unknown)=>typeof raw==="string"?raw.trim().toLowerCase():typeof obj(raw).source==="string"?String(obj(raw).source).trim().toLowerCase():"";
-const testDate=(m:Record<string,unknown>)=>m.testDate??m.date;
-const conflict=(m:Record<string,unknown>)=>m.testDate!=null&&m.date!=null&&m.testDate!==m.date;
+const testDate=(m:Record<string,unknown>)=>readEvidenceDate(m).date;
+const conflict=(m:Record<string,unknown>)=>readEvidenceDate(m).conflict;
 
 export type OtherNativeEvidence={id:"css"|"economy";label:string;display:string;detail:string;athleteLine:string};
 

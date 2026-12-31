@@ -1,3 +1,4 @@
+import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
@@ -74,6 +75,7 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
         <p className="text-[11px] font-medium uppercase tracking-wide text-sky-200">Priorité de référence · Brief Stable</p>
         <div className="mt-2 flex items-center gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full border border-sky-300/50 bg-sky-400/15 text-lg font-semibold">{priority?.rank??"—"}</span><p className="text-lg font-semibold leading-tight">{priority?.label??"Aucun rang transmis"}</p></div>
         {priority?.stableComparison&&<div className="mt-3 grid grid-cols-2 gap-2" data-testid="beta-priority-stable-values"><div className="rounded-lg border border-slate-500/40 bg-white/5 px-3 py-2"><p className="text-[11px] text-slate-300">Valeur Stable</p><p className="text-xl font-semibold tabular-nums">{priority.stableComparison.value==null?"—":fmt(priority.stableComparison.value)}</p></div><div className="rounded-lg border border-slate-500/40 bg-white/5 px-3 py-2"><p className="text-[11px] text-slate-300">Cible Stable</p><p className="text-xl font-semibold tabular-nums">{priority.stableComparison.target==null?"—":fmt(priority.stableComparison.target)}</p></div></div>}
+        {priority?.review&&<div className="mt-3 rounded-lg border border-sky-300/30 bg-sky-300/10 px-3 py-2" data-testid="beta-priority-review"><span className="block text-[10px] text-sky-200">Lecture Bêta</span><b className="block text-sm leading-tight">{REVIEW_STATES[priority.review.state]}</b></div>}
         <p className="mt-2 text-xs text-slate-300">Rang repris sans changement. Valeurs Stable reproduites, non revalidées par la Bêta.</p>
       </div>
       <GoalFitCoverage projection={projection}/>

@@ -8,6 +8,7 @@ import {
   BETA_SOURCES, athleteInterpretation, buildCrossReading, coachInterpretation, type CrossReading,
 } from "./crossReading";
 import { validTestDate } from "@/lib/testMeasurementReview";
+import { limiterReviewLine, reviewStableLimiter, REVIEW_STATES, type LimiterReview } from "./limiterReview";
 import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
 import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNativeEvidence";
 import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
@@ -58,6 +59,8 @@ export interface BetaHierarchyRow {
   detail: string;
   /** Original stable values, no inferred unit, no beta target. */
   stableComparison?: {value:number|null;target:number|null};
+  /** Nature des données relues en Bêta, sans valider le rang stable. */
+  review?: LimiterReview;
 }
 
 export interface BetaProjection {
@@ -108,6 +111,8 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     }
     ranked.detail+=" Ce rang est une décision de référence du moteur/coach, pas une validation scientifique.";
   }
+  // The review is a read-only index into existing evidence. It does not change order.
+  for(const ranked of hierarchy)ranked.review=reviewStableLimiter(ranked.label,{goalFit,readings,vo2Evidence,durabilityEvidence,otherNativeEvidence});
   // Contextualise an existing rank; Goal Fit is not an extra limiter or a second vote.
   for(const ranked of hierarchy){
     const row=goalFit.rows.find(r=>r.id==="ftpkg"&&/ftp\s*\/\s*(?:kg|masse)/i.test(ranked.label)
@@ -214,7 +219,7 @@ function durabilitySummary(p:BetaProjection,audience:"coach"|"athlete"):string[]
   }
   return out;
 }
-const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.detail}`;
+const hierarchyLine = (r: BetaHierarchyRow) => `${r.rankLabel} — ${r.label}. ${r.review?limiterReviewLine(r.review)+" ":""}${r.detail}`;
 // The unrecognized profile goal may be legacy free text; keep it literal in Markdown exports.
 const mdLiteral = (text: string) => text.replace(/([\\`*_{}[\]<>|])/g, "\\$1");
 
@@ -291,7 +296,7 @@ function sharedInputsHTML(groups:SharedInputVisual[]|undefined):string {
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete"):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${goalFitCoverageHTML(p)}${visualSports(p).map(s=>{
     const visible=s.metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=s.metrics.filter(m=>!visible.includes(m));
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;
@@ -334,7 +339,7 @@ ${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans c
 ${betaVisualSummaryHTML(p,"coach")}
 <p style="margin:0 0 6px;color:#475569;font-size:12px">${esc(p.rerankNote)}</p>
 <table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang</th><th style="${TH}">Limiteur ou piste</th><th style="${TH}">Lecture</th></tr></thead><tbody>
-${p.hierarchy.map((r) => `<tr><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD};font-weight:600">${esc(r.label)}</td><td style="${TD}">${esc(r.detail)}</td></tr>`).join("")}
+${p.hierarchy.map((r) => `<tr><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD};font-weight:600">${esc(r.label)}</td><td style="${TD}">${r.review?`<div data-beta-rank-review="${r.review.state}" style="margin-bottom:5px;font-weight:600">${esc(limiterReviewLine(r.review))}</div>`:""}${esc(r.detail)}</td></tr>`).join("")}
 </tbody></table>
 ${p.stableNote ? `<p style="margin:6px 0 0;color:#475569;font-size:12px">${esc(p.stableNote)}</p>` : ""}`),
     evidence:part("preuves","Repères et conditions d’interprétation",`

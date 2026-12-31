@@ -50,3 +50,15 @@ describe("VO₂max : provenance commune, sans transfert de discipline",()=>{
     expect(p.hierarchy[0].rank).toBe(1);
   });
 });
+
+it("une date explicitement inconnue ou contradictoire ne valide pas la mesure des gaz ni un lien Track Day",()=>{
+  for(const testDate of [null,"2026-12-19"]){
+    const meta={source:"lab",sport:"bike",testDate,date,protocol:"rampe",sensor:"analyseur de gaz"};
+    const r=readVo2Evidence({...s,field_sources:{vo2max:meta}},today)[0];
+    expect(r.detail).not.toContain("Mesure des gaz déclarée");
+    expect(r.detail).toContain("Dates de VO₂max contradictoires");
+  }
+  const p=readVo2Evidence({...s,field_sources:{vo2max:{source:"estimated",protocol:"Estimation TFCL (3,5 × VMA, Track Day)",testDate:null}}},today)[0];
+  expect(p.detail).not.toContain("Course à pied (calcul Track Day)");
+  expect(p.detail).toContain("Date du test de VO₂max absente");
+});
