@@ -1,4 +1,4 @@
-name: TFCL · Synchronisation IA Cockpit (ponctuelle)
+name: TFCL · Synchronisation release Bêta #618 (ponctuelle)
 # One-time, explicitly authorised release sync. No subsequent push can run it.
 on:
   push:
@@ -13,12 +13,12 @@ concurrency:
 
 jobs:
   sync:
-    if: github.event.before == '6523d9cf5337ca14805c7ddf0ffa5c28d2c790da'
+    if: github.event.before == 'd205b0054d1708f5a61fb71b104a32fcb76ab789'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6523d9cf5337ca14805c7ddf0ffa5c28d2c790da
+          ref: d205b0054d1708f5a61fb71b104a32fcb76ab789
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -32,13 +32,40 @@ jobs:
           import { readDeclaration } from './scripts/preproduction/plan-release-source.mjs';
           import assert from 'node:assert/strict';
           const d = readDeclaration(process.cwd());
-          assert.equal(d.releaseId, '0dd07ec82e8a178889a188b65bae54fd7aa084fe643a817599082901a2d6f767');
+          assert.equal(d.releaseId, '665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074');
           assert.equal(d.contractHash, 'bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392');
           assert.equal(d.catalogueHash, '12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff');
           assert.equal(d.components['ai-training-plan'], 'dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23');
           assert.equal(d.components['ai-training-plan-test'], '26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091');
           JS
           grep -q '^project_id = "wtwjkmawntybyehatkjo"' supabase/config.toml
+      - name: Vérifier la release frontend réellement servie
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const wanted='665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074';
+          const frontend='caad241b6c34b5a2a5d56ac364af931b934eb55a236a00b84fa6290432ccea73';
+          let ok=false;
+          for(let attempt=0;attempt<24;attempt++){
+            try{
+              const response=await fetch('https://tfcl.twoforcoaching.be/plan-release.json',
+                {headers:{'Cache-Control':'no-cache','Pragma':'no-cache'},cache:'no-store',signal:AbortSignal.timeout(10000)});
+              if(response.ok){
+                const m=await response.json();
+                ok=m.releaseId===wanted && m.components?.frontend===frontend
+                    && m.contractHash==='bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392'
+                    && m.catalogueHash==='12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff'
+                    && m.lockHash==='6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158'
+                    && m.components?.['ai-training-plan']==='dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23'
+                    && m.components?.['ai-training-plan-test']==='26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091';
+              }
+            }catch{}
+            if(ok)break;
+            await new Promise(resolve=>setTimeout(resolve,5000));
+          }
+          assert.ok(ok,'Domaine public : release frontend inattendue, aucune fonction déployée');
+          console.log('Frontend public exact vérifié');
+          JS
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
         with:
           version: 3.1.0
@@ -51,8 +78,8 @@ jobs:
           const key = cfg.match(/^VITE_SUPABASE_PUBLISHABLE_KEY="?([^"\r\n]+)"?$/m)?.[1];
           assert.ok(key, 'Missing public frontend key');
           const names = ['ai-training-plan-test', 'ai-training-plan'];
-          const wanted = '0dd07ec82e8a178889a188b65bae54fd7aa084fe643a817599082901a2d6f767';
-          const previous = '770a080bbaee45e35c3834f961da4bdc54c36a5c83d4efd2b527a0dad2ca20a8';
+          const wanted = '665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074';
+          const previous = ['9539e1a2919e7ffdda04dea3259f727db1aebc9d652690e87b0a61639195ad54','9d691fbb26663493696ed7330afee110d70262895d1689580cb86364acafa552'];
           const [name, mode] = process.argv.slice(2);
           assert.ok(names.includes(name));
           const hashes = {'ai-training-plan-test':'26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091','ai-training-plan':'dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23'};
@@ -62,7 +89,7 @@ jobs:
               const res = await fetch('https://wtwjkmawntybyehatkjo.supabase.co/functions/v1/'+name+'?release=1', {headers:{Authorization:'Bearer '+key, apikey:key, 'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
               if(res.ok) {
                 const d=await res.json();
-                ok=d.functionName===name && d.functionVersion===hashes[name] && d.contractHash==='bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392' && (mode==='before' ? [previous,wanted].includes(d.releaseId) : d.releaseId===wanted);
+                ok=d.functionName===name && d.functionVersion===hashes[name] && d.contractHash==='bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392' && d.catalogueHash==='12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff' && d.lockHash==='6f8e5dc7e0d095e8c4cecea05fa1e72e0bc71b5a46c2f90db888a0d8caf23158' && d.components?.['ai-training-plan']===hashes['ai-training-plan'] && d.components?.['ai-training-plan-test']===hashes['ai-training-plan-test'] && (mode==='before' ? [...previous,wanted].includes(d.releaseId) : d.releaseId===wanted);
               }
             } catch {}
             if(ok)break;
