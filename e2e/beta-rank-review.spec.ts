@@ -116,3 +116,15 @@ test("G-Index vélo : comparaison suspendue au changement de pondération, test 
   await expect(reading.getByTestId("beta-gindex-comparison")).toContainText("Aucun repère directionnel");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+test("Goal Fit : bilan et repère historique sont visibles sans jauge quand la preuve manque",async({page})=>{
+  await page.goto("/e2e/fixtures/beta-rank-review.html?legacy");
+  const card=page.getByTestId("beta-fit-reference-ftpkg");
+  await expect(card).toContainText("3 W/kg");
+  await expect(card).toContainText("Repère Goal Fit");
+  await expect(card).toContainText("table historique TFCL par ambition, non calibrée");
+  await expect(card).toContainText("Non évalué");
+  await expect(card.getByRole("img")).toHaveCount(0);
+  await expect(page.getByTestId("beta-fit-reference-cards")).toContainText("ne remplace pas la cible du Brief Stable");
+  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});

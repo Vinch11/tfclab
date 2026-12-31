@@ -73,12 +73,12 @@ function DashboardProfileHarnessBody({ betaTest = false }: { betaTest?: boolean 
 // VersionModeProvider still checks the exact server role; Playwright
 // intercepts every external API request and supplies the fictitious role.
 const fixtureAuth = {
-  user: {id:"synthetic-report-coach"},
+  user: {id:"synthetic-report-coach",app_metadata:{},user_metadata:{},aud:"authenticated",created_at:"2026-01-01T00:00:00Z"},
   session: null, loading:false,
   signUp: async () => ({error:new Error("Test-only account")}),
   signIn: async () => ({error:new Error("Test-only account")}),
   signOut: async () => {},
-} as ContextType<typeof AuthContext>;
+} satisfies NonNullable<ContextType<typeof AuthContext>>;
 
 export default function DashboardProfileHarness() {
   const betaTest = new URLSearchParams(location.search).has("beta-reports");

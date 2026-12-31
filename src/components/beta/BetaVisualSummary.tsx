@@ -4,7 +4,7 @@ import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
-import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual } from "@/lib/beta/visualSummary";
+import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,FIT_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual } from "@/lib/beta/visualSummary";
 
 const icons={bike:Bike,run:Footprints,swim:Waves};
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
@@ -47,13 +47,24 @@ function HoldEvidenceCard({h}:{h:HoldEvidence}){
   </section>;
 }
 function GoalFitCoverage({projection}:{projection:BetaProjection}){
-  const states=fitStates(projection), total=projection.goalFit.rows.length, matrix=fitMatrix(projection);
+  const states=fitStates(projection), total=projection.goalFit.rows.length, matrix=fitMatrix(projection), references=fitReferenceCards(projection);
   return <section className="rounded-2xl border border-border/70 bg-card p-4" data-testid="beta-goal-fit-coverage">
     <h4 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary"/> Goal Fit · nature des lectures</h4>
     {total>0&&<div role="img" aria-label={states.map(s=>`${s.label} : ${s.count}`).join(" ; ")} className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted">
       {states.filter(s=>s.count).map(s=><div key={s.relation} style={{width:`${100*s.count/total}%`}} className={fitStyle[s.relation]}/>)}</div>}
     <div className="mt-3 grid grid-cols-2 gap-2">{states.map(s=><div key={s.relation} className="flex items-center gap-1.5"><span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${fitStyle[s.relation]}`}/><span className="text-[11px] leading-tight text-muted-foreground">{s.label}</span><b className="ml-auto text-sm tabular-nums">{s.count}</b></div>)}</div>
     <p className="mt-2 text-xs text-muted-foreground">{total} indicateurs · répartition des lectures, pas un score de forme. « Non évalué » ne signifie pas un déficit.</p>
+    {references.length>0&&<div className="mt-4 border-t border-border/60 pt-3" data-testid="beta-fit-reference-cards">
+      <h5 className="text-sm font-semibold">Valeurs enregistrées et repères disponibles</h5>
+      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{FIT_REFERENCE_NOTE}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">{references.map(r=><section key={r.id} className="min-w-0 rounded-xl border border-border/60 p-2.5" data-testid={`beta-fit-reference-${r.id}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-1"><span className="font-medium text-xs">{SPORT_LABEL[r.sport]} · {r.label}</span><span className="rounded border border-amber-500/45 px-1.5 py-0.5 text-[10px] font-medium text-foreground">Non évalué</span></div>
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <div className="min-w-0 rounded-md bg-primary/5 p-2"><span className="block text-[10px] text-muted-foreground">Bilan enregistré</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.recorded}</strong></div>
+          <div className="min-w-0 rounded-md border border-dashed border-border p-2"><span className="block text-[10px] text-muted-foreground">Repère Goal Fit</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.reference}</strong></div>
+        </div>
+      </section>)}</div>
+    </div>}
     <div className="mt-4 border-t border-border/60 pt-3" data-testid="beta-fit-obstacle-matrix">
       <h5 className="text-sm font-semibold">Pourquoi la comparaison est limitée</h5>
       <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{FIT_MATRIX_NOTE}</p>
