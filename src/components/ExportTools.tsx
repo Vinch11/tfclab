@@ -1,3 +1,5 @@
+import { declaredObjective, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
+import { buildUnassignedObjectiveEdition } from "@/lib/reportKit/unassignedObjectiveEdition";
 import { linkedPlanRoadmap, raceMilestones, milestoneHTML, type ReportRaceMilestone } from '@/lib/reportKit/linkedPlanRoadmap';
 import { readExternalPlanRef } from '@/lib/nolioPlan/templateToPlan';
 import { nolioPlanCall } from '@/lib/nolioPlan/readPlanTemplate';
@@ -9711,7 +9713,35 @@ export function athleteReportExtras(athlete: DbAthlete, snapshots: DbSnapshot[],
   return { nextBilan, raceIntensity: reportRaceIntensity(athlete, snapshots, tests, raceGoals, { lcwManual }) };
 }
 
-export function ExportTools({ betaDossier, dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
+/** Objective-specific report builders assume an actual race goal. Keep their calculations unchanged. */
+export function ExportTools(props: ExportToolsProps) {
+  return declaredObjective(props.athlete.goal)
+    ? <ObjectiveExportTools {...props} />
+    : <UnassignedObjectiveExports {...props} />;
+}
+
+function UnassignedObjectiveExports({ athlete, snapshots, betaDossier, open, onOpenChange }: ExportToolsProps) {
+  const snapshot = getEffectiveSnapshot(athlete, snapshots);
+  const betaInput = betaDossier?.athleteId === athlete.id ? betaDossier : null;
+  const betaProjection = useBetaProjection(betaInput);
+  const { logoUrl } = useAppLogo();
+  const logo = useQuery({queryKey: ['report-logo', logoUrl], queryFn: () => imageToBase64(logoUrl), staleTime: Infinity});
+  const print = (audience: "coach" | "athlete") => {
+    const html = buildUnassignedObjectiveEdition({ name: athlete.name, snapshot, audience, logo: logo.data ?? "", betaProjection });
+    openPrintableHTML(html, { filenameHint: `rapport-${betaProjection ? "BETA-" : ""}${audience}-${athlete.name.replace(/\s+/g,"-")}.pdf`, includeInstructions: true, responsive: true });
+  };
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
+      <DialogHeader><DialogTitle>Rapports de {athlete.name}</DialogTitle></DialogHeader>
+      <p className="text-sm text-muted-foreground">{NO_OBJECTIVE_EXPLANATION} Les rapports restent descriptifs.</p>
+      {betaInput && <DossierBetaReading view="reports" {...betaInput} />}
+      <Button variant="outline" type="button" onClick={() => print("coach")} disabled={logo.isLoading}>Rapport coach</Button>
+      <Button variant="outline" type="button" onClick={() => print("athlete")} disabled={logo.isLoading}>Rapport athlète</Button>
+    </DialogContent>
+  </Dialog>;
+}
+
+function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots, tests, checkins = [], staffMode = false, ambition = DEFAULT_AMBITION, calibrationEvidences, open: controlledOpen, onOpenChange }: ExportToolsProps) {
   const { logoUrl } = useAppLogo();
   const calibration = useCalibrationEvidence(athlete.id);
   const calendar = useQuery({queryKey: ['report-calendar', athlete.id, format(new Date(), "yyyy-MM-dd")],

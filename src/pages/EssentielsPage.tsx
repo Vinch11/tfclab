@@ -1,3 +1,5 @@
+import { declaredObjective } from "@/lib/declaredObjective";
+import { UnassignedObjectiveProfile } from "@/components/UnassignedObjectiveProfile";
 /**
  * EssentielsPage — Les 8 piliers TFCL avec graphiques, lecture, pédagogie + export PDF.
  */
@@ -245,7 +247,8 @@ export default function EssentielsPage() {
           </CardContent>
         </Card>
 
-        {!bundle && (
+        {!bundle && currentAthlete && !declaredObjective(currentAthlete.objectif) && <UnassignedObjectiveProfile snapshot={analysis.effectiveCloudSnapshot} athleteId={currentAthlete.id} />}
+        {!bundle && (!currentAthlete || !!declaredObjective(currentAthlete.objectif)) && (
           <Card className="border-dashed">
             <CardContent className="py-6 text-center text-sm text-muted-foreground">
               {analysis.pending ? "Chargement du bilan et des chronos…" : currentAthlete

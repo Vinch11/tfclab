@@ -1,3 +1,5 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
+import { unassignedObjectiveFacts } from "@/lib/unassignedObjectiveProfile";
 /**
  * BRIEF IA — dossier de prescription à confier à une IA connectée à Nolio (07/12/2026).
  *
@@ -113,6 +115,7 @@ export interface BriefCrossTraining extends AiBriefCrossTraining {
 
 export interface AiBrief {
   athleteName: string;
+  objectiveMissing?: boolean;
   generatedAt: string;
   raceKind: RaceKind | null;
   frame: BriefField[];
@@ -598,6 +601,21 @@ export function defaultRules(opts: { triathlon: boolean; masters: boolean; longC
 }
 
 export function buildAiBrief(input: AiBriefInput, overrides: AiBriefOverrides = {}): AiBrief {
+  if (!declaredObjective(input.athlete.goal)) {
+    const missing = (key: BriefTextKey): BriefText => ({ key, value: null, auto: null, source: "missing", required: true });
+    return {
+      athleteName: input.athleteName, generatedAt: input.today, objectiveMissing: true, raceKind: null,
+      frame: [
+        field("objective_missing", "Objectif principal", null, { required: true, detail: NO_OBJECTIVE_LABEL }),
+        ...input.raceGoals.map((r, i) => field("recorded_race_" + i, "Course enregistrée", `${r.race_name || r.race_type} — ${frDate(r.race_date)}`, { detail: "Calendrier existant, non utilisé comme objectif du profil" })),
+      ],
+      references: unassignedObjectiveFacts(input.snapshot).map(f => field(f.key, f.label, f.display, { detail: "Valeur enregistrée dans le bilan" })),
+      zones: [], raceTargets: [], raceTargetsMissing: [], fuel: null,
+      situation: missing("situation"), limiters: missing("limiters"), rules: missing("rules"),
+      crossTraining: null, criticalSpeed: null, coachNotes: null,
+      completeness: { filled: 0, total: 1, missing: ["Objectif principal"] },
+    };
+  }
   const mainRace = pickMainRace(input.athlete.goal, input.raceGoals, input.today, input.athlete.refs ?? {});
   const kind = raceKindFromObjective(mainRace?.race_type ?? input.athlete.goal).kind;
   // Saison : toutes les courses A comptent pour les règles (un marathon A puis un Ironman A = saison de triathlète).
@@ -719,6 +737,14 @@ export function renderAiBriefMarkdown(b: AiBrief): string {
     L.push("| Élément | Valeur | Source et fiabilité |", "| --- | --- | --- |");
     for (const f of fields) L.push(`| ${cell(f.label)} | ${cell(f.value ?? TODO)} | ${cell([SOURCE_TAG[f.source], f.detail].filter(Boolean).join(" · "))} |`);
   };
+  if (b.objectiveMissing) {
+    L.push(`# Brief descriptif TFCL — ${b.athleteName}`, "", NO_OBJECTIVE_LABEL, "", NO_OBJECTIVE_EXPLANATION,
+      "", "**Consigne :** ne pas générer de plan ni écrire dans Nolio. Attendre la définition de l’objectif par le coach.", "", "## Calendrier enregistré", "");
+    fieldsTable(b.frame.filter(f => f.key !== "objective_missing"));
+    L.push("", "## Repères du bilan", "");
+    fieldsTable(b.references);
+    return L.join("\n");
+  }
   L.push(`# Brief de prescription IA — ${b.athleteName}`, "", `Généré par TFCLab le ${frDate(b.generatedAt)}.`, "");
   L.push("## 0. Mode d'emploi", "", "Ce brief se colle dans une IA (ChatGPT ou Claude) connectée à Nolio. Commencer par la vue d'ensemble, la faire valider, puis demander les séances quelques semaines à la fois.", "", `**Consigne pour l'IA :** ${AI_INSTRUCTION}`, "");
   L.push("## 1. Objectif et cadre", "");

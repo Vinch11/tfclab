@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_OPTION } from "@/lib/declaredObjective";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +40,7 @@ export function AthleteSelector({
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newAthlete, setNewAthlete] = useState({
     nom: "",
-    objectif: "IM" as ObjectifType,
+    objectif: NO_OBJECTIVE_OPTION,
     sexe: "M" as "M" | "F",
     // ✅ FIX 11: pas de valeur par défaut (undefined)
     masse_grasse: undefined as number | undefined,
@@ -50,7 +51,7 @@ export function AthleteSelector({
       crypto.randomUUID(),
       newAthlete.nom || "Nouvel Athlète",
       newAthlete.sexe,
-      newAthlete.objectif,
+      declaredObjective(newAthlete.objectif) as ObjectifType | null,
       newAthlete.masse_grasse
     );
 
@@ -58,7 +59,7 @@ export function AthleteSelector({
     setIsDialogOpen(false);
     setNewAthlete({
       nom: "",
-      objectif: "IM",
+      objectif: NO_OBJECTIVE_OPTION,
       sexe: "M",
       // ✅ FIX 11: pas de valeur par défaut
       masse_grasse: undefined,
@@ -115,7 +116,7 @@ export function AthleteSelector({
               <div className="text-center">
                 <p className="text-xs text-muted-foreground">Objectif</p>
                 <p className="font-semibold text-accent">
-                  {selectedAthlete.objectif}
+                  {selectedAthlete.objectif || NO_OBJECTIVE_LABEL}
                 </p>
               </div>
               <div className="text-center">
@@ -180,7 +181,8 @@ export function AthleteSelector({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="IM">Ironman</SelectItem>
+                        <SelectItem value={NO_OBJECTIVE_OPTION}>{NO_OBJECTIVE_LABEL}</SelectItem>
+                      <SelectItem value="IM">Ironman</SelectItem>
                         <SelectItem value="703">70.3</SelectItem>
                         <SelectItem value="Marathon">Marathon</SelectItem>
                         <SelectItem value="Semi">Semi-Marathon</SelectItem>

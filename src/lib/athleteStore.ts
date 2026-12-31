@@ -16,7 +16,7 @@ export function creerAthlete(
   id: string,
   nom: string,
   sexe: SexeType,
-  objectif: ObjectifType,
+  objectif: ObjectifType | null,
   masse_grasse: number
 ): Athlete {
   return {

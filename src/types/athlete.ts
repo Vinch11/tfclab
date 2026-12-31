@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL } from "@/lib/declaredObjective";
 // =============================================
 // MODÈLE ATHLÈTE - Simplifié pour NOLIO
 // =============================================
@@ -31,7 +32,7 @@ export interface Athlete {
   id: string;
   nom: string;
   sexe: SexeType;
-  objectif: ObjectifType;
+  objectif: ObjectifType | null;
   masse_grasse: number;       // %
   // Date de naissance pour calcul AAI (Age Adjustment Index)
   dateNaissance?: string;
@@ -57,14 +58,15 @@ export const defaultAthlete: Athlete = {
   id: "",
   nom: "Nouvel Athlète",
   sexe: "M",
-  objectif: "IM",
+  objectif: null,
   masse_grasse: undefined as any, // ✅ FIX 11: pas de 18% par défaut
   historique: [],
   tests: [],
 };
 
 // Helper functions
-export const getObjectifLabel = (objectif: ObjectifType): string => {
+export const getObjectifLabel = (objectif: string | null | undefined): string => {
+  if (!declaredObjective(objectif)) return NO_OBJECTIVE_LABEL;
   switch (objectif) {
     case "IM":
       return "Ironman";

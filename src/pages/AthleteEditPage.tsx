@@ -1,3 +1,4 @@
+import { declaredObjective, NO_OBJECTIVE_LABEL, NO_OBJECTIVE_OPTION } from "@/lib/declaredObjective";
 // =============================================
 // ÉCRAN 2 - PROFIL ATHLÈTE (Création/Édition)
 // =============================================
@@ -18,23 +19,33 @@ import { toast } from "sonner";
 import { calculateAge, computeAgeAdjustmentIndex, AGE_METHODOLOGY } from "@/lib/ageAdjustment";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
-import { AMBITION_DEFINITIONS, AMBITION_LEVELS_ORDERED, DEFAULT_AMBITION, getAmbitionDefinition, getRunningTimeHint, isRunningObjectiveWithTimes } from "@/types/ambitionLevel";
+import { AMBITION_DEFINITIONS, AMBITION_LEVELS_ORDERED, getAmbitionDefinition, getRunningTimeHint } from "@/types/ambitionLevel";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { QuickRaceTimeCard } from "@/components/QuickRaceTimeCard";
 import { ProfileChoiceDialog } from "@/components/ProfileChoiceDialog";
 
 export default function AthleteEditPage() {
+  const { id } = useParams();
+  const { athletes } = useAthletes();
+  // Never initialise an edit form with defaults or another athlete while its row is loading.
+  if (id !== "new" && !athletes.some(a => a.id === id)) {
+    return <AppLayout title="Profil Athlète" showBack><Card><CardContent className="p-6 text-sm text-muted-foreground">Fiche en cours de chargement ou indisponible.</CardContent></Card></AppLayout>;
+  }
+  return <AthleteEditForm key={id} />;
+}
+
+function AthleteEditForm() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { athletes, currentAthlete, addAthlete, updateAthlete, setSelectedAthleteId } = useAthletes();
+  const { athletes, addAthlete, updateAthlete, setSelectedAthleteId } = useAthletes();
 
   const isNew = id === "new";
-  const editingAthlete = isNew ? null : athletes.find((a) => a.id === id) || currentAthlete;
+  const editingAthlete = isNew ? null : athletes.find((a) => a.id === id);
 
   const [nom, setNom] = useState(editingAthlete?.nom || "");
   const [sexe, setSexe] = useState<SexeType>(editingAthlete?.sexe || "M");
-  const [objectif, setObjectif] = useState<ObjectifType>(editingAthlete?.objectif || "IM");
-  const [ambition, setAmbition] = useState<AmbitionLevel>(editingAthlete?.ambition || DEFAULT_AMBITION);
+  const [objectif, setObjectif] = useState<ObjectifType | null>(declaredObjective(editingAthlete?.objectif) as ObjectifType | null);
+  const [ambition, setAmbition] = useState<AmbitionLevel | null>(editingAthlete ? editingAthlete.declaredAmbition ?? null : null);
   const [dateNaissance, setDateNaissance] = useState(editingAthlete?.dateNaissance || "");
   const [masseGrasse, setMasseGrasse] = useState(
     editingAthlete?.masse_grasse == null ? "" : String(editingAthlete.masse_grasse),
@@ -55,17 +66,17 @@ export default function AthleteEditPage() {
   const { updateAthleteGoal } = useAthleteRaceGoals(editingAthlete?.id ?? null);
 
   // Handle objective change (updates athlete goal + local state)
-  const handleObjectifChange = async (newObjectif: ObjectifType) => {
+  const handleObjectifChange = async (newObjectif: ObjectifType | null) => {
     setObjectif(newObjectif);
     if (editingAthlete?.id) {
-      await updateAthleteGoal(newObjectif);
+      await updateAthleteGoal(newObjectif, newObjectif === null ? { skipHistory: true } : undefined);
     }
   };
 
   // Calcul de l'âge et de l'AAI pour affichage informatif
   const age = calculateAge(dateNaissance);
   const ageIndex = computeAgeAdjustmentIndex(age);
-  const ambitionDef = getAmbitionDefinition(ambition);
+  const ambitionDef = ambition ? getAmbitionDefinition(ambition) : null;
 
   const [profileChoiceOpen, setProfileChoiceOpen] = useState(false);
   const [profileChoiceAthlete, setProfileChoiceAthlete] = useState<{ id: string; nom: string } | null>(null);
@@ -274,19 +285,20 @@ export default function AthleteEditPage() {
                 </Popover>
                 <span className="ml-auto text-[11px] text-muted-foreground truncate max-w-[55%]">
                   {(() => {
-                    const hint = getRunningTimeHint(objectif, ambition, sexe === "F" ? "F" : "M");
-                    return hint ?? ambitionDef.description;
+                    const hint = objectif && ambition ? getRunningTimeHint(objectif, ambition, sexe === "F" ? "F" : "M") : null;
+                    return hint ?? ambitionDef?.description ?? "Non renseignée";
                   })()}
                 </span>
               </div>
-              <Select value={ambition} onValueChange={(v) => setAmbition(v as AmbitionLevel)}>
+              <Select value={ambition ?? NO_OBJECTIVE_OPTION} onValueChange={(v) => setAmbition(v === NO_OBJECTIVE_OPTION ? null : v as AmbitionLevel)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={NO_OBJECTIVE_OPTION}>Non renseignée</SelectItem>
                   {AMBITION_LEVELS_ORDERED.map((level) => {
                     const def = AMBITION_DEFINITIONS[level];
-                    const timeHint = getRunningTimeHint(objectif, level, sexe === "F" ? "F" : "M");
+                    const timeHint = objectif ? getRunningTimeHint(objectif, level, sexe === "F" ? "F" : "M") : null;
                     return (
                       <SelectItem key={level} value={level}>
                         <span className="flex items-center gap-2">
@@ -308,11 +320,12 @@ export default function AthleteEditPage() {
                   <Target className="h-3.5 w-3.5" />
                   Objectif
                 </Label>
-                <Select value={objectif} onValueChange={(v) => (!isNew && editingAthlete?.id ? handleObjectifChange(v as ObjectifType) : setObjectif(v as ObjectifType))}>
+                <Select value={objectif ?? NO_OBJECTIVE_OPTION} onValueChange={(v) => { const goal = declaredObjective(v) as ObjectifType | null; if (!isNew && editingAthlete?.id) void handleObjectifChange(goal); else setObjectif(goal); }}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={NO_OBJECTIVE_OPTION}>{NO_OBJECTIVE_LABEL}</SelectItem>
                     <SelectItem value="IM">Ironman</SelectItem>
                     <SelectItem value="703">70.3</SelectItem>
                     <SelectItem value="Marathon">Marathon</SelectItem>

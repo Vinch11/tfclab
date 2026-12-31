@@ -1,3 +1,4 @@
+import { declaredObjective } from "@/lib/declaredObjective";
 /**
  * Limiteurs classés du diagnostic TFCL, tels que le Brief IA les transmet (même diagnostic
  * que le plan IA, ordre et exclusions validés par le coach s'il y en a). Partagé par le
@@ -22,9 +23,9 @@ export function briefLimiters(
   storage: Pick<Storage, "getItem">,
 ): { limiters: BriefLimiter[]; sprintPolicy?: SprintPolicy } {
   const athlete = src.athlete;
-  if (!athlete) return { limiters: [] };
+  const objective = declaredObjective(athlete?.goal);
+  if (!athlete || !objective) return { limiters: [] };
   try {
-    const objective = athlete.goal || "IM";
     const diagnostic = computeDiagnostic(buildAthleteDiagnosticInput({ ...src, objective, ambition: getAthleteAmbition(athlete) }));
     const allGaps = diagnostic?.limiter?.gapAnalysis ?? [];
     const gaps = rankPrescriptionGaps(allGaps, objective);

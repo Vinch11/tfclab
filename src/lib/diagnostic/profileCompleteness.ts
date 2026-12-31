@@ -1,3 +1,4 @@
+import { declaredObjective } from "@/lib/declaredObjective";
 import type { DbAthlete, DbSnapshot, DbTest } from "@/hooks/useCloudData";
 import type { CoachingCompassInput } from "@/lib/coachingCompass/types";
 import { getEffectiveRefs, getEffectiveSnapshot } from "@/lib/effectiveRefs";
@@ -54,10 +55,10 @@ export function completenessInput(athlete: DbAthlete, snapshots: DbSnapshot[], t
   const snapshot = getEffectiveSnapshot(athlete, snapshots);
   if (!snapshot) return null;
   const refs = getEffectiveRefs(athlete, snapshots);
-  const objectif = athlete.goal || "IM";
+  const objectif = declaredObjective(athlete.goal);
   const kind = objectiveDemands(objectif)?.kind;
   const sportFocus = kind === "road" || kind === "trail" ? "run" : resolveCompassSportFocus(snapshot, { goal: athlete.goal }, "triathlon");
-  const runReference = sportFocus === "bike" ? null : computeVLamaxEffectif({
+  const runReference = !objectif || sportFocus === "bike" ? null : computeVLamaxEffectif({
     athleteId: athlete.id, objectif, sportOverride: "cap", activeSnapshotId: snapshot.id, snapshots: [snapshot], tests, raceRecords: null,
   });
   return {
@@ -74,7 +75,7 @@ export function completenessInput(athlete: DbAthlete, snapshots: DbSnapshot[], t
 export function buildProfileCompleteness(athlete: DbAthlete, snapshots: DbSnapshot[], tests: DbTest[], today?: string): ProfileCompleteness {
   const input = completenessInput(athlete, snapshots, tests);
   const fiche: string[] = [];
-  if (!athlete.goal) fiche.push("objectif");
+  if (!declaredObjective(athlete.goal)) fiche.push("objectif");
   if (calculateAge(athlete.birth_date) == null) fiche.push("date de naissance");
   if (!athlete.sex) fiche.push("sexe");
   if (!positive(getEffectiveRefs(athlete, snapshots).weightKg)) fiche.push("poids");
