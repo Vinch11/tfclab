@@ -126,6 +126,15 @@ describe("lecteur natif du G-Index — vélo", () => {
     expect(g.status).toBe("indetermine");
     expect(verdict(g,"p30s_w")).toBe("ecartee");
   });
+  it("ne transforme pas une date explicitement inconnue en date du bilan", () => {
+    const g = readNativeGIndex({ ...HIGH, field_sources:{...syntheticBikePowerEvidence("2026-12-20"),ftp:{...syntheticFtpEvidence("2026-12-20",270),testDate:null}} }, "bike", ctx);
+    expect(verdict(g,"ftp")).toBe("ecartee");
+    expect(g.entries.find(e=>e.field==="ftp")?.date).toBeNull();
+    expect(g.value).toBeNull();
+    const r = readNativeGIndex(trackDay({sprint_15s_distance:100,field_sources:{sprint_15s_distance:{source:"track_day",testDate:null}}}),"run",ctx);
+    expect(verdict(r,"sprint_15s_distance")).toBe("ecartee");
+    expect(r.entries.find(e=>e.field==="sprint_15s_distance")?.date).toBeNull();
+  });
   it("une date de champ reprise d'une autre journée ne prouve pas sa source", () => {
     const g = readNativeGIndex({ ...HIGH, field_sources:{ftp:{source:"cp_test"},p30s_w:{testDate:"2026-12-19"}} }, "bike", ctx);
     expect(g.status).toBe("technique");
