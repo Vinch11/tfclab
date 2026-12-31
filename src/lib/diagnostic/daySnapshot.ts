@@ -11,6 +11,7 @@
  * clé par clé. Le bilan créé devient le bilan actif (à faire par l'appelant, voir saveDaySnapshot).
  */
 import type { DbSnapshot } from '@/hooks/useCloudData';
+import { archiveHeldDuration } from '@/lib/snapshotEditPatch';
 import { pickReferenceSnapshot } from '@/lib/referenceSnapshot';
 import { criticalEnvelope, mergeRunningTest, parseStoredCriticalMetrics } from '@/lib/criticalMetrics';
 
@@ -122,7 +123,7 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   for (const field of carried) {
     if (!TEST_DATED_FIELDS.has(field)) continue;
     const meta = asMeta(sources[field]);
-    if (Object.prototype.hasOwnProperty.call(meta, 'testDate')) continue;
+    if (Object.prototype.hasOwnProperty.call(meta, 'testDate') || Object.prototype.hasOwnProperty.call(meta, 'date')) continue;
     const d = testDateOf(base, field);
     if (d && d !== day.date) sources[field] = { ...meta, testDate: d };
   }
@@ -141,8 +142,10 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
     const ref = typeof meta[refKey] === 'number' ? meta[refKey] as number : (base as Record<string, unknown>)[threshold] as number | null;
     const now = (day as Record<string, unknown>)[threshold] as number;
     if (typeof ref !== 'number' || !(ref > 0) || !(now > 0) || Math.abs(ref - now) / now <= 0.05) continue;
-    sourcesOut[record] = { value: payload[column], date: base.date, [refKey]: Math.round(ref), threshold: Math.round(now), note: 'Tenue à un autre seuil : hors calculs, à refaire.' };
-    delete sourcesOut[column];
+    archiveHeldDuration(sourcesOut,column,record,refKey,payload[column],Math.round(ref),Math.round(now));
+    // Historical fallback keeps the existing exclusion rule, not evidence that
+    // this intensity was actually sustained or that the bilan date was the test.
+    if (!(typeof meta[refKey] === 'number' && meta[refKey] > 0)) sourcesOut[record] = { ...object(sourcesOut[record]), referenceInferred: true };
     payload[column] = null;
     carried.splice(carried.indexOf(column), 1);
   }
@@ -174,7 +177,7 @@ export function completeInPlace(day: DayPayload, base: Snap): Record<string, unk
       // La date du formulaire n'est qu'un repli pour une saisie sans date propre.
       // Conserver toute déclaration explicite : notamment la date réelle d'un
       // effort importé, même si elle diffère de la date de la campagne.
-      if (!Object.prototype.hasOwnProperty.call(meta, 'testDate')) sources[field] = { ...meta, testDate: day.date };
+      if (!Object.prototype.hasOwnProperty.call(meta, 'testDate') && !Object.prototype.hasOwnProperty.call(meta, 'date')) sources[field] = { ...meta, testDate: day.date };
     }
   }
   patch.field_sources = sources;

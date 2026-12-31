@@ -41,6 +41,7 @@ import {
 import { usePersistedFormState, usePersistedDialogState } from "@/hooks/usePersistedFormState";
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
 import { SnapshotTestDays } from "@/components/SnapshotTestDays";
+import { sameSnapshotValue, snapshotEditPatch } from "@/lib/snapshotEditPatch";
 import { checkSnapshotForm, readLabExtras, withLabExtras, readTte, writeTte, readVo2max, snapshotConfidence, snapshotProtocolQuality, VO2MAX_ORIGIN_OPTIONS, writeVo2max, type Vo2maxOrigin } from "@/lib/snapshotTestDays";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { NolioTerrainProfile } from "@/components/NolioTerrainProfile";
@@ -191,7 +192,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const [openTerrainOnEntry, setOpenTerrainOnEntry] = useState(false);
 
   // Persist the editing snapshot ID to restore state after page navigation
-  const [editingSnapshotId, setEditingSnapshotId] = usePersistedFormState<{ id: string | null }>(
+  const [editingSnapshotId, setEditingSnapshotId] = usePersistedFormState<{ id: string | null; version?: string }>(
     `snapshot-editing-id-${athleteId}`,
     { id: null }
   );
@@ -308,6 +309,24 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       terrain_import: JSON.stringify(readSavedTerrainDraft(s.field_sources) ?? ""),
     };
   };
+
+  // Own terrain supplements may advance the edit revision, only after the
+  // returned cloud row matches the expected form and source map.
+  const [pendingSupplement, setPendingSupplement] = useState<{ id: string; version: string; form: unknown; sources: unknown } | null>(null);
+  useEffect(() => {
+    if (!pendingSupplement || editingSnapshot?.id !== pendingSupplement.id || !editingSnapshot.updated_at ||
+      editingSnapshot.updated_at === pendingSupplement.version) return;
+    if (sameSnapshotValue(snapshotFormValues(editingSnapshot), pendingSupplement.form) &&
+      sameSnapshotValue(editingSnapshot.field_sources, pendingSupplement.sources)) {
+      setEditingSnapshotId({ id: editingSnapshot.id, version: editingSnapshot.updated_at });
+    }
+    setPendingSupplement(null);
+  // Only react to the saved row or a pending own supplement, never to keystrokes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingSnapshot, pendingSupplement]);
+
+  const editVersionValid = () => !!editingSnapshot?.updated_at && editingSnapshot.athlete_id === athleteId &&
+    editingSnapshotId.version === editingSnapshot.updated_at;
 
   const loadSnapshotToForm = (s: DbSnapshot) => {
     resetIdentity();
@@ -439,6 +458,10 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
   const handleUpdate = async () => {
     if (!editingSnapshot) return;
+    if (!editVersionValid()) {
+      toast.error("Le bilan a changé ou la version du brouillon est inconnue. Rouvre le bilan avant d’enregistrer ; aucune donnée n’a été modifiée.");
+      return;
+    }
     if (blockIfInvalid()) return;
 
     // ✅ VLamax uniquement si mode Staff, sinon conserver la valeur existante
@@ -471,7 +494,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     const vlamaxRun = staffMode ? parseNum(formData.vlamax_run) : editingSnapshot.vlamax_run;
     const paceThresholdSec = parsePaceToSec(formData.pace_threshold);
 
-    const updated = await updateSnapshot(editingSnapshot.id, {
+    const candidate: Partial<DbSnapshot> = {
       date: formData.date,
       cycle_tag: formData.cycle_tag || null,
       sport_main: formData.sport_main || null,
@@ -533,8 +556,9 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       coach_notes: formData.coach_notes || null,
       // ✅ Semaine test → vlamax_is_reference
       ...((formData as any).vlamax_is_reference === "true" && { vlamax_is_reference: true } as Record<string, unknown>),
-    });
-
+    };
+    const patch = snapshotEditPatch(editingSnapshot, snapshotFormValues(editingSnapshot), formData, candidate);
+    const updated = !Object.keys(patch).length || await updateSnapshot(editingSnapshot.id, patch, editingSnapshot.updated_at);
     if (!updated) return;
     await saveIdentity();
     setEditBlock(null);
@@ -565,7 +589,8 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const openEdit = (s: DbSnapshot, block?: SheetBlockId) => {
     setOpenTerrainOnEntry(false);
     setEditBlock(block ?? null);
-    setEditingSnapshotId({ id: s.id });
+    setPendingSupplement(null);
+    setEditingSnapshotId({ id: s.id, version: s.updated_at });
     loadSnapshotToForm(s);
     setIsEditOpen(true);
   };
@@ -619,7 +644,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   };
 
   const supplementTerrain = async (data:TerrainEvidence, result:TerrainResult, selected:Set<string>, includeRecovery:boolean) => {
-    if(!editingSnapshot || !editingSnapshot.updated_at) throw new Error('Rouvre le bilan pour vérifier sa version.');
+    if(!editingSnapshot || !editingSnapshot.updated_at || !editVersionValid()) throw new Error('Rouvre le bilan pour vérifier sa version.');
     const patch=existingTerrainSupplement(editingSnapshot as unknown as Record<string,unknown>,formData,data,result,selected,includeRecovery);
     if(!Object.keys(patch).length) throw new Error('Ces données sont déjà renseignées dans le bilan.');
     const before = snapshotFormValues(editingSnapshot);
@@ -629,6 +654,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     if (newError) throw new Error(newError);
     const ok=await updateSnapshot(editingSnapshot.id,patch as Partial<DbSnapshot>,editingSnapshot.updated_at);
     if(!ok) throw new Error('Ajout non confirmé. Rouvre le bilan avant de réessayer.');
+    setPendingSupplement({id:editingSnapshot.id,version:editingSnapshot.updated_at,form:after,sources:patch.field_sources??editingSnapshot.field_sources});
     // Preserve independent manual edits in the open form when showing the saved additions.
     setFormData(prev=>({...prev,...Object.fromEntries(Object.entries(after).filter(([k,v])=>v!==before[k as keyof typeof before] && prev[k as keyof typeof prev]===before[k as keyof typeof before]))}));
   };

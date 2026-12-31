@@ -1,0 +1,17 @@
+# Édition du bilan : une note ne doit pas devenir un nouveau test
+
+## Anomalies constatées
+- L'éditeur de bilan générait un payload complet même pour une note. Les helpers de provenance reconstruisaient alors FTP, allure seuil, VMA, VO₂max et TTE, écrasant les preuves et parfois leurs dates. Les champs dérivés étaient aussi recalculés sans changement de leur propre entrée.
+- Un brouillon persistant pouvait remplacer un bilan modifié entre son ouverture et son enregistrement.
+- Une durée déjà archivée pouvait être remise en calcul après modification du seuil. Une durée sortie du calcul par la fusion des Testing Days recevait la date du bilan précédent, en perdant le lien de la fiche versionnée et l'archive antérieure.
+- Les durées historiques identifiées comme calculées automatiquement par les anciens Days étaient masquées uniquement si la ligne n'avait jamais été modifiée. Une simple nouvelle note pouvait les rendre actives.
+
+## Contrats de correction
+- Le sérialiseur existant continue de calculer ses propres résultats à partir des entrées. Le patch de modification ne conserve que les champs du formulaire réellement modifiés et leurs dépendances existantes. Une valeur inchangée n'est pas réécrite, ses preuves et dates restent intactes. Une valeur changée ne reçoit pas les caractéristiques du test précédent ; les origines choisies restent des déclarations, sans nouvelle date de test. Une sélection terrain réellement modifiée et concordante conserve sa propre date/observation.
+- Vérification de l'athlète et du jeton `updated_at` ouvert. Un brouillon plus ancien ne peut pas écraser la nouvelle version. Une sélection Terrain confirmée ne réconcilie la révision que si la ligne relue correspond à la fiche et aux sources attendues, sans perdre les modifications indépendantes du formulaire.
+- Les durées actives et les archives sont distinguées ; l'ancienne règle de sortie à plus de 5 % reste inchangée lorsque sa référence est documentée. Ne pas remettre en calcul une archive du fait d'une modification du seuil. Préserver la fiche versionnée, la vraie date et l'archive indépendante lors de la sortie de calcul. L'ancien seuil déduit demeure uniquement un repère d'exclusion, jamais la mesure de l'intensité réellement tenue. Les aliases de date déclarés ne sont pas complétés par une date de campagne contradictoire.
+- Les anciennes estimations déjà identifiables dans le lecteur gardent leur statut lorsque l'utilisateur enregistre une modification légitime. Le marqueur versionné conserve le chiffre d'origine, la preuve de son identification, la même ligne et le même athlète ; le chiffre brut n'est pas supprimé. Une durée explicitement remplacée n'est pas masquée. Aucune nouvelle reconnaissance d'une ancienne durée déjà modifiée ; aucune migration.
+- Aucune nouvelle formule, zone, norme, hiérarchie, estimation du G-Index ou prescription. Les anciennes règles de qualification du TTE ne sont pas remplacées par une certification.
+
+## Contrôles
+Tests purs et de l'éditeur réel avec sauvegardes simulées : modification de note seule, aucun changement, dates distinctes, seuil proche/éloigné, archives antérieures, changement explicite de résultat, VO₂max de montre, alias de date, révision obsolète, complément terrain confirmé avec note indépendante, durée historique masquée entre deux sauvegardes, séparation d'identité et absence de reclassification rétroactive. Le rejeu privé des dossiers ne réalise aucune écriture.

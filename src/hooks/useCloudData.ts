@@ -15,7 +15,7 @@ import {
   testSchema,
   validateOrNull 
 } from "@/lib/validationSchemas";
-import { fieldDayObservations } from "@/lib/fieldDayObservations";
+import { fieldDayObservations, prepareLegacyTteUpdate } from "@/lib/fieldDayObservations";
 import { enrichSnapshotWithRunEconomy } from "@/lib/runningEconomySimple";
 import {assertPlanDeliverySafe} from '@/lib/plan/planDeliverySafety';
 import type {ParsedPlan} from '@/lib/aiPlanParser';
@@ -454,8 +454,15 @@ export function useCloudData() {
   };
 
   const updateSnapshot = async (id: string, updates: Partial<DbSnapshot>, expectedUpdatedAt?: string) => {
+    const current=snapshots.find(s=>s.id===id);
+    const protectedUpdate=prepareLegacyTteUpdate(current,updates);
+    if(protectedUpdate.requiresRevision){
+      if(!current?.updated_at){toast.error("Rouvre le bilan pour protéger les durées historiques.");return false;}
+      expectedUpdatedAt=expectedUpdatedAt??current.updated_at;
+      if(expectedUpdatedAt!==current.updated_at){toast.error("Le bilan a changé. Rouvre-le avant d’enregistrer.");return false;}
+    }
     // Strip non-DB fields before sending to Supabase
-    const { id: _id, created_at: _ca, updated_at: _ua, ...cleanUpdates } = updates as any;
+    const { id: _id, created_at: _ca, updated_at: _ua, ...cleanUpdates } = protectedUpdate.updates;
     // Mêmes vérifications qu'à la création, appliquées aux champs modifiés.
     const updateCheck = snapshotSchema.partial().safeParse(cleanUpdates);
     if (!updateCheck.success) {
