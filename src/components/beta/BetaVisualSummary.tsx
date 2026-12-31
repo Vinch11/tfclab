@@ -1,3 +1,4 @@
+import {holdDisplay,HOLD_LIMIT,type HoldEvidence} from "@/lib/beta/holdEvidence";
 import {durationLabel,type RaceDemand} from "@/lib/beta/raceDemand";
 import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
@@ -31,6 +32,18 @@ function RaceDemandCard({d}:{d:RaceDemand}){
     </div>}
     <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{d.note}</p>
     {d.lines.length>2&&<details className="mt-2 border-t border-border/60 pt-2"><summary className="cursor-pointer text-xs font-medium">Conditions de lecture</summary><ul className="mt-1 space-y-1 text-xs text-muted-foreground">{d.lines.slice(1,-1).map(l=><li key={l}>{l}</li>)}</ul></details>}
+  </section>;
+}
+function HoldEvidenceCard({h}:{h:HoldEvidence}){
+  return <section className="min-w-0 rounded-2xl border border-border/80 bg-card p-4" data-testid="beta-hold-evidence">
+    <h4 className="text-sm font-semibold">Tenue au seuil · {SPORT_LABEL[h.sport]}</h4><p className="mt-1 text-xs text-muted-foreground">{h.reference}</p>
+    {h.windows.map(w=><div key={w.label} className="mt-3 border-t border-border/60 pt-2" data-status={w.status}>
+      <p className="text-xs font-medium">{w.label} · {holdDisplay(w)}</p>
+      {w.status!=="non_evalue"&&<div className="mt-2 grid grid-cols-2 gap-2">{([["Borne inférieure déclarée",w.low,"≥"],["Borne supérieure déclarée",w.high,"≤"]] as const).map(([label,v,op])=><div key={label} className="min-w-0 rounded-lg border border-border/60 bg-muted/40 p-2"><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold tabular-nums">{v==null?"—":op+" "+fmt(v)+" min"}</p></div>)}</div>}
+      <p className="mt-2 text-xs text-muted-foreground">{w.note}{w.excluded?" · "+w.excluded+" fiche(s) écartée(s).":""}</p>
+    </div>)}
+    {h.unattached>0&&<p className="mt-2 text-xs">{h.unattached} fiche(s) non rattachable(s).</p>}
+    <p className="mt-2 text-xs text-muted-foreground">{HOLD_LIMIT}</p>
   </section>;
 }
 function GoalFitCoverage({projection}:{projection:BetaProjection}){
@@ -105,6 +118,7 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
       <GoalFitCoverage projection={projection}/>
     </div>
     {projection.raceDemand&&<RaceDemandCard d={projection.raceDemand}/>}
+    {projection.holdEvidence.map(h=><HoldEvidenceCard key={h.sport} h={h}/>)}
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">
       {sports.map(({sport,metrics,pairs,links,best20,shared})=>{const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>

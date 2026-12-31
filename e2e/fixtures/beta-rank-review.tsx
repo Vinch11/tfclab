@@ -21,6 +21,11 @@ const efforts:CriticalEffort[]=[720,300,180].map((durationSec,i)=>({id:"syntheti
 const cycling=toStoredCritical(fitCriticalEfforts(efforts,"cycling",date),efforts,true,date)!;
 const cp=buildBetaProjection({date,ftp:270,weight_kg:75,pmax_5s:850,p30s_w:550,p60s_w:420,map5min_w:320,critical_metrics:{cycling},
   field_sources:{...syntheticBikePowerEvidence(date),ftp:{source:"cp_test"},weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date}}},{goal:"IM",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg","W′"]});
+const holdReference="2026-12-10";
+const holdTests=[{id:"a",athlete_id:"fiction",type:"tfcl-continuous-hold-v1",sport:"bike",date:"2026-12-17",raw:{protocol:"tfcl-continuous-hold-v1",sport:"bike",day:"2026-12-17",reference:270,referenceDate:holdReference,intensity:285,minutes:40,exhausted:false,comparable:true,conditions:"home-trainer"}},
+  {id:"b",athlete_id:"fiction",type:"tfcl-continuous-hold-v1",sport:"bike",date:"2026-12-18",raw:{protocol:"tfcl-continuous-hold-v1",sport:"bike",day:"2026-12-18",reference:270,referenceDate:holdReference,intensity:260,minutes:55,exhausted:true,comparable:true,conditions:"home-trainer"}}];
+const hold=buildBetaProjection({date,ftp:270,field_sources:{ftp:syntheticFtpEvidence(holdReference,270)}},
+  {goal:"703",ambition:"competitor",today:"2026-12-30",athleteId:"fiction",holdTests,stableHierarchy:["TTE","VLamax"]});
 const query=new URLSearchParams(location.search);
-const projection=query.has("road")?road:query.has("cp")?cp:tri;
+const projection=query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:tri;
 createRoot(document.getElementById("root")!).render(<MemoryRouter><div className="mx-auto max-w-6xl p-3 sm:p-6"><BetaReadingBody projection={projection} view="compass" athleteName="Athlète fictif" sameDossierNote={false}/></div></MemoryRouter>);
