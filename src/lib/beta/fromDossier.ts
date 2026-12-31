@@ -5,7 +5,7 @@
  */
 import { parseStoredCriticalMetrics, criticalForSessions, criticalEnvelope } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
-import { dateLimits, reviewCriticalFit } from "./criticalFitReview";
+import { dateLimits, reviewCriticalFit, readEvidenceDate } from "./criticalFitReview";
 import { validTestDate } from "@/lib/testMeasurementReview";
 import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
 import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
@@ -157,9 +157,10 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   const archived = tteActive == null && num(tteRecord.value) != null;
   const tteValue = archived ? num(tteRecord.value) : tteActive;
   const tteMeta = archived ? tteRecord : fieldMeta(s, tteField);
-  const tteDate = tteMeta.testDate ?? tteMeta.date;
+  const tteDeclaration = readEvidenceDate(tteMeta);
+  const tteDate = tteDeclaration.date;
   // A carried duration does not necessarily have the date of the current bilan.
-  const tteLimits = tteValue == null ? [] : dateLimits(tteDate, today, "de durée au seuil");
+  const tteLimits = tteValue == null ? [] : [...dateLimits(tteDate, today, "de durée au seuil"),...(tteDeclaration.conflict?["Dates de durée au seuil contradictoires."]:[])];
   const ref = num(sport === "bike" ? tteMeta.refW : tteMeta.refPaceSec);
   const thresholdField = sport === "bike" ? "ftp" : "pace_threshold_sec_per_km";
   const threshold = num(s[thresholdField]);
@@ -241,8 +242,9 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
           ...(cs.usable && !csLimits.length ? { gauge: { min: 50, max: 100, value: cs.ratioPct, caption: "Vitesse critique en % de la VMA (fenêtre d'affichage 50–100 %)" } } : {}) }
       : absent(vma != null && invalidVma ? `Rapport non admissible : ${invalidVma}` : criticalIssues.length ? `Rapport non admissible : ${criticalIssues.join(" ; ")}` : rejectedFit ? "Archive du fit critique non admissible : rapport non interprétable" : critical?.coachReview?.verdict==="reject" ? "Fit critique écarté par le coach : rapport non interprétable" : "Vitesse critique ou VMA absente du bilan", rawCritical == null && !critical && s.vma == null);
     const drift = num(s.run_hr_drift_pct);
+    const driftDate = readEvidenceDate(fieldMeta(s, "run_hr_drift_pct"));
     durability = drift != null
-      ? { value: drift, quality: "enregistre", limitations: [...dateLimits(fieldMeta(s, "run_hr_drift_pct").testDate ?? fieldMeta(s, "run_hr_drift_pct").date, today, "de dérive cardiaque"), "Dérive cardiaque : protocole de découplage non établi."], provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
+      ? { value: drift, quality: "enregistre", limitations: [...dateLimits(driftDate.date, today, "de dérive cardiaque"), ...(driftDate.conflict?["Dates de dérive cardiaque contradictoires."]:[]), "Dérive cardiaque : protocole de découplage non établi."], provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
       : absent("Dérive cardiaque en course non enregistrée dans le bilan", s.run_hr_drift_pct == null);
     reserve = absent("Vitesse maximale de sprint non enregistrée : la moyenne sur 15 s ne la remplace pas", s.sprint_15s_distance == null);
   }

@@ -83,3 +83,10 @@ describe("Repères natifs sans fausse preuve de mesure",()=>{
     expect(read(snapshot,{...ctx,goal:"Cyclisme"}).otherNativeEvidence).toEqual([]);
   });
 });
+
+it("une CSS à date propre inconnue ne reprend pas une date secondaire même si l'archive concorde",()=>{
+  const x={...s,critical_metrics:{poolDay:{poolMetres:25,t200:170,t400:350,date}},field_sources:{css:{source:"swim_pool_day",testDate:null,date,unit:"s/100m"}}};
+  const css=row(read(x),"css")!;
+  expect(css.detail).not.toContain("Calcul Pool Day documenté");
+  expect(css.detail).toContain("Dates CSS contradictoires");
+});

@@ -1,3 +1,4 @@
+import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ClipboardCopy, Download } from "lucide-react";
@@ -78,6 +79,11 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">{r.label}</span>
               <>{r.stableComparison&&<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground"><span>Valeur Stable <b className="text-foreground">{r.stableComparison.value?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span><span>Cible Stable <b className="text-foreground">{r.stableComparison.target?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span></span>}</>
+              {r.review&&<div data-testid="beta-rank-review" data-review-state={r.review.state} className="mt-2 space-y-1.5">
+                <span className="inline-flex max-w-full rounded-md border border-sky-600/25 bg-sky-500/5 px-2 py-1 text-[11px] font-medium leading-tight text-foreground">{REVIEW_STATES[r.review.state]}</span>
+                {r.review.observations.length>0&&<div className="grid gap-1 sm:grid-cols-2">{r.review.observations.map(o=><div key={o.label} className="min-w-0 rounded-lg bg-muted/50 px-2 py-1.5"><span className="block text-[10px] leading-tight text-muted-foreground">{o.label}</span><b className="block break-words text-xs tabular-nums">{o.value}</b><span className="block text-[10px] leading-tight text-muted-foreground">{o.status}</span></div>)}</div>}
+                <p className="text-[11px] leading-snug text-muted-foreground">{r.review.check}</p>
+              </div>}
               <details className="mt-0.5 text-xs text-muted-foreground"><summary className="cursor-pointer font-medium">Justification et données</summary><p className="mt-1 leading-snug">{r.detail}</p></details>
             </span>
           </li>
@@ -88,6 +94,7 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
   return (
     <div data-testid="dossier-beta-hierarchy" className="rounded-2xl bg-card p-3 sm:p-4">
       <p className="text-sm font-medium text-foreground">Hiérarchie bêta des limiteurs</p>
+      <p className="mt-1 text-xs text-muted-foreground">Nature de la lecture Bêta, pas une validation du rang ni un nouvel ordre.</p>
       <div className="mt-2 grid gap-4 md:grid-cols-2">
         {group("Rangs stables de référence · Brief IA TFCL 2.1", rows.filter((r) => r.kind === "stable"), "dossier-beta-stable-ranks", note)}
         {group("Nouvelles pistes à examiner · non classées", rows.filter((r) => r.kind !== "stable"), "dossier-beta-pistes", null)}

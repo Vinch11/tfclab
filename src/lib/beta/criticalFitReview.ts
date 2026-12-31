@@ -3,6 +3,15 @@ import { CRITICAL_POLICY, fitCriticalEfforts, type CriticalFit } from "@/lib/cri
 import type { StoredCriticalSport } from "@/lib/criticalMetrics";
 import { validTestDate } from "@/lib/testMeasurementReview";
 
+/** An explicit unknown date is not a missing declaration. Never select one of
+ * two contradictory aliases, and never replace a declared null by an archive date. */
+export function readEvidenceDate(meta:Record<string,unknown>) {
+  const primary=Object.prototype.hasOwnProperty.call(meta,"testDate");
+  const secondary=Object.prototype.hasOwnProperty.call(meta,"date");
+  const conflict=primary&&secondary&&meta.testDate!==meta.date;
+  const raw=primary?meta.testDate:meta.date;
+  return {declared:primary||secondary,conflict,date:!conflict&&validTestDate(raw)?raw:null};
+}
 export function dateLimits(date: unknown, today: string, label: string): string[] {
   if (!validTestDate(date)) return [`Date du test ${label} absente ou invalide.`];
   if (date > today) return [`Date du test ${label} dans le futur.`];

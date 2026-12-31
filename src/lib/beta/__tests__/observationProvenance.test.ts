@@ -118,3 +118,12 @@ describe("provenance des observations et propagation aux dérivés", () => {
     expect(row(r, "durability").provenance).toContain("protocole");
   });
 });
+
+it("la durée au seuil ne reçoit pas une date secondaire lorsque la date propre est déclarée inconnue",()=>{
+  const s={...bike,tte_observed_min:38,field_sources:{...bike.field_sources as object,tte_observed_min:{testDate:null,date:"2026-12-15",refW:250}}};
+  const r=row(read(s,"bike"),"tte");
+  expect(r.display).toBe("38 min");
+  expect(r.gauge).toBeNull();
+  expect(r.limitations.join(" ")).toContain("Dates de durée au seuil contradictoires");
+  expect(r.provenance).toContain("date propre non attestée");
+});
