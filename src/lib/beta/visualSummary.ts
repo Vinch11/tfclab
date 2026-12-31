@@ -11,6 +11,11 @@ export interface VisualPair {label:string; firstLabel:string; first:number; seco
 export interface Best20Visual {points:Best20Point[]; mean:number; axis:number;}
 export interface SharedInputVisual {source:VisualMetric; originKind?:NonNullable<NativeEntry["calculationSource"]>["kind"]; outputs:{label:string;value:string;state:string}[];}
 export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[]; best20?:Best20Visual; shared?:SharedInputVisual[];}
+/** A fixed display slot, not a selection of the strongest or weakest capacity. */
+export const HEADLINE_LABELS:Record<DossierSport,string>={bike:"FTP",run:"VMA",swim:"CSS"};
+export function headlineMetric(sport:VisualSport):VisualMetric|undefined {
+  return sport.metrics.find(m=>m.label===HEADLINE_LABELS[sport.sport]);
+}
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 export const barWidth=(value:number,max:number)=>Number.isFinite(value)&&Number.isFinite(max)&&max>0?Math.max(0,Math.min(100,100*value/max)):0;
 export const signedPct=(n:number)=>`${n>0?"+":n<0?"−":""}${fmt(Math.abs(n))} %`;

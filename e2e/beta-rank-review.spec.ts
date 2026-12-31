@@ -85,9 +85,11 @@ test("Bêta : fiche TTE manuelle documentée, pas de TTE certifiée ni de jauge 
   expect(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
 
-test("Goal Fit : matrice des limites visible, sans confondre absence de preuve et limite de méthode",async({page})=>{
+test("Goal Fit : matrice des limites accessible à la demande, sans confondre absence de preuve et limite de méthode",async({page})=>{
   await page.goto("/e2e/fixtures/beta-rank-review.html");
   const matrix=page.getByTestId("beta-fit-obstacle-matrix");
+  await expect(matrix).toBeHidden();
+  await page.getByTestId("beta-fit-obstacle-disclosure").locator("summary").first().click();
   await expect(matrix).toBeVisible();
   const ftp=matrix.getByTestId("beta-fit-obstacle-ftpkg");
   await expect(ftp).toContainText("3,38 W/kg");
@@ -104,7 +106,11 @@ test("Goal Fit : matrice des limites visible, sans confondre absence de preuve e
 
 test("G-Index vélo : comparaison suspendue au changement de pondération, test numérique distinct du bilan",async({page})=>{
   await page.goto("/e2e/fixtures/beta-rank-review.html?tier");
-  const card=page.getByTestId("beta-visual-bike").getByTestId("beta-tier-boundary");
+  const section=page.getByTestId("beta-visual-bike");
+  const card=section.getByTestId("beta-tier-boundary");
+  await expect(card).toBeHidden();
+  await section.getByTestId("beta-gindex-technical-disclosure").locator("summary").first().click();
+  await expect(card).toBeVisible();
   await expect(card).toContainText("Sortie du bilan");
   await expect(card).toContainText("0,51");
   await expect(card).toContainText("Test numérique (non mesuré)");
@@ -127,4 +133,23 @@ test("Goal Fit : bilan et repère historique sont visibles sans jauge quand la p
   await expect(card.getByRole("img")).toHaveCount(0);
   await expect(page.getByTestId("beta-fit-reference-cards")).toContainText("ne remplace pas la cible du Brief Stable");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
+
+test("Bêta : les capacités clés et leurs statuts sont accessibles dès le premier écran",async({page})=>{
+  for(const viewport of [{width:1180,height:820},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    await page.goto("/e2e/fixtures/beta-rank-review.html?legacy");
+    const metrics=page.getByTestId("beta-headline-metrics");
+    await expect(metrics).toBeVisible();
+    await expect(metrics.getByTestId("beta-headline-bike")).toContainText("240 W");
+    await expect(metrics.getByTestId("beta-headline-run")).toContainText("15 km/h");
+    await expect(metrics.getByTestId("beta-headline-swim")).toContainText(/—|Indéterminé/);
+    await expect(page.getByTestId("beta-fit-obstacle-matrix")).toBeHidden();
+    const bounds=await metrics.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(viewport.height);
+    expect(await metrics.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+    await metrics.getByTestId("beta-headline-bike").locator("summary").click();
+    await expect(metrics.getByTestId("beta-headline-bike")).toHaveAttribute("open","");
+  }
 });

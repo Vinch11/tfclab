@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaReportSectionsHTML} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
-import {visualSports,signedBar,fitStates,fitReferenceCards} from "../visualSummary";
+import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric} from "../visualSummary";
 import {summarizeDurability} from "@/lib/durability/longSessionDurability";
 const ctx={goal:"IM",ambition:"competitor",today:SCENARIO_TODAY,stableHierarchy:["FTP/kg"]};
 describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
@@ -110,5 +110,28 @@ describe("repères affichés sans comparaison non justifiée",()=>{
     const p=buildBetaProjection(s,ctx);
     expect(p.goalFit.rows.find(r=>r.id==="ftpkg")?.relation).toBe("position_arithmetique");
     expect(fitReferenceCards(p).some(r=>r.id==="ftpkg")).toBe(false);
+  });
+});
+
+describe("première lecture du coach",()=>{
+  it("réutilise les valeurs et statuts exacts de la projection sans créer de score",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",ftp:150,weight_kg:54,vma:14.2,css:100},ctx);
+    const before=JSON.stringify(p);
+    for(const [sport,label] of [["bike","FTP"],["run","VMA"],["swim","CSS"]] as const){
+      const row=visualSports(p).find(r=>r.sport===sport)!;
+      expect(headlineMetric(row)).toBe(row.metrics.find(m=>m.label===label));
+      expect(headlineMetric(row)?.value).not.toBe("—");
+    }
+    expect(JSON.stringify(p)).toBe(before);
+  });
+  it("ne complète pas des disciplines hors objectif et ne fabrique pas une mesure absente",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",vma:15},{...ctx,goal:"Semi"});
+    expect(visualSports(p).map(r=>r.sport)).toEqual(["run"]);
+    expect(headlineMetric(visualSports(p)[0])?.value).toBe("15 km/h");
+    const q=buildBetaProjection({date:"2026-12-20"},ctx);
+    for(const row of visualSports(q)){
+      const metric=headlineMetric(row);
+      if(metric)expect(["—","Indéterminé"]).toContain(metric.value);
+    }
   });
 });
