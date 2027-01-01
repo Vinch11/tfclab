@@ -214,7 +214,7 @@ test("G-Index : flux d’entrées réel lisible même si le calcul est indéterm
   await expect(bike).toContainText("240 W");
   await expect(bike).toContainText("Puissance 30 s");
   await expect(bike).toContainText("Puissance 5 min");
-  await expect(bike).toContainText("Indéterminé");
+  await expect(bike.getByText("Indéterminé",{exact:true})).toHaveCount(1);
   await expect(bike.locator("[data-evidence=absent]")).toHaveCount(2);
   await expect(bike).toContainText("pas des tests à imposer");
   expect(await bike.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);

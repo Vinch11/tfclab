@@ -245,9 +245,12 @@ describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
     expect(sports.find(s=>s.sport==="swim")?.gIndexFlow).toBeUndefined();
     const coach=betaReportSectionsHTML(p,"coach","decision").decision;
     expect(coach).toContain('data-beta-gindex-input-flow="true"');
+    expect(coach).not.toContain('data-beta-gindex-status="true"');
     expect(coach).toContain('data-beta-gindex-method-limit="true"');
     expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain('data-beta-gindex-input-flow');
-    expect(betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif")).toContain("Entrées minimales : FTP : 240 W");
+    const brief=betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif");
+    expect(brief).toContain("Entrées minimales : FTP : 240 W");
+    expect(brief).not.toContain("Sortie du lecteur : Indéterminé · Indéterminé");
     expect(JSON.stringify(p)).toBe(before);
   });
   it("absence de bilan : aucune fausse valeur, ni score, ni exigence de nouveau test",()=>{
