@@ -62,12 +62,12 @@ function GoalFitCoverage({projection}:{projection:BetaProjection}){
       <h5 className="text-sm font-semibold">Valeurs enregistrées et repères disponibles</h5>
       <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{FIT_REFERENCE_NOTE}</p>
       <div className={`mt-2 grid gap-2 ${references.length>1?"lg:grid-cols-2":""}`}>{references.map(r=><section key={r.id} className="min-w-0 rounded-xl border border-border/60 p-2.5" data-testid={`beta-fit-reference-${r.id}`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-1"><span className="font-medium text-xs">{SPORT_LABEL[r.sport]} · {r.label}</span><span className="rounded border border-amber-500/45 px-1.5 py-0.5 text-[10px] font-medium text-foreground">Non évalué</span></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-1"><span className="font-medium text-xs">{SPORT_LABEL[r.sport]} · {r.label}</span><span className="rounded border border-amber-500/45 px-1.5 py-0.5 text-xs font-medium text-foreground">Non évalué</span></div>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <div className="min-w-0 rounded-md bg-primary/5 p-2"><span className="block text-[10px] text-muted-foreground">Bilan enregistré</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.recorded}</strong></div>
-          <div className="min-w-0 rounded-md border border-dashed border-border p-2"><span className="block text-[10px] text-muted-foreground">Repère Goal Fit</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.reference}</strong></div>
+          <div className="min-w-0 rounded-md bg-primary/5 p-2"><span className="block text-xs text-muted-foreground">Bilan enregistré</span><strong className="mt-1 block break-words text-sm tabular-nums">{r.recorded}</strong></div>
+          <div className="min-w-0 rounded-md border border-dashed border-border p-2"><span className="block text-xs text-muted-foreground">Repère Goal Fit</span><strong className="mt-1 block break-words text-sm tabular-nums">{r.reference}</strong></div>
         </div>
-        {r.stableTarget!==undefined&&<div className="mt-1.5 min-w-0 rounded-md border border-border p-2" data-testid={`beta-stable-target-${r.id}`}><span className="block text-[10px] text-muted-foreground">Cible du Brief Stable · unité non transmise</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.stableTarget}</strong><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{FIT_STABLE_REFERENCE_NOTE}</p></div>}
+        {r.stableTarget!==undefined&&<div className="mt-1.5 min-w-0 rounded-md border border-border p-2" data-testid={`beta-stable-target-${r.id}`}><span className="block text-xs text-muted-foreground">Cible du Brief Stable · unité non transmise</span><strong className="mt-1 block break-words text-sm tabular-nums">{r.stableTarget}</strong><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{FIT_STABLE_REFERENCE_NOTE}</p></div>}
       </section>)}</div>
     </div>}
     <details className="group mt-3 border-t border-border/60 pt-3" data-testid="beta-fit-obstacle-disclosure">
@@ -111,14 +111,14 @@ function GIndexFlow({flow}:{flow:GIndexInputFlow}){
     <h5 className="text-sm font-semibold">G-Index · entrées du calcul</h5>
     <div className="mt-2 grid grid-cols-3 gap-1.5">
       {flow.inputs.map(m=><details key={m.label} className={`min-w-0 rounded-lg border p-2 ${evidenceStyle[m.evidence??"unverified"]}`} data-evidence={m.evidence}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="block break-words text-[11px] leading-tight text-muted-foreground">{m.label}</span><b className="mt-1 block break-words text-sm tabular-nums">{m.value}</b><span className="mt-1 block break-words text-[10px] leading-tight">{m.state}</span></summary>
-        <p className="mt-1 break-words text-[10px] text-muted-foreground">{m.detail}</p></details>)}
+        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="block break-words text-xs leading-tight text-muted-foreground">{m.label}</span><b className="mt-1 block break-words text-base tabular-nums">{m.value}</b><span className="mt-1 block break-words text-xs leading-tight">{m.state}</span></summary>
+        <p className="mt-1 break-words text-xs text-muted-foreground">{m.detail}</p></details>)}
     </div>
     <div aria-hidden className="mx-auto my-1 h-3 w-px bg-slate-400"/>
-    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5"><span className="text-[11px] font-medium text-muted-foreground">Sortie du lecteur natif</span><p className="mt-0.5 break-words text-base font-semibold tabular-nums">{flow.value}</p><p className="text-xs">{flow.status}</p>{flow.reason&&<p className="mt-1 text-[11px] text-muted-foreground">{flow.reason}</p>}</div>
-    {flow.additional.length>0&&<div className="mt-2 flex flex-wrap gap-1.5">{flow.additional.map(m=><span key={m.label} className="min-w-0 rounded-md border border-border/60 px-1.5 py-1 text-[10px] text-muted-foreground">{m.label} · {m.value} · {m.state}</span>)}</div>}
-    {flow.methodLimit&&<p className="mt-2 rounded-md border border-amber-500/40 p-2 text-[11px] leading-snug" data-testid="beta-gindex-method-limit">{flow.methodLimit}</p>}
-    <p className="mt-2 text-[10px] leading-snug text-muted-foreground">{GINDEX_FLOW_NOTE}</p>
+    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5"><span className="text-xs font-medium text-muted-foreground">Sortie du lecteur natif</span><p className="mt-0.5 break-words text-base font-semibold tabular-nums">{flow.value}</p>{flow.status!==flow.value&&<p className="text-xs">{flow.status}</p>}{flow.reason&&<p className="mt-1 text-xs text-muted-foreground">{flow.reason}</p>}</div>
+    {flow.additional.length>0&&<div className="mt-2 flex flex-wrap gap-1.5">{flow.additional.map(m=><span key={m.label} className="min-w-0 rounded-md border border-border/60 px-1.5 py-1 text-xs text-muted-foreground">{m.label} · {m.value} · {m.state}</span>)}</div>}
+    {flow.methodLimit&&<p className="mt-2 rounded-md border border-amber-500/40 p-2 text-xs leading-snug" data-testid="beta-gindex-method-limit">{flow.methodLimit}</p>}
+    <p className="mt-2 text-xs leading-snug text-muted-foreground">{GINDEX_FLOW_NOTE}</p>
   </section>;
 }
 

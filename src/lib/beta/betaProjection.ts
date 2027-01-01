@@ -265,7 +265,7 @@ export function betaBriefMarkdown(stableMarkdown: string, p: BetaProjection, ath
   if(p.otherNativeEvidence.length)L.push("### Autres repères du dossier", "", ...p.otherNativeEvidence.map(e=>"- "+mdLiteral(e.label+" : "+e.detail)), "");
   for (const { sport, reading } of p.readings) {
     const observations=observationSummary(reading), flow=gIndexInputFlow(reading.gIndex.native);
-    L.push(`## B.3 Lecture croisée — ${SPORT_LABEL[sport]}`, "", "### G-Index — lecteur natif expérimental", "", ...(flow?["- Entrées minimales : "+flow.inputs.map(m=>mdLiteral(m.label+" : "+m.value+" ("+m.state+")")).join(" ; ")+". Sortie du lecteur : "+mdLiteral(flow.value+" · "+flow.status)+". "+GINDEX_FLOW_NOTE]:[]), ...gIndexLines(reading).map((l) => `- ${l}`), "", "### Observations lues séparément", "",
+    L.push(`## B.3 Lecture croisée — ${SPORT_LABEL[sport]}`, "", "### G-Index — lecteur natif expérimental", "", ...(flow?["- Entrées minimales : "+flow.inputs.map(m=>mdLiteral(m.label+" : "+m.value+" ("+m.state+")")).join(" ; ")+". Sortie du lecteur : "+mdLiteral(flow.status===flow.value?flow.value:flow.value+" · "+flow.status)+". "+GINDEX_FLOW_NOTE]:[]), ...gIndexLines(reading).map((l) => `- ${l}`), "", "### Observations lues séparément", "",
       ...(observations.detail.length ? ["| Observation | Valeur | État | Provenance et conditions |", "| --- | --- | --- | --- |"] : []),
       ...observations.detail.map((r) => `| ${r.label} | ${r.display} | ${r.stateLabel}${r.state !== "indetermine" && !r.independent ? " · entrée commune, non comptée deux fois" : ""}${r.limitations.length ? " · lecture à confirmer" : ""} | ${[r.provenance, ...r.limitations, ...(r.gap ? [r.gap] : []), ...r.notes].join(" · ").replace(/\|/g, "/")} |`),
       "", ...(observations.missing ? [mdLiteral(observations.missing),""] : []), ...coachInterpretation(reading).map((l) => `- ${l}`), "");
@@ -307,11 +307,11 @@ function gIndexFlowHTML(flow:GIndexInputFlow|undefined):string {
   if(!flow)return "";
   return `<section data-beta-gindex-input-flow="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid">
   <h4 style="font-size:12px;margin:0 0 5px">G-Index · entrées du calcul</h4>
-  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">${flow.inputs.map(m=>`<div data-evidence="${m.evidence}" style="min-width:0;overflow-wrap:anywhere;border:1px ${m.evidence==="absent"?"dashed":"solid"} ${m.evidence==="excluded"?"#d97706":m.evidence==="retained"?"#7dd3fc":"#cbd5e1"};border-radius:5px;padding:5px;font-size:10px"><span>${esc(m.label)}</span><br><b style="font-size:12px">${esc(m.value)}</b><br><span style="color:#475569">${esc(m.state)}</span></div>`).join("")}</div>
-  <div style="height:8px;width:1px;background:#94a3b8;margin:2px auto"></div><div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:5px;padding:6px"><span style="font-size:10px;color:#475569">Sortie du lecteur natif</span><br><b>${esc(flow.value)}</b><br><span style="font-size:11px">${esc(flow.status)}</span>${flow.reason?`<p style="font-size:10px;margin:2px 0">${esc(flow.reason)}</p>`:""}</div>
-  ${flow.additional.length?`<p style="font-size:10px;color:#475569;margin:4px 0">${flow.additional.map(m=>esc(m.label+" · "+m.value+" · "+m.state)).join(" ; ")}</p>`:""}
-  ${flow.methodLimit?`<p data-beta-gindex-method-limit="true" style="font-size:10px;border:1px solid #d97706;border-radius:4px;padding:5px;margin:4px 0">${esc(flow.methodLimit)}</p>`:""}
-  <p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(GINDEX_FLOW_NOTE)}</p></section>`;
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">${flow.inputs.map(m=>`<div data-evidence="${m.evidence}" style="min-width:0;overflow-wrap:anywhere;border:1px ${m.evidence==="absent"?"dashed":"solid"} ${m.evidence==="excluded"?"#d97706":m.evidence==="retained"?"#7dd3fc":"#cbd5e1"};border-radius:5px;padding:5px;font-size:11px"><span>${esc(m.label)}</span><br><b style="font-size:12px">${esc(m.value)}</b><br><span style="color:#475569">${esc(m.state)}</span></div>`).join("")}</div>
+  <div style="height:8px;width:1px;background:#94a3b8;margin:2px auto"></div><div style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:5px;padding:6px"><span style="font-size:11px;color:#475569">Sortie du lecteur natif</span><br><b>${esc(flow.value)}</b>${flow.status!==flow.value?`<br><span data-beta-gindex-status="true" style="font-size:11px">${esc(flow.status)}</span>`:""}${flow.reason?`<p style="font-size:11px;margin:2px 0">${esc(flow.reason)}</p>`:""}</div>
+  ${flow.additional.length?`<p style="font-size:11px;color:#475569;margin:4px 0">${flow.additional.map(m=>esc(m.label+" · "+m.value+" · "+m.state)).join(" ; ")}</p>`:""}
+  ${flow.methodLimit?`<p data-beta-gindex-method-limit="true" style="font-size:11px;border:1px solid #d97706;border-radius:4px;padding:5px;margin:4px 0">${esc(flow.methodLimit)}</p>`:""}
+  <p style="font-size:11px;color:#475569;margin:4px 0 0">${esc(GINDEX_FLOW_NOTE)}</p></section>`;
 }
 function best20ChartHTML(chart:Best20Visual|undefined):string {
   if(!chart)return "";
