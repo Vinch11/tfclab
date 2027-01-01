@@ -46,7 +46,9 @@ export function terrainContextHTML(sourceData: unknown): string {
 }
 
 /** Dans les rapports, la VLamax est une estimation sauf protocole effectivement déclaré. */
-export function reportMetricSourceLabel(source: string, key?: string): string {
+export function reportMetricSourceLabel(source: string, key?: string, betaLegacyReading = false): string {
+  if (betaLegacyReading && key && /^vlamax/.test(key))
+    return source === 'test_labo' ? 'VLamax · laboratoire déclaré, protocole à vérifier' : 'VLamax historique · estimation ou valeur déclarée, non mesurée en laboratoire par TFCL';
   if (key && /^vlamax/.test(key) && !['test_labo','test','test_terrain','observed'].includes(source))
     return source === 'unknown' ? 'Données insuffisantes' : 'Estimation du modèle · non mesurée';
   return metricSourceLabel(source, key);

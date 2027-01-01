@@ -35,6 +35,8 @@ export interface SportDiagramInput {
   durability?: StoredDurabilitySport | null;
   /** Édition athlète : vocabulaire sans jargon interne (compass, repère TFCL). */
   athlete?: boolean;
+  /** In Bêta these are legacy TFCL 2.1 values, not newly qualified comparisons. */
+  betaLegacyReading?: boolean;
   /** Repères physiologiques posés sur la grille du plan (valeur, zone, source). */
   landmarks?: { label: string; value: string; zone: string | null; source: string }[];
 }
@@ -126,7 +128,9 @@ const known = (r: PersonalComparison) => r.value != null && Number.isFinite(r.va
 const decimalsFor = (unit: string) => unit === 'min' ? 0 : ['mmol/L/s', 'W/kg'].includes(unit) ? 2 : 1;
 const display = (r: PersonalComparison, value: number) => `${num(value, decimalsFor(r.unit))} ${esc(r.unit)}`;
 
-function energyMeaning(key: string | undefined, sport: DurabilitySport): string {
+function energyMeaning(key: string | undefined, sport: DurabilitySport, betaLegacyReading = false): string {
+  if (betaLegacyReading && key === 'vo2max') return 'Valeur de VO₂max du bilan : origine et discipline à confirmer ; elle ne décrit pas automatiquement les deux sports.';
+  if (betaLegacyReading && key === 'vlamax') return 'Ancienne VLamax, distincte du G-Index : une estimation de terrain ne mesure pas directement le débit glycolytique.';
   switch (key) {
     case 'vo2max': return 'Plafond d’utilisation de l’oxygène, commun aux deux sports.';
     case 'vlamax': return sport === 'bike' ? 'Production rapide de lactate : elle influence la dépense de sucre à vélo.' : 'Production rapide de lactate propre à la course lorsqu’elle est enregistrée.';
@@ -137,23 +141,25 @@ function energyMeaning(key: string | undefined, sport: DurabilitySport): string 
   }
 }
 
-function referenceText(r: PersonalComparison, athlete: boolean): string {
+function referenceText(r: PersonalComparison, athlete: boolean, betaLegacyReading = false): string {
   const range = r.range && r.range.low > 0 && r.range.high > 0 ? r.range : null;
   const target = r.target != null && Number.isFinite(r.target) && r.target > 0 ? r.target : null;
   if (!range && target == null) return '';
   const digits = decimalsFor(r.unit);
   const value = range ? (range.low === range.high ? num(range.low, digits) : `${num(range.low, digits)}–${num(range.high, digits)}`) + ' ' + esc(r.unit) : display(r, target!);
-  return `<div class="energy-target">${athlete ? 'Repère pour ton objectif' : 'Cible du compass'} : ${value}</div>`;
+  return `<div class="energy-target">${betaLegacyReading ? 'Repère historique TFCL 2.1 · non revalidé' : athlete ? 'Repère pour ton objectif' : 'Cible du compass'} : ${value}</div>`;
 }
 
 function energyHTML(input: SportDiagramInput): string {
   const rows = input.comparisons.filter(r => r.key !== 'tte' && known(r));
   if (!rows.length) return '';
-  const intro = input.athlete
+  const intro = input.betaLegacyReading
+    ? 'Valeurs et repères historiques de TFCL 2.1, reproduits sans revalidation. La lecture Bêta distingue les observations, les estimations et les comparaisons admissibles.'
+    : input.athlete
     ? 'Les chiffres ci-dessous viennent de ton bilan. Le repère est le même que sur tes jauges.'
     : 'Les chiffres ci-dessous viennent du bilan affiché dans ton compass. La cible, lorsqu’elle existe, est reprise sans modification.';
   return `<div class="diagram-block energy-block"><h4>Énergie · tes repères physiologiques</h4><p class="diagram-intro">${intro}</p><div class="energy-grid">${rows.map(r =>
-    `<div class="energy-marker" data-energy="${esc(r.key ?? '')}"><div class="energy-label">${esc(r.label)}</div><div class="energy-value">${num(r.value, decimalsFor(r.unit))} <small>${esc(r.unit)}</small></div>${referenceText(r, !!input.athlete)}<div class="energy-meaning">${energyMeaning(r.key, input.sport)}</div>${r.source ? `<div class="energy-source">${esc(reportMetricSourceLabel(r.source, r.key))}</div>` : ''}</div>`
+    `<div class="energy-marker" data-energy="${esc(r.key ?? '')}"><div class="energy-label">${esc(r.label)}</div><div class="energy-value">${num(r.value, decimalsFor(r.unit))} <small>${esc(r.unit)}</small></div>${referenceText(r, !!input.athlete, input.betaLegacyReading)}<div class="energy-meaning">${energyMeaning(r.key, input.sport, input.betaLegacyReading)}</div>${r.source || input.betaLegacyReading && r.key === 'vlamax' ? `<div class="energy-source">${esc(reportMetricSourceLabel(r.source ?? 'unknown', r.key, input.betaLegacyReading))}</div>` : ''}</div>`
   ).join('')}</div></div>`;
 }
 
@@ -199,12 +205,13 @@ function zonesHTML(input: SportDiagramInput): string {
     <table class="zone-table"><thead class="zone-head"><tr><th scope="col">Zone</th><th scope="col">Ce que tu travailles</th><th scope="col">Ta plage personnelle</th><th scope="col">Cardio</th></tr></thead><tbody>${body}</tbody></table>${landmarksHTML(input)}</div>`;
 }
 
-function tteHTML(rows: PersonalComparison[], athlete = false): string {
+function tteHTML(rows: PersonalComparison[], athlete = false, betaLegacyReading = false): string {
   const valid = rows.filter(known);
   if (!valid.length) return '';
   return `<div class="tte-grid">${valid.map(r => {
     const value = r.value ?? 0;
     const target = r.target != null && Number.isFinite(r.target) && r.target > 0 ? r.target : null;
+    if (betaLegacyReading) return `<div class="tte-marker" data-beta-legacy-observation="tte"><div class="tte-label">${esc(r.label)} · valeur historique</div><div class="tte-numbers"><strong>${display(r, value)}</strong>${target != null ? `<span>Repère historique ${display(r, target)}</span>` : ''}</div><div class="tte-gap">Comparaison non revalidée : vérifier le seuil, les conditions et le motif d’arrêt. Aucun écart interprété ; durée distincte de la durabilité.</div>${r.source ? `<div class="diagram-source">${esc(metricSourceLabel(r.source))}</div>` : ''}</div>`;
     const max = Math.max(value, target ?? 0, 1) * 1.12;
     const ref = athlete ? 'repère de ton objectif' : 'repère interne';
     const gap = target == null ? 'Aucun repère de comparaison disponible.' : value < target ? `${display(r, target - value)} d’écart avec le ${ref}.` : value > target ? `${display(r, value - target)} au-dessus du ${ref}.` : `Durée égale au ${ref}.`;
@@ -230,7 +237,7 @@ function durabilityHTML(sport: DurabilitySport, d?: StoredDurabilitySport | null
 /** One detailed diagram per sport; missing values stay absent rather than becoming neutral placeholders. */
 export function sportDiagramHTML(input: SportDiagramInput): string {
   const durability = durabilityHTML(input.sport, input.durability);
-  const tte = tteHTML(input.tte, !!input.athlete);
+  const tte = tteHTML(input.tte, !!input.athlete, input.betaLegacyReading);
   const energy = energyHTML(input);
   const zones = zonesHTML(input);
   if (!energy && !zones && !tte && !durability) return '<p class="edition-caption">Un test dans cette discipline permettra de préciser les repères.</p>';

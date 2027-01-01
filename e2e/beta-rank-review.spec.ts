@@ -130,7 +130,13 @@ test("Goal Fit : bilan et repère historique sont visibles sans jauge quand la p
   await expect(card).toContainText("Repère Goal Fit");
   await expect(card).toContainText("table historique TFCL par ambition, non calibrée");
   await expect(card).toContainText("Non évalué");
+  const stable=card.getByTestId("beta-stable-target-ftpkg");
+  await expect(stable).toContainText("Cible du Brief Stable · unité non transmise");
+  await expect(stable).toContainText("3,7");
+  await expect(stable).toContainText("aucune différence calculée entre eux");
   await expect(card.getByRole("img")).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await stable.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
   await expect(page.getByTestId("beta-fit-reference-cards")).toContainText("ne remplace pas la cible du Brief Stable");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
@@ -199,4 +205,20 @@ test("Bêta : deux dossiers fictifs de même FTP, preuves versionnées et lectur
     expect(await source.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
   }
   expect(values[0]).not.toBe(values[1]);
+});
+
+test("G-Index : flux d’entrées réel lisible même si le calcul est indéterminé",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/e2e/fixtures/beta-rank-review.html?legacy");
+  const bike=page.getByTestId("beta-visual-bike").getByTestId("beta-gindex-input-flow");
+  await expect(bike).toContainText("240 W");
+  await expect(bike).toContainText("Puissance 30 s");
+  await expect(bike).toContainText("Puissance 5 min");
+  await expect(bike.getByText("Indéterminé",{exact:true})).toHaveCount(1);
+  await expect(bike.locator("[data-evidence=absent]")).toHaveCount(2);
+  await expect(bike).toContainText("pas des tests à imposer");
+  expect(await bike.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  const run=page.getByTestId("beta-visual-run").getByTestId("beta-gindex-input-flow");
+  await expect(run.getByTestId("beta-gindex-method-limit")).toContainText("refaire un test ne corrige pas");
+  await expect(page.getByTestId("beta-visual-swim").getByTestId("beta-gindex-input-flow")).toHaveCount(0);
 });

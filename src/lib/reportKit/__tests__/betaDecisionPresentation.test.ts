@@ -46,3 +46,15 @@ describe('Bêta: écarts comparatifs distincts des priorités du Brief',()=>{
   expect(beta).toContain('Ton coach conserve la priorité de travail déjà retenue');
  });
 });
+
+it('le rapport athlète Bêta ne réintroduit pas une TTE estimée comme écart à travailler',()=>{
+ const d={...base,sportTte:[{label:'TTE vélo',value:38,target:52,unit:'min',source:'records'}],sportComparisons:{bike:[{key:'vlamax',label:'VLamax',value:0.38,target:0.35,unit:'mmol/L/s',source:'test_terrain'}]}};
+ const stable=buildAthleteProfileReportHTML(d as never);
+ const beta=buildAthleteProfileReportHTML({...d,betaProjection:projection} as never);
+ expect(stable).toContain('14 min d’écart');
+ expect(stable).toContain('Mesure TFCL');
+ expect(beta).toContain('data-beta-legacy-observation="tte"');
+ expect(beta).toContain('38 min');
+ expect(beta).not.toContain('14 min d’écart');
+ expect(beta).not.toContain('Mesure TFCL');
+});

@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaReportSectionsHTML,betaBriefMarkdown} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
-import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric} from "../visualSummary";
+import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric,stableFitTarget,gIndexInputFlow} from "../visualSummary";
 import {summarizeDurability} from "@/lib/durability/longSessionDurability";
 const ctx={goal:"IM",ambition:"competitor",today:SCENARIO_TODAY,stableHierarchy:["FTP/kg"]};
 describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
@@ -88,14 +88,22 @@ describe("repères affichés sans comparaison non justifiée",()=>{
     expect(row.relation).toBe("non_evalue");
     expect(row.reference).toBeTruthy();
     expect(row.gap).toBeNull();expect(row.plot).toBeUndefined();
-    expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference});
+    expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference,stableTarget:"3,7"});
     for(const detail of ["decision","complete"] as const){
       const html=betaReportSectionsHTML(p,"coach",detail).decision;
       expect(html).toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain(row.display);expect(html).toContain(row.reference!);
       expect(html).toContain("ne remplace pas la cible du Brief Stable");
+      expect(html).toContain('data-beta-stable-target="true"');
+      expect(html).toContain("Cible du Brief Stable · unité non transmise");
+      expect(html).toContain("aucune différence calculée entre eux");
     }
     expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("data-beta-fit-reference-cards");
+    const athlete=betaReportSectionsHTML(p,"athlete").decision;
+    expect(athlete).not.toContain("Cible du Brief Stable · unité non transmise");
+    expect(athlete).not.toContain(row.reference!);
+    expect(betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif")).toContain("cible Brief Stable : 3,7 ; repère Goal Fit : "+row.reference);
+    expect(p.hierarchy[0].rank).toBe(1);
     expect(visualSports(p).flatMap(s=>s.pairs).filter(r=>r.label.includes("FTP / masse")&&r.label.includes("Goal Fit"))).toHaveLength(0);
     expect(JSON.stringify(p)).toBe(before);
   });
@@ -197,4 +205,85 @@ it("le P20 confirmé gardé comme alternative ne relabellise pas une ancienne CP
     expect(html).toContain("257 W");expect(html).toContain("Effort maximal mesuré déclaré");expect(html).not.toContain("CP en attente");
   }
   expect(betaBriefMarkdown("STABLE",p,"Fictif")).not.toContain("CP en attente");
+});
+
+describe("deux sources de repères sans fausse équivalence",()=>{
+  const snapshot={date:"2026-12-20",ftp:240,weight_kg:80};
+  it("n'infère pas la cible d’un rang ambigu, absent ou sans valeur",()=>{
+    for(const details of [[],[{metric:"Seuil",value:3,target:4,note:null}],[{metric:"FTP/kg",value:3,target:0,note:null}]]){
+      const p=buildBetaProjection(snapshot,{...ctx,stableLimiterDetails:details});
+      expect(stableFitTarget(p,"ftpkg")).toBeUndefined();
+      expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")?.stableTarget).toBeUndefined();
+    }
+    const duplicate=buildBetaProjection(snapshot,{...ctx,stableHierarchy:["FTP/kg","FTP / masse"],stableLimiterDetails:[{metric:"FTP/kg",value:3,target:4,note:null},{metric:"FTP / masse",value:3,target:4.2,note:null}]});
+    expect(stableFitTarget(duplicate,"ftpkg")).toBeUndefined();
+  });
+  it("l'arithmétique admissible conserve son axe Goal Fit ; la cible Stable n’est pas une troisième barre ni une note athlète",()=>{
+    const date="2026-12-20", s={...snapshot,field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,240),weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date}}};
+    const p=buildBetaProjection(s,{...ctx,stableLimiterDetails:[{metric:"FTP/kg",value:3,target:3.7,note:null}]});
+    const pair=visualSports(p)[0].pairs.find(r=>r.label.includes("Goal Fit"))!;
+    expect(pair.first).toBe(3);
+    expect(pair.second).toBe(p.goalFit.rows.find(r=>r.id==="ftpkg")!.plot!.reference);
+    expect(pair.coachDetail).toContain("Cible du Brief Stable : 3,7");
+    expect(betaReportSectionsHTML(p,"coach").decision).toContain("Cible du Brief Stable : 3,7");
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("Cible du Brief Stable : 3,7");
+  });
+});
+
+describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
+  it("montre les trois entrées minimales et les absences, même sans résultat",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},{...ctx,goal:"703"});
+    const before=JSON.stringify(p), sports=visualSports(p), bike=sports.find(s=>s.sport==="bike")!.gIndexFlow!;
+    expect(bike.inputs.map(m=>m.label)).toEqual(["FTP","Puissance 30 s","Puissance 5 min"]);
+    expect(bike.inputs[0].value).toBe("240 W");
+    expect(bike.inputs[0].evidence).toBe("unverified");
+    expect(bike.inputs.slice(1).map(m=>m.evidence)).toEqual(["absent","absent"]);
+    expect(bike.value).toBe("Indéterminé");
+    const run=sports.find(s=>s.sport==="run")!.gIndexFlow!;
+    expect(run.inputs.map(m=>m.label)).toEqual(["Sprint 15 s","VMA","Allure seuil"]);
+    expect(run.methodLimit).toContain("refaire un test ne corrige pas");
+    expect(sports.find(s=>s.sport==="swim")?.gIndexFlow).toBeUndefined();
+    const coach=betaReportSectionsHTML(p,"coach","decision").decision;
+    expect(coach).toContain('data-beta-gindex-input-flow="true"');
+    expect(coach).not.toContain('data-beta-gindex-status="true"');
+    expect(coach).toContain('data-beta-gindex-method-limit="true"');
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain('data-beta-gindex-input-flow');
+    const brief=betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif");
+    expect(brief).toContain("Entrées minimales : FTP : 240 W");
+    expect(brief).not.toContain("Sortie du lecteur : Indéterminé · Indéterminé");
+    expect(JSON.stringify(p)).toBe(before);
+  });
+  it("absence de bilan : aucune fausse valeur, ni score, ni exigence de nouveau test",()=>{
+    const p=buildBetaProjection(null,ctx);
+    const flow=gIndexInputFlow(p.readings.find(r=>r.sport==="bike")!.reading.gIndex.native)!;
+    expect(flow.inputs.map(x=>[x.value,x.state])).toEqual([["—","Non transmise"],["—","Non transmise"],["—","Non transmise"]]);
+    expect(flow.value).toBe("Indéterminé");
+    expect(flow.reason).toBe("Aucun bilan enregistré.");
+  });
+  it("garde une provenance rejetée et les sorties techniques distinctes des données absentes",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",ftp:240,p30s_w:430,map5min_w:300,field_sources:{p30s_w:{source:"nolio",nonMaximal:true}}},ctx);
+    const flow=visualSports(p).find(r=>r.sport==="bike")!.gIndexFlow!;
+    expect(flow.inputs[1].value).toBe("430 W");
+    expect(flow.inputs[1].evidence).toBe("excluded");
+    expect(flow.inputs[1].state).toContain("Écartée");
+    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
+  });
+});
+
+
+it("édition décisionnelle : matrice Goal Fit avant les détails, entrées G-Index non répétées, preuves conservées dans l’annexe",()=>{
+  const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},ctx),before=JSON.stringify(p);
+  const decision=betaReportSectionsHTML(p,"coach","decision").decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
+  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"';
+  expect(decision.match(/data-beta-fit-obstacle-matrix=/g)).toHaveLength(1);
+  expect(decision.indexOf(matrix)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
+  expect(decision.indexOf(matrix)).toBeLessThan(decision.indexOf(flow));
+  expect(decision).not.toContain("Carte des entrées du G-Index");
+  expect(complete).toContain("Carte des entrées du G-Index");
+  for(const sport of ["bike","run","swim"] as const){
+    const n=p.goalFit.rows.filter(r=>r.sport===sport).length;
+    if(n){expect(decision).toContain('data-beta-fit-sport="'+sport+'"');expect(decision).toContain(n+" / "+n);}
+  }
+  expect(decision).toContain("pas un score de forme");expect(decision).toContain("Puissance 30 s");
+  expect(JSON.stringify(p)).toBe(before);
 });

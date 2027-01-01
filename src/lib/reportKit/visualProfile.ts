@@ -319,7 +319,7 @@ function gaugeNote(r: FactorRow): string | undefined {
   return [r.engineNote, conv].filter(Boolean).join(' ') || undefined;
 }
 
-export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach: boolean, o: { raceTableBelow?: boolean } = {}): VisualProfile {
+export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach: boolean, o: { raceTableBelow?: boolean; betaLegacyReading?: boolean } = {}): VisualProfile {
   const sports = p.sports ?? [];
   const gauges = (d.reportBrief?.sections ?? [])
     .map(({ sport, rows }) => {
@@ -334,17 +334,17 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
             (r.key === 'tte' ? p.sportTte?.find((t) => t.sport === sport) : undefined);
           return rangeGauge(
             r,
-            terrainSourceLabel(d.effectiveSnapshot?.field_sources, r.key) ?? (axis?.value === r.value && axis.source ? reportMetricSourceLabel(axis.source, r.key) : undefined),
+            o.betaLegacyReading && r.key === 'vlamax' ? reportMetricSourceLabel(axis && axis.value === r.value ? axis.source ?? 'unknown' : 'unknown', r.key, true) : terrainSourceLabel(d.effectiveSnapshot?.field_sources, r.key) ?? (axis?.value === r.value && axis.source ? reportMetricSourceLabel(axis.source, r.key) : undefined),
             !coach,
             // Édition coach : l'idéal des études est rappelé à côté du repère TFCL, comme sur le tableau de bord.
-            { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? gaugeNote(r) : undefined },
+            { sentence: gaugeSentence(r.key, sport, !coach), note: coach ? gaugeNote(r) : undefined, betaLegacyReading: o.betaLegacyReading },
           );
         })
         .filter(Boolean);
       // Cadrans complémentaires (mesures des Days) puis repères encore à mesurer, avec le test qui les donne.
       const extra = extraGauges(d, sport, rows, !coach);
       const shown = new Set(rows.filter(r => r.value != null).map(r => r.key));
-      cards.push(...extra.gauges.filter(g => !shown.has(g.row.key)).map(g => rangeGauge(g.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, g.row.key) ?? (coach ? g.basis : undefined), !coach, { display: g.display, sentence: g.sentence })).filter(Boolean));
+      cards.push(...extra.gauges.filter(g => !shown.has(g.row.key)).map(g => rangeGauge(g.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, g.row.key) ?? (coach ? g.basis : undefined), !coach, { display: g.display, sentence: g.sentence, betaLegacyReading: o.betaLegacyReading })).filter(Boolean));
       cards.push(...extra.pending.map(pg => pendingGauge(pg.label, pg.need, pg.sentence)));
       return cards.length
         ? `<div class="gauge-sport"><h3>${sportName[sport]}</h3><div class="lab-gauges">${cards.join('')}</div></div>`
@@ -352,7 +352,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
     })
     .join('') + (() => {
       const swim = swimGauge(d, !coach);
-      return swim ? `<div class="gauge-sport"><h3>Natation</h3><div class="lab-gauges">${rangeGauge(swim.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, 'css') ?? (coach ? swim.basis : undefined), !coach, { display: swim.display, sentence: swim.sentence })}</div></div>` : '';
+      return swim ? `<div class="gauge-sport"><h3>Natation</h3><div class="lab-gauges">${rangeGauge(swim.row, terrainSourceLabel(d.effectiveSnapshot?.field_sources, 'css') ?? (coach ? swim.basis : undefined), !coach, { display: swim.display, sentence: swim.sentence, betaLegacyReading: o.betaLegacyReading })}</div></div>` : '';
     })();
   const snapshot = d.effectiveSnapshot?.athlete_id === d.athlete.id ? d.effectiveSnapshot : null;
   const { critical } = reportFieldEvidence(snapshot);
