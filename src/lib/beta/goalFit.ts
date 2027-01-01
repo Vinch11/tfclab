@@ -92,7 +92,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       const display=ratio==null?`FTP ${ftp?.display??"—"} · masse ${pos(s.weight_kg)?fmt(s.weight_kg)+" (enregistrée)":"—"}`:`${fmt(ratio)} W/kg (calcul sur valeurs enregistrées)`;
       rows.push({id:"ftpkg",sport,label:"FTP / masse",display,reference:p.reference,gap:p.gap,plot:p.plot,relation:p.relation,
         detail:`${p.line} ${ftp?.provenance??"FTP absente"} ; ${mass.detail}${mass.date?" du "+mass.date:""}.${otherPowerConflict&&!ftpConflict?" Un conflit entre efforts de puissance ne concerne pas directement la FTP : voir la lecture du G-Index séparément. Cela ne valide pas les efforts en conflit.":""} Le relief, l'aérodynamique et la durée modifient la pertinence de W/kg ; ce n'est pas un objectif de poids.`,
-        athleteLine:`À vélo : ${display}. ${p.reference?"Le repère interne est "+p.reference+". ":""}${p.gap==null?"Les données ou l'objectif ne permettent pas de situer ce rapport.":"L'écart arithmétique est "+signed(p.gap,"W/kg")+", sans verdict sur ta course."} Ton coach tient aussi compte du parcours et de l'endurance ; ce n'est pas une invitation à perdre du poids.`,
+        athleteLine:`À vélo : ${display}. ${p.gap==null?"Les données ou l’objectif ne permettent pas de situer ce rapport. Le repère expérimental, lorsqu’il existe, reste à discuter avec ton coach ; il ne remplace pas ton repère habituel.":(p.reference?"Repère expérimental distinct du repère habituel : "+p.reference+". ":"")+"L’écart arithmétique est "+signed(p.gap,"W/kg")+", sans verdict sur ta course."} Ton coach tient aussi compte du parcours et de l'endurance ; ce n'est pas une invitation à perdre du poids.`,
         inputs:["FTP","masse"],obstacles});
     }else{
       const vma=get("aerobic");
@@ -105,7 +105,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       const p=numericPosition(pos(s.vma)?s.vma:null,target,"km/h",limits);
       rows.push({id:"vma",sport,label:"VMA",display:vmaDisplay,reference:p.reference,gap:p.gap,plot:p.plot,relation:p.relation,
         detail:`${p.line} ${vma?.provenance??"VMA absente"}. Une VMA de terrain n'est pas une prédiction de chrono ; économie et endurance comptent aussi.`,
-        athleteLine:`En course : VMA ${vmaDisplay}. ${p.reference?"Repère interne "+p.reference+". ":""}${p.gap==null?"Pas de comparaison fiable pour cette donnée.":"Écart arithmétique "+signed(p.gap,"km/h")+", à mettre en perspective avec ton endurance et ton économie de course."}`,
+        athleteLine:`En course : VMA ${vmaDisplay}. ${p.gap==null?"Pas de comparaison fiable pour cette donnée. Un éventuel repère expérimental ne remplace pas le repère habituel.":(p.reference?"Repère expérimental distinct du repère habituel : "+p.reference+". ":"")+"Écart arithmétique "+signed(p.gap,"km/h")+", à mettre en perspective avec ton endurance et ton économie de course."}`,
         inputs:["VMA"],obstacles:[...contextObstacle(scope),...(!scope.reason&&target==null?[obstacle("method",scope.family!=="road"?"Pas de repère VMA routier transféré à la course après le vélo.":noRef)]:[]),...evidenceObstacle(dataLimits)]});
       const cs=get("utilisation"), csRef=allowed?`${fmt(CS_VMA_ZONE.low,1)}–${fmt(CS_VMA_ZONE.high,1)} % (repère descriptif, course à frais)`:null;
       const csOk=!!csRef&&!!cs?.gauge&&!cs.limitations.length;

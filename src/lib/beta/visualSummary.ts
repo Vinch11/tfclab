@@ -2,12 +2,13 @@
  * target, confidence score or normalized cross-sport axis. */
 import {FIT_OBSTACLE_LABELS,type FitObstacle} from "./goalFit";
 import type { BetaProjection } from "./betaProjection";
+import { stableFitMetricId } from "./limiterReview";
 import type { DossierSport } from "./fromDossier";
 import { durabilityDisplay, type Best20Point } from "./durabilityEvidence";
 import {sourceEntry,type NativeEntry,type PowerConflict} from "./nativeGIndex";
 
 export interface VisualMetric {label:string; value:string; state:string; detail:string; evidence?:"retained"|"excluded"|"unverified"|"absent";}
-export interface VisualPair {label:string; firstLabel:string; first:number; secondLabel:string; second:number; unit:string; detail:string;}
+export interface VisualPair {label:string; firstLabel:string; first:number; secondLabel:string; second:number; unit:string; detail:string; coachDetail?:string;}
 export interface Best20Visual {points:Best20Point[]; mean:number; axis:number;}
 export interface SharedInputVisual {source:VisualMetric; originKind?:NonNullable<NativeEntry["calculationSource"]>["kind"]; outputs:{label:string;value:string;state:string}[];}
 export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[]; best20?:Best20Visual; shared?:SharedInputVisual[];}
@@ -42,13 +43,24 @@ export function fitMatrix(p:BetaProjection):FitMatrixRow[]{
  * making their difference admissible. These are two labels, never a plot,
  * not a new comparison, target or independent limiter.
  */
-export type FitReferenceCard={id:string;sport:DossierSport;label:string;recorded:string;reference:string};
+export type FitReferenceCard={id:string;sport:DossierSport;label:string;recorded:string;reference:string;stableTarget?:string};
+/** Only exact FTP/kg or VMA matches with a single transmitted Stable rank.
+ * No assumed unit or context, no numerical delta between the two references. */
+export function stableFitTarget(p:BetaProjection,id:string):string|undefined {
+  if(id!=="ftpkg"&&id!=="vma")return undefined;
+  const rows=p.hierarchy.filter(r=>r.kind==="stable"&&stableFitMetricId(r.label)===id);
+  if(rows.length!==1)return undefined;
+  const v=rows[0].stableComparison?.target;
+  return typeof v==="number"&&Number.isFinite(v)&&v>0?fmt(v):undefined;
+}
+export const FIT_STABLE_REFERENCE_NOTE="Cible du Brief Stable : champ transmis sans unité séparée. Le contexte de la course A peut différer du profil Goal Fit. Les deux repères ne sont pas des cibles cumulatives ; aucune différence calculée entre eux.";
 export function fitReferenceCards(p:BetaProjection):FitReferenceCard[]{
   return p.goalFit.rows.flatMap(r=>{
     if(r.relation!=="non_evalue"||!r.reference||!r.display||r.display==="—"||r.display==="Indéterminé")return [];
     // An FTP alone and a W/kg landmark are not the same quantity.
     if(r.id==="ftpkg"&&!r.display.includes("W/kg (calcul sur valeurs enregistrées)"))return [];
-    return [{id:r.id,sport:r.sport,label:r.label,recorded:r.display,reference:r.reference}];
+    const stableTarget=stableFitTarget(p,r.id);
+    return [{id:r.id,sport:r.sport,label:r.label,recorded:r.display,reference:r.reference,...(stableTarget!==undefined?{stableTarget}:{})}];
   });
 }
 export const FIT_REFERENCE_NOTE="Le repère existe, mais la comparaison n’est pas évaluée. Aucun écart ni verdict n’est calculé. Ce repère de lecture ne remplace pas la cible du Brief Stable.";
@@ -153,7 +165,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       if(n.sprintMeanRatio){const r=n.sprintMeanRatio;pairs.push({label:`Vitesse moyenne 15 s / VMA · ${fmt(r.pct)} %`,firstLabel:"Moyenne 15 s",first:r.meanKmh,secondLabel:"VMA",second:r.vmaKmh,unit:"km/h",detail:"Rapport mécanique descriptif : ni vitesse maximale de sprint, ni réserve de vitesse, ni G-Index."});}
     }
     for(const fit of p.goalFit.rows.filter(r=>r.sport===sport&&r.relation==="position_arithmetique"&&r.plot)){
-      const v=fit.plot!;pairs.push({label:`${fit.label} · Goal Fit`,firstLabel:"Bilan",first:v.value,secondLabel:"Repère interne",second:v.reference,unit:v.unit,detail:"Repère TFCL historique non calibré ; différence arithmétique, pas un verdict sur la préparation."});
+      const v=fit.plot!, stableTarget=stableFitTarget(p,fit.id);pairs.push({label:`${fit.label} · Goal Fit`,firstLabel:"Bilan",first:v.value,secondLabel:"Repère interne",second:v.reference,unit:v.unit,detail:"Repère TFCL historique non calibré ; différence arithmétique, pas un verdict sur la préparation.",...(stableTarget!==undefined?{coachDetail:"Cible du Brief Stable : "+stableTarget+". "+FIT_STABLE_REFERENCE_NOTE}:{})});
     }
     return {sport,metrics,pairs,links,best20,shared:sharedInputs(p,sport)};
   });

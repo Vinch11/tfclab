@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaReportSectionsHTML,betaBriefMarkdown} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
-import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric} from "../visualSummary";
+import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric,stableFitTarget} from "../visualSummary";
 import {summarizeDurability} from "@/lib/durability/longSessionDurability";
 const ctx={goal:"IM",ambition:"competitor",today:SCENARIO_TODAY,stableHierarchy:["FTP/kg"]};
 describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
@@ -88,14 +88,22 @@ describe("repères affichés sans comparaison non justifiée",()=>{
     expect(row.relation).toBe("non_evalue");
     expect(row.reference).toBeTruthy();
     expect(row.gap).toBeNull();expect(row.plot).toBeUndefined();
-    expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference});
+    expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference,stableTarget:"3,7"});
     for(const detail of ["decision","complete"] as const){
       const html=betaReportSectionsHTML(p,"coach",detail).decision;
       expect(html).toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain(row.display);expect(html).toContain(row.reference!);
       expect(html).toContain("ne remplace pas la cible du Brief Stable");
+      expect(html).toContain('data-beta-stable-target="true"');
+      expect(html).toContain("Cible du Brief Stable · unité non transmise");
+      expect(html).toContain("aucune différence calculée entre eux");
     }
     expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("data-beta-fit-reference-cards");
+    const athlete=betaReportSectionsHTML(p,"athlete").decision;
+    expect(athlete).not.toContain("Cible du Brief Stable · unité non transmise");
+    expect(athlete).not.toContain(row.reference!);
+    expect(betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif")).toContain("cible Brief Stable : 3,7 ; repère Goal Fit : "+row.reference);
+    expect(p.hierarchy[0].rank).toBe(1);
     expect(visualSports(p).flatMap(s=>s.pairs).filter(r=>r.label.includes("FTP / masse")&&r.label.includes("Goal Fit"))).toHaveLength(0);
     expect(JSON.stringify(p)).toBe(before);
   });
@@ -197,4 +205,27 @@ it("le P20 confirmé gardé comme alternative ne relabellise pas une ancienne CP
     expect(html).toContain("257 W");expect(html).toContain("Effort maximal mesuré déclaré");expect(html).not.toContain("CP en attente");
   }
   expect(betaBriefMarkdown("STABLE",p,"Fictif")).not.toContain("CP en attente");
+});
+
+describe("deux sources de repères sans fausse équivalence",()=>{
+  const snapshot={date:"2026-12-20",ftp:240,weight_kg:80};
+  it("n'infère pas la cible d’un rang ambigu, absent ou sans valeur",()=>{
+    for(const details of [[],[{metric:"Seuil",value:3,target:4,note:null}],[{metric:"FTP/kg",value:3,target:0,note:null}]]){
+      const p=buildBetaProjection(snapshot,{...ctx,stableLimiterDetails:details});
+      expect(stableFitTarget(p,"ftpkg")).toBeUndefined();
+      expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")?.stableTarget).toBeUndefined();
+    }
+    const duplicate=buildBetaProjection(snapshot,{...ctx,stableHierarchy:["FTP/kg","FTP / masse"],stableLimiterDetails:[{metric:"FTP/kg",value:3,target:4,note:null},{metric:"FTP / masse",value:3,target:4.2,note:null}]});
+    expect(stableFitTarget(duplicate,"ftpkg")).toBeUndefined();
+  });
+  it("l'arithmétique admissible conserve son axe Goal Fit ; la cible Stable n’est pas une troisième barre ni une note athlète",()=>{
+    const date="2026-12-20", s={...snapshot,field_sources:{...syntheticBikePowerEvidence(date),ftp:syntheticFtpEvidence(date,240),weight_kg:{source:"manual",measurement:"mass",unit:"kg",estimate:false,testDate:date}}};
+    const p=buildBetaProjection(s,{...ctx,stableLimiterDetails:[{metric:"FTP/kg",value:3,target:3.7,note:null}]});
+    const pair=visualSports(p)[0].pairs.find(r=>r.label.includes("Goal Fit"))!;
+    expect(pair.first).toBe(3);
+    expect(pair.second).toBe(p.goalFit.rows.find(r=>r.id==="ftpkg")!.plot!.reference);
+    expect(pair.coachDetail).toContain("Cible du Brief Stable : 3,7");
+    expect(betaReportSectionsHTML(p,"coach").decision).toContain("Cible du Brief Stable : 3,7");
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("Cible du Brief Stable : 3,7");
+  });
 });

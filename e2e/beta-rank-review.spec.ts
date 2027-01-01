@@ -130,7 +130,13 @@ test("Goal Fit : bilan et repère historique sont visibles sans jauge quand la p
   await expect(card).toContainText("Repère Goal Fit");
   await expect(card).toContainText("table historique TFCL par ambition, non calibrée");
   await expect(card).toContainText("Non évalué");
+  const stable=card.getByTestId("beta-stable-target-ftpkg");
+  await expect(stable).toContainText("Cible du Brief Stable · unité non transmise");
+  await expect(stable).toContainText("3,7");
+  await expect(stable).toContainText("aucune différence calculée entre eux");
   await expect(card.getByRole("img")).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await stable.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
   await expect(page.getByTestId("beta-fit-reference-cards")).toContainText("ne remplace pas la cible du Brief Stable");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });

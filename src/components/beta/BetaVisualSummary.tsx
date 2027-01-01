@@ -5,7 +5,7 @@ import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
-import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,headlineMetric,FIT_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual,type VisualSport } from "@/lib/beta/visualSummary";
+import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,headlineMetric,FIT_REFERENCE_NOTE,FIT_STABLE_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual,type VisualSport } from "@/lib/beta/visualSummary";
 
 const icons={bike:Bike,run:Footprints,swim:Waves};
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
@@ -67,6 +67,7 @@ function GoalFitCoverage({projection}:{projection:BetaProjection}){
           <div className="min-w-0 rounded-md bg-primary/5 p-2"><span className="block text-[10px] text-muted-foreground">Bilan enregistré</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.recorded}</strong></div>
           <div className="min-w-0 rounded-md border border-dashed border-border p-2"><span className="block text-[10px] text-muted-foreground">Repère Goal Fit</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.reference}</strong></div>
         </div>
+        {r.stableTarget!==undefined&&<div className="mt-1.5 min-w-0 rounded-md border border-border p-2" data-testid={`beta-stable-target-${r.id}`}><span className="block text-[10px] text-muted-foreground">Cible du Brief Stable · unité non transmise</span><strong className="mt-1 block break-words text-xs tabular-nums">{r.stableTarget}</strong><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{FIT_STABLE_REFERENCE_NOTE}</p></div>}
       </section>)}</div>
     </div>}
     <details className="group mt-3 border-t border-border/60 pt-3" data-testid="beta-fit-obstacle-disclosure">
@@ -133,7 +134,7 @@ function PairChart({pair}:{pair:VisualPair}){
       </div>)}
       <div className="flex justify-between text-[10px] text-muted-foreground"><span>0</span><span>{fmt(max)} {pair.unit}</span></div>
     </div>
-    <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{pair.detail}</p>
+    <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{pair.detail}{pair.coachDetail&&<> {pair.coachDetail}</>}</p>
   </figure>;
 }
 

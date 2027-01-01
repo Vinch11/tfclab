@@ -26,6 +26,11 @@ type Evidence = {goalFit:GoalFit;readings:{sport:DossierSport;reading:CrossReadi
   vo2Evidence:Vo2Evidence[];durabilityEvidence:DurabilityEvidence[];otherNativeEvidence:OtherNativeEvidence[];holdEvidence:HoldEvidence[]};
 const sportLabel:Record<DossierSport,string>={bike:"Vélo",run:"CAP",swim:"Natation"};
 const normalize=(label:string)=>label.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/₂/g,"2").replace(/′/g,"'").trim();
+/** Exact canonical label mapping only; never infer a quantity from a loose match. */
+export function stableFitMetricId(label:string):"ftpkg"|"vma"|"csvma"|null {
+  const metric=normalize(label);
+  return metric==="ftp/kg"||metric==="ftp / masse"?"ftpkg":metric==="vma"?"vma":["vitesse critique","cs/vma","vitesse critique / vma"].includes(metric)?"csvma":null;
+}
 const unavailable=(value:string)=>!value||value==="—"||value==="Indéterminé";
 const nonCovered=():LimiterReview=>({state:"non_couvert",observations:[],check:"Aucune règle de lecture spécifique dans la Bêta. Relire le diagnostic Stable et son origine ; ne pas assimiler ce rang à une autre capacité."});
 const fitObservation=(row:GoalFit["rows"][number])=>({label:row.label,value:row.display,status:row.relation==="position_arithmetique"?"Repère interne":row.relation==="repere_descriptif"?"Repère descriptif":"Comparaison non évaluée"+(row.obstacles.length?" · "+fitObstacleLabels(row).join(" · "):"")});
@@ -42,7 +47,7 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   const coupling=cpShared?" FTP calculée et W′ viennent du même ajustement CP ; relire cette source commune, pas deux preuves distinctes.":"";
   const vcCoupling=csShared?" Allure seuil issue de la VC et D′ viennent du même ajustement ; relire la source commune.":"";
   const vo2Coupling=vo2Shared?" VMA et VO₂max estimée proviennent du même effort de 6 min ; une seule source, pas deux tests.":"";
-  const fitId=metric==="ftp/kg"||metric==="ftp / masse"?"ftpkg":metric==="vma"?"vma":["vitesse critique","cs/vma","vitesse critique / vma"].includes(metric)?"csvma":null;
+  const fitId=stableFitMetricId(label);
   if(fitId){
     const row=e.goalFit.rows.find(r=>r.id===fitId);
     if(!row)return {state:"suspendu",observations:[],check:"Aucune lecture correspondante dans la discipline de cet objectif. Ne pas transférer un repère d’un autre sport."};
