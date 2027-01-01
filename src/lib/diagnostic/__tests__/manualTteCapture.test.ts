@@ -58,18 +58,20 @@ describe("capture manuelle versionnée : pas de provenance héritée",()=>{
     const {captureProtocol:_,ftp_target:__,power_avg:___,...legacy}=raw;
     expect(reviewedTte(legacy,"bike")).toBe(true); // no legacy migration or reclassification
   });
-  it("Bêta : épuisement déclaré, moyenne réelle, mais comparaison non évaluée et aucune jauge ; même lecture aux rapports",()=>{
+  it("Bêta : épuisement déclaré, moyenne réelle, repère descriptif sans comparaison calibrée ni jauge ; même lecture aux rapports",()=>{
     const result=link();if(result.ok!==true)throw Error(result.reason);
     const s={...snap,...result.patch},ctx={goal:"IM",ambition:"competitor",today,stableHierarchy:["TTE"]};
     const p=buildBetaProjection(s,ctx);
     const tte=p.readings[0].reading.rows.find(r=>r.key==="tte")!;
     expect(tte).toMatchObject({state:"duree_declaree",display:"42 min",gauge:null,gap:null,limitations:[]});
     expect(tte.provenance).toContain("moyenne réelle déclarée 274 W");
-    expect(p.goalFit.rows.find(r=>r.id==="tte-bike")).toMatchObject({relation:"non_evalue",gap:null});
+    expect(p.goalFit.rows.find(r=>r.id==="tte-bike")).toMatchObject({relation:"repere_descriptif",gap:null});
+    expect(p.goalFit.rows.find(r=>r.id==="tte-bike")?.detail).toContain("sans écart calibré ni durée cible imposée");
     expect(p.hierarchy[0].rank).toBe(1);
     for(const t of [betaBriefMarkdown("Base stable",p,"Fictif"),betaReportChapterHTML(p,"coach"),betaReportChapterHTML(p,"athlete")])expect(t).toContain("épuisement déclaré");
     const q=buildBetaProjection({...s,field_sources:{...(s.field_sources as object),ftp:syntheticFtpEvidence("2026-12-11",270)}},ctx);
     expect(q.readings[0].reading.rows.find(r=>r.key==="tte")?.limitations.join(" ")).toContain("Seuil daté de la fiche TTE différent");
+    expect(q.goalFit.rows.find(r=>r.id==="tte-bike")).toMatchObject({relation:"non_evalue",gap:null});
     const changed=buildBetaProjection({...s,tte_observed_min:43},ctx).readings[0].reading.rows.find(r=>r.key==="tte");
     expect(changed?.limitations.join(" ")).toContain("non concordantes");
     expect(changed?.state).not.toBe("duree_declaree");
