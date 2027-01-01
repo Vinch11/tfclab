@@ -8328,32 +8328,41 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   ].filter(([, , , content])=>content);
   const strategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
   const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach', options.betaDetail ?? 'decision'):null;
+  const compactBeta=!!betaSections && options.betaDetail !== 'complete';
+  const visualPlates=plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('');
+  const fold=(title:string,body:string)=>body.trim()? `<details data-beta-legacy-appendix="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin:8px 0"><summary style="font-weight:600;color:#0369a1;cursor:pointer">${htmlEscape(title)}</summary><div style="margin-top:8px">${body}</div></details>` : '';
   const nav: [string, string][] = [];
   if(betaSections)nav.push(['beta-decision','Hiérarchie bêta']);
+  if(compactBeta)nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   if (payload.reportBrief) nav.push(['lecture-coach', betaSections ? 'Écarts Stable' : 'Décision']);
   if (strategy || payload.calendar !== undefined) nav.push(['planification', 'Ligne du temps']);
-  nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
+  if(!compactBeta)nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
-  nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
+  if(compactBeta)nav.push(['beta-preuves','Preuves Bêta'],['beta-suivi','Contrôles coach'],['coach-appendices','Documentation du bilan']);
+  else nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
   // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
   const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
   if (functionalSection) nav.push(['bilan-fonctionnel', 'Bilan fonctionnel']);
-  if (included.length) nav.push(['analyses', 'Analyses complémentaires']);
+  if (included.length && !compactBeta) nav.push(['analyses', 'Analyses complémentaires']);
+  const referenceSummary=buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true);
+  const reading=buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload), betaLegacyReading: !!betaProjection });
+  const staffEvidence=buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences);
+  const legacyAnnex=compactBeta?`<section class="edition-section" id="coach-appendices"><h2>Documentation du bilan</h2><p class="edition-caption">Ouvrir les détails à l’écran ou exporter le rapport coach complet pour les imprimer.</p>${fold('Tableaux des repères du Compass Stable',referenceSummary)}${fold('Interprétation technique',reading)}${fold('Tests, dates et sources',staffEvidence)}${fold('Analyses complémentaires',toc+appendices)}</section>`:'';
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
-    ${betaSections?.decision??''}${payload.reportBrief ? coachDecision(payload.reportBrief, !!betaSections, !!betaSections && options.betaDetail !== 'complete') : ''}
+    ${betaSections?.decision??''}${compactBeta?visualPlates:''}${payload.reportBrief ? coachDecision(payload.reportBrief, !!betaSections, compactBeta) : ''}
     ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
-    ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
+    ${compactBeta?'':visualPlates}
     ${gridPreview}
 
-    ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}${betaSections?.evidence??''}
-    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload), betaLegacyReading: !!betaProjection })}${betaSections?.review??''}
-    ${buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences)}
+    ${compactBeta?'':referenceSummary}${betaSections?.evidence??''}
+    ${compactBeta?'':reading}${betaSections?.review??''}
+    ${compactBeta?'':staffEvidence}
     ${functionalSection}
-    ${toc}${appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
+    ${compactBeta?legacyAnnex:toc+appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
 
 }
 

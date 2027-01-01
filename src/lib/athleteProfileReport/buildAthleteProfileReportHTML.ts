@@ -4,6 +4,7 @@ import { ATHLETE_VISUAL_CSS, sportPhoto } from '../reportKit/story';
 import { PEDAGOGY_CSS, sportDiagramHTML } from '../reportKit/pedagogy';
 import { preparationTimeline, calendarPreview, dateLabel, editionCover, editionNav, gapFigure, referenceRange, sportName } from '../reportKit/editions';
 import editionCSS from '../reportKit/editions.css?raw';
+import { athleteFirstPage, athleteOverviewHTML, athleteOverviewInput, ATHLETE_OVERVIEW_CSS } from '../reportKit/athleteOverview';
 import { visualChapter } from '../reportKit/visualProfile';
 import { swimFigure } from '../reportKit/swimFigure';
 import { fmt } from '../coachingCompass/factorStates';
@@ -76,9 +77,10 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   const chapter = (id: string, heading: string, content: string) =>
     `<section class="edition-section" id="${id}"><h2>${esc(heading)}</h2>${content}</section>`;
   const cover = editionCover({ label: 'Rapport athlète', name: d.athleteName, title: 'Ton chemin vers la course',
-    intro: `${firstName}, voici ce que tes efforts racontent déjà. On part de tes repères pour comprendre ce qui te rapproche de ton objectif et choisir la suite de ton entraînement.`,
-    meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Objectif principal', d.mainRace ?? ''], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
-    sport: sports[0], logo: d.logoBase64 });
+    intro: `${firstName}, tes repères, ton objectif et les grandes étapes de ta préparation.`,
+    meta: [['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
+    sport: sports[0] ?? (d.swimming ? 'swim' : undefined), logo: d.logoBase64 });
+  const firstPage=athleteFirstPage(cover,athleteOverviewHTML(athleteOverviewInput(d)));
   const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,'athlete'):null;
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
     ${betaSections && brief ? '<p class="edition-caption" data-beta-stable-reference="true">Cette partie reprend les comparaisons habituelles de ton profil ; elles ne déterminent pas à elles seules la priorité de ton entraînement. Une estimation n’est pas une mesure de laboratoire.</p>' : ''}
@@ -87,7 +89,7 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     ${flow ? betaSections ? `<div class="note"><b>La suite de ton entraînement</b><p>Ton coach conserve la priorité de travail déjà retenue avec toi et vérifie les pistes expérimentales avant tout changement.</p></div>` : `<div class="note"><b>Orientation de travail à confirmer avec ton coach</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.mainRace].filter(Boolean).join(' · '), true)}
-    <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>Cette trajectoire présente les grandes étapes, pas un programme de séances. Ton coach adapte la planification à tes tests, tes retours et ta récupération. Les séances détaillées sont communiquées progressivement dans Nolio.</p></div>
+    <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>${d.roadmap?.phases.length ? 'Cette trajectoire présente les grandes étapes, pas un programme de séances.' : 'Ton coach précisera les grandes étapes de ta préparation.'} Les séances sont adaptées à tes tests, tes retours et ta récupération puis communiquées dans Nolio.</p></div>
     ${milestoneHTML(d.milestones)}
     ${calendarPreview(d.calendar, true, true)}`);
   const disciplines = sports.map(sp => {
@@ -142,19 +144,18 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     : 'Voici, pour chaque discipline de ta course, l’intensité visée, les glucides que ton corps devrait brûler et ceux à prévoir.';
   const fuels = visualChapter('carburants', fuelTitle, fuelDeck, curve + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
-  const nav:[string,string][]=[];
-  if(betaSections)nav.push(['beta-profil','Nouvelle lecture']);
-  nav.push(['portrait', betaSections && brief ? 'Repères habituels' : 'Ton profil']);
+  const nav:[string,string][]=[['vue-ensemble','Ton parcours'],['preparation','Ta préparation']];
   if (portrait) nav.push(['empreinte','Tes jauges']);
+  nav.push(['portrait', betaSections && brief ? 'Repères habituels' : 'Ton profil']);
   if (terrain) nav.push(['terrain','Tes tests']);
-  if (fuels) nav.push(['carburants','Tes carburants']);
-  nav.push(['preparation','Ta préparation']);
   if (swim) nav.push(['reperes-swim','Natation']);
   nav.push(...sports.map((sp):[string,string]=>['reperes-'+sp,sportName[sp]]));
+  if (fuels) nav.push(['carburants','Tes carburants']);
   // Bilan fonctionnel : dernier bilan terminé de l'athlète ; sans lui, ni chapitre ni entrée de sommaire.
   const movement = functionalChapterHTML(d.functional, d.athleteName);
   if (movement) nav.push(FUNCTIONAL_NAV);
+  if(betaSections)nav.push(['beta-profil','Lecture expérimentale']);
   nav.push(['suivi','Ton prochain bilan']);
-  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
-    body: `<main class="edition">${cover}${editionNav(nav)}${betaSections?.decision??""}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
+  return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + ATHLETE_OVERVIEW_CSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
+    body: `<main class="edition">${firstPage}${editionNav(nav)}${journey}${portrait}${opening}${terrain}${swim}${disciplines}${fuels}${movement}${betaSections?.decision??""}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
 }

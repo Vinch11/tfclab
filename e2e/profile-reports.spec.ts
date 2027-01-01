@@ -78,6 +78,10 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
       await expect(report.locator('#staff-evidence')).toContainText('Note réservée au coach');
       await expect(report.locator('#lecture-coach')).toBeVisible();
     } else {
+      const summary=report.locator('[data-athlete-quick-overview]');
+      await expect(summary).toBeVisible();
+      for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) await expect(summary).toContainText(heading);
+      await expect(summary).toContainText('1:40 /100 m');
       await expect(report.locator('main')).not.toContainText('Note réservée au coach');
       await expect(report.locator('#preparation')).toContainText('Ce qui est déjà dans ton calendrier');
       await expect(report.locator('#reperes-swim')).toContainText('1:40 min/100 m');
@@ -107,6 +111,7 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
         const firstPage = first.items.map(item => 'str' in item ? item.str : '').join(' ');
         for (const fact of await cover.locator('dd').allTextContents()) expect(firstPage).toContain(fact);
         expect(firstPage).toContain('Camille');
+        if(audience==='athlète') for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) expect(firstPage).toContain(heading);
         const pages = [];
         for (let i = 2; i <= pdf.numPages; i++) {
           const pageText = await (await pdf.getPage(i)).getTextContent();
@@ -182,6 +187,16 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(compact.locator('[data-beta-detail="decision"]')).toHaveCount(1);
   await expect(compact.locator('[data-beta-decision-ranks]')).toBeVisible();
   await expect(compact.locator('#lecture-coach')).toContainText('hors hiérarchie du Brief');
+  await expect(compact.locator('[data-beta-priority-card]').first()).toBeVisible();
+  await expect(compact.locator('#beta-decision [data-beta-fit-obstacle-matrix]')).toHaveCount(0);
+  const annex=compact.locator('#coach-appendices [data-beta-legacy-appendix]').first();
+  await expect(annex).toBeVisible();
+  expect(await annex.evaluate(el=>!(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  expect(await annex.evaluate(el=>(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  const figureBeforeText=await compact.evaluate(()=>{const figure=document.querySelector('#empreinte, #terrain, #natation, #metabolisme, #evolution');const stable=document.querySelector('#lecture-coach');return !figure || !!(stable && figure.compareDocumentPosition(stable)&Node.DOCUMENT_POSITION_FOLLOWING);});
+  expect(figureBeforeText).toBe(true);
   expect(await compact.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await compact.close();
 
@@ -191,6 +206,7 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(complete.locator('main')).toContainText('Camille');
   await expect(complete.locator('[data-beta-detail="decision"]')).toHaveCount(0);
   await expect(complete.locator('#beta-decision')).toBeVisible();
+  await expect(complete.locator('[data-beta-legacy-appendix]')).toHaveCount(0);
   await complete.close();
   await closeDialog();
 

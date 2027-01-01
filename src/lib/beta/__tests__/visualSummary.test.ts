@@ -108,7 +108,9 @@ describe("repères affichés sans comparaison non justifiée",()=>{
     expect(row.gap).toBeNull();expect(row.plot).toBeUndefined();
     expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference,stableTarget:"3,7"});
     for(const detail of ["decision","complete"] as const){
-      const html=betaReportSectionsHTML(p,"coach",detail).decision;
+      const parts=betaReportSectionsHTML(p,"coach",detail);
+      const html=detail==="decision"?parts.evidence:parts.decision;
+      if(detail==="decision")expect(parts.decision).not.toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain(row.display);expect(html).toContain(row.reference!);
       expect(html).toContain("ne remplace pas la cible du Brief Stable");
@@ -196,13 +198,17 @@ it("les mêmes valeurs clés précèdent les matrices techniques sur les deux é
   const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,css:100,weight_kg:80},ctx);
   const marker='data-beta-headline-metrics="true"';
   for(const [audience,detail] of [["coach","decision"],["coach","complete"],["athlete","complete"]] as const){
-    const html=betaReportSectionsHTML(p,audience,detail).decision;
+    const parts=betaReportSectionsHTML(p,audience,detail);
+    const html=parts.decision;
     expect(html.match(/data-beta-headline-metrics=/g)).toHaveLength(1);
     expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-goal-fit-coverage="true"'));
     const headline=html.slice(html.indexOf(marker),html.indexOf("</section>",html.indexOf(marker)));
     for(const v of ["240 W","15 km/h","100 s/100 m"])expect(headline).toContain(v);
     if(audience==="coach"){
-      expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-fit-obstacle-matrix="true"'));
+      if(detail==="decision") {
+        expect(html).not.toContain('data-beta-fit-obstacle-matrix="true"');
+        expect(parts.evidence).toContain('data-beta-fit-obstacle-matrix="true"');
+      } else expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-fit-obstacle-matrix="true"'));
       expect(html).toContain("indicateurs non évalués");
     }
     if(audience==="coach"&&detail==="decision")expect(html.indexOf(marker)).toBeLessThan(html.indexOf("Priorités structurées du Brief Stable"));
