@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/tfcl-beta-regenerate-declaration-temporary.yml'
       - 'src/lib/beta/**'
+      - 'src/lib/print/**'
+      - 'e2e/profile-reports.spec.ts'
 permissions:
   contents: read
 jobs:

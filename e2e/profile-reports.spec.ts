@@ -181,13 +181,20 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   const reading=page.getByTestId('dossier-beta');
   await expect(reading).toHaveAttribute('data-athlete-id','a1');
   await expect(reading).toHaveAttribute('data-snapshot-id','s1');
+  // The actual Stable reader may produce no ranked diagnostic for this fixture.
+  // Report cards must match its exact count, never invent a priority to satisfy a test.
+  const stableRankCount=await reading.getByTestId('dossier-beta-rank-stable').count();
   await fold.locator(':scope > summary').click();
   const compact=await openProfileReport(page,'coach');
   await expect(compact.locator('main')).toContainText('Camille');
   await expect(compact.locator('[data-beta-detail="decision"]')).toHaveCount(1);
   await expect(compact.locator('[data-beta-decision-ranks]')).toBeVisible();
   await expect(compact.locator('#lecture-coach')).toContainText('hors hiérarchie du Brief');
-  await expect(compact.locator('[data-beta-priority-card]').first()).toBeVisible();
+  const priorityCards=compact.locator('[data-beta-priority-card]');
+  await expect(priorityCards).toHaveCount(stableRankCount);
+  if(stableRankCount)await expect(priorityCards.first()).toBeVisible();
+  else await expect(compact.locator('[data-beta-decision-ranks]')).toContainText('Aucune priorité structurée');
+  await expect(compact.locator('#beta-decision [data-beta-fit-constraint-summary]')).toBeVisible();
   await expect(compact.locator('#beta-decision [data-beta-fit-obstacle-matrix]')).toHaveCount(0);
   const annex=compact.locator('#coach-appendices [data-beta-legacy-appendix]').first();
   await expect(annex).toBeVisible();
