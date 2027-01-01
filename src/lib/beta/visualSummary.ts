@@ -175,7 +175,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       // A source map is not a gauge: even unqualified numbers can be shown as
       // recorded inputs, but they must not be joined into a quantitative curve.
       for(const e of n.entries)links.push(rawMetric(e,e.label,n.powerConflicts));
-      if(n.mechanicalProfile)for(const r of n.mechanicalProfile.ratios){
+      if(n.mechanicalProfile)for(const r of n.mechanicalProfile.ratios.filter(r=>["30 s","60 s","Moyenne 15 s"].includes(r.firstLabel))){
         const detail=r.detail+` Rapport mécanique descriptif : ${fmt(r.pct)} %. Ne mesure ni la glycolyse ni la durabilité.`;
         pairs.push({label:`${r.label} · ${fmt(r.pct)} %`,firstLabel:r.firstLabel,first:r.first,secondLabel:r.secondLabel,second:r.second,unit:r.unit,detail});
       }
