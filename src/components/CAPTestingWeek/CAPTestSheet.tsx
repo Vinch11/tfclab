@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { CAP_TESTING_WEEK, CAPTestDay } from "@/data/capTestingWeek";
 import { useCloudDataContext } from "@/contexts/CloudDataContext";
+import { persistLegacyTestingBilan } from "@/lib/legacyTestingBilan";
 import { DbSnapshot } from "@/hooks/useCloudData";
 import { toast } from "sonner";
 import type { Json } from "@/integrations/supabase/types";
@@ -94,7 +95,7 @@ const estimateVO2maxFromVMA = (vmaKmh: number): number | null => {
 };
 
 export function CAPTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: CAPTestSheetProps) {
-  const { updateSnapshot, addTest } = useCloudDataContext();
+  const { updateSnapshot, addSnapshot, addTest } = useCloudDataContext();
   const { user } = useAuth();
   const day = CAP_TESTING_WEEK.days.find((d) => d.dayKey === dayKey);
   
@@ -161,6 +162,10 @@ export function CAPTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: CAP
   if (!day) return null;
 
   const handleSave = async () => {
+    if (!user) {
+      toast.error("Vous devez être connecté");
+      return;
+    }
     setSaving(true);
     try {
       const quality = parseInt(protocolQuality) || 3;
@@ -257,17 +262,23 @@ export function CAPTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: CAP
         }
       }
 
-      // 1. Update snapshot with profile data
-      if (snapshot && Object.keys(snapshotUpdates).length > 1) {
-        const snapshotUpdated = await updateSnapshot(snapshot.id, snapshotUpdates);
-        if (!snapshotUpdated) return;
+      // 1. Confirm the reference bilan before writing the test archive.
+      const bilan = await persistLegacyTestingBilan({
+        snapshot, athleteId: athlete.id, coachId: user.id,
+        date: new Date().toISOString().split("T")[0], source: "cap_testing_week",
+        updates: snapshotUpdates as Partial<DbSnapshot>, addSnapshot, updateSnapshot,
+      });
+      if (bilan !== "updated" && bilan !== "created") {
+        toast.error(bilan === "no_data" ? "Saisis un résultat avant de créer le bilan."
+          : "Bilan non confirmé : les saisies restent ouvertes, aucun test archivé.");
+        return;
       }
       
       // 2. Save as test entry for calibration (only for main test days)
       if (testType && ["D1", "D3", "D5", "D6"].includes(dayKey)) {
         const vlamaxValue = dayKey === "D1" ? estimatedVlamax : null;
 
-        await addTest(
+        const savedTest = await addTest(
           athlete.id,
           testType,
           testName,
@@ -277,6 +288,10 @@ export function CAPTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: CAP
           rawData as Json,
           notes || null
         );
+        if (!savedTest) {
+          toast.error("Bilan mis à jour, mais archive du test non confirmée. Les saisies sont conservées.");
+          return;
+        }
 
         // Create calibration_evidence row to feed the 42-day continuous calibration window
         if (user) {
