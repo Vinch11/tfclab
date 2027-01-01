@@ -1,4 +1,4 @@
-name: TFCL · Synchronisation release Bêta #618 (ponctuelle)
+name: TFCL · Synchronisation release Bêta #634 (ponctuelle)
 # One-time, explicitly authorised release sync. No subsequent push can run it.
 on:
   push:
@@ -13,12 +13,12 @@ concurrency:
 
 jobs:
   sync:
-    if: github.event.before == 'd205b0054d1708f5a61fb71b104a32fcb76ab789'
+    if: github.event.before == '0e2c63e10ff5e0f481aa9faca75ea8df70240019'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d205b0054d1708f5a61fb71b104a32fcb76ab789
+          ref: 1529e23da0fda46fbe5fdd94e74d03c119a06035
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -32,7 +32,7 @@ jobs:
           import { readDeclaration } from './scripts/preproduction/plan-release-source.mjs';
           import assert from 'node:assert/strict';
           const d = readDeclaration(process.cwd());
-          assert.equal(d.releaseId, '665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074');
+          assert.equal(d.releaseId, 'adf4dd9b699304b4a9cd01f855e1205b0e77742f6a735297473d8653df1217a0');
           assert.equal(d.contractHash, 'bf1587671c240d8841a66e52f97c3eeeeae17f4ebc651597b6639953444b0392');
           assert.equal(d.catalogueHash, '12b8f3bbee59c33c4f356d6bc131b77237135f348ed5079cb9d912d225ae4eff');
           assert.equal(d.components['ai-training-plan'], 'dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23');
@@ -43,8 +43,8 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          const wanted='665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074';
-          const frontend='caad241b6c34b5a2a5d56ac364af931b934eb55a236a00b84fa6290432ccea73';
+          const wanted='adf4dd9b699304b4a9cd01f855e1205b0e77742f6a735297473d8653df1217a0';
+          const frontend='077fa75e3823b32cc73a4a5365949a5b9950fe5e789fc10f9b2c2ed78d6d68fb';
           let ok=false;
           for(let attempt=0;attempt<24;attempt++){
             try{
@@ -78,8 +78,8 @@ jobs:
           const key = cfg.match(/^VITE_SUPABASE_PUBLISHABLE_KEY="?([^"\r\n]+)"?$/m)?.[1];
           assert.ok(key, 'Missing public frontend key');
           const names = ['ai-training-plan-test', 'ai-training-plan'];
-          const wanted = '665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074';
-          const previous = ['9539e1a2919e7ffdda04dea3259f727db1aebc9d652690e87b0a61639195ad54','9d691fbb26663493696ed7330afee110d70262895d1689580cb86364acafa552'];
+          const wanted = 'adf4dd9b699304b4a9cd01f855e1205b0e77742f6a735297473d8653df1217a0';
+          const previous = ['665a5e6d8cf09690eb73bf4503f1dce4ad493225e59d7f2dc0170b6aa3ace074'];
           const [name, mode] = process.argv.slice(2);
           assert.ok(names.includes(name));
           const hashes = {'ai-training-plan-test':'26c1796851d7d0d14df6cf86fa4e7e01a328ca27212125dbaf50772664d87091','ai-training-plan':'dee460ea48b223d7a3a7dd68182585d14a77358f5b9299b598b68241321dbd23'};
