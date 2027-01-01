@@ -269,3 +269,21 @@ describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
     expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
   });
 });
+
+
+it("édition décisionnelle : matrice Goal Fit avant les détails, entrées G-Index non répétées, preuves conservées dans l’annexe",()=>{
+  const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},ctx),before=JSON.stringify(p);
+  const decision=betaReportSectionsHTML(p,"coach","decision").decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
+  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"';
+  expect(decision.match(/data-beta-fit-obstacle-matrix=/g)).toHaveLength(1);
+  expect(decision.indexOf(matrix)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
+  expect(decision.indexOf(matrix)).toBeLessThan(decision.indexOf(flow));
+  expect(decision).not.toContain("Carte des entrées du G-Index");
+  expect(complete).toContain("Carte des entrées du G-Index");
+  for(const sport of ["bike","run","swim"] as const){
+    const n=p.goalFit.rows.filter(r=>r.sport===sport).length;
+    if(n){expect(decision).toContain('data-beta-fit-sport="'+sport+'"');expect(decision).toContain(n+" / "+n);}
+  }
+  expect(decision).toContain("pas un score de forme");expect(decision).toContain("Puissance 30 s");
+  expect(JSON.stringify(p)).toBe(before);
+});
