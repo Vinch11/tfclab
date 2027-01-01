@@ -62,7 +62,7 @@ describe("mergeTestingWeekSnapshots", () => {
     ];
     const merged = mergeTestingWeekSnapshots("ath-1", snapshots, "2026-09-01");
     expect(merged.fields.css).toBe(92);
-    expect(merged.fieldOrigins.css).toEqual({ date: "2026-09-08", source: "manual" });
+    expect(merged.fieldOrigins.css).toEqual({ date: "2026-09-08", source: "manual", snapshotId: "new-css" });
   });
 
   it("départage par created_at quand deux snapshots ont la même date", () => {
@@ -127,5 +127,40 @@ describe("consolidation : CP, vitesse critique, provenance et VLamax conservées
     expect(payload).toMatchObject({ ftp: 241, pmax_5s: 900, vlamax: 0.35, vlamax_run: 0.5, vma: 14 });
     expect(Object.keys(payload.critical_metrics as object).sort()).toEqual(["cycling", "running"]);
     expect(payload.field_sources).toEqual({ ftp: { source: "cp_test" }, pace_threshold_sec_per_km: { source: "track_day_cs" } });
+  });
+});
+
+describe("consolidation : traçabilité exacte des entrées G-Index", () => {
+  it("n'attribue jamais la provenance d'un ancien effort à une valeur du même jour", () => {
+    const old = snap({ id: "old", source: "bike_track_day", date: "2026-09-05",
+      created_at: "2026-09-05T08:00:00Z", p30s_w: 610, p60s_w: 430,
+      field_sources: { p30s_w: { source: "bike_track_day", testDate: "2026-09-05", maximal: true, valueW: 610 },
+        p60s_w: { source: "manual", testDate: "2026-09-04" } } });
+    const next = snap({ id: "new", source: "bike_track_day", date: "2026-09-05",
+      created_at: "2026-09-05T18:00:00Z", p30s_w: 650 });
+    const merged = mergeTestingWeekSnapshots("ath-1", [old, next], "2026-09-01");
+    const payload = buildConsolidatedSnapshotPayload(merged, "2026-09-06");
+    expect(payload.p30s_w).toBe(650);
+    expect(merged.fieldOrigins.p30s_w?.snapshotId).toBe("new");
+    expect(payload.field_sources).toEqual({ p60s_w: { source: "manual", testDate: "2026-09-04" } });
+  });
+
+  it("écarte la provenance orpheline d'un champ de test absent", () => {
+    const row = snap({ id: "row", ftp: 250,
+      field_sources: { sprint_15s_distance: { source: "track_day", maximal: true } } });
+    const payload = buildConsolidatedSnapshotPayload(mergeTestingWeekSnapshots("ath-1", [row], "2026-09-01"), "2026-09-06");
+    expect(payload.sprint_15s_distance).toBeUndefined();
+    expect(payload.field_sources).toBeUndefined();
+  });
+
+  it("départage un même jour et instant de création par id de façon déterministe", () => {
+    const first = snap({ id: "a", p30s_w: 600, field_sources: { p30s_w: { source: "nolio" } } });
+    const last = snap({ id: "z", p30s_w: 630, field_sources: { p30s_w: { source: "manual" } } });
+    for (const order of [[first, last], [last, first]]) {
+      const merged = mergeTestingWeekSnapshots("ath-1", order, "2026-09-01");
+      const payload = buildConsolidatedSnapshotPayload(merged, "2026-09-05");
+      expect(merged.fields.p30s_w).toBe(630);
+      expect(payload.field_sources).toEqual({ p30s_w: { source: "manual" } });
+    }
   });
 });
