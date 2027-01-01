@@ -19,8 +19,11 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     expect(build(s).goalLine).toContain("Longue distance");
   });
   it("does not turn a single short effort into a definitive profile",()=>{
-    const r=build({...s,p60s_w:null});
-    expect(r.direction).toBe("partial");expect(r.ratios.length).toBe(3);
+    const r=build({...s,p60s_w:null,pmax_5s:null});
+    expect(r.direction).toBe("partial");expect(r.ratios.length).toBe(2);
+    const fallback=build({...s,p60s_w:null,pmax_5s:1100});
+    expect(fallback.direction).toBe("explosive");expect(fallback.quality).toBe("Indicatif");
+    expect(fallback.coachLine).toContain("ne remplace pas un effort 60 s");
   });
   it("keeps an old legacy recorded profile as indicative or historical, never a current measurement",()=>{
     const entries=bikeEntries.map(e=>({...e,date:null,provenance:"Provenance non vérifiée"}));
