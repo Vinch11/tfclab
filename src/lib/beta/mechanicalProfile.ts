@@ -31,7 +31,11 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
   const selected=new Set<NativeEntry>();
   const entry=(field:keyof NativeSnapshot)=>{
     const e=entries.find(x=>x.field===field);
-    return e?.verdict==="utilisee"&&(!e.reason||!badReason.test(e.reason))&&positive(s[field])?e:undefined;
+    // The legacy CAP reader reports an ambiguous "missing evidence OR divergent archive"
+    // reason even when there is no archive at all. That is not a confirmed conflict.
+    // Retain the same-bilan raw arithmetic as indicative; never fill from the archive.
+    const reason=e?.reason?.replace("manquants ou archive divergente","manquants ou archive à vérifier");
+    return e?.verdict==="utilisee"&&(!reason||!badReason.test(reason))&&positive(s[field])?e:undefined;
   };
   const doc=(e:NativeEntry)=>e.provenance.startsWith("Provenance déclarée :")&&!e.reason&&day(e.date);
   const datedTogether=(es:NativeEntry[])=>{
