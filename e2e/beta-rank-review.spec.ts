@@ -84,8 +84,10 @@ test("Bêta : fiche TTE manuelle documentée, pas de TTE certifiée ni de jauge 
   await expect(goalFit).toContainText("table historique TFCL non calibrée");
   await expect(goalFit).not.toContainText("Écart arithmétique");
   await expect(goalFit.getByRole("img")).toHaveCount(0);
-  await goalFit.locator("summary").click();
-  await expect(goalFit).toContainText("sans écart calibré ni durée cible imposée");
+  // The goal-fit details live within the collapsed technical chapter.
+  await page.getByTestId("beta-deep-reading").locator(":scope > summary").click();
+  await goalFit.locator(":scope > summary").click();
+  await expect(goalFit.getByText(/sans écart calibré ni durée cible imposée/)).toBeVisible();
   const ranks=page.getByTestId("dossier-beta-rank-stable");
   await expect(ranks.nth(0)).toContainText("Rang 1");
   await expect(ranks.nth(1)).toContainText("Rang 2");
