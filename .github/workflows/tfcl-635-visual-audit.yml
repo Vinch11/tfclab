@@ -16,6 +16,12 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      - name: Calculer la déclaration source
+        run: |
+          node scripts/preproduction/plan-release-source.mjs --write
+          cat supabase/functions/_shared/planReleaseManifest.ts
+      - run: bunx tsc --noEmit -p tsconfig.app.json
+      - run: bun run vitest run src/lib/beta/__tests__/visualSummary.test.ts
       - run: bunx playwright install --with-deps chromium
       - run: bunx playwright test e2e/visual-report-635.spec.ts --project="Desktop Chrome" --reporter=line
       - uses: actions/upload-artifact@v4
