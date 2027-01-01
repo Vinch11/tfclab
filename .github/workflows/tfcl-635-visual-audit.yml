@@ -1,0 +1,27 @@
+name: TFCL · Revue visuelle hors production
+on:
+  push:
+    branches:
+      - codex/tfcl-beta-635-visual-audit
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright test e2e/visual-candidate-635.spec.ts --project="Desktop Chrome" --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tfcl-635-visual-tests-fictifs
+          path: visual-audit/
+          if-no-files-found: warn
+          retention-days: 7
