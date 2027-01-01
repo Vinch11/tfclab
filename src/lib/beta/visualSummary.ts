@@ -176,7 +176,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       // recorded inputs, but they must not be joined into a quantitative curve.
       for(const e of n.entries)links.push(rawMetric(e,e.label,n.powerConflicts));
       if(n.mechanicalProfile)for(const r of n.mechanicalProfile.ratios){
-        const detail=r.detail+` Rapport mécanique : ${fmt(r.pct)} %. Ne mesure ni la glycolyse ni la durabilité.`;
+        const detail=r.detail+` Rapport mécanique descriptif : ${fmt(r.pct)} %. Ne mesure ni la glycolyse ni la durabilité.`;
         pairs.push({label:`${r.label} · ${fmt(r.pct)} %`,firstLabel:r.firstLabel,first:r.first,secondLabel:r.secondLabel,second:r.second,unit:r.unit,detail});
       }
       if(!n.mechanicalProfile)for(const r of n.shortPowerRatios??[])pairs.push({label:`Puissance ${r.durationSec} s / FTP · ${fmt(r.pct)} %`,firstLabel:`${r.durationSec} s`,first:r.watts,secondLabel:"FTP",second:r.ftpWatts,unit:"W",detail:`Rapport mécanique descriptif ; effort ${r.date}, FTP ${r.ftpDate}. Ni G-Index ni catégorie glycolytique.`});
