@@ -66,3 +66,31 @@ describe('detailed personal sport diagrams', () => {
     expect(html).not.toContain('durability-block');
   });
 });
+
+describe('Bêta : la durée historique ne devient pas un déficit ni une mesure', () => {
+  it('garde la valeur et le repère TTE, les zones et la source, sans écart ni piste graphique', () => {
+    const input = {
+      sport:'bike' as const, athlete:true,
+      comparisons:[
+        {key:'vlamax',label:'Profil glycolytique vélo',value:0.38,unit:'mmol/L/s',source:'test_terrain',target:0.35},
+        {key:'vo2max',label:'VO₂max',value:50,unit:'ml/kg/min',source:'snapshot'},
+      ],
+      tte:[{key:'tte',label:'TTE vélo',value:38,target:52,unit:'min',source:'records'}],
+      zones:[{id:'Z2',label:'Endurance',condition:'Base',absolute:'150–180 W',heartRate:null}],
+    };
+    const stable = sportDiagramHTML(input);
+    const beta = sportDiagramHTML({...input,betaLegacyReading:true});
+    expect(stable).toContain('14 min d’écart');
+    expect(stable).toContain('Mesure TFCL');
+    expect(beta).toContain('38 min');
+    expect(beta).toContain('52 min');
+    expect(beta).toContain('150–180 W');
+    expect(beta).toContain('Estimation par records');
+    expect(beta).toContain('distincte du G-Index');
+    expect(beta).toContain('ne décrit pas automatiquement les deux sports');
+    expect(beta).not.toContain('14 min d’écart');
+    expect(beta).not.toContain('class="tte-track"');
+    expect(beta).not.toContain('Mesure TFCL');
+    expect(beta).not.toContain('commun aux deux sports');
+  });
+});

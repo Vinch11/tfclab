@@ -14,10 +14,24 @@ export const chartFigure = (title: string, diagram: string, reading: string, sou
 
 /** `opts.display` : affichage d'une valeur (ex. allure) ; `opts.sentence` : phrase pédagogique sous le cadran ;
  * `opts.note` : précision coach (ex. idéal des études à côté du repère TFCL). */
-export function rangeGauge(row: FactorRow, source?: string, athlete = false, opts: { display?: (v: number) => string; sentence?: string; note?: string } = {}): string {
+export function rangeGauge(row: FactorRow, source?: string, athlete = false, opts: { display?: (v: number) => string; sentence?: string; note?: string; betaLegacyReading?: boolean } = {}): string {
   const show = opts.display ?? ((v: number) => fmt(v) + ' ' + row.unit);
   if (!positive(row.value) || !row.zone || !positive(row.zone.high) || !positive(row.zone.low)) return '';
   const { low, high } = row.zone;
+  // Legacy reference cards in a Bêta report must not imply a newly validated comparison.
+  // Keep the original value and reference, without a gauge for the three non-equivalent measures.
+  if (opts.betaLegacyReading && ['vlamax', 'tte', 'durability'].includes(row.key)) {
+    const target = low === high ? show(low) : show(low) + ' – ' + show(high);
+    const explanation = row.key === 'vlamax'
+      ? 'Ancienne VLamax : distincte du G-Index. Une estimation de terrain ne mesure pas directement le débit glycolytique.'
+      : row.key === 'tte'
+        ? 'Durée historique : le seuil et le motif d’arrêt doivent être documentés. Cette durée n’établit pas à elle seule une TTE mesurée.'
+        : 'Observation historique sous fatigue, distincte du TTE. Les conditions et la méthode doivent être vérifiées.';
+    return `<figure class="lab-gauge" data-beta-legacy-observation="${esc(row.key)}"><figcaption>${esc(row.label)}</figcaption>
+      <strong>${esc(show(row.value))}</strong>${source ? `<small>${esc(source)}</small>` : ''}
+      <small>Repère historique TFCL 2.1 : ${esc(target)} · comparaison non revalidée</small>
+      <p class="gauge-note">${esc(explanation)}</p></figure>`;
+  }
   const top = Math.max(row.value, high) * 1.16;
   const point = (v: number, r: number) => {
     const angle = Math.PI * (1 - v / top);
@@ -34,7 +48,7 @@ export function rangeGauge(row: FactorRow, source?: string, athlete = false, opt
       : `<path d="${arc(low, high, 71)}" fill="none" stroke="${teal}" stroke-width="12"/>`;
   const [x, y] = point(row.value, 71);
   const target = opts.display ? (low === high ? show(low) : show(low) + ' – ' + show(high)) : (low === high ? fmt(low) : fmt(low) + '–' + fmt(high)) + ' ' + row.unit;
-  const level = athlete ? 'Repère de ton objectif' : {
+  const level = opts.betaLegacyReading ? 'Repère historique TFCL 2.1 · non revalidé' : athlete ? 'Repère de ton objectif' : {
     measured: 'Référence publiée',
     derived: 'Référence dérivée',
     cohort: 'Référence de cohorte',

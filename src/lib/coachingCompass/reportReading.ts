@@ -9,7 +9,7 @@ import type { StoredDurability } from '../durability/longSessionDurability';
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 
 /** Editorial projection only: no new targets, measurements or prescription. */
-export function buildReportReadingHTML(compass: TFCLCoachingCompassResult, options: { zoneSets?: ReportZoneSet[]; durability?: StoredDurability } = {}): string {
+export function buildReportReadingHTML(compass: TFCLCoachingCompassResult, options: { zoneSets?: ReportZoneSet[]; durability?: StoredDurability; betaLegacyReading?: boolean } = {}): string {
   const rows = compassReportRows(compass);
   const missing = rows.filter(r => r.value == null || r.value <= 0);
   const available = rows.filter(r => r.value != null && r.value > 0);
@@ -19,6 +19,7 @@ export function buildReportReadingHTML(compass: TFCLCoachingCompassResult, optio
     <style>${PEDAGOGY_CSS}</style>
     <h2>Du constat au suivi</h2>
     <p>Le bilan décrit les repères disponibles aujourd’hui. L’ambition fixe une direction de travail : elle ne certifie ni un niveau compétitif ni un temps de course. Une cible interne atteinte ne signifie pas que toute la préparation est acquise.</p>
+    ${options.betaLegacyReading ? '<p data-beta-stable-reference="true">Lecture historique de TFCL 2.1 : valeurs, cibles et appréciations reproduites sans revalidation. Les preuves et comparaisons Bêta sont présentées séparément.</p>' : ''}
     <h3>Ce qui est renseigné</h3>
     ${available.length ? list(available.map(r => `${r.label} : ${r.value?.toFixed(r.unit === 'mmol/L/s' ? 2 : 1)} ${r.unit} — ${metricSourceLabel(r.source)}. ${r.assessment}.`)) : '<p>Données insuffisantes : aucun repère exploitable dans cette projection.</p>'}
     <p>« Bilan » désigne une valeur enregistrée, pas une preuve de laboratoire. « Estimation » désigne un résultat de modèle. Un test déclaré demande encore une vérification de son protocole et de ses conditions.</p>
@@ -37,6 +38,7 @@ export function buildReportReadingHTML(compass: TFCLCoachingCompassResult, optio
       const basis = sets.flatMap(set => set.anchors);
       return sportDiagramHTML({
         sport,
+        betaLegacyReading: options.betaLegacyReading,
         comparisons: sharedVo2 && !comparisons.some(r => r.key === 'vo2max') ? [sharedVo2, ...comparisons] : comparisons,
         tte: compassTteReportRows(compass).filter(r => r.sport === sport).map(r => ({ ...r, key: 'tte', unit: 'min' })),
         zones: sets.flatMap(set => set.zones),

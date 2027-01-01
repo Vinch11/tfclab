@@ -8225,7 +8225,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   
   // Map des sections vers leur contenu HTML
   const summaryLink = (id: string, heading: string, detail: string) => `<section id="${id}" class="section pagebreakAvoid"><h2>${heading}</h2><p>${detail}</p><p><a href="#executive-overview">Valeurs, sources et cibles : lecture d’ensemble</a> · <a href="#report-reading">Limites et suivi</a> · <a href="#staff-evidence">Tests et capteurs enregistrés</a></p></section>`;
-  const visuals = buildVisualProfile(payload, performance, true);
+  const visuals = buildVisualProfile(payload, performance, true, { betaLegacyReading: !!betaProjection });
   const race = payload.raceProjection;
   const raceSources = {riegel_chrono:"Projection à partir de chronos enregistrés", daniels_scenario:"Scénario à partir de la VMA et de l’ambition", triathlon_baseline:"Modèle de référence triathlon", triathlon_physio_split:"Modèle physiologique par discipline"};
   const raceEstimate = race && race.targetRaceDurationMin > 0 ? `<section class="section"><h2>Projection pour l’objectif</h2><p><b>${Math.floor(Math.round(race.targetRaceDurationMin) / 60)} h ${String(Math.round(race.targetRaceDurationMin)%60).padStart(2,'0')} min</b> · ${raceSources[race.source]}</p>
@@ -8320,7 +8320,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   const toc = included.length ? `<section id="analyses" class="edition-section"><h2>Analyses complémentaires</h2>
     ${editionNav(included.map(key => [`annexe-${key}`, SECTION_LABELS[key]]))}</section>` : '';
   const plates = [
-    ['empreinte','Empreinte physiologique','L’aiguille bleue situe la valeur du bilan. La bande ou le trait vert indique la référence de comparaison propre à ce facteur et à l’objectif.',visuals.portrait],
+    ['empreinte','Empreinte physiologique',betaProjection ? 'Valeurs et repères historiques de TFCL 2.1, non revalidés. Les observations et comparaisons Bêta sont distinctes.' : 'L’aiguille bleue situe la valeur du bilan. La bande ou le trait vert indique la référence de comparaison propre à ce facteur et à l’objectif.',visuals.portrait],
     ['terrain','Résultats de terrain','Les repères, efforts et signaux enregistrés sont présentés dans leur discipline et leur unité.',visuals.terrain],
     ['natation','Repères en natation','La vitesse critique en bassin complète les repères du vélo et de la course.',payload.coachingCompass.presentation?.sport === 'triathlon' && !/duathlon/i.test(athlete.goal ?? '') ? swimFigure(effectiveRefs.css ?? null) : ''],
     ['metabolisme','Métabolisme selon l’intensité','Lecture des courbes calculées à partir du profil vélo. Les mesures nécessaires pour une confrontation directe sont les puissances et les prélèvements par palier.',visuals.metabolism],
@@ -8350,7 +8350,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ${gridPreview}
 
     ${buildCompassReportSummaryHTML(payload.coachingCompass, 'executive-overview', 'Lecture des repères par discipline', true)}${betaSections?.evidence??''}
-    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload) })}${betaSections?.review??''}
+    ${buildReportReadingHTML(payload.coachingCompass, { zoneSets: reportSportZoneSets(payload), durability: reportSportDurability(payload), betaLegacyReading: !!betaProjection })}${betaSections?.review??''}
     ${buildStaffEvidenceHTML(athlete.id, effectiveSnapshot, tests, calibrationEvidences)}
     ${functionalSection}
     ${toc}${appendices}<footer>Two For Coaching Lab · ${coverAthlete} · ${coverDate}</footer></main></body></html>`;
@@ -9845,7 +9845,7 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection });
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length, betaLegacyReading: !!betaProjection }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }

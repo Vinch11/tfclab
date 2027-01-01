@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { extraGauges, gaugeSentence, swimGauge } from '../profileGauges';
 import { garminBoxHTML } from '../garminBox';
+import { rangeGauge } from '../visualFigures';
+import { reportMetricSourceLabel } from '../terrainProvenance';
 import { metricSourceLabel } from '../../coachingCompass/presentation';
 import type { FactorRow } from '../../coachingCompass/factorStates';
 
@@ -67,5 +69,39 @@ describe('fourchettes vérifiées (25/11/2026)', () => {
     const women = swimGauge({ ...d, athlete: { ...d.athlete, sex: 'F' } }, true)!;
     expect(men.display!(men.row.zone!.high)).toBe('1:28/100 m');
     expect(women.display!(women.row.zone!.high)).toBe('1:35/100 m');
+  });
+});
+
+describe('Bêta : les anciennes jauges ne simulent pas une comparaison validée', () => {
+  it('conserve le chiffre et le repère historique de VLamax sans aiguille ni assimilation au G-Index', () => {
+    const row: FactorRow = {...vmaRow, key:'vlamax', label:'VLamax', unit:'mmol/L/s', value:0.36, zone:{low:0.25,high:0.35,point:null}};
+    const source = reportMetricSourceLabel('test_terrain','vlamax',true);
+    expect(reportMetricSourceLabel('test_terrain','vlamax')).toContain('Mesure TFCL');
+    expect(source).not.toContain('Mesure TFCL');
+    expect(reportMetricSourceLabel('test_labo','vlamax',true)).toContain('laboratoire déclaré');
+    const stable = rangeGauge(row, reportMetricSourceLabel('test_terrain','vlamax'), true);
+    const beta = rangeGauge(row, source, true, {betaLegacyReading:true});
+    expect(stable).toContain('<svg');
+    expect(stable).toContain('Mesure TFCL');
+    expect(beta).toContain('data-beta-legacy-observation="vlamax"');
+    expect(beta).toContain('0,36');
+    expect(beta).toContain('0,25');
+    expect(beta).toContain('distincte du G-Index');
+    expect(beta).not.toContain('<svg');
+    expect(beta).not.toContain('Mesure TFCL');
+  });
+  it('sépare les durées historiques, la durabilité et les autres jauges', () => {
+    for (const key of ['tte','durability']) {
+      const row = {...vmaRow, key, value:37, unit:key === 'tte' ? 'min' : '%', zone:{low:50,high:50,point:null}};
+      const html = rangeGauge(row,'Estimation',false,{betaLegacyReading:true});
+      expect(html).toContain(`data-beta-legacy-observation="${key}"`);
+      expect(html).toContain('37');
+      expect(html).toContain('comparaison non revalidée');
+      expect(html).not.toContain('<svg');
+    }
+    const beta = rangeGauge(vmaRow,undefined,true,{betaLegacyReading:true});
+    expect(beta).toContain('<svg');
+    expect(beta).toContain('Repère historique TFCL 2.1');
+    expect(rangeGauge(vmaRow,undefined,true)).toContain('Repère de ton objectif');
   });
 });
