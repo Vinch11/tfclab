@@ -36,13 +36,15 @@ describe('Bêta: écarts comparatifs distincts des priorités du Brief',()=>{
   expect(html).not.toContain('Ce qu’on va faire');
   expect(html).not.toContain('1. VLamax');
  });
- it('l’édition athlète Bêta commence par la projection et ne nomme pas le premier écart comme orientation',()=>{
+ it('l’édition athlète Bêta commence par la synthèse et la préparation, puis sépare la lecture expérimentale',()=>{
   const stable=buildAthleteProfileReportHTML(base as never);
   const beta=buildAthleteProfileReportHTML({...base,betaProjection:projection} as never);
   expect(stable).toContain('Orientation de travail à confirmer avec ton coach');
   expect(beta).not.toContain('Orientation de travail à confirmer avec ton coach');
   expect(beta).toContain('data-beta-stable-reference');
-  expect(beta.indexOf('id="beta-profil"')).toBeLessThan(beta.indexOf('id="portrait"'));
+  expect(beta.indexOf('id="vue-ensemble"')).toBeLessThan(beta.indexOf('id="preparation"'));
+  expect(beta.indexOf('id="preparation"')).toBeLessThan(beta.indexOf('id="beta-profil"'));
+  expect(beta.indexOf('id="portrait"')).toBeLessThan(beta.indexOf('id="beta-profil"'));
   expect(beta).toContain('Ton coach conserve la priorité de travail déjà retenue');
  });
 });

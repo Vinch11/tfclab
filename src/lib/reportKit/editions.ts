@@ -152,6 +152,24 @@ export function cycleRaceLabel(c: Cycle): string {
     .filter((v, i, all) => v && all.indexOf(v) === i).join(' · ');
 }
 
+function athletePhaseLabel(roadmap: Roadmap, phase: Roadmap['phases'][number]): string {
+  const base = phase.name.replace(CYCLE_SUFFIX, '');
+  return roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || safeNolioPhase(base);
+}
+
+/** Same public phase descriptions as the detailed timeline. Only an extract of the
+ * actual phases, never a schedule, prescription, private phase name or progress score. */
+export function athleteRoadmapHighlights(roadmap: Roadmap): {label:string;period:string;omitted?:number}[] {
+  const phases = roadmap.phases;
+  const item = (phase: Roadmap['phases'][number]) => ({
+    label: athletePhaseLabel(roadmap, phase),
+    period: phase.startWeek === phase.endWeek ? 'Semaine ' + phase.startWeek : 'Semaines ' + phase.startWeek + ' à ' + phase.endWeek,
+  });
+  // First steps and destination make the overview legible. All phases follow in the full timeline.
+  if (phases.length <= 3) return phases.map(item);
+  return [item(phases[0]), item(phases[1]), {label:'',period:'',omitted:phases.length-3}, item(phases[phases.length-1])];
+}
+
 export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: string, athlete: boolean) {
   if (!roadmap?.phases.length) return '';
   const phases = roadmap.phases;
@@ -185,7 +203,7 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const cycleIndex = multi ? cycles.findIndex(c => phase.startWeek >= c.startWeek && phase.startWeek <= c.endWeek) : -1;
     const header = cycleIndex >= 0 && cycleIndex !== shown
       ? (shown = cycleIndex, `<li class="journey-cycle"><div></div><div><small>Course ${cycleIndex + 1} sur ${cycles.length}</small><h4>${esc(cycleRaceLabel(cycles[cycleIndex]))}</h4></div></li>`) : '';
-    const action = athlete && roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || (athlete ? safeNolioPhase(base) : base);
+    const action = athlete ? athletePhaseLabel(roadmap, phase) : phaseActions[base] || base;
     const explanation = athlete && roadmap.source === 'nolio' ? 'Ton coach adapte cette étape selon les observations du suivi.' : phasePurposes.find(([re]) => re.test(base))?.[1] || (athlete ? 'Ton coach ajuste cette étape en fonction de ta progression et de ta récupération.' : phase.focus);
     return `${header}<li><span class="journey-pin" aria-hidden="true">${athlete ? '' : index + 1}</span><div><small>${esc(span(phase))}</small><h4>${esc(action)}</h4>
         <p>${esc(explanation)}</p>${!athlete && phase.focus !== explanation ? `<p class="journey-detail"><b>Travail prévu</b> · ${esc(phase.focus)}</p>` : ''}

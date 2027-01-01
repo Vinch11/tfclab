@@ -78,6 +78,10 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
       await expect(report.locator('#staff-evidence')).toContainText('Note réservée au coach');
       await expect(report.locator('#lecture-coach')).toBeVisible();
     } else {
+      const summary=report.locator('[data-athlete-quick-overview]');
+      await expect(summary).toBeVisible();
+      for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) await expect(summary).toContainText(heading);
+      await expect(summary).toContainText('1:40 /100 m');
       await expect(report.locator('main')).not.toContainText('Note réservée au coach');
       await expect(report.locator('#preparation')).toContainText('Ce qui est déjà dans ton calendrier');
       await expect(report.locator('#reperes-swim')).toContainText('1:40 min/100 m');
@@ -107,6 +111,7 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
         const firstPage = first.items.map(item => 'str' in item ? item.str : '').join(' ');
         for (const fact of await cover.locator('dd').allTextContents()) expect(firstPage).toContain(fact);
         expect(firstPage).toContain('Camille');
+        if(audience==='athlète') for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) expect(firstPage).toContain(heading);
         const pages = [];
         for (let i = 2; i <= pdf.numPages; i++) {
           const pageText = await (await pdf.getPage(i)).getTextContent();

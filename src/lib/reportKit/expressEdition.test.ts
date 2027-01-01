@@ -8,6 +8,9 @@ describe('rapports Express', () => {
   it('raconte le point de départ et le contrôle sans inventer de limiteur ni de programme', () => {
     const html = buildExpressEdition({ ...profile, coach: false });
     expect(html).toContain('185 bpm');
+    expect(html).toContain('data-athlete-quick-overview="true"');
+    expect(html).toContain('Vers quoi tu te diriges');
+    expect(html).toContain('Un effort de référence dans ta discipline');
     expect(html).toContain('À renseigner');
     expect(html).toContain('Aucune séance à venir');
     expect(html).toContain('Au prochain bilan');
@@ -30,9 +33,10 @@ it("insère les lectures Express bêta près des repères et du suivi, sans les 
   const parse=(html:string)=>new DOMParser().parseFromString(html.slice(html.indexOf("<main"),html.lastIndexOf("</main>")+7),"text/html");
   const a=parse(buildExpressEdition(input)), b=parse(buildExpressEdition({...input,betaProjection:projection}));
   expect(b.querySelectorAll("[data-beta-native]")).toHaveLength(coach?3:2);
-  expect(b.querySelector('[data-beta-native]')!.compareDocumentPosition(b.querySelector("#preparation")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const position=b.querySelector('[data-beta-native]')!.compareDocumentPosition(b.querySelector("#preparation")!);
+  expect(position & (coach ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)).toBeTruthy();
   expect(b.querySelector("[data-beta-chapter]")).toBeNull();
-  b.querySelectorAll("[data-beta-native],a[href^='#beta-']").forEach(el=>el.remove());
+  b.querySelectorAll("[data-beta-native],a[href^='#beta-'],[data-athlete-beta-context]").forEach(el=>el.remove());
   expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(a.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
  }
 });

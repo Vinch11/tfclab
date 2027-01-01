@@ -389,21 +389,29 @@ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "a
   const part=(id:string,title:string,body:string)=>`<section id="beta-${id}" data-beta-native="${audience}" class="edition-section" style="border-top:2px solid #bfdbfe;margin:16px 0;padding-top:10px;font-size:12px;line-height:1.45;color:#0f172a">
 <div style="${MARK_STYLE}">${esc(BETA_MARK)}</div><h2 style="font-size:18px;margin:12px 0 6px">${esc(title)}</h2>${body}</section>`;
   if(audience==="athlete") {
+    // The main athlete story is the usual test profile and the actual preparation.
+    // The experimental reading comes afterwards, with charts and one short interpretation
+    // per sport; longer explanations remain available without dominating the PDF.
+    const extra=(label:string,body:string)=>body.trim()?`<details data-beta-athlete-details="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0"><summary style="font-weight:600;color:#0369a1;cursor:pointer">${esc(label)}</summary><div style="margin-top:5px">${body}</div></details>`:"";
+    const fit=goalFitSummary(p,"athlete");
     return {
       decision:part("profil","Ton profil — nouvelle lecture expérimentale",`
-<p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones. Aucune nouvelle priorité : les pistes ne deviennent pas des limiteurs tant que les données et leur pertinence ne sont pas établies.</p>
-<p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
+<p style="margin:0 0 8px">Ton coach teste une nouvelle lecture des mêmes tests. Elle ne modifie ni ton plan ni tes zones. Aucune nouvelle priorité n’est créée.</p>
 ${betaVisualSummaryHTML(p,"athlete")}
-${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
-${p.otherNativeEvidence.length ? ul(p.otherNativeEvidence.map(e=>e.athleteLine)) : ""}
-<h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(goalFitSummary(p,"athlete"))}
-${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
-${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}`),
+<h3 style="font-size:14px;margin:10px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(fit.slice(0,2))}
+${fit.length>2?extra("Comprendre les comparaisons de ton objectif",ul(fit.slice(2))):""}
+${p.readings.map(({ sport, reading }) => {
+  const lines=athleteInterpretation(reading);
+  return `<div style="margin:8px 0;padding:9px;border:1px solid #dbeafe;border-radius:10px;break-inside:avoid">
+  <h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]} · ce que tu dois retenir</h3>
+  ${lines[0]?`<p style="margin:2px 0">${esc(lines[0])}</p>`:""}${lines.length>1?extra("Pourquoi ton coach lit ces repères ainsi",ul(lines.slice(1))):""}</div>`;
+}).join("")}
+${extra("Détails de ton bilan et provenance",`<p>${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>${p.vo2Evidence.length?ul(p.vo2Evidence.map(e=>e.athleteLine)):""}${p.otherNativeEvidence.length?ul(p.otherNativeEvidence.map(e=>e.athleteLine)):""}`)}`),
       evidence:"",
       review:part("suivi","Ce que ton coach vérifie avec toi",`
-${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(durabilitySummary(p,"athlete"))}` : ""}
-${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
-<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>`),
+${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:8px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3><p>Ton coach compare les efforts documentés en début et en fin de sortie. Des conditions différentes empêchent parfois de conclure.</p>${extra("Voir les observations de durabilité",ul(durabilitySummary(p,"athlete")))}` : ""}
+${p.testingDayPair ? `<h3 style="font-size:14px;margin:8px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${extra("Voir les deux bilans",ul(p.testingDayPair.athleteLines))}` : ""}
+<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures ouvrent des pistes à confirmer : elles ne disent pas si tu es prêt pour ton objectif.</p>`),
     };
   }
   if(detail==="decision"){
