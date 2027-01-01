@@ -11,6 +11,11 @@ export interface VisualPair {label:string; firstLabel:string; first:number; seco
 export interface Best20Visual {points:Best20Point[]; mean:number; axis:number;}
 export interface SharedInputVisual {source:VisualMetric; originKind?:NonNullable<NativeEntry["calculationSource"]>["kind"]; outputs:{label:string;value:string;state:string}[];}
 export interface VisualSport {sport:DossierSport; metrics:VisualMetric[]; pairs:VisualPair[]; links:VisualMetric[]; best20?:Best20Visual; shared?:SharedInputVisual[];}
+/** A fixed display slot, not a selection of the strongest or weakest capacity. */
+export const HEADLINE_LABELS:Record<DossierSport,string>={bike:"FTP",run:"VMA",swim:"CSS"};
+export function headlineMetric(sport:VisualSport):VisualMetric|undefined {
+  return sport.metrics.find(m=>m.label===HEADLINE_LABELS[sport.sport]);
+}
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
 export const barWidth=(value:number,max:number)=>Number.isFinite(value)&&Number.isFinite(max)&&max>0?Math.max(0,Math.min(100,100*value/max)):0;
 export const signedPct=(n:number)=>`${n>0?"+":n<0?"−":""}${fmt(Math.abs(n))} %`;
@@ -32,6 +37,21 @@ export function fitMatrix(p:BetaProjection):FitMatrixRow[]{
   return p.goalFit.rows.map(r=>({id:r.id,sport:r.sport,label:r.label,display:r.display,relation:FIT_STATES[r.relation],
     cells:FIT_MATRIX_COLUMNS.map(c=>{const details=r.obstacles.filter(o=>o.kind===c.kind).map(o=>o.detail);return {...c,label:FIT_OBSTACLE_LABELS[c.kind],mark:details.length?c.mark:null,details};})}));
 }
+/**
+ * A recorded value and an already existing reference can be shown without
+ * making their difference admissible. These are two labels, never a plot,
+ * not a new comparison, target or independent limiter.
+ */
+export type FitReferenceCard={id:string;sport:DossierSport;label:string;recorded:string;reference:string};
+export function fitReferenceCards(p:BetaProjection):FitReferenceCard[]{
+  return p.goalFit.rows.flatMap(r=>{
+    if(r.relation!=="non_evalue"||!r.reference||!r.display||r.display==="—"||r.display==="Indéterminé")return [];
+    // An FTP alone and a W/kg landmark are not the same quantity.
+    if(r.id==="ftpkg"&&!r.display.includes("W/kg (calcul sur valeurs enregistrées)"))return [];
+    return [{id:r.id,sport:r.sport,label:r.label,recorded:r.display,reference:r.reference}];
+  });
+}
+export const FIT_REFERENCE_NOTE="Le repère existe, mais la comparaison n’est pas évaluée. Aucun écart ni verdict n’est calculé. Ce repère de lecture ne remplace pas la cible du Brief Stable.";
 export const FIT_MATRIX_NOTE="Plusieurs limites peuvent concerner la même lecture. Une case vide ne certifie pas la donnée ; une limite de méthode ne se résout pas en refaisant simplement un test.";
 export const BEST20_CAPTION="Variation enregistrée du meilleur effort de 20 min entre les deux fenêtres. Zéro = même valeur ; négatif = puissance/vitesse plus faible en fin de sortie. Conditions et effort volontaire non contrôlés : ni tendance physiologique certifiée, ni classement.";
 
@@ -78,7 +98,7 @@ export function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVis
       if(origin.kind==="cp_fit"||origin.kind==="cs_fit")addRow("capacity");
       if(origin.kind==="cs_fit")addRow("utilisation");
       if(origin.kind==="track_6min"){
-        const v=p.vo2Evidence.find(v=>v.calculationSource?.kind==="track_6min"&&v.calculationSource.date===origin.date);
+        const v=p.vo2Evidence.find(v=>v.calculationSource?.kind==="track_6min"&&v.calculationSource.date===origin.date&&v.calculationSource.display===origin.display);
         if(v)siblings.push({label:v.label,value:v.display,state:"Estimation du même effort, pas mesure des gaz"});
       }
       const conflict=n.powerConflicts?.some(c=>c.fields.includes(e.field));

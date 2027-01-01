@@ -139,9 +139,9 @@ export function buildTestChecklist(input: CoachingCompassInput, today: string = 
   if (run) {
     const ref = input.vlamaxRunReference;
     const tested = !!ref && num(ref.value) && /test|labo|reference/i.test(ref.source ?? "");
-    const sprint = (input.criticalMetrics as { trackSprints?: { flying15Metres?: number; date?: string } } | undefined)?.trackSprints;
+    const sprint = (input.criticalMetrics as { trackSprints?: { flying15Metres?: number; date?: string; flying15Date?: string | null } } | undefined)?.trackSprints;
     add({ key: "sprint-run", label: "Sprint course (15 s, 30 m)", sport: "run", feeds: "VLamax course", validityDays: other, day: "track-day", protocol: P.sprintRun,
-      valueText: num(sprint?.flying15Metres) ? fmt(sprint.flying15Metres) + " m en 15 s" : tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: sprint?.date ?? dated("sprint_15s_distance", "vlamax_run"),
+      valueText: num(sprint?.flying15Metres) ? fmt(sprint.flying15Metres) + " m en 15 s" : tested ? fmt(ref!.value as number) + " mmol/L/s" : null, date: sprint && Object.prototype.hasOwnProperty.call(sprint,"flying15Date") ? sprint.flying15Date ?? null : sprint?.date ?? dated("sprint_15s_distance", "vlamax_run"),
       note: !num(sprint?.flying15Metres) && !tested && ref && num(ref.value) ? "Valeur estimée, sans sprint testé." : undefined });
     add({ key: "vma-run", label: "VMA course (6 min ou laboratoire)", sport: "run", feeds: "VMA, plafond aérobie course", validityDays: other, day: "track-day", protocol: P.vma,
       valueText: num(input.vma) ? fmt(input.vma) + " km/h" : null, date: dated("vma") });

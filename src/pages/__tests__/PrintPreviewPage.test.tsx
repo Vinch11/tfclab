@@ -18,6 +18,7 @@ describe("PrintPreviewPage", () => {
   let openDocSpy: ReturnType<typeof vi.spyOn>;
   let closeDocSpy: ReturnType<typeof vi.spyOn>;
   let printSpy: ReturnType<typeof vi.spyOn>;
+  const originalOpener=Object.getOwnPropertyDescriptor(window,"opener");
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -35,6 +36,7 @@ describe("PrintPreviewPage", () => {
     cleanup();
     sessionStorage.clear();
     vi.restoreAllMocks();
+    if(originalOpener)Object.defineProperty(window,"opener",originalOpener);else Reflect.deleteProperty(window,"opener");
   });
 
   function renderAt(path: string) {
@@ -87,4 +89,36 @@ describe("PrintPreviewPage", () => {
     await findByText(/document introuvable/i);
     expect(writeSpy).not.toHaveBeenCalled();
   });
+  it("sessionStorage séparé : lit la clé exacte dans l'onglet d'origine de même origine",async()=>{
+    const read=vi.fn().mockReturnValue("<html><body>Rapport original</body></html>");
+    const original={location:{origin:location.origin},sessionStorage:{getItem:read},postMessage:vi.fn()};
+    Object.defineProperty(window,"opener",{configurable:true,value:original});
+    renderAt("/print-preview?d=tfc%3AprintPreview%3Aabc");
+    expect(read).toHaveBeenCalledWith("tfc:printPreview:abc");
+    await vi.waitFor(()=>expect(writeSpy).toHaveBeenCalledWith("<html><body>Rapport original</body></html>"));
+    expect(original.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("rejoue la demande si le stockage est inaccessible et accepte seulement la réponse de l'onglet d'origine",async()=>{
+    const source={location:{origin:location.origin},sessionStorage:{getItem:()=>{throw Error("storage partitionné");}},postMessage:vi.fn()};
+    Object.defineProperty(window,"opener",{configurable:true,value:source});
+    renderAt("/print-preview?d=tfc%3AprintPreview%3Aabc");
+    await vi.waitFor(()=>expect(source.postMessage.mock.calls.length).toBeGreaterThanOrEqual(2),{timeout:1000});
+    const message=(origin:string,sender:unknown,key:string,html:string)=>{
+      const event=new Event("message");
+      Object.defineProperties(event,{origin:{value:origin},source:{value:sender},data:{value:{type:"tfcl-print-document",key,html}}});
+      window.dispatchEvent(event);
+    };
+    message(location.origin,{},"tfc:printPreview:abc","FAUX");
+    message("https://example.invalid",source,"tfc:printPreview:abc","FAUX");
+    message(location.origin,source,"tfc:printPreview:autre","FAUX");
+    expect(writeSpy).not.toHaveBeenCalled();
+    message(location.origin,source,"tfc:printPreview:abc","<html><body>Rapport relayé</body></html>");
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+    expect(writeSpy).toHaveBeenCalledWith("<html><body>Rapport relayé</body></html>");
+    const count=source.postMessage.mock.calls.length;
+    await new Promise(resolve=>setTimeout(resolve,300));
+    expect(source.postMessage).toHaveBeenCalledTimes(count);
+  });
+
 });

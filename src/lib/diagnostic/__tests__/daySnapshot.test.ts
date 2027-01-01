@@ -185,3 +185,57 @@ it("une déclaration de date propre sous l'alias date ne peut pas recevoir une f
   expect(sources.ftp).toEqual({source:"cp_test",date:"2026-11-05"});
   expect(sources.vma).toEqual({source:"vma_test",date:"2026-11-22"});
 });
+
+describe("Bike Day : une proposition de CP ne remplace pas une référence confirmée",()=>{
+  const old={critical:285,reserve:18000,status:"confirmed",efforts:[],warnings:[],latestEffortDate:"2026-11-25"};
+  const base={id:"base",athlete_id:"fiction",date:"2026-11-25",source:"bike_track_day",ftp:275,tte_observed_min:42,vlamax:0.31,vlamax_source:"estimated",
+    critical_metrics:{cycling:old},
+    field_sources:{ftp:{source:"cp_test",testDate:"2026-11-25"},tte_observed_min:{refW:275,testDate:"2026-11-26"}}};
+  const day=(status:"estimate"|"confirmed",adopt=false,latestEffortDate="2026-12-10")=>({
+    athlete_id:"fiction",date:"2026-12-10",source:"bike_track_day",ftp:241,vlamax:0.7,vlamax_source:"estimated",map5min_w:310,
+    field_sources:{ftp:{source:"cp_test",testDate:"2026-12-10"}},
+    critical_metrics:{cycling:{critical:250,reserve:18000,status,efforts:[],warnings:[],latestEffortDate},
+      bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",proposedFtpW:241,p20:{valueW:270,ftpConventionW:256.5},adoptConfirmedCp:adopt}}
+  });
+  for(const [status,adopt,date] of [["estimate",false,"2026-12-10"],["estimate",true,"2026-12-10"],["confirmed",false,"2026-12-10"],["confirmed",true,"2026-11-20"]] as const){
+    it(`conserve FTP, CP, TTE et dates : ${status}/${adopt}/${date}`,()=>{
+      const proposal=day(status,adopt,date),prior=JSON.stringify(base);
+      const {payload}=completeDaySnapshot(proposal as never,base as never);
+      const patch=completeInPlace(proposal as never,base as never);
+      for(const saved of [payload,patch]){
+        expect(saved).toMatchObject({ftp:275,tte_observed_min:42,vlamax:0.31,map5min_w:310,
+          field_sources:base.field_sources,critical_metrics:{cycling:old,cyclingCandidate:proposal.critical_metrics.cycling,
+          bikeDayThresholdReview:{proposedFtpW:241,p20:{valueW:270,ftpConventionW:256.5},referenceKept:true,adoptConfirmedCp:false}}});
+        expect(saved.field_sources).not.toHaveProperty("tte_observed_min_record");
+      }
+      expect(JSON.stringify(base)).toBe(prior);
+    });
+  }
+  it("adopte une CP confirmée et non antérieure uniquement sur décision explicite ; archive alors la TTE",()=>{
+    const proposal=day("confirmed",true);
+    const previous={...base,critical_metrics:{cycling:old,cyclingCandidate:day("estimate").critical_metrics.cycling}};
+    for(const saved of [completeDaySnapshot(proposal as never,previous as never).payload,completeInPlace(proposal as never,previous as never)]){
+      expect(saved).toMatchObject({ftp:241,tte_observed_min:null,critical_metrics:{cycling:proposal.critical_metrics.cycling},
+        field_sources:{ftp:{source:"cp_test",testDate:"2026-12-10"},tte_observed_min_record:{value:42,refW:275}}});
+      expect(saved.critical_metrics).not.toHaveProperty("cyclingCandidate");
+    }
+  });
+  it("un P20 ou une rampe sans nouvel ajustement CP ne remplacent pas la FTP confirmée ; ancienne proposition préservée",()=>{
+    const earlier=day("estimate").critical_metrics.cycling;
+    const previous={...base,critical_metrics:{cycling:old,cyclingCandidate:earlier}};
+    for(const [origin,ftp] of [["test_20min",257],["entered",240]] as const){
+      const proposal={...day("estimate"),ftp,field_sources:{ftp:{source:origin,testDate:"2026-12-10"}},
+        critical_metrics:{bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date:"2026-12-10",selectedOrigin:origin,proposedFtpW:ftp,adoptConfirmedCp:false}}};
+      for(const saved of [completeDaySnapshot(proposal as never,previous as never).payload,completeInPlace(proposal as never,previous as never)]){
+        expect(saved).toMatchObject({ftp:275,tte_observed_min:42,vlamax:0.31,field_sources:base.field_sources,
+          critical_metrics:{cycling:old,cyclingCandidate:earlier,bikeDayThresholdReview:{referenceKept:true,proposedFtpW:ftp,selectedOrigin:origin}}});
+        expect(saved.field_sources).not.toHaveProperty("tte_observed_min_record");
+      }
+    }
+  });
+  it("ne transforme pas un premier Bike Day en référence confirmée",()=>{
+    const proposal=day("estimate");
+    const {payload}=completeDaySnapshot(proposal as never,null);
+    expect(payload).toEqual(proposal);
+  });
+});

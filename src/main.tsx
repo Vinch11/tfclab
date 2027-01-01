@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client";
-import App from "./App.tsx";
+import { BrowserRouter } from "react-router-dom";
+import PrintPreviewPage from "./pages/PrintPreviewPage";
+import {bootstrapTheme} from "./lib/themePreference";
 import "./index.css";
 
 // --- Stale chunk recovery -------------------------------------------------
@@ -57,7 +59,8 @@ const isInIframe = (() => {
     return true;
   }
 })();
-if (import.meta.env.PROD && !isInIframe && "serviceWorker" in navigator) {
+const isPrintRoute=/^\/print-preview\/?$/.test(window.location.pathname);
+if (!isPrintRoute && import.meta.env.PROD && !isInIframe && "serviceWorker" in navigator) {
   import("virtual:pwa-register")
     .then(({ registerSW }) => {
       const updateSW = registerSW({
@@ -81,4 +84,15 @@ if (import.meta.env.PROD && !isInIframe && "serviceWorker" in navigator) {
     .catch(() => {});
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+const root=createRoot(document.getElementById("root")!);
+if(isPrintRoute){
+  // The export already carries the complete document. Open the existing
+  // public print route without downloading Dashboard, auth or data providers.
+  // Normal app routes still use App and its existing guards and providers.
+  root.render(<BrowserRouter><PrintPreviewPage/></BrowserRouter>);
+}else{
+  // Apply the very same stored preference before the large app graph loads.
+  // The standalone print route deliberately does not inherit app theme state.
+  bootstrapTheme();
+  void import("./App.tsx").then(({default:App})=>root.render(<App/>));
+}

@@ -14,6 +14,7 @@ import type { DbSnapshot } from '@/hooks/useCloudData';
 import { archiveHeldDuration } from '@/lib/snapshotEditPatch';
 import { pickReferenceSnapshot } from '@/lib/referenceSnapshot';
 import { criticalEnvelope, mergeRunningTest, parseStoredCriticalMetrics } from '@/lib/criticalMetrics';
+import { confirmedBikeReference,eligibleBikeReferenceReplacement } from './bikeDayCapture';
 
 /** Fenêtre d'une campagne de tests : au-delà, les valeurs du bilan précédent ne sont pas reprises. */
 export const CAMPAIGN_DAYS = 42;
@@ -71,6 +72,16 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   const payload: Record<string, unknown> = { ...day };
   const carried: string[] = [];
   const daySources = object(day.field_sources);
+  const oldBike=confirmedBikeReference(base);
+  const incomingBike=parseStoredCriticalMetrics(day.critical_metrics).cycling;
+  const bikeReview=object(criticalEnvelope(day.critical_metrics).bikeDayThresholdReview);
+  // Only the Bike Day writer may propose adoption. The original declaration,
+  // raw watts and fit remain distinct. A confirmed old CP is not refreshed.
+  const alternateProposal=bikeReview.protocol==="tfcl-bike-threshold-review-v1"&&
+    (bikeReview.selectedOrigin==="test_20min"||bikeReview.selectedOrigin==="entered")&&
+    typeof day.ftp==="number"&&day.ftp>0&&bikeReview.proposedFtpW===day.ftp;
+  const keepBike=day.source==="bike_track_day"&&!!oldBike&&(!!incomingBike||alternateProposal)&&
+    (!eligibleBikeReferenceReplacement(base,incomingBike)||bikeReview.adoptConfirmedCp!==true);
   const baseSourcesIn = object(base.field_sources);
   for (const field of DAY_CARRIED_FIELDS) {
     const owner = VALUE_METADATA[field];
@@ -92,10 +103,41 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
     }
     if (!present(payload[field]) && present(base[field])) { payload[field] = base[field]; carried.push(field); }
   }
+  if(keepBike){
+    // The derived FTP and VLamax cannot come from an unadopted CP.
+    // Preserve each prior value and its own provenance, including nulls.
+    for(const field of ["ftp","vlamax","vlamax_source","vlamax_protocol","vlamax_is_reference"] as const){
+      payload[field]=base[field]??null;
+      delete daySources[field];
+      if(present(base[field])&&!carried.includes(field))carried.push(field);
+    }
+  }
   // Métriques critiques : enveloppe JSON partagée (cycling, running, durability, trackDay, poolDay…).
   const selected = criticalEnvelope(day.critical_metrics);
   const incoming = parseStoredCriticalMetrics(selected).running;
   const critical = { ...criticalEnvelope(base.critical_metrics), ...selected };
+  // Separate Track Day efforts can be saved on separate days. Preserve the
+  // raw counterpart (and its own historical date) when only one is entered.
+  // Do not turn the new Day date into the date of the carried effort.
+  if(day.source==="track_day"){
+    const oldCritical=criticalEnvelope(base.critical_metrics);
+    const ownDate=(row:Record<string,unknown>,field:string)=>Object.prototype.hasOwnProperty.call(row,field)?row[field]:row.date??null;
+    for(const [archive,fields] of [["trackVma",[["metres6","metres6Date"],["metres20","metres20Date"]]],["trackSprints",[["flying15Metres","flying15Date"]]]] as const){
+      const next=object(selected[archive]),old=object(oldCritical[archive]);
+      if(!Object.keys(next).length||!Object.keys(old).length)continue;
+      for(const [value,date] of fields)if(!present(next[value])&&present(old[value])){
+        next[value]=old[value];next[date]=ownDate(old,date);
+      }
+      critical[archive]=next;
+    }
+  }
+  if(keepBike){
+    critical.cycling=criticalEnvelope(base.critical_metrics).cycling;
+    if(incomingBike)critical.cyclingCandidate=criticalEnvelope(day.critical_metrics).cycling;
+    critical.bikeDayThresholdReview={...bikeReview,referenceKept:true,adoptConfirmedCp:false};
+  }else if(day.source==="bike_track_day"&&incomingBike&&eligibleBikeReferenceReplacement(base,incomingBike)&&bikeReview.adoptConfirmedCp===true){
+    delete critical.cyclingCandidate;
+  }
   if (incoming) {
     const merged = mergeRunningTest(base.critical_metrics, incoming, new Date().toISOString().slice(0, 10));
     critical.running = merged.running;
@@ -137,10 +179,10 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
     ['tte_observed_min', 'ftp', 'refW', 'tte_observed_min_record'],
     ['tte_observed_min_run', 'pace_threshold_sec_per_km', 'refPaceSec', 'tte_observed_min_run_record'],
   ] as const) {
-    if (!carried.includes(column) || !present((day as Record<string, unknown>)[threshold])) continue;
+    if (!carried.includes(column) || carried.includes(threshold) || !present((day as Record<string, unknown>)[threshold])) continue;
     const meta = object(sourcesOut[column]);
     const ref = typeof meta[refKey] === 'number' ? meta[refKey] as number : (base as Record<string, unknown>)[threshold] as number | null;
-    const now = (day as Record<string, unknown>)[threshold] as number;
+    const now = payload[threshold] as number;
     if (typeof ref !== 'number' || !(ref > 0) || !(now > 0) || Math.abs(ref - now) / now <= 0.05) continue;
     archiveHeldDuration(sourcesOut,column,record,refKey,payload[column],Math.round(ref),Math.round(now));
     // Historical fallback keeps the existing exclusion rule, not evidence that
@@ -152,7 +194,7 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   if (Object.keys(sourcesOut).length) payload.field_sources = sourcesOut;
   if (!present(payload.sport_main) && present(base.sport_main)) payload.sport_main = base.sport_main;
   if (carried.length) {
-    const note = `Complète le bilan du ${base.date} (${base.source}) : ${carried.length} valeur(s) reprise(s).`;
+    const note = `Complète le bilan du ${base.date} (${base.source}) : ${carried.length} valeur(s) reprise(s).`+(keepBike?" CP/FTP de référence conservées ; la nouvelle proposition reste distincte.":"");
     payload.coach_notes = [day.coach_notes, note].filter(Boolean).join(' — ').slice(0, 2000);
   }
   return { payload: payload as DayPayload, carried };
@@ -182,7 +224,8 @@ export function completeInPlace(day: DayPayload, base: Snap): Record<string, unk
   }
   patch.field_sources = sources;
   const label = day.date + ' (' + day.source + ')';
-  patch.coach_notes = [base.coach_notes, 'Complété par le Day du ' + label + (day.coach_notes ? ' : ' + day.coach_notes : '')].filter(Boolean).join(' — ').slice(0, 2000);
+  patch.coach_notes = [base.coach_notes, 'Complété par le Day du ' + label + (day.coach_notes ? ' : ' + day.coach_notes : ''),
+    day.source==='bike_track_day'&&object(criticalEnvelope(payload.critical_metrics).bikeDayThresholdReview).referenceKept===true?'CP/FTP de référence conservées ; nouvelle proposition en attente.':null].filter(Boolean).join(' — ').slice(0, 2000);
   return patch;
 }
 

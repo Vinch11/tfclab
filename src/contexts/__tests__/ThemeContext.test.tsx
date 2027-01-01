@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {bootstrapTheme} from "@/lib/themePreference";
 import { THEME_CONFIG, THEME_ORDER, ThemeProvider, useTheme } from "../ThemeContext";
 
 function ThemeControls() {
@@ -68,4 +69,27 @@ describe("Cockpit : thème optionnel et indépendant", () => {
     expect(document.documentElement).toHaveClass("dark", "emerald");
     expect(localStorage.getItem("theme")).toBe("emerald");
   });
+  it("applique le thème retenu avant le montage de React, puis conserve le même choix",()=>{
+    localStorage.setItem("theme_default_version","bevel-v2");
+    localStorage.setItem("theme","cockpit");
+    document.documentElement.classList.add("arbitrary-class","bevel");
+    bootstrapTheme();
+    expect(document.documentElement).toHaveClass("dark","cockpit","arbitrary-class");
+    expect(document.documentElement).not.toHaveClass("bevel");
+    render(<ThemeProvider><ThemeControls/></ThemeProvider>);
+    expect(screen.getByText("cockpit")).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("cockpit");
+    expect(localStorage.getItem("theme")).toBe("cockpit");
+  });
+  it("conserve la migration de défaut existante au démarrage à froid",()=>{
+    localStorage.setItem("theme_default_version","old");
+    localStorage.setItem("theme","cockpit");
+    bootstrapTheme();
+    expect(document.documentElement).toHaveClass("bevel");
+    expect(document.documentElement).not.toHaveClass("cockpit");
+    expect(localStorage.getItem("theme_default_version")).toBe("bevel-v2");
+    render(<ThemeProvider><ThemeControls/></ThemeProvider>);
+    expect(screen.getByText("bevel")).toBeInTheDocument();
+  });
+
 });

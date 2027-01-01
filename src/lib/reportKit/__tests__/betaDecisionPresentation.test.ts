@@ -17,6 +17,16 @@ describe('Bêta: écarts comparatifs distincts des priorités du Brief',()=>{
   expect(ref).toContain('ce n’est ni le classement des priorités du Brief');
   expect(ref).toContain('VLamax · Course à pied');
   expect(ref).toContain('Orientation aérobie');
+  expect(ref).toContain('Écarts du Compass — hors hiérarchie du Brief');
+  expect(ref).not.toContain('1. VLamax');
+  expect(stable).toContain('1. VLamax');
+  const short=coachDecision(brief,true,true);
+  expect(short).toContain('Plus grand écart affiché : VLamax · Course à pied — 15 %');
+  expect(short).not.toContain('1. VLamax');
+  expect(short).toContain('Repère interne TFCL');
+  expect(short).not.toContain('Bloc ciblé par le moteur');
+  expect(short).not.toContain('Orientation historique du Compass');
+
  });
  it('le tableau athlète Bêta garde les écarts chiffrés sans transformer leur ordre en conseil',()=>{
   const html=gapFigure(brief.ranked,false,brief,'other',undefined,true);
@@ -24,6 +34,7 @@ describe('Bêta: écarts comparatifs distincts des priorités du Brief',()=>{
   expect(html).toContain('VLamax');
   expect(html).toContain('0,46 mmol/L/s');
   expect(html).not.toContain('Ce qu’on va faire');
+  expect(html).not.toContain('1. VLamax');
  });
  it('l’édition athlète Bêta commence par la projection et ne nomme pas le premier écart comme orientation',()=>{
   const stable=buildAthleteProfileReportHTML(base as never);

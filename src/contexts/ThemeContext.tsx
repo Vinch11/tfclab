@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
-export type Theme = "dark" | "light" | "emerald" | "bevel" | "cockpit";
+import {applyThemeClass,readThemePreference,THEME_ORDER,type Theme} from "@/lib/themePreference";
+export {THEME_ORDER};
+export type {Theme};
 
 export const THEME_CONFIG: Record<Theme, { label: string; icon: string; description: string }> = {
   bevel: {
@@ -31,8 +33,6 @@ export const THEME_CONFIG: Record<Theme, { label: string; icon: string; descript
 
 };
 
-export const THEME_ORDER: Theme[] = ["bevel", "dark", "light", "emerald", "cockpit"];
-
 interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -42,35 +42,11 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-/** Bump this when a new default theme must be re-applied to existing users. */
-const THEME_DEFAULT_VERSION = "bevel-v2";
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      // One-time migration: force the new default theme once per version bump
-      if (localStorage.getItem("theme_default_version") !== THEME_DEFAULT_VERSION) {
-        localStorage.setItem("theme_default_version", THEME_DEFAULT_VERSION);
-        localStorage.setItem("theme", "bevel");
-        return "bevel";
-      }
-      const stored = localStorage.getItem("theme") as Theme;
-      if (stored && THEME_ORDER.includes(stored)) return stored;
-    }
-    return "bevel";
-  });
-
-
-
+  const [theme, setThemeState] = useState<Theme>(readThemePreference);
   useEffect(() => {
-    const root = document.documentElement;
-    THEME_ORDER.forEach((t) => root.classList.remove(t));
-    if (theme === "emerald" || theme === "cockpit") {
-      root.classList.add("dark", theme);
-    } else {
-      root.classList.add(theme);
-    }
-    localStorage.setItem("theme", theme);
+    applyThemeClass(theme);
+    try { localStorage.setItem("theme", theme); } catch { /* Storage blocked. */ }
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => setThemeState(newTheme);
