@@ -38,6 +38,16 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(row(buildBetaProjection(raw,{...ctx,goal:null}),"gindex-bike").relation).toBe("non_evalue");
     expect(row(buildBetaProjection({...raw,date:"2026-03-01"},ctx),"gindex-bike").relation).toBe("non_evalue");
   });
+  it("exploite une durée au seuil actuel comme repère descriptif, sans l'assimiler à une TTE mesurée",()=>{
+    const s={...bike,tte_observed_min:38,field_sources:{...bike.field_sources as object,tte_observed_min:{source:"manual",refW:270,testDate:date}}};
+    const p=buildBetaProjection(s,ctx),r=row(p,"tte-bike");
+    expect(r).toMatchObject({display:"38 min",relation:"repere_descriptif",gap:null});
+    expect(r.plot).toBeUndefined();
+    expect(r.detail).toContain("pas une TTE mesurée");
+    expect(r.athleteLine).toContain("suivre ta tenue au seuil");
+    expect(row(buildBetaProjection({...s,field_sources:{...s.field_sources,tte_observed_min:{source:"manual",refW:240,testDate:date}}},ctx),"tte-bike").relation).toBe("non_evalue");
+    expect(row(buildBetaProjection({...s,field_sources:{...s.field_sources,tte_observed_min:{source:"manual",refW:270,testDate:"2026-07-01"}}},ctx),"tte-bike").relation).toBe("non_evalue");
+  });
   it("isole un conflit entre efforts courts sans invalider une FTP indépendante, mais bloque les conflits directs",()=>{
     const p=buildBetaProjection({...bike,p30s_w:420,p60s_w:500},ctx);
     const g=p.readings[0].reading.gIndex.native;

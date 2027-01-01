@@ -1,0 +1,35 @@
+name: Temporary TFCL declaration and targeted regressions (read-only)
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - '.github/workflows/tfcl-beta-regenerate-declaration-temporary.yml'
+      - 'src/lib/beta/**'
+permissions:
+  contents: read
+jobs:
+  declaration-and-regressions:
+    if: github.event.pull_request.number == 638
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.19.0'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.0'
+      - run: bun install --frozen-lockfile
+      - name: Calculate the checked declaration with the repository generator
+        run: |
+          node scripts/preproduction/plan-release-source.mjs --write
+          node scripts/preproduction/plan-release-source.mjs
+          cat supabase/functions/_shared/planReleaseManifest.ts
+      - name: Check focused coaching and projection regressions
+        run: |
+          bunx tsc --noEmit -p tsconfig.app.json
+          bunx vitest run src/lib/beta/__tests__/bikeTierBoundary.test.ts src/lib/beta/__tests__/mechanicalProfile.test.ts src/lib/beta/__tests__/goalFit.test.ts src/lib/beta/__tests__/durabilityEvidence.test.ts src/lib/beta/__tests__/limiterReview.test.ts src/lib/beta/__tests__/visualSummary.test.ts src/lib/beta/__tests__/decisionReportDetail.test.ts
