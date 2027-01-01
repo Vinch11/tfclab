@@ -176,6 +176,24 @@ function HeadlineMetricCards({sports}:{sports:VisualSport[]}){
   </section>;
 }
 
+/** At a glance: distinguish mechanical orientation from the historical estimator. */
+function MechanicalProfileCards({projection}:{projection:BetaProjection}){
+  const profiles=projection.readings.flatMap(({sport,reading})=>reading.gIndex.native.mechanicalProfile?[{sport,profile:reading.gIndex.native.mechanicalProfile}]:[]);
+  if(!profiles.length)return null;
+  return <section aria-label="Signature mécanique G-Index" className="grid gap-3 lg:grid-cols-2" data-testid="beta-mechanical-overview">
+    {profiles.map(({sport,profile:p})=>{const scale=Math.max(100,...p.ratios.flatMap(r=>[r.pct,r.referencePct??100]));return <article key={sport} className="min-w-0 rounded-2xl border border-sky-500/25 bg-card p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2"><p className="text-xs font-medium text-primary">G-Index · signature mécanique · {SPORT_LABEL[sport]}</p><span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[10px] font-medium">{p.quality}</span></div>
+      <h4 className="mt-1 text-xl font-semibold leading-tight">{p.label}</h4>
+      {p.ratios.length>0&&<div className="mt-3 space-y-3">
+        {p.ratios.map(r=><div key={r.label}><div className="flex items-baseline justify-between gap-2 text-xs"><span>{r.label}</span><b className="tabular-nums">{fmt(r.pct)} %</b></div><div className="relative mt-1 h-2.5 rounded-full bg-muted" aria-hidden><div className="h-full rounded-full bg-sky-600 dark:bg-sky-400" style={{width:barWidth(r.pct,scale)+"%"}}/><div className="absolute -top-0.5 h-3.5 border-l border-slate-500" style={{left:barWidth(r.referencePct??100,scale)+"%"}}/></div><div className="mt-1 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>{fmt(r.first)} / {fmt(r.second)} {r.unit}</span><span>{r.referencePct!==undefined?"Repère interne "+r.referencePct+" %":"Base 100 %"}</span></div></div>)}
+        <p className="text-[11px] text-muted-foreground">Échelle commune en % · trait : repère interne ou base 100 %. Pas de mesure de glycolyse.</p>
+      </div>}
+      <p className="mt-3 rounded-lg bg-primary/5 p-2 text-xs leading-relaxed"><b>Pour l’objectif : </b>{p.goalLine}</p>
+      <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Provenance et méthode</summary><p className="mt-2">{p.coachLine}</p></details>
+    </article>})}
+  </section>;
+}
+
 /** First-screen synthesis: numbers before explanation, honest blanks before
  * artificial gauges. Tooltips/details are optional, not a second projection. */
 export function BetaVisualSummary({projection}:{projection:BetaProjection}){
@@ -192,11 +210,12 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
       </div>
       <HeadlineMetricCards sports={sports}/>
     </div>
+    <MechanicalProfileCards projection={projection}/>
     {projection.bikeThresholdReview&&<BikeThresholdReviewCard review={projection.bikeThresholdReview}/>}
     <GoalFitCoverage projection={projection}/>
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label} · {e.display}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">
-      {sports.map(item=>{const {sport,pairs,links,best20,shared,gIndexFlow}=item;const metrics=item.metrics.filter(m=>m!==headlineMetric(item)&&(!gIndexFlow||m.label!=="G-Index"));if(!metrics.length&&!links.length&&!best20&&!pairs.length&&!shared?.length&&!gIndexFlow)return null;const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
+      {sports.map(item=>{const {sport,pairs,links,best20,shared,gIndexFlow}=item;const metrics=item.metrics.filter(m=>m!==headlineMetric(item)&&m.label!=="G-Index · signature mécanique"&&(!gIndexFlow||m.label!=="G-Index"));if(!metrics.length&&!links.length&&!best20&&!pairs.length&&!shared?.length&&!gIndexFlow)return null;const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
         <header className="flex items-center gap-2 border-b border-border/60 px-4 py-3"><span className="rounded-lg bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300"><Icon className="size-5" aria-hidden/></span><h4 className="font-semibold">{SPORT_LABEL[sport]}</h4></header>
         {visible.length>0&&<div className={`grid ${visible.length>1?"grid-cols-2":"grid-cols-1"} gap-px bg-border/50`}>
           {visible.map(m=><details key={m.label} className={`group min-w-0 bg-card p-3 ${m.evidence==="excluded"?"border-l-2 border-amber-500/70":""}`}><summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><div className="flex items-start justify-between gap-1"><span className="text-xs font-medium text-muted-foreground">{m.label}</span><ChevronDown className="size-3 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden/></div><p className="mt-1 break-words text-base font-semibold leading-snug tabular-nums">{m.value}</p><p className="mt-1 text-[11px] leading-snug text-muted-foreground">{m.state}</p></summary><p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">{m.detail}</p></details>)}
