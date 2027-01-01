@@ -108,6 +108,8 @@ export const TESTING_FIELD_LABELS: Record<TestingField, string> = {
 export interface MergedFieldOrigin {
   date: string;
   source: string;
+  /** Exact source row: same date/source labels can describe different efforts. */
+  snapshotId: string;
 }
 
 export interface MergedTestingSnapshot {
@@ -138,7 +140,8 @@ export function mergeTestingWeekSnapshots(
     .sort((a, b) => {
       const byDate = a.date.localeCompare(b.date);
       if (byDate !== 0) return byDate;
-      return (a.created_at ?? "").localeCompare(b.created_at ?? "");
+      const byCreation = (a.created_at ?? "").localeCompare(b.created_at ?? "");
+      return byCreation || a.id.localeCompare(b.id);
     });
 
   const fields: MergedTestingSnapshot["fields"] = {};
@@ -150,7 +153,7 @@ export function mergeTestingWeekSnapshots(
       const value = snap[field];
       if (isPresent(value)) {
         fields[field] = value;
-        fieldOrigins[field] = { date: snap.date, source: snap.source };
+        fieldOrigins[field] = { date: snap.date, source: snap.source, snapshotId: snap.id };
         contributingIds.add(snap.id);
       }
     }
@@ -187,7 +190,9 @@ export function buildConsolidatedSnapshotPayload(
       for (const [key, value] of Object.entries(fs)) {
         // Provenance gardée seulement si la valeur retenue vient de ce même bilan.
         const origin = merged.fieldOrigins[key as TestingField];
-        if (!origin || (origin.date === snap.date && origin.source === snap.source)) sources[key] = value;
+        // A tracked field without a winning value must not inherit orphan metadata.
+        // For a winning field compare the exact row, not its date/source labels.
+        if (origin?.snapshotId === snap.id || (!TESTING_FIELDS.includes(key as TestingField) && !origin)) sources[key] = value;
       }
     }
   }
