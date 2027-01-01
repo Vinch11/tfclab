@@ -1,0 +1,22 @@
+name: G-Index candidate release declaration (offline)
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/temporary-gindex-release-declaration.yml"
+permissions:
+  contents: read
+jobs:
+  declaration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Generate and verify declaration (no deploy)
+        run: |
+          node scripts/preproduction/plan-release-source.mjs --write
+          node scripts/preproduction/plan-release-source.mjs
+          cat supabase/functions/_shared/planReleaseManifest.ts
