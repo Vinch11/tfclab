@@ -59,6 +59,24 @@ describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
     expect(html).toContain("760 W");expect(html).toContain("270 W");expect(html).toContain("Rapport mécanique descriptif");
     expect(betaReportSectionsHTML(p,"athlete").decision).toContain('data-beta-visual-summary="true"');
   });
+  it("affiche la signature mécanique indicative dans les deux rapports, le Brief et la hiérarchie, sans altérer les rangs ni la sortie native",()=>{
+    const snapshot={date:"2026-12-20",ftp:250,p30s_w:550,p60s_w:400,map5min_w:300,pmax_5s:900};
+    const p=buildBetaProjection(snapshot,{...ctx,goal:"703"});
+    const bike=p.readings.find(r=>r.sport==="bike")!.reading;
+    expect(bike.gIndex.native.mechanicalProfile).toMatchObject({direction:"explosive",quality:"Indicatif"});
+    expect(visualSports(p).find(r=>r.sport==="bike")!.metrics.find(m=>m.label==="G-Index · signature mécanique")?.value).toBe("Tendance explosive");
+    const rank=p.hierarchy.find(h=>h.kind==="gindex"&&h.label.includes("Vélo"));
+    expect(rank?.rank).toBeNull();expect(rank?.detail).toContain("Tendance explosive");
+    for(const audience of ["coach","athlete"] as const){
+      const html=betaReportSectionsHTML(p,audience).decision;
+      expect(html).toContain('data-beta-mechanical-profile="bike"');
+      expect(html).toContain("Tendance explosive");expect(html).toContain("Indicatif");expect(html).toContain("220 %");
+    }
+    const brief=betaBriefMarkdown("STABLE EXACT",p,"Fictif");
+    expect(brief.split("# Partie B")[0]).not.toContain("Tendance explosive");
+    expect(brief.split("# Partie B")[1]).toContain("Tendance explosive");
+    expect(p.goalFit.rows.find(r=>r.id==="gindex-bike")?.detail).toContain("Tendance explosive");
+  });
   it("encode séparément les conflits entre efforts et les exclusions propres au modèle",()=>{
     const date="2026-12-20";
     const snapshot={date,ftp:250,p30s_w:620,p60s_w:430,map5min_w:320,pmax_5s:1350,
