@@ -188,7 +188,7 @@ function MechanicalProfileCards({projection}:{projection:BetaProjection}){
         {p.ratios.map(r=><div key={r.label}><div className="flex items-baseline justify-between gap-2 text-xs"><span>{r.label}</span><b className="tabular-nums">{fmt(r.pct)} %</b></div><div className="relative mt-1 h-2.5 rounded-full bg-muted" aria-hidden><div className="h-full rounded-full bg-sky-600 dark:bg-sky-400" style={{width:barWidth(r.pct,scale)+"%"}}/><div className="absolute -top-0.5 h-3.5 border-l border-slate-500" style={{left:barWidth(r.referencePct??100,scale)+"%"}}/></div><div className="mt-1 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>{fmt(r.first)} / {fmt(r.second)} {r.unit}</span><span>{r.referencePct!==undefined?"Repère interne "+r.referencePct+" %":"Base 100 %"}</span></div></div>)}
         <p className="text-[11px] text-muted-foreground">Échelle commune en % · trait : repère interne ou base 100 %. Pas de mesure de glycolyse.</p>
       </div>}
-      <p className="mt-3 rounded-lg bg-primary/5 p-2 text-xs leading-relaxed"><b>Pour l’objectif : </b>{p.goalLine}</p>
+      <p className="mt-3 rounded-lg bg-primary/5 p-2 text-xs leading-relaxed"><b className="block">{p.relevanceLabel}</b>{p.goalLine}</p>
       <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Provenance et méthode</summary><p className="mt-2">{p.coachLine}</p></details>
     </article>})}
   </section>;
