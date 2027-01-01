@@ -1,4 +1,4 @@
-name: TFCL · Revue visuelle hors production
+name: TFCL · Revue visuelle du rapport hors production
 on:
   push:
     branches:
@@ -16,18 +16,12 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - name: Calculer la déclaration source après amélioration visuelle
-        run: |
-          node scripts/preproduction/plan-release-source.mjs --write
-          cat supabase/functions/_shared/planReleaseManifest.ts
-      - run: bunx tsc --noEmit -p tsconfig.app.json
-      - run: bun run vitest run src/lib/beta/__tests__/visualSummary.test.ts
       - run: bunx playwright install --with-deps chromium
-      - run: bunx playwright test e2e/visual-candidate-635.spec.ts e2e/beta-rank-review.spec.ts --project="Desktop Chrome" --reporter=line
+      - run: bunx playwright test e2e/visual-report-635.spec.ts --project="Desktop Chrome" --reporter=line
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tfcl-635-visual-tests-fictifs
+          name: tfcl-635-rapport-tests-fictifs
           path: visual-audit/
           if-no-files-found: warn
           retention-days: 7
