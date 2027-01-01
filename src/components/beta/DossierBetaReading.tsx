@@ -1,3 +1,5 @@
+import {fitObstacleLabels,FIT_OBSTACLE_LABELS} from "@/lib/beta/goalFit";
+import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ClipboardCopy, Download } from "lucide-react";
@@ -10,7 +12,9 @@ import { ACTIONS_NOTE, PROFILE_CONTEXT_NOTE, SPORT_LABEL, buildBetaProjection, t
 import {readTestingDayPair,type PairSnapshot} from "@/lib/beta/testingDayPair";
 import {TestingDaySelector} from "@/components/beta/TestingDaySelector";
 import {durabilityDisplay,type DurabilityTestRecord} from "@/lib/beta/durabilityEvidence";
+import type {HoldTestRecord} from "@/lib/beta/holdEvidence";
 import type {ArchiveTestRecord} from "@/lib/beta/testArchiveReview";
+import {BetaVisualSummary} from "@/components/beta/BetaVisualSummary";
 import {validTestDate} from "@/lib/testMeasurementReview";
 import type { DossierSnapshot,StableLimiterDetail } from "@/lib/beta/fromDossier";
 
@@ -21,11 +25,13 @@ export interface DossierBetaInput {
   ambition: string;
   age?: number | null;
   profileCss?: number | null;
+  performanceGoal?: unknown;
   /** Le bilan de référence déjà utilisé par l'écran stable : le même objet, jamais une copie. */
   snapshot: DossierSnapshot | null;
   athleteId?:string;
   comparisonSnapshots?:readonly PairSnapshot[];
   durabilityTests?:readonly DurabilityTestRecord[];
+  holdTests?:readonly HoldTestRecord[];
   archiveTests?:readonly ArchiveTestRecord[];
   /** Rangs structurés de référence du Brief IA TFCL 2.1 (ordre/exclusions validés du coach). */
   stableHierarchy?: string[];
@@ -37,16 +43,16 @@ export interface DossierBetaInput {
 /** Projection bêta du dossier ouvert ; null en TFCL 2.1, pour que rien de bêta ne soit calculé ni utilisé. */
 export function useBetaProjection(input: DossierBetaInput | null): BetaProjection | null {
   const { beta,testingDaySelection } = useVersionMode();
-  const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots,durabilityTests=input?.durabilityTests,archiveTests=input?.archiveTests;
+  const athleteId=input?.athleteId,comparisonSnapshots=input?.comparisonSnapshots,durabilityTests=input?.durabilityTests,archiveTests=input?.archiveTests,holdTests=input?.holdTests,performanceGoal=input?.performanceGoal;
   const profileCss = input?.profileCss;
   const goal = input?.goal, ambition = input?.ambition, age = input?.age, snapshot = input?.snapshot, today = input?.today;
   const key = JSON.stringify(input?.stableHierarchy ?? []);
   const detailKey = JSON.stringify(input?.stableLimiterDetails ?? []);
   const enabled = beta && input !== null;
   return useMemo(() => enabled && ambition !== undefined && snapshot !== undefined
-    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, today, athleteId, comparisonSnapshots, durabilityTests, archiveTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
+    ? buildBetaProjection(snapshot, { goal, ambition, age, profileCss, performanceGoal, today, athleteId, comparisonSnapshots, durabilityTests, archiveTests, holdTests, stableHierarchy: JSON.parse(key), stableLimiterDetails: JSON.parse(detailKey) },
       athleteId&&comparisonSnapshots ? readTestingDayPair(testingDaySelection,comparisonSnapshots,athleteId,validTestDate(today)?today:new Date().toISOString().slice(0,10)):null) : null,
-    [enabled, goal, ambition, age, profileCss, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,archiveTests,testingDaySelection]);
+    [enabled, goal, ambition, age, profileCss, performanceGoal, snapshot, key, detailKey, today,athleteId,comparisonSnapshots,durabilityTests,archiveTests,holdTests,testingDaySelection]);
 }
 
 interface Props extends DossierBetaInput {
@@ -76,7 +82,13 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">{r.label}</span>
-              <span className="block text-xs leading-snug text-muted-foreground">{r.detail}</span>
+              <>{r.stableComparison&&<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground"><span>Valeur Stable <b className="text-foreground">{r.stableComparison.value?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span><span>Cible Stable <b className="text-foreground">{r.stableComparison.target?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span></span>}</>
+              {r.review&&<div data-testid="beta-rank-review" data-review-state={r.review.state} className="mt-2 space-y-1.5">
+                <span className="inline-flex max-w-full rounded-md border border-sky-600/25 bg-sky-500/5 px-2 py-1 text-[11px] font-medium leading-tight text-foreground">{REVIEW_STATES[r.review.state]}</span>
+                {r.review.observations.length>0&&<div className="grid gap-1 sm:grid-cols-2">{r.review.observations.map(o=><div key={o.label} className="min-w-0 rounded-lg bg-muted/50 px-2 py-1.5"><span className="block text-[10px] leading-tight text-muted-foreground">{o.label}</span><b className="block break-words text-xs tabular-nums">{o.value}</b><span className="block text-[10px] leading-tight text-muted-foreground">{o.status}</span></div>)}</div>}
+                <p className="text-[11px] leading-snug text-muted-foreground">{r.review.check}</p>
+              </div>}
+              <details className="mt-0.5 text-xs text-muted-foreground"><summary className="cursor-pointer font-medium">Justification et données</summary><p className="mt-1 leading-snug">{r.detail}</p></details>
             </span>
           </li>
         ))}
@@ -86,11 +98,12 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
   return (
     <div data-testid="dossier-beta-hierarchy" className="rounded-2xl bg-card p-3 sm:p-4">
       <p className="text-sm font-medium text-foreground">Hiérarchie bêta des limiteurs</p>
+      <p className="mt-1 text-xs text-muted-foreground">Nature de la lecture Bêta, pas une validation du rang ni un nouvel ordre.</p>
       <div className="mt-2 grid gap-4 md:grid-cols-2">
         {group("Rangs stables de référence · Brief IA TFCL 2.1", rows.filter((r) => r.kind === "stable"), "dossier-beta-stable-ranks", note)}
         {group("Nouvelles pistes à examiner · non classées", rows.filter((r) => r.kind !== "stable"), "dossier-beta-pistes", null)}
       </div>
-      <p className="mt-3 text-xs leading-snug text-muted-foreground" data-testid="dossier-beta-rerank-note">{rerankNote}</p>
+      <details className="mt-3 text-xs leading-snug text-muted-foreground" data-testid="dossier-beta-rerank-note"><summary className="cursor-pointer font-medium">Comment sont établis les rangs ?</summary><p className="mt-1">{rerankNote}</p></details>
     </div>
   );
 }
@@ -112,6 +125,9 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
         {sameDossierNote ? "Même dossier que TFCL 2.1 : " : ""}<span className="font-medium text-foreground">{athleteName}</span> · {bilanLabel}. {ACTIONS_NOTE}
         <span className="block mt-1" data-testid="dossier-beta-profile-context">{profileContextLabel}. {PROFILE_CONTEXT_NOTE}</span>
       </p>
+      <BetaVisualSummary projection={projection}/>
+      <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+      <details className="rounded-2xl border border-border/60 p-3 sm:p-4" data-testid="beta-deep-reading"><summary className="cursor-pointer text-sm font-semibold">Analyse détaillée par discipline et provenance</summary><div className="mt-3 space-y-3">
       {projection.vo2Evidence.length > 0 && <section data-testid="dossier-beta-vo2" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
         <h4 className="text-sm font-medium text-foreground">VO₂max : provenance du bilan</h4>
         {projection.vo2Evidence.map(e=><div key={e.label}><p className="text-sm font-medium">{e.label}</p><p className="text-xs leading-relaxed text-muted-foreground">{e.detail}</p></div>)}
@@ -177,14 +193,16 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
               <span className="text-xs text-muted-foreground">{SPORT_LABEL[r.sport]} · {r.label}</span>
               <span className="block text-base font-semibold tabular-nums">{r.display}</span>
               <span className="block text-xs text-muted-foreground">{r.reference??"Pas de repère applicable"} · {r.relation==="non_evalue"?"Non évalué":r.relation==="position_arithmetique"?"Écart arithmétique":r.relation==="position_experimentale"?"Position expérimentale":"Repère descriptif"}</span>
+              {r.obstacles.length>0&&<span className="block text-[11px] font-medium text-muted-foreground">{fitObstacleLabels(r).join(" · ")}</span>}
               {r.gap!=null&&<span className="block text-xs font-medium">{r.gap>0?"+":""}{r.gap.toLocaleString("fr-FR",{maximumFractionDigits:2})} {r.id==="ftpkg"?"W/kg":"km/h"} d'écart arithmétique</span>}
             </summary>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{r.detail}</p>
+            {r.obstacles.map((o,i)=><p key={i} className="mt-1 text-xs text-muted-foreground"><strong>{FIT_OBSTACLE_LABELS[o.kind]} :</strong> {o.detail}</p>)}
             {r.inputs.length>0&&<p className="mt-1 text-xs text-muted-foreground">Entrées : {r.inputs.join(", ")}</p>}
           </details>)}
         </div>
       </section>
-      <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
+      </div></details>
       <details className="rounded-2xl bg-card p-3 sm:p-4" data-testid="beta-review-agenda">
         <summary className="cursor-pointer text-sm font-medium">Revue coach · vérifications avant le plan (non classées)</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">{projection.reviewLines.map(l=><li key={l}>{l}</li>)}</ul>
@@ -267,6 +285,7 @@ export function BetaDashboardOverview({athleteName,...input}:DossierBetaInput & 
         <p className="text-sm font-medium">{athleteName} · {projection.bilanLabel}</p>
         <p className="text-xs leading-relaxed text-muted-foreground">{projection.profileContextLabel}. {ACTIONS_NOTE}</p>
         {!hasComparison&&<p data-testid="beta-dashboard-goal-fit" className="text-xs leading-relaxed text-muted-foreground">Goal Fit : aucun indicateur comparable aux repères en l’état. Ce manque de couverture ne constitue pas un verdict sur la préparation.</p>}
+        <BetaVisualSummary projection={projection}/>
         <HierarchyLadder rows={projection.hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote}/>
       </div>
     </ExperimentalZone>

@@ -79,10 +79,12 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     intro: `${firstName}, voici ce que tes efforts racontent déjà. On part de tes repères pour comprendre ce qui te rapproche de ton objectif et choisir la suite de ton entraînement.`,
     meta: [['Objectif', d.objectifLabel], ['Ambition', d.ambitionLabel], ['Objectif principal', d.mainRace ?? ''], ['Prochaine course', d.nextRace ?? ''], ['Bilan de référence', d.snapshotDate ? dateLabel(d.snapshotDate) : 'À compléter'], ['Édition du', d.generatedAt]],
     sport: sports[0], logo: d.logoBase64 });
+  const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,'athlete'):null;
   const opening = chapter('portrait', 'Ce que tes tests racontent', `
+    ${betaSections && brief ? '<p class="edition-caption" data-beta-stable-reference="true">Cette partie reprend les comparaisons habituelles de ton profil ; elles ne déterminent pas à elles seules la priorité de ton entraînement. Une estimation n’est pas une mesure de laboratoire.</p>' : ''}
     ${support ? `<p class="edition-deck">${support.r.key === 'vo2max' ? 'Ta VO₂max est un repère commun à tes sports.' : `En ${sportName[support.sport].toLowerCase()}, le repère de ${esc(support.r.label)} aide à lire ton profil.`} Ton bilan indique <b>${fmt(support.r.value!)} ${esc(support.r.unit)}</b>, dans la plage de comparaison de ton objectif (${esc(referenceRange(support.r))}). Sa portée dépend de la qualité des données : vérifie la provenance indiquée dans les jauges.</p>` : `<p class="edition-deck">${brief ? 'On part des efforts que tu as déjà réalisés. Ton prochain test permettra de situer les qualités sur lesquelles tu peux t’appuyer.' : 'Ton coach confrontera tes repères aux prochains tests pour identifier les axes de progression.'}</p>`}
-    ${first ? `<h3>Ce qui mérite ton attention en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel))}${swimGapNote(d.swimming?.gauge)}` : ''}
-    ${flow ? `<div class="note"><b>Orientation de travail à confirmer avec ton coach</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
+    ${first ? `<h3>${betaSections ? 'Écart de comparaison' : 'Ce qui mérite ton attention'} en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(betaSections ? 'Ce repère montre un écart de comparaison, pas une priorité de travail.' : guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel), undefined, !!betaSections)}${swimGapNote(d.swimming?.gauge)}` : ''}
+    ${flow ? betaSections ? `<div class="note"><b>La suite de ton entraînement</b><p>Ton coach conserve la priorité de travail déjà retenue avec toi et vérifie les pistes expérimentales avant tout changement.</p></div>` : `<div class="note"><b>Orientation de travail à confirmer avec ton coach</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
     ${preparationTimeline(d.roadmap, [d.objectifLabel, d.mainRace].filter(Boolean).join(' · '), true)}
     <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>Cette trajectoire présente les grandes étapes, pas un programme de séances. Ton coach adapte la planification à tes tests, tes retours et ta récupération. Les séances détaillées sont communiquées progressivement dans Nolio.</p></div>
@@ -140,9 +142,9 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     : 'Voici, pour chaque discipline de ta course, l’intensité visée, les glucides que ton corps devrait brûler et ceux à prévoir.';
   const fuels = visualChapter('carburants', fuelTitle, fuelDeck, curve + carbs);
   // Règle coach (13/11/2026) : aucun historique ni progression dans le rapport athlète ; l'historique reste dans l'édition coach.
-  const betaSections=d.betaProjection?betaReportSectionsHTML(d.betaProjection,'athlete'):null;
-  const nav:[string,string][]=[['portrait','Ton profil']];
-  if(betaSections)nav.push(['beta-profil','Lecture bêta']);
+  const nav:[string,string][]=[];
+  if(betaSections)nav.push(['beta-profil','Nouvelle lecture']);
+  nav.push(['portrait', betaSections && brief ? 'Repères habituels' : 'Ton profil']);
   if (portrait) nav.push(['empreinte','Tes jauges']);
   if (terrain) nav.push(['terrain','Tes tests']);
   if (fuels) nav.push(['carburants','Tes carburants']);
@@ -154,5 +156,5 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
   if (movement) nav.push(FUNCTIONAL_NAV);
   nav.push(['suivi','Ton prochain bilan']);
   return reportDocument({title: `Rapport athlète — ${d.athleteName}`, extraCSS: ATHLETE_VISUAL_CSS + PEDAGOGY_CSS + editionCSS + INTENSITY_CARBS_CSS + (movement ? FUNCTIONAL_CSS : ''),
-    body: `<main class="edition">${cover}${editionNav(nav)}${opening}${betaSections?.decision??""}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
+    body: `<main class="edition">${cover}${editionNav(nav)}${betaSections?.decision??""}${opening}${portrait}${terrain}${fuels}${journey}${swim}${disciplines}${movement}${betaSections?.review??""}<div class="edition-ending">${review}<footer>Two For Coaching Lab · ${esc(d.athleteName)} · ${esc(d.generatedAt)}</footer></div></main>`});
 }

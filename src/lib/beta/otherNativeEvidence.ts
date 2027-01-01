@@ -4,7 +4,7 @@
 import { criticalEnvelope } from "@/lib/criticalMetrics";
 import { validTestDate } from "@/lib/testMeasurementReview";
 import { computeRunEconomyScore } from "@/lib/runningEconomySnapshot";
-import { dateLimits } from "./criticalFitReview";
+import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import type { DossierSnapshot, DossierContext, DossierSport } from "./fromDossier";
 
 const obj=(x:unknown):Record<string,unknown>=>x!=null&&typeof x==="object"&&!Array.isArray(x)?x as Record<string,unknown>:{};
@@ -14,10 +14,10 @@ const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
 const day=(v:string)=>v.split("-").reverse().join("/");
 const same=(a:number,b:number)=>Math.abs(a-b)<=32*Number.EPSILON*Math.max(1,Math.abs(a),Math.abs(b));
 const source=(raw:unknown)=>typeof raw==="string"?raw.trim().toLowerCase():typeof obj(raw).source==="string"?String(obj(raw).source).trim().toLowerCase():"";
-const testDate=(m:Record<string,unknown>)=>m.testDate??m.date;
-const conflict=(m:Record<string,unknown>)=>m.testDate!=null&&m.date!=null&&m.testDate!==m.date;
+const testDate=(m:Record<string,unknown>)=>readEvidenceDate(m).date;
+const conflict=(m:Record<string,unknown>)=>readEvidenceDate(m).conflict;
 
-export type OtherNativeEvidence={id:"css"|"economy";label:string;display:string;detail:string;athleteLine:string};
+export type OtherNativeEvidence={id:"css"|"economy";label:string;display:string;detail:string;athleteLine:string;evidenceIssue:string|null};
 
 function cssEvidence(s:DossierSnapshot,ctx:DossierContext,today:string):OtherNativeEvidence {
   const raw=obj(s.field_sources).css,m=obj(raw),origin=source(raw),date=testDate(m);
@@ -43,7 +43,7 @@ function cssEvidence(s:DossierSnapshot,ctx:DossierContext,today:string):OtherNat
   ];
   const archive=archiveOK?` Archive Pool Day : bassin ${a.poolMetres} m, 200 m ${fmt(Number(a.t200))} s, 400 m ${fmt(Number(a.t400))} s ; (t400 − t200) / 2 = ${fmt(replay!)} s/100 m${match?" (concordance arithmétique).":" (sans concordance avec une CSS du bilan)."}`:Object.keys(a).length?" Archive Pool Day incomplète ou incohérente.":" Aucun couple brut 200/400 m disponible.";
   const fallback=profile!=null?(value==null?" Référence du profil hors bilan, sans date de test.":!inStableRange||!same(profile,value)?` Référence profil distincte : ${fmt(profile)} s/100 m (hors bilan, date non établie).`:""):"";
-  return {id:"css",label:"CSS · natation",display,detail:`${display} · ${value==null?"CSS du bilan absente":linked?"Calcul Pool Day documenté (rejeu arithmétique)":"Valeur enregistrée"}${validTestDate(date)&&value!=null?" · date déclarée "+day(date):""}.${archive}${fallback} ${limits.join(" ")} Vmax de nage et profil glycolytique non évalués : les chronos sprint ne sont pas archivés dans ce champ. Aucun repère Goal Fit ni rang ajouté.`,
+  return {id:"css",label:"CSS · natation",display,evidenceIssue:linked&&!limits.length?null:value!=null||profile!=null?"CSS enregistrée ; vérifier origine, chronos bruts et date réelle.":"CSS absente du bilan et du profil.",detail:`${display} · ${value==null?"CSS du bilan absente":linked?"Calcul Pool Day documenté (rejeu arithmétique)":"Valeur enregistrée"}${validTestDate(date)&&value!=null?" · date déclarée "+day(date):""}.${archive}${fallback} ${limits.join(" ")} Vmax de nage et profil glycolytique non évalués : les chronos sprint ne sont pas archivés dans ce champ. Aucun repère Goal Fit ni rang ajouté.`,
     athleteLine:`Natation — CSS : ${display}. ${linked&&!limits.length?"Le calcul à partir des chronos de 200 et 400 m est cohérent.":"Cette valeur ne confirme pas à elle seule une capacité actuelle ; ton coach vérifie les sources du test."} Ce repère ne mesure pas ta glycolyse et ne suffit pas pour juger ton objectif.`};
 }
 
@@ -76,7 +76,7 @@ function economyEvidence(s:DossierSnapshot,today:string):OtherNativeEvidence {
     ...(valid&&!estimate&&validTestDate(metaDate)?["Date déclarée : "+day(metaDate)+"."]:[]),
     ...(valid&&!estimate?dateLimits(metaDate,today,"d'économie CAP"):estimate?["Les dates/provenances des entrées doivent être vérifiées ; aucun test d'économie indépendant."]:[]),
   ];
-  return {id:"economy",label:"Économie CAP · score existant",display,detail:`${display} · ${details.join(" ")} Aucun coût O₂/kg/km déduit, aucune catégorie, cible, conclusion ou priorité bêta.`,
+  return {id:"economy",label:"Économie CAP · score existant",display,evidenceIssue:valid?null:"Score CAP absent ou non admissible sur sa propre échelle.",detail:`${display} · ${details.join(" ")} Aucun coût O₂/kg/km déduit, aucune catégorie, cible, conclusion ou priorité bêta.`,
     athleteLine:`Économie CAP : ${display}. ${estimate?"Cette valeur est estimée à partir d'autres indicateurs de ton bilan.":"Ce score ne démontre pas une mesure directe de ton coût énergétique."} Ton coach la relit avec les données existantes ; elle ne crée pas de priorité.`};
 }
 

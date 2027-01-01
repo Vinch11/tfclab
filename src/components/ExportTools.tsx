@@ -200,6 +200,7 @@ export interface ReportSections {
 interface ExportOptions {
   sections: ReportSections;
   audience?: "athlete" | "staff";
+  betaDetail?: "decision" | "complete";
 }
 
 // ReportSections interface - defines available sections in PDF export
@@ -333,6 +334,7 @@ interface ExportPayload {
   planStartDate?: string;
   // Audience du rapport (dérivée du preset actif) — pilote le rendu, jamais les calculs
   audience?: "athlete" | "staff";
+  betaDetail?: "decision" | "complete";
 }
 
 // =============================================
@@ -8325,14 +8327,14 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ['evolution','Évolution individuelle','Même indicateur, même discipline. Les dates, les résultats et leur provenance permettent de discuter la comparabilité de deux bilans.',visuals.evolution],
   ].filter(([, , , content])=>content);
   const strategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
+  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach', options.betaDetail ?? 'decision'):null;
   const nav: [string, string][] = [];
-  if (payload.reportBrief) nav.push(['lecture-coach', 'Décision']);
+  if(betaSections)nav.push(['beta-decision','Hiérarchie bêta']);
+  if (payload.reportBrief) nav.push(['lecture-coach', betaSections ? 'Écarts Stable' : 'Décision']);
   if (strategy || payload.calendar !== undefined) nav.push(['planification', 'Ligne du temps']);
   nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
-  const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach'):null;
-  if(betaSections)nav.push(['beta-decision','Lecture bêta']);
   nav.push(['executive-overview', 'Repères'], ['report-reading', 'Interprétation'], ['staff-evidence', 'Tests et sources']);
   // Bilan fonctionnel (FMS) : annexe factuelle, séparée du Compass ; absente sans bilan enregistré.
   const functionalSection = functionalCoachSectionHTML(functionalAssessments, athlete.id);
@@ -8342,7 +8344,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>${htmlEscape(title)}</title>
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
-    ${payload.reportBrief ? coachDecision(payload.reportBrief) : ''}${betaSections?.decision??''}
+    ${betaSections?.decision??''}${payload.reportBrief ? coachDecision(payload.reportBrief, !!betaSections, !!betaSections && options.betaDetail !== 'complete') : ''}
     ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
     ${plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('')}
     ${gridPreview}
@@ -9752,6 +9754,8 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
   const functionalPick = pickAthleteAssessment(functional.data ?? [], athlete.id);
   // Charger les sections depuis le localStorage via la fonction utilitaire
   const [sections, setSections] = useState<ReportSections>(getSectionVisibility);
+  // Choix local à la fenêtre : jamais enregistré dans le dossier ni dans les réglages Stable.
+  const [betaFullEvidence,setBetaFullEvidence] = useState(false);
   
   // Persister les sections
   useEffect(() => {
@@ -9837,7 +9841,7 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
       } else {
         const performance = computePerformanceReport(payload, opts);
         if (kind === "coach") {
-          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff" }, calibrationEvidences ?? calibration.evidences, functional.data ?? [], betaProjection);
+          html = buildStaffGradeReportHTML(payload, performance, logoBase64, { sections, audience: "staff", betaDetail: betaFullEvidence ? "complete" : "decision" }, calibrationEvidences ?? calibration.evidences, functional.data ?? [], betaProjection);
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
@@ -9966,6 +9970,13 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
           {betaInput && <DossierBetaReading className="px-5 pt-4" view="reports" {...betaInput} />}
           
           <TabsContent value="preview" className="m-0 space-y-3 p-4 sm:p-5">
+            {betaProjection && payload.effectiveSnapshot?.source !== "finisher-express" && (
+              <label className="flex items-start gap-3 rounded-xl border bg-muted/20 p-3">
+                <Switch checked={betaFullEvidence} onCheckedChange={setBetaFullEvidence} aria-label="Inclure l’annexe scientifique Bêta" />
+                <span className="min-w-0"><span className="block text-sm font-medium">Inclure l’annexe scientifique Bêta</span>
+                  <span className="block text-xs text-muted-foreground mt-1">Rapport coach : par défaut, lecture décisionnelle et graphiques. Activer pour toutes les preuves, contrôles et références scientifiques. Le rapport athlète ne change pas.</span></span>
+              </label>
+            )}
             {([
               { kind: "coach", title: "Rapport coach", description: "La décision du Compass, les écarts par sport, les tests et les annexes techniques.", Icon: Shield },
               { kind: "athlete", title: "Rapport athlète", description: "Un récit illustré de son profil, des étapes de sa préparation et du prochain bilan.", Icon: User },

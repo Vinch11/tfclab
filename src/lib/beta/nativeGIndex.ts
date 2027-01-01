@@ -11,8 +11,8 @@
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { criticalEnvelope, parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
 import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
-import { reviewCriticalFit } from "./criticalFitReview";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { readEvidenceDate, reviewCriticalFit } from "./criticalFitReview";
+import { reviewedBikePowerCapture, validTestDate, matchesTrackDistance, reviewedTrackDistance } from "@/lib/testMeasurementReview";
 import { resolveGoalFitContext } from "./goalFitContext";
 import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
 import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
@@ -55,7 +55,19 @@ export interface NativeEntry {
   reason: string | null;
   /** Seuil calculé à partir d’entrées documentées, pas une mesure directe. */
   calculated?: boolean;
+  /** Exact, replayed source of a calculated field. No inference from a method label or numerical coincidence. */
+  calculationSource?: {kind:"cp_fit"|"cs_fit"|"track_6min"|"track_20min"|"bike_20min";date:string;display:string};
+  /** A model-specific exclusion is not a rejection of the underlying field protocol. */
+  sourceBeforeNativeGuard?: { reason:string|null };
 }
+
+/** Restore only the source-level admission of an entry explicitly excluded by
+ * the historical estimator, never a non-maximal/estimated/invalid raw field. */
+export function sourceEntry(e:NativeEntry|undefined):NativeEntry|undefined {
+  return e?.verdict==="ecartee_natif"&&e.sourceBeforeNativeGuard
+    ? {...e,verdict:"utilisee",reason:e.sourceBeforeNativeGuard.reason}:e;
+}
+export type PowerConflict={kind:"power_order"|"threshold_order";fields:[string,string];detail:string};
 
 export type Relation = "au_dessus" | "en_dessous" | "dans" | "indetermine" | "non_evalue";
 export interface ReferenceRange { label: string; min: number; max: number; /** Écart signé du point natif à la plage (0 dedans). */ gap: number }
@@ -97,13 +109,44 @@ export interface NativeGIndex {
   entries: NativeEntry[];
   reasons: string[];
   nativeWarnings: string[];
+  /** Existing power-order guards with explicit field dependencies. */
+  powerConflicts?:PowerConflict[];
   /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
   shortPowerRatios?: ShortPowerRatio[];
+  /** Numerical counterfactual at the existing historical branch switch.
+   * The adjacent 1 W probe is not a measurement, error bar or physiological norm. */
+  tierBoundaryProbe?: {field:"ftp"|"map5min_w";recordedW:number;adjacentW:number;recordedOutput:number;adjacentOutput:number|null}[];
   /** Mean 15 s speed relative to independently documented field VMA, not maximal sprint speed/ASR. */
   sprintMeanRatio?: SprintMeanRatio;
   /** Mesure lactate protocolaire du bilan : référence séparée, jamais requalifiée en G-Index. */
   lactateReference: string | null;
   comparison: Comparison;
+}
+
+/** Separate the work a coach can do on an existing dossier from a defect
+ * of the estimator itself. This is not a test prescription or a new score. */
+export function gIndexReviewNote(g:NativeGIndex,today:string):string {
+  if(g.sport==="swim")return "Sans objet pour la natation.";
+  const required=g.sport==="bike"?["ftp","p30s_w","map5min_w"]:["sprint_15s_distance","vma","pace_threshold_sec_per_km"];
+  const sources=g.entries.map(e=>sourceEntry(e)!);
+  const missing=sources.filter(e=>required.includes(e.field)&&e.verdict==="absente").map(e=>e.label);
+  const excluded=sources.filter(e=>e.verdict==="ecartee").map(e=>e.label+(e.reason?" ("+e.reason+")":""));
+  const unverified=sources.filter(e=>e.verdict==="utilisee"&&(!e.date||!!e.reason||!e.provenance.startsWith("Provenance déclarée :")&&!/^(Bike Day|Track Day|Tri Day) du bilan/.test(e.provenance))).map(e=>e.label+(e.reason?" ("+e.reason+")":""));
+  const lines=[
+    ...(missing.length?["Entrées absentes pour le rejeu : "+missing.join(", ")+". Relire les archives existantes si disponibles."]:[]),
+    ...(excluded.length?["Entrées écartées au niveau de la source : "+excluded.join(", ")+". Vérifier leurs protocoles et dates."]:[]),
+    ...(unverified.length?["Origines, protocoles ou dates à vérifier : "+unverified.join(", ")+"."]:[]),
+    ...(g.powerConflicts?.length?["Conflits entre efforts : "+g.powerConflicts.map(c=>c.detail).join(" ")+" Vérifier les traces concernées, sans invalider les autres observations par association."]:[]),
+    ...datesIssue(sources,today),
+  ];
+  if(g.sport==="run") lines.push("Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.");
+  else if(g.tierBoundaryProbe?.length)lines.push("Limite du modèle vélo : bascule discontinue de ses pondérations lorsque FTP / puissance 5 min franchit 85 %. Le test numérique à 1 W de distance n'est pas une nouvelle mesure ; compléter le dossier ne corrige pas cette limite. Aucun repère directionnel.");
+  else if(g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))lines.push("Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.");
+  if(g.entries.some(e=>e.verdict==="ecartee_natif"))lines.push("Exclusion propre à l'estimateur : ne pas effacer une observation de terrain ni ses rapports descriptifs lorsque leurs propres conditions sont remplies.");
+  if(g.status==="indetermine"&&!missing.length&&!excluded.length&&!g.powerConflicts?.length&&g.reasons[0])lines.push(g.reasons[0]);
+  if(g.status==="exploratoire")lines.push("Couverture partielle : aucun rapprochement avec une couverture différente ; pas de test supplémentaire imposé.");
+  if(!lines.length)lines.push("Relire les dates, les protocoles et les entrées retenues ; une sortie arithmétique ne valide pas la dominante glycolytique.");
+  return lines.join(" ");
 }
 
 export interface NativeContext { goal?: string | null; ambition?: string | null; today?: string; age?:number|null }
@@ -149,11 +192,20 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   const declaration = typeof obj(s.field_sources)[field] === "string" ? String(obj(s.field_sources)[field]) : typeof meta.source === "string" ? meta.source : null;
   const declared = declaration?.trim().toLowerCase() || null;
   const snapshotDate = isoDay(s.date);
-  // A malformed explicit field date is not silently replaced by the date of the dossier.
-  const date = meta.testDate != null ? (validTestDate(meta.testDate) ? meta.testDate : null) : snapshotDate;
+  // An explicitly unknown or malformed effort date cannot inherit the dossier date.
+  // Legacy fields without a declaration retain the existing fallback.
+  const testDate=readEvidenceDate(meta);
+  const date = testDate.declared ? testDate.date : snapshotDate;
   const base = { field, label, date };
-  if (!finite(raw) || raw <= 0) {
+  if (raw == null) {
     return { value: null, unknownSource: false, derived: false, entry: { ...base, display: "—", verdict: "absente", provenance: "Absente du bilan", reason: null } };
+  }
+  if(!finite(raw)||raw<=0){
+    // A recorded invalid value is not a missing test. Keep invalid numeric
+    // values as recorded, without interpreting a zero or guessing a unit.
+    return {value:null,unknownSource:false,derived:false,entry:{...base,
+      display:finite(raw)?`${raw.toLocaleString("fr-FR",{maximumFractionDigits:1})} ${unit}`:"Valeur non numérique ou non finie",
+      verdict:"ecartee",provenance:"Valeur enregistrée",reason:"Valeur non positive, non numérique ou non finie : non admissible ; ne pas assimiler à un test absent."}};
   }
   const display = `${raw.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${unit}`;
   // No unit conversion is assumed in the native fields. Only explicit compatible units are admitted.
@@ -169,6 +221,8 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
     return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
   }
   const expected = EFFORT_SECONDS[field];
+  if(sport==="bike"&&expected&&typeof meta.captureProtocol==="string"&&meta.captureProtocol.startsWith("tfcl-bike-power-")&&!reviewedBikePowerCapture(meta,raw,expected))
+    return rejected("Déclaration Bike Day non concordante avec la valeur, la durée ou la preuve brute enregistrée.", "Provenance déclarée : capture à vérifier");
   const durations = [meta.durationSec, meta.duration_s].filter(v => v != null);
   if (expected) for (const duration of durations) {
     if (!finite(duration)) return rejected("Durée déclarée malformée : protocole non confirmé.", declaration ?? "Protocole déclaré");
@@ -177,6 +231,10 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   const protocol = typeof meta.protocol === "string" ? meta.protocol.toLowerCase() : "";
   if (field === "pmax_5s" && /\b10\s*(?:s|sec(?:ondes?)?)\b/.test(protocol) && !/\b5\s*(?:s|sec(?:ondes?)?)\b/.test(protocol))
     return rejected("Sprint 10 s déclaré : ne pas le rebaptiser puissance 5 s.", declaration ?? "Protocole déclaré");
+  // Both explicit test-date aliases already exist in the evidence readers.
+  // Never pick one of contradictory declarations or grant a date to a carried field.
+  if(testDate.conflict)
+    return rejected("Dates de test déclarées contradictoires ou malformées : provenance à vérifier.", "Date contradictoire");
   if (!date) return rejected("Date du test absente ou illisible.", "Date inconnue");
   if (date > today) return rejected("Date du test dans le futur.", `Daté du ${frDay(date)}`);
   // Only a direct, dated Day for this discipline can support an implicit field provenance.
@@ -192,7 +250,7 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
     // Its source label is NOT evidence that a specific power window is a maximal measurement.
     const explicitSource = declared && ["bike_track_day", "nolio", "manual", "lab", "power_meter"].includes(declared);
     if (explicitSource && meta.measurement === "power" && meta.estimate === false && meta.maximal === true
-      && validTestDate(meta.testDate) && durations.length > 0) {
+      && testDate.date!=null && durations.length > 0) {
       provenance = `Provenance déclarée : ${declaration} · puissance mesurée, effort maximal déclaré (${expected} s)`;
     } else {
       provenance = `Provenance non vérifiée (${declaration ?? day ?? "saisie"} : puissance mesurée, maximalité, durée et date propre à confirmer)`;
@@ -203,7 +261,7 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
   else { provenance = `Provenance non vérifiée (${declaration ?? "saisie sans protocole déclaré"})`; unknownSource = true; }
   // A legacy bike record may have been imported on another day. Retain the dossier
   // date for display only, never silently make it the test date of the stored power.
-  const unknownBikeDate = sport === "bike" && !!expected && !validTestDate(meta.testDate);
+  const unknownBikeDate = sport === "bike" && !!expected && testDate.date==null;
   return { value: raw, unknownSource, derived, entry: { ...base, date: unknownBikeDate ? null : date,
     display, verdict: "utilisee", provenance: `${provenance} · ${unknownBikeDate ? "bilan du " : ""}${frDay(date)}`, reason: null } };
 }
@@ -223,7 +281,7 @@ function checkBikeFtp(s: NativeSnapshot, ftp: Admitted, today: string): Admitted
     ...ftp, unknownSource:true,
     entry:{...ftp.entry, date, provenance: `Provenance non vérifiée (${source}) · FTP enregistrée`,reason},
   });
-  const explicitDate = validTestDate(meta.testDate) ? meta.testDate : null;
+  const explicitDate = readEvidenceDate(meta).date;
   const watts = ftp.value;
   if (source==="cp_test") {
     const m=parseStoredCriticalMetrics(s.critical_metrics).cycling;
@@ -237,7 +295,7 @@ function checkBikeFtp(s: NativeSnapshot, ftp: Admitted, today: string): Admitted
     // BikeTrackDayPage stores Math.round(CP / THRESHOLD_TO_CRITICAL.bike).
     if(Math.round(fit.critical/THRESHOLD_TO_CRITICAL.bike)!==watts)
       return unverified("FTP enregistrée différente de la convention CP × 0,965 du Bike Day ; aucun remplacement.",date);
-    return {...ftp,entry:{...ftp.entry,date,calculated:true,reason:null,
+    return {...ftp,entry:{...ftp.entry,date,calculated:true,calculationSource:{kind:"cp_fit",date:date!,display:`${fr2(fit.critical)} W (CP)`},reason:null,
       provenance:`Provenance déclarée : FTP calculée (CP × 0,965), ajustement confirmé et rejoué · ${frDay(date!)}`}};
   }
   if(source==="test_20min") {
@@ -250,7 +308,7 @@ function checkBikeFtp(s: NativeSnapshot, ftp: Admitted, today: string): Admitted
     // Native Bike Day convention; rounding matches snapshot persistence.
     if(Math.round(meta.testPowerW*0.95)!==watts)
       return unverified("FTP enregistrée différente de la convention 20 min × 0,95 ; aucun remplacement.",explicitDate);
-    return {...ftp,entry:{...ftp.entry,date:explicitDate,calculated:true,reason:null,
+    return {...ftp,entry:{...ftp.entry,date:explicitDate,calculated:true,calculationSource:{kind:"bike_20min",date:explicitDate,display:`${meta.testPowerW} W / 20 min`},reason:null,
       provenance:`Provenance déclarée : FTP calculée (20 min × 0,95), test de ${meta.testPowerW} W · ${frDay(explicitDate)}`}};
   }
   if(!explicitDate || typeof meta.protocol!=="string" || !meta.protocol.trim() || meta.measurement!=="power" || meta.estimate!==false)
@@ -356,6 +414,36 @@ function union(a: { low: number; high: number } | null, b: { low: number; high: 
   return { low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
 }
 
+/**
+ * Historical Score G changes weights discontinuously at rfm > .85. Check
+ * the adjacent watt on the actual stored scale only when that exact branch
+ * changes. No generic uncertainty margin or physiological threshold is
+ * introduced. Keep the native recorded output and envelope untouched.
+ */
+function probeBikeTierBoundary(input:{ftp:number;map5min_w:number;p30s_w:number;p60s_w:number;pmax_5s:number},output:number):NonNullable<NativeGIndex["tierBoundaryProbe"]>{
+  const hybrid=(ftp:number,p5:number)=>ftp/p5>0.85; // exact existing computeScoreG tier rule
+  const side=hybrid(input.ftp,input.map5min_w);
+  const probes:NonNullable<NativeGIndex["tierBoundaryProbe"]>=[];
+  for(const field of ["map5min_w","ftp"] as const){
+    const recordedW=input[field];
+    for(const delta of [-1,1]){
+      const adjacentW=recordedW+delta;
+      const neighbor={...input,[field]:adjacentW};
+      if(!(neighbor.ftp>0&&neighbor.map5min_w>neighbor.ftp&&neighbor.p60s_w>=neighbor.map5min_w)||
+        hybrid(neighbor.ftp,neighbor.map5min_w)===side)continue;
+      const alternative=computeVLamaxBikeV2Enhanced(neighbor);
+      const next=alternative.formula==="insufficient"||!(alternative.value>0)?null:alternative.value;
+      if(next!==output)probes.push({field,recordedW,adjacentW,recordedOutput:output,adjacentOutput:next});
+    }
+  }
+  return probes;
+}
+function tierProbeNote(probes:NonNullable<NativeGIndex["tierBoundaryProbe"]>):string{
+  return "Garde-fou de recherche vélo : la pondération historique change brusquement au passage de FTP / puissance 5 min = 85 %."+
+    probes.map(p=>` Test numérique (non mesuré) : ${p.field==="ftp"?"FTP":"puissance 5 min"} ${p.recordedW} → ${p.adjacentW} W, sortie ${fr2(p.recordedOutput)} → ${p.adjacentOutput==null?"indéterminée":fr2(p.adjacentOutput)}.`).join("")+
+    " Aucune comparaison directionnelle ni conclusion glycolytique sur ce bilan ; les puissances documentées restent distinctes.";
+}
+
 function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGIndex {
   const lactate = finite(s.vlamax) && s.vlamax > 0 && hasBikeVlamaxMeasurementEvidence(s)
     ? `Mesure lactate déclarée à vélo : ${fr2(s.vlamax)} mmol/L/s — référence séparée, non utilisée par le lecteur natif.` : null;
@@ -371,15 +459,17 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
   if (a.ftp.value == null) return base("bike", "indetermine", ["FTP absente ou écartée : l'estimateur natif ne peut pas être rejoué."], entries, lactate);
   // Cohérence de la courbe : 5 s ≥ 30 s ≥ 60 s ≥ 5 min > FTP, sur les seules entrées présentes.
   const chain = [a.pmax, a.p30, a.p60, a.p5].filter((x) => x.value != null);
+  const powerConflicts:PowerConflict[]=[];
   for (let i = 0; i + 1 < chain.length; i++) {
     if ((chain[i].value as number) < (chain[i + 1].value as number)) {
-      return base("bike", "indetermine", [`Entrées incohérentes : ${chain[i].entry.label} (${chain[i].entry.display}) inférieure à ${chain[i + 1].entry.label} (${chain[i + 1].entry.display}).`], entries, lactate);
+      powerConflicts.push({kind:"power_order",fields:[chain[i].entry.field,chain[i+1].entry.field],detail:`Entrées incohérentes : ${chain[i].entry.label} (${chain[i].entry.display}) inférieure à ${chain[i + 1].entry.label} (${chain[i + 1].entry.display}).`});
     }
   }
-  const last = chain[chain.length - 1];
-  if (last && (last.value as number) <= a.ftp.value) {
-    return base("bike", "indetermine", [`Entrées incohérentes : ${last.entry.label} (${last.entry.display}) n'est pas supérieure à la FTP (${a.ftp.entry.display}).`], entries, lactate);
-  }
+  // Keep the native rule, but retain ALL conflicts. A 30/60 s ordering issue
+  // is not by itself a conflict with independently documented FTP and mass.
+  for(const x of [...chain].reverse())if((x.value as number)<=a.ftp.value)
+    powerConflicts.push({kind:"threshold_order",fields:[x.entry.field,"ftp"],detail:`Entrées incohérentes : ${x.entry.label} (${x.entry.display}) n'est pas supérieure à la FTP (${a.ftp.entry.display}).`});
+  if(powerConflicts.length)return {...base("bike","indetermine",powerConflicts.map(c=>c.detail),entries,lactate),powerConflicts};
   // Capture before the native CP guard can mutate the entry verdicts.
   const shortPower=shortPowerRatios(a.ftp,a.p30,a.p60,today);
   if (a.p30.value == null || a.p5.value == null) {
@@ -390,7 +480,7 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
     return { ...base("bike", "indetermine", ["Entrées insuffisantes pour l'estimateur natif (il faut la FTP et au moins deux puissances parmi 5 s, 30 s, 60 s, 5 min)."], entries, lactate), nativeWarnings: res.warnings,shortPowerRatios:shortPower };
   }
   const reasons: string[] = [];
-  const drop = (x: Admitted, reason: string) => { x.entry.verdict = "ecartee_natif"; x.entry.reason = reason; reasons.push(`${x.entry.label} : ${reason}`); };
+  const drop = (x: Admitted, reason: string) => { x.entry.sourceBeforeNativeGuard={reason:x.entry.reason}; x.entry.verdict = "ecartee_natif"; x.entry.reason = reason; reasons.push(`${x.entry.label} : ${reason}`); };
   if (a.pmax.value != null && res.warnings.some((w) => w.startsWith("Pmax_5s ignorée"))) drop(a.pmax, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   if (a.p5.value != null && res.warnings.some((w) => w.startsWith("MAP5min ignorée"))) drop(a.p5, "écartée par l'estimateur natif (rapport à la FTP hors de sa plage admise).");
   const cpQuality = res.components?.cpResult?.dataQuality ?? null;
@@ -454,7 +544,17 @@ function bike(s: NativeSnapshot, ctx: NativeContext, today: string): NativeGInde
     entries, reasons, nativeWarnings: res.warnings, shortPowerRatios:shortPower, lactateReference: lactate,
     comparison: NO_COMPARISON(status === "exploratoire" ? "Couverture partielle : aucune comparaison aux repères ni à un bilan de couverture différente, aucune catégorie." : "Sortie technique : aucune comparaison aux repères."),
   };
-  if (status === "rejeu_strict" && envelope) g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
+  if (status === "rejeu_strict" && envelope) {
+    // All five values are present after a strict replay; no provenance is
+    // assigned to the adjacent numerical counterfactual.
+    const probes=probeBikeTierBoundary({ftp:a.ftp.value!,map5min_w:a.p5.value!,p30s_w:a.p30.value!,p60s_w:a.p60.value!,pmax_5s:a.pmax.value!},res.value);
+    if(probes.length){
+      const note=tierProbeNote(probes);
+      g.status="garde_fou";g.statusLabel=NATIVE_STATUS_LABEL.garde_fou;
+      g.tierBoundaryProbe=probes;g.reasons.unshift(note);
+      g.comparison=NO_COMPARISON("Limite du modèle : bascule discontinue de pondération à 85 % FTP / puissance 5 min, constatée par le test numérique adjacent. Aucun repère directionnel.");
+    }else g.comparison = compareToHistoricalReferences("bike", res.value, envelope, ctx);
+  }
   return g;
 }
 
@@ -469,47 +569,74 @@ function checkRunEntry(s: NativeSnapshot, admitted: Admitted, today: string): Ad
   const raw = obj(s.field_sources)[field], meta = obj(raw);
   const source = (typeof raw === "string" ? raw : typeof meta.source === "string" ? meta.source : "").trim().toLowerCase();
   const records = criticalEnvelope(s.critical_metrics);
-  const sameDate = (date: unknown): date is string => validTestDate(date) && date <= today && (meta.testDate == null || meta.testDate === date);
+  const testDate=readEvidenceDate(meta);
+  const sameDate = (date: unknown): date is string => validTestDate(date) && date <= today && (!testDate.declared || testDate.date === date);
   const unknown = (reason: string): Admitted => ({ ...admitted, unknownSource: true, entry: {
-    ...admitted.entry, date: field !== "sprint_15s_distance" && validTestDate(meta.testDate) ? meta.testDate : null, provenance: `Provenance non vérifiée (${source || "saisie"}) · valeur enregistrée`, reason,
+    ...admitted.entry, date: field !== "sprint_15s_distance" ? testDate.date : null, provenance: `Provenance non vérifiée (${source || "saisie"}) · valeur enregistrée`, reason,
   } });
-  const verified = (date: string, method: string, calculated = false): Admitted => ({
-    ...admitted, unknownSource: false, entry: { ...admitted.entry, date, calculated, reason: null, provenance: `Provenance déclarée : ${method} · ${frDay(date)}` },
+  const verified = (date: string, method: string, calculated = false, calculationSource?: NativeEntry["calculationSource"]): Admitted => ({
+    ...admitted, unknownSource: false, entry: { ...admitted.entry, date, calculated, ...(calculationSource?{calculationSource}:{}), reason: null, provenance: `Provenance déclarée : ${method} · ${frDay(date)}` },
   });
-  const invalidCS = (reason: string): Admitted => ({ ...admitted, value: null, entry: {
+  const invalidEntry = (reason: string): Admitted => ({ ...admitted, value: null, entry: {
     ...admitted.entry, verdict: "ecartee", date: null, reason,
   } });
   if (field === "pace_threshold_sec_per_km" && source === "track_day_cs") {
     const running = parseStoredCriticalMetrics(s.critical_metrics).running;
-    if (!running) return invalidCS("Seuil dérivé d'une vitesse critique non admissible : ajustement absent.");
+    if (!running) return invalidEntry("Seuil dérivé d'une vitesse critique non admissible : ajustement absent.");
     const { limits, fit } = reviewCriticalFit(running,today,"run");
     if (running.status !== "confirmed" || !fit || limits.length || !sameDate(running.latestEffortDate))
-      return invalidCS("Seuil dérivé d'une vitesse critique non admissible : " + [...(running.status !== "confirmed" ? ["ajustement non confirmé"] : []),...limits,...(!sameDate(running.latestEffortDate)?["date de seuil incompatible ou invalide"]:[])].join(" ; "));
+      return invalidEntry("Seuil dérivé d'une vitesse critique non admissible : " + [...(running.status !== "confirmed" ? ["ajustement non confirmé"] : []),...limits,...(!sameDate(running.latestEffortDate)?["date de seuil incompatible ou invalide"]:[])].join(" ; "));
     const reference = referencePace({ ...s, field_sources: { pace_threshold_sec_per_km: "track_day_cs" } }, today);
     if (reference == null || Math.round(admitted.value) !== reference)
-      return invalidCS("Allure du bilan différente du seuil dérivé de la vitesse critique actuelle ou référence non admissible.");
-    return verified(running.latestEffortDate, "allure calculée à partir de la vitesse critique, ajustement confirmé et rejoué", true);
+      return invalidEntry("Allure du bilan différente du seuil dérivé de la vitesse critique actuelle ou référence non admissible.");
+    return verified(running.latestEffortDate, "allure calculée à partir de la vitesse critique, ajustement confirmé et rejoué", true,{kind:"cs_fit",date:running.latestEffortDate,display:`${fr2(fit.critical)} m/s (VC)`});
+  }
+  // Newly recorded efforts have their own exact raw value and date. The date
+  // of a separate Day (or an unrelated later archive) cannot qualify them.
+  if (typeof meta.captureProtocol === "string" && meta.captureProtocol.startsWith("tfcl-track-distance-")) {
+    const duration = field === "sprint_15s_distance" ? 15 : field === "vma" ? 360 : 1200;
+    if (!matchesTrackDistance(meta, admitted.value, duration, today))
+      return invalidEntry("Capture Track Day : valeur, durée ou date réelle non concordante.");
+    const date = testDate.date!;
+    if (!reviewedTrackDistance(meta, admitted.value, duration, today)) {
+      const isRecord = duration === 15 && source === "nolio" && meta.measurement === "speed" &&
+        finite(meta.recordSpeedMps) && meta.recordSpeedMps > 0 && Math.round(meta.recordSpeedMps * 15 * 10) / 10 === admitted.value &&
+        typeof meta.recordOrigin === "string";
+      if (isRecord) return { ...unknown("Record Nolio : vitesse moyenne convertie en distance ; mesure directe et maximalité non documentées."), entry: {
+        ...admitted.entry, date, provenance: "Record Nolio · distance convertie", reason: "Mesure directe et maximalité non documentées.",
+      } };
+      return { ...unknown("Distance enregistrée ; protocole maximal mesuré non confirmé."), entry: {
+        ...admitted.entry, date, provenance: "Distance déclarée · non vérifiée", reason: "Protocole maximal mesuré non confirmé.",
+      } };
+    }
+    if (duration === 15) return verified(date, "distance sur 15 s lancé et maximalité déclarées");
+    if (duration === 360) return verified(date, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)", true,
+      {kind:"track_6min",date,display:`${meta.distanceM} m / 6 min`});
+    return verified(date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré", true,
+      {kind:"track_20min",date,display:`${meta.distanceM} m / 20 min`});
   }
   // Prefer evidence for the declared method. The native timed Track Day
   // persists both raw distances in metres; the 20-min speed is not MLSS.
   const timed = obj(records.trackVma), sprint = obj(records.trackSprints);
+  const ownDate = (row:Record<string,unknown>,field:string) => Object.prototype.hasOwnProperty.call(row,field)?row[field]:row.date;
+  const sixDate=ownDate(timed,"metres6Date"), twentyDate=ownDate(timed,"metres20Date"), sprintEffortDate=ownDate(sprint,"flying15Date");
   if (field === "vma" && source === "estimated_1500") {
     // Shared input to the critical fit, never an independent VMA test.
-    return { ...admitted, entry: {...admitted.entry,date:validTestDate(meta.testDate)?meta.testDate:null} };
+    return { ...admitted, entry: {...admitted.entry,date:testDate.date} };
   }
   if (field === "vma" && source === "vma_test" && timed.protocol === "6min_20min" &&
-      sameDate(timed.date) && finite(timed.metres6) && timed.metres6 > 0 && timed.metres6/100 === admitted.value)
-    return verified(timed.date, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)",true);
+      sameDate(sixDate) && finite(timed.metres6) && timed.metres6 > 0 && timed.metres6/100 === admitted.value)
+    return verified(sixDate, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)",true,{kind:"track_6min",date:sixDate,display:`${timed.metres6} m / 6 min`});
   if (field === "pace_threshold_sec_per_km" && source === "test_20min" && timed.protocol === "6min_20min" &&
-      sameDate(timed.date) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
-    return verified(timed.date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true);
+      sameDate(twentyDate) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
+    return verified(twentyDate, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true,{kind:"track_20min",date:twentyDate,display:`${timed.metres20} m / 20 min`});
   // Track Day can prefill the 15-s distance from a Nolio record; the saved
   // archive contains the selected Day date, not necessarily the actual record
   // date or an independently confirmed maximal effort. Never promote it alone.
   const sprintArchiveMatches = finite(sprint.flying15Metres) && sprint.flying15Metres === admitted.value;
   // Additional explicitly documented observations may be independently
   // declared, but a legacy laboratory / test label alone does not establish a measurement.
-  const explicitDate = validTestDate(meta.testDate) && sameDate(meta.testDate) ? meta.testDate : null;
+  const explicitDate = sameDate(testDate.date) ? testDate.date : null;
   const protocol = typeof meta.protocol === "string" && meta.protocol.trim();
   if (explicitDate && protocol && meta.estimate === false) {
     if (source === "lab" && (field === "vma" || field === "pace_threshold_sec_per_km") && meta.measurement === "speed")
@@ -519,7 +646,7 @@ function checkRunEntry(s: NativeSnapshot, admitted: Admitted, today: string): Ad
     if (field === "sprint_15s_distance" && ["track_day","manual","nolio","lab"].includes(source) &&
         meta.measurement === "distance" && meta.maximal === true &&
         (meta.durationSec === 15 || meta.duration_s === 15) &&
-        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprint.date))))
+        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprintEffortDate))))
       return verified(explicitDate,"distance sur 15 s et maximalité déclarées");
   }
   return unknown(field === "sprint_15s_distance"

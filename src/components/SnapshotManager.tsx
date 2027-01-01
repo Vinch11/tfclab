@@ -41,6 +41,8 @@ import {
 import { usePersistedFormState, usePersistedDialogState } from "@/hooks/usePersistedFormState";
 import { pickReferenceSnapshot } from "@/lib/referenceSnapshot";
 import { SnapshotTestDays } from "@/components/SnapshotTestDays";
+import { captureMassDeclaration, EMPTY_MASS_DECLARATION, reviewedMassCapture, withMassDeclaration } from "@/lib/testMeasurementReview";
+import { sameSnapshotValue, snapshotEditPatch } from "@/lib/snapshotEditPatch";
 import { checkSnapshotForm, readLabExtras, withLabExtras, readTte, writeTte, readVo2max, snapshotConfidence, snapshotProtocolQuality, VO2MAX_ORIGIN_OPTIONS, writeVo2max, type Vo2maxOrigin } from "@/lib/snapshotTestDays";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
 import { NolioTerrainProfile } from "@/components/NolioTerrainProfile";
@@ -90,6 +92,7 @@ const INITIAL_FORM_STATE = {
   vlamax: "",
   vlamax_run: "", // ✅ VLamax CAP
   weight_kg: "",
+  ...EMPTY_MASS_DECLARATION,
   fat_pct: "",
   pmax_5s: "",
   // ✅ VLamax Bike V2 Enhanced - Power indices
@@ -191,7 +194,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const [openTerrainOnEntry, setOpenTerrainOnEntry] = useState(false);
 
   // Persist the editing snapshot ID to restore state after page navigation
-  const [editingSnapshotId, setEditingSnapshotId] = usePersistedFormState<{ id: string | null }>(
+  const [editingSnapshotId, setEditingSnapshotId] = usePersistedFormState<{ id: string | null; version?: string }>(
     `snapshot-editing-id-${athleteId}`,
     { id: null }
   );
@@ -256,6 +259,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       vlamax: s.vlamax != null ? String(s.vlamax) : "",
       vlamax_run: s.vlamax_run != null ? String(s.vlamax_run) : "",
       weight_kg: s.weight_kg != null ? String(s.weight_kg) : "",
+      ...EMPTY_MASS_DECLARATION,
       fat_pct: s.fat_pct != null ? String(s.fat_pct) : "",
       pmax_5s: s.pmax_5s != null ? String(s.pmax_5s) : "",
 
@@ -309,6 +313,24 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     };
   };
 
+  // Own terrain supplements may advance the edit revision, only after the
+  // returned cloud row matches the expected form and source map.
+  const [pendingSupplement, setPendingSupplement] = useState<{ id: string; version: string; form: unknown; sources: unknown } | null>(null);
+  useEffect(() => {
+    if (!pendingSupplement || editingSnapshot?.id !== pendingSupplement.id || !editingSnapshot.updated_at ||
+      editingSnapshot.updated_at === pendingSupplement.version) return;
+    if (sameSnapshotValue(snapshotFormValues(editingSnapshot), pendingSupplement.form) &&
+      sameSnapshotValue(editingSnapshot.field_sources, pendingSupplement.sources)) {
+      setEditingSnapshotId({ id: editingSnapshot.id, version: editingSnapshot.updated_at });
+    }
+    setPendingSupplement(null);
+  // Only react to the saved row or a pending own supplement, never to keystrokes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingSnapshot, pendingSupplement]);
+
+  const editVersionValid = () => !!editingSnapshot?.updated_at && editingSnapshot.athlete_id === athleteId &&
+    editingSnapshotId.version === editingSnapshot.updated_at;
+
   const loadSnapshotToForm = (s: DbSnapshot) => {
     resetIdentity();
     setFilledFrom({});
@@ -323,6 +345,8 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
   const blockIfInvalid = (): boolean => {
     const { errors } = checkSnapshotForm(formData as unknown as Record<string, string>);
+    const mass = captureMassDeclaration(formData, new Date().toISOString().slice(0, 10));
+    if (mass.error) errors.push(mass.error);
     if (errors.length > 0) {
       toast.error(`Bilan non enregistré : ${errors[0]}${errors.length > 1 ? ` (+${errors.length - 1})` : ""}`);
       return true;
@@ -410,7 +434,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
       // 🏃 VLamax CAP (données pour estimation)
       pace_threshold_sec_per_km: paceThresholdSec ? Math.round(paceThresholdSec) : null,
-      field_sources: withTerrainSources(tte.field_sources, formData) as DbSnapshot["field_sources"],
+      field_sources: withMassDeclaration(withTerrainSources(tte.field_sources, formData), formData, new Date().toISOString().slice(0, 10)) as DbSnapshot["field_sources"],
       sprint_15s_distance: parseNum(formData.sprint_15s),
       running_power_max: parseNum(formData.run_power_max) ? Math.round(parseNum(formData.run_power_max)!) : null,
       running_power_threshold: parseNum(formData.run_power_threshold) ? Math.round(parseNum(formData.run_power_threshold)!) : null,
@@ -439,6 +463,10 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
   const handleUpdate = async () => {
     if (!editingSnapshot) return;
+    if (!editVersionValid()) {
+      toast.error("Le bilan a changé ou la version du brouillon est inconnue. Rouvre le bilan avant d’enregistrer ; aucune donnée n’a été modifiée.");
+      return;
+    }
     if (blockIfInvalid()) return;
 
     // ✅ VLamax uniquement si mode Staff, sinon conserver la valeur existante
@@ -471,7 +499,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     const vlamaxRun = staffMode ? parseNum(formData.vlamax_run) : editingSnapshot.vlamax_run;
     const paceThresholdSec = parsePaceToSec(formData.pace_threshold);
 
-    const updated = await updateSnapshot(editingSnapshot.id, {
+    const candidate: Partial<DbSnapshot> = {
       date: formData.date,
       cycle_tag: formData.cycle_tag || null,
       sport_main: formData.sport_main || null,
@@ -515,7 +543,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
 
       // 🏃 VLamax CAP (données pour estimation)
       pace_threshold_sec_per_km: paceThresholdSec ? Math.round(paceThresholdSec) : null,
-      field_sources: withTerrainSources(tte.field_sources, formData) as DbSnapshot["field_sources"],
+      field_sources: withMassDeclaration(withTerrainSources(tte.field_sources, formData), formData, new Date().toISOString().slice(0, 10)) as DbSnapshot["field_sources"],
       sprint_15s_distance: parseNum(formData.sprint_15s),
       running_power_max: parseNum(formData.run_power_max) ? Math.round(parseNum(formData.run_power_max)!) : null,
       running_power_threshold: parseNum(formData.run_power_threshold) ? Math.round(parseNum(formData.run_power_threshold)!) : null,
@@ -533,8 +561,9 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
       coach_notes: formData.coach_notes || null,
       // ✅ Semaine test → vlamax_is_reference
       ...((formData as any).vlamax_is_reference === "true" && { vlamax_is_reference: true } as Record<string, unknown>),
-    });
-
+    };
+    const patch = snapshotEditPatch(editingSnapshot, snapshotFormValues(editingSnapshot), formData, candidate);
+    const updated = !Object.keys(patch).length || await updateSnapshot(editingSnapshot.id, patch, editingSnapshot.updated_at);
     if (!updated) return;
     await saveIdentity();
     setEditBlock(null);
@@ -565,7 +594,8 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   const openEdit = (s: DbSnapshot, block?: SheetBlockId) => {
     setOpenTerrainOnEntry(false);
     setEditBlock(block ?? null);
-    setEditingSnapshotId({ id: s.id });
+    setPendingSupplement(null);
+    setEditingSnapshotId({ id: s.id, version: s.updated_at });
     loadSnapshotToForm(s);
     setIsEditOpen(true);
   };
@@ -619,7 +649,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
   };
 
   const supplementTerrain = async (data:TerrainEvidence, result:TerrainResult, selected:Set<string>, includeRecovery:boolean) => {
-    if(!editingSnapshot || !editingSnapshot.updated_at) throw new Error('Rouvre le bilan pour vérifier sa version.');
+    if(!editingSnapshot || !editingSnapshot.updated_at || !editVersionValid()) throw new Error('Rouvre le bilan pour vérifier sa version.');
     const patch=existingTerrainSupplement(editingSnapshot as unknown as Record<string,unknown>,formData,data,result,selected,includeRecovery);
     if(!Object.keys(patch).length) throw new Error('Ces données sont déjà renseignées dans le bilan.');
     const before = snapshotFormValues(editingSnapshot);
@@ -629,6 +659,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
     if (newError) throw new Error(newError);
     const ok=await updateSnapshot(editingSnapshot.id,patch as Partial<DbSnapshot>,editingSnapshot.updated_at);
     if(!ok) throw new Error('Ajout non confirmé. Rouvre le bilan avant de réessayer.');
+    setPendingSupplement({id:editingSnapshot.id,version:editingSnapshot.updated_at,form:after,sources:patch.field_sources??editingSnapshot.field_sources});
     // Preserve independent manual edits in the open form when showing the saved additions.
     setFormData(prev=>({...prev,...Object.fromEntries(Object.entries(after).filter(([k,v])=>v!==before[k as keyof typeof before] && prev[k as keyof typeof prev]===before[k as keyof typeof before]))}));
   };
@@ -801,7 +832,7 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
         key={`fiche-${editingSnapshot?.id ?? "new"}-${editBlock ?? ""}`}
         onChange={(key, value) => {
           setFilledFrom(prev => { if (!(key in prev)) return prev; const n = { ...prev }; delete n[key]; return n; });
-          setFormData(prev => ({ ...prev, [key]: value }));
+          setFormData(prev => ({ ...prev, [key]: value, ...(key === "weight_kg" && value !== prev.weight_kg ? EMPTY_MASS_DECLARATION : {}) }));
         }}
         renderFooter={(tab) => {
           if (tab === "ctx") return (
@@ -888,6 +919,31 @@ export function SnapshotManager({ athleteId, athleteName, athleteGoal, activeSna
           );
         }}
         renderExtra={(key) => {
+          if (key === "weight_kg") {
+            const sources=editingSnapshot?.field_sources as Record<string,unknown>|null|undefined;
+            const meta=sources?.weight_kg;
+            const saved=meta&&typeof meta==="object"&&!Array.isArray(meta)?meta as Record<string,unknown>:null;
+            const confirmed=saved&&reviewedMassCapture(saved,Number(formData.weight_kg));
+            return <div className="mt-1 space-y-1 text-xs">
+              {confirmed&&<p className="text-muted-foreground">Mesure déclarée : {String(saved.testDate)} · {saved.source==="lab"?"labo":"pesée déclarée au coach"}.</p>}
+              <details>
+            <summary className="cursor-pointer text-muted-foreground">Documenter la mesure de masse (facultatif)</summary>
+            <div className="mt-2 space-y-2 rounded-md border p-2">
+              <p className="text-muted-foreground">Seulement si tu connais la valeur réellement mesurée, son origine et sa date. Pas de nouvelle pesée obligatoire, ni de cible de poids.</p>
+              <Label htmlFor="mass-origin" className="text-xs">Origine de la mesure</Label>
+              <select id="mass-origin" className="h-10 w-full rounded-md border bg-background px-2" value={formData.mass_origin ?? ""} onChange={e => setFormData(prev => ({...prev,mass_origin:e.target.value,mass_confirmed_value:""}))}>
+                <option value="">Non renseignée</option>
+                <option value="manual">Pesée déclarée au coach</option>
+                <option value="lab">Mesure documentée par un laboratoire</option>
+              </select>
+              <Label htmlFor="mass-date" className="text-xs">Date réelle de la mesure de masse</Label>
+              <Input id="mass-date" type="date" max={new Date().toISOString().slice(0, 10)} value={formData.mass_date ?? ""} onChange={e => setFormData(prev => ({...prev,mass_date:e.target.value,mass_confirmed_value:""}))}/>
+              <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={!!formData.weight_kg && formData.mass_confirmed_value===formData.weight_kg} disabled={!formData.weight_kg||!formData.mass_date||!formData.mass_origin} onChange={e=>setFormData(prev=>({...prev,mass_confirmed_value:e.target.checked?prev.weight_kg:""}))}/> Je confirme la valeur et la date de cette mesure.</label>
+              <Button type="button" size="sm" variant="ghost" onClick={()=>setFormData(prev=>({...prev,...EMPTY_MASS_DECLARATION}))}>Annuler cette déclaration</Button>
+              <p className="text-muted-foreground">Sans nouvelle déclaration, les preuves déjà enregistrées restent inchangées si la valeur n'est pas modifiée.</p>
+            </div>
+          </details></div>;
+          }
           if (key === "ftp") return <div className="mt-1"><ThresholdOriginSelect field="ftp" value={formData.ftp_origin} onChange={(v) => setFormData(prev => ({ ...prev, ftp_origin: v }))} /></div>;
           if (key === "vma") return <div className="mt-1"><ThresholdOriginSelect field="vma" value={formData.vma_origin} onChange={(v) => setFormData(prev => ({ ...prev, vma_origin: v }))} /></div>;
           if (key === "pace_threshold") return <div className="mt-1"><ThresholdOriginSelect field="pace_threshold_sec_per_km" value={formData.pace_threshold_origin} onChange={(v) => setFormData(prev => ({ ...prev, pace_threshold_origin: v }))} /></div>;

@@ -18,6 +18,7 @@ describe("Durabilité : deux observations natives distinctes",()=>{
  it("relit le best20 enregistré et le découplage natif sans verdict ni transfert entre sports",()=>{
   const p=read(),b=sport(p),r=sport(p,"run");
   expect(b.long).toMatchObject({status:"descriptif",value:-10});
+  expect(b.long.best20Points).toEqual([{date:"2026-12-06",durationMin:120,changePct:-10,afterBilan:false},{date:"2026-12-10",durationMin:120,changePct:-10,afterBilan:false}]);
   expect(b.pair.value).toBeCloseTo(6.66667);
   expect(r.long.status).toBe("absent");expect(r.pair.value).toBeCloseTo(9.0909);
   expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="non_evalue"&&r.gap===null)).toBe(true);
@@ -26,7 +27,7 @@ describe("Durabilité : deux observations natives distinctes",()=>{
  it("refuse un agrégat incohérent, historique ou mal daté mais conserve le chiffre enregistré",()=>{
   for(const l of [{...long,windowVersion:undefined},{...long,unit:"vitesse"},{...long,meanChangePct:-99},{...long,sessions:[...sessions,sessions[0]]},{...long,sessions:sessions.map(s=>({...s,early:0}))},{...long,from:"2026-12-11"},{...long,savedAt:"2026-12-31T00:00:00Z"}]){
    const d=sport(read({date,critical_metrics:{durability:{bike:l}}})).long;
-   expect(d.status).toBe("enregistre");expect(d.value).toBeNull();expect(d.recorded).toBe(l.meanChangePct);
+   expect(d.status).toBe("enregistre");expect(d.value).toBeNull();expect(d.recorded).toBe(l.meanChangePct);expect(d.best20Points).toBeUndefined();
   }
  });
  it("isole strictement le sport, le dossier et la date du bilan",()=>{
@@ -43,6 +44,7 @@ describe("Durabilité : deux observations natives distinctes",()=>{
  it("affiche les observations postérieures associées et sépare arrêt, mécanique, enchaînement",()=>{
   const d=sport(read({...snapshot,date:"2026-12-07"}));
   expect(d.long.status).toBe("descriptif");expect(d.long.detail).toContain("postérieures");
+  expect(d.long.best20Points?.map(r=>r.afterBilan)).toEqual([false,true]);
   expect(d.pair.value).toBeNull();
  });
  it("les deux méthodes et leur prudence suivent la même projection sans noms de séances ni notes brutes",()=>{

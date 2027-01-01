@@ -98,3 +98,66 @@ nouveaux tests à l'athlète pour ce chantier ni utiliser une cohorte fermée.
 
 La reproductibilité informatique et la fidélité des quatre surfaces
 sont des critères distincts de cette validation externe.
+
+## Ajout : discontinuité de pondération vélo au rejeu strict
+
+Un stress-test supplémentaire isole la frontière *existante* de
+`computeScoreG` : FTP / puissance 5 min > 0,85 déclenche la pondération
+« hybrid », sinon « pure ». Il ne suppose pas de catégorie physiologique.
+Grille synthétique reproductible dans `bikeTierBoundary.test.ts` :
+FTP 250/270/300 W, P5 s/FTP 3,1/3,8/4,6/5,4 ; P60 s/FTP
+1,22 à 1,86 par pas de 0,08 ; P30 s/FTP 1,35 à 2,35 par pas de 0,10 ;
+P300 = plancher(FTP/.85) puis +1 W ; arrondir les watts, exclure
+les courbes non monotones. Étiquettes de preuve fictives identiques.
+
+- 912 paires restent après contrôle d'ordre. Avant le correctif, 48
+  paires ont **deux** sorties de rejeu strict ; les 48 changent entre les
+  deux watts adjacents (saut maximal absolu de 0,05).
+- Sur ces 48 paires × 16 objectifs/ambitions directs, 65 comparaisons
+  historiques passent de « position indéterminée » à « au-dessus des
+  deux repères ». Ce sont des cas de stress construits à la frontière,
+  non une fréquence des erreurs dans une population.
+- Exemple : FTP 250 W, P5 s 775 W, P30 s 563 W, P60 s 425 W.
+  P300 294 → 295 W produit 0,46 → 0,51, enveloppes heuristiques
+  0,39–0,53 → 0,44–0,58 ; contexte 70.3 / palier interne `elite`.
+  La différence est très disproportionnée par rapport à la modification
+  numérique d'une seule entrée. Aucune mesure clinique n'est en jeu.
+- Autre balayage synthétique (mêmes FTP, P5 s et P300 repris à
+  1,10/1,15/1,20/1,25/1,30/1,35 fois FTP ; accroître P30 et P60 de 5 W
+  ensemble) : 4 944 paires monotones, seulement 292 avec deux rejeux
+  stricts ; 92 hausses, 200 plateaux à la résolution de sortie, aucune
+  baisse parmi ces 292. Pas de preuve de discrimination externe.
+
+Le lecteur Bêta conserve le point natif et son enveloppe, mais vérifie
+un watt adjacent sur les champs FTP ou P300 quand cette modification
+franchit la **branche historique** et change la sortie. À ce voisinage
+numérique observé, les comparaisons directionnelles sont neutralisées ;
+les ratios mécaniques et toutes les preuves restent intactes.
+Le test de sensibilité n'est ni une mesure alternative, ni un intervalle
+d'incertitude, ni une tolérance de capteur, ni un nouveau seuil
+physiologique. Hors voisinage, le statu quo ne constitue pas une preuve
+de stabilité globale. Pas de changement de l'algorithme historique ni des
+tables ni de l'autre moteur.
+
+### État des données externes consultées
+
+- Quittmann (2026), revue de 60 articles, DOI 10.1007/s00421-025-06022-7 :
+  lien avec la performance de sprint, utilité prédictive à partir d'une
+  minute encore incertaine ; aucune validation des pondérations TFCL.
+- Dunst et Meixner (2026), « Time-resolved energy-share reconstruction
+  of individual glycolytic flux kinetics reveals duration-dependent bias
+  in elite sprint cycling », PMCID PMC13751721 : reconstruction sur
+  17 pistards élite à partir de sprints isocinétiques de 12 et 60 s,
+  puissance, échanges gazeux, NIRS et lactate. Le protocole est très
+  différent des champs TFCL et ne justifie ni une correction universelle,
+  ni une conversion G-Index → VLamax. Aucun fichier individuel exploité.
+- du Plessis et al. (2022), DOI 10.5061/dryad.76hdr7sxv : données de
+  tests sévères à charge constante 2/4 min, puissance de sprint avant
+  et après l'effort, VO2. Ce protocole ne fournit pas les mesures
+  conjointes FTP / P5 s / P30 / P60 / P300 du modèle TFCL.
+  Le catalogue consulté indique de se connecter pour télécharger.
+  Aucune interpolation ni participation fermée utilisée.
+
+Ces publications confortent la distinction entre preuve mécanique et
+signature glycolytique, mais ne permettent pas de sélectionner de
+nouveaux coefficients ou de classer selon l'ambition.

@@ -1,0 +1,13 @@
+# Bêta — origines communes des indicateurs (31/12/2026)
+
+A rank is not a physiological observation. Two calculated outputs from the same raw efforts are not two independent confirmations. This patch makes **proven calculation lineage** explicit in the existing source map and the coach hierarchy review, without changing any native estimator coefficient, stable rank, target or prescription.
+
+- Confirmed, reproduced CP fit → declared FTP conversion, W′, mechanical utilisation fraction, FTP/kg, and other actually computed readings using that FTP. A separate 5-min performance does not remove the dependency on the common CP fit.
+- Confirmed, reproduced VC fit → stored derived threshold pace, D′, VC/VMA, and the G-Index if its calculation actually uses the threshold and returns a value.
+- Same Track Day six-minute raw distance → VMA and VO₂max estimate only if **both** sources are documented and arithmetically concordant, with compatible dates/discipline. Also display genuinely calculated VMA ratios (including the declared-target speed ratio when admitted). Do not connect a laboratory VMA, watch VO₂max, conflicting or missing source because of a numerical coincidence.
+- Source family provenance is structural, not a correlation or a causal relationship. A fit replay is not a metabolic test. No new physiological evidence count or causal prioritization: the old display-order count is explicitly a technical count of nonoverlapping accepted rows, not independent physiological or statistical observations.
+- Native effort date alias consistency: resolve existing `testDate` and `date` using the existing canonical reader. A present null, malformed or conflicting declaration cannot silently inherit another date. Source archive matching uses the resolved explicit date when declared. Preserve the recorded value and reject its comparative/derivation admission on contradiction. No automatic date or source rewrite.
+
+The shared read-only projection is exposed in the Compass, coach PDF, Brief B, and relevant stable-rank review text. The athlete report retains its existing explanations rather than adding a coach-only dependency graph.
+
+Validation: synthetic CP, CS, VMA/VO₂ and date contradictions; private replay of the five previously loaded dossiers keeps reference, G-Index numerical outputs and statuses, Goal Fit, declared chrono reading and stable rank order unchanged. The synthetic dossier has actual replayed lineages. The four real dossiers lack the required proof of those calculation origins, so no additional dependency is asserted. No real data is in the repository. This shows technical consistency, not an outcome-validation cohort.

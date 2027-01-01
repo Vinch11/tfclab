@@ -1,7 +1,8 @@
 import { saveDaySnapshot, type DaySaveMode } from "@/lib/diagnostic/daySnapshot";
 import { DaySaveTarget, dayCampaignBase, daySaveLabel } from "@/components/DaySaveTarget";
 import { NolioRestingHrHint } from "@/components/NolioRestingHrHint";
-import { fitCriticalEfforts, type CriticalEffort } from "@/lib/criticalEfforts";
+import { fitCriticalEfforts } from "@/lib/criticalEfforts";
+import { bikeConfirmationKey, bikeCriticalEfforts, bikeRecordMetadata, bikePowerConfirmationKey, bikePowerEvidence, type BikePowerField, bike20ConfirmationKey, bike20MinuteEvidence,confirmedBikeReference,eligibleBikeReferenceReplacement, clearBikeRecord, decodeBikeRecords, exactBikeRecord, type BikeRecordField, type BikeRecords } from "@/lib/diagnostic/bikeDayCapture";
 import { toStoredCritical } from "@/lib/criticalMetrics";
 import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
 import { withThresholdOrigin, type ThresholdOrigin } from "@/lib/zones/thresholdOrigin";
@@ -56,6 +57,11 @@ function powerFromSpeed(massKg: number, speedKmh: number, slopePct: number): num
 }
 
 export default function BikeTrackDayPage() {
+  const { currentAthlete } = useAthletes();
+  return <BikeTrackDayForm key={currentAthlete?.id ?? 'none'} />;
+}
+
+function BikeTrackDayForm() {
   const navigate = useNavigate();
   const { logoUrl } = useAppLogo();
   const { athletes, currentAthlete, setSelectedAthleteId } = useAthletes();
@@ -97,13 +103,18 @@ export default function BikeTrackDayPage() {
 
   // Bloc 2 — Aérobie
   const [p12min, setP12min] = useState("");
-  const [cpConfirmed, setCpConfirmed] = useState(false);
+  const [approvedCp, setApprovedCp] = useState<string | null>(null);
+  const [powerDates,setPowerDates]=useState<Partial<Record<BikePowerField,string>>>({});
+  const [approvedPower,setApprovedPower]=useState<Partial<Record<BikePowerField,string>>>({});
+  const [adoptCpKey,setAdoptCpKey]=useState<string|null>(null);
   const [map5min, setMap5min] = useState("");
   const [fcMaxTest, setFcMaxTest] = useState("");
   const [cp3min, setCp3min] = useState("");
 
   // Bloc 3 — Seuil
   const [p20min, setP20min] = useState("");
+  const [p20Date,setP20Date]=useState("");
+  const [approvedP20,setApprovedP20]=useState<string|null>(null);
   const [fc20Moy, setFc20Moy] = useState("");
   const [rampeLast, setRampeLast] = useState("");
 
@@ -114,14 +125,37 @@ export default function BikeTrackDayPage() {
 
   // ─── Import Nolio ─────────────────────────────────────────────────────
   const [nolioLoading, setNolioLoading] = useState(false);
-  const [nolioDates, setNolioDates] = useState<Record<string, string | null>>({});
+  const [recordStore, setRecordStore] = useState("{}");
+  const records = useMemo(() => decodeBikeRecords(recordStore), [recordStore]);
+  const criticalCapture = useMemo(() => ({ testDate, setup, tempC, values: {p12min,map5min,cp3min}, records }), [testDate,setup,tempC,p12min,map5min,cp3min,records]);
+  const confirmationKey = bikeConfirmationKey(criticalCapture);
+  const cpConfirmed = confirmationKey !== null && approvedCp === confirmationKey;
+  const p20ConfirmationKey=bike20ConfirmationKey({testDate,effortDate:p20Date,setup,tempC,input:p20min,records});
+  const p20Confirmed=p20ConfirmationKey!==null&&p20ConfirmationKey===approvedP20;
+  const p20Evidence=bike20MinuteEvidence(records,p20min,testDate,{effortDate:p20Date,setup,tempC,approvedKey:approvedP20});
+  const measuredPowerRows=([
+    {field:"p5s",column:"pmax_5s",label:"5 s",input:p5s},
+    {field:"p30s",column:"p30s_w",label:"30 s",input:p30s},
+    {field:"p60s",column:"p60s_w",label:"60 s",input:p60s},
+    {field:"map5min",column:"map5min_w",label:"5 min",input:map5min},
+  ] as const).filter(row=>num(row.input)>0&&(setup==="ht"||row.field==="p5s"||row.field==="map5min")).map(row=>{
+    const fromCp=row.field==="map5min"&&cpConfirmed;
+    const manualDate=typeof powerDates[row.field]==="string"?powerDates[row.field]!:"";
+    const capture={field:row.field,testDate,effortDate:fromCp?testDate:manualDate,setup,tempC,input:row.input,records};
+    const record=exactBikeRecord(records,row.field,row.input);
+    const key=bikePowerConfirmationKey(capture);
+    const approvedKey=fromCp?key:approvedPower[row.field]??null;
+    return {...row,capture,key,record,fromCp,confirmed:key!==null&&key===approvedKey,evidence:bikePowerEvidence(capture,approvedKey)};
+  });
   const [nolioPeriodOpen, setNolioPeriodOpen] = useState(false);
 
   // ─── Persistance localStorage par athlète ─────────────────────
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const storageKey = currentAthlete ? `tfcl_test_bikeday_${currentAthlete.id}` : null;
-  const { clear: clearForm, clearStorageOnly } = useTestFormPersistence(storageKey, {
+  const { clear: clearForm, clearStorageOnly, ready: formReady, isCurrentScope } = useTestFormPersistence(storageKey, {
     testDate: { value: testDate, set: setTestDate, default: todayISO() },
+    recordStore: { value: recordStore, set: setRecordStore, default: "{}" },
+    powerDates:{value:powerDates,set:setPowerDates,default:{}},
     setup: { value: setup, set: setSetup, default: "ht" },
     tempC: { value: tempC, set: setTempC, default: "" },
     weightKgManual: { value: weightKgManual, set: setWeightKgManual, default: "" },
@@ -143,6 +177,7 @@ export default function BikeTrackDayPage() {
     fcMaxTest: { value: fcMaxTest, set: setFcMaxTest, default: "" },
     cp3min: { value: cp3min, set: setCp3min, default: "" },
     p20min: { value: p20min, set: setP20min, default: "" },
+    p20Date: { value:p20Date,set:setP20Date,default:"" },
     fc20Moy: { value: fc20Moy, set: setFc20Moy, default: "" },
     rampeLast: { value: rampeLast, set: setRampeLast, default: "" },
     fcDebutZ2: { value: fcDebutZ2, set: setFcDebutZ2, default: "" },
@@ -152,12 +187,24 @@ export default function BikeTrackDayPage() {
 
   const handleClearForm = () => {
     if (typeof window !== "undefined" && window.confirm("Effacer toutes les données du test ?")) {
+      setApprovedCp(null);setAdoptCpKey(null);setApprovedP20(null);setApprovedPower({});
       clearForm();
     }
   };
 
+  const editRecordValue = (field:BikeRecordField,set:(value:string)=>void,value:string) => {
+    setRecordStore(prev=>clearBikeRecord(prev,field));
+    if(field==="p12min"||field==="map5min"||field==="cp3min"){setApprovedCp(null);setAdoptCpKey(null);}
+    if(field==="p20min"){setApprovedP20(null);setP20Date("");}
+    if(field==="p5s"||field==="p30s"||field==="p60s"||field==="map5min"){
+      setApprovedPower(prev=>({...prev,[field]:undefined}));setPowerDates(prev=>({...prev,[field]:""}));
+    }
+    set(value);
+  };
+
   const importFromNolio = async (period: { dateFrom: string; dateTo: string }) => {
-    if (!currentAthlete) return;
+    if (!currentAthlete || !isCurrentScope()) return;
+    setApprovedCp(null);setAdoptCpKey(null);setApprovedP20(null);setApprovedPower({});
     setNolioLoading(true);
     try {
       const { data, error } = await supabase
@@ -168,11 +215,13 @@ export default function BikeTrackDayPage() {
         .in("sport_id", [14, 18])
         .gte("date_recorded", period.dateFrom)
         .lte("date_recorded", period.dateTo);
+      if (!isCurrentScope()) return;
       if (error) throw error;
       const rows = ((data ?? []) as unknown) as Array<{ item_seconds: number; value: number; date_recorded: string | null; source?: string }>;
       // Si plusieurs records pour la même métrique, le plus récent prime
       const bestBySec = new Map<number, { v: number; d: string | null; src: string }>();
       for (const r of rows) {
+        if (!Number.isFinite(r.value) || r.value <= 0) continue;
         const cur = bestBySec.get(r.item_seconds);
         const cand = { v: r.value, d: r.date_recorded, src: r.source ?? "nolio" };
         if (!cur) { bestBySec.set(r.item_seconds, cand); continue; }
@@ -181,19 +230,28 @@ export default function BikeTrackDayPage() {
         if (newT >= curT) bestBySec.set(r.item_seconds, cand);
       }
       const pick = (sec: number) => bestBySec.get(sec) ?? null;
-      const labelDate = (r: { d: string | null; src: string }) =>
-        r.d ? `${r.src === "manual" ? "Manuel ✍️" : "Nolio"} · ${new Date(r.d).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" })}` : (r.src === "manual" ? "Manuel ✍️" : "Nolio");
-      const dates: Record<string, string | null> = {};
-      const r5 = pick(5); if (r5) { setP5s(String(Math.round(r5.v))); dates.p5s = labelDate(r5); }
-      const r10 = pick(10); if (r10) { setP10s(String(Math.round(r10.v))); dates.p10s = labelDate(r10); }
-      const r30 = pick(30); if (r30) { setP30s(String(Math.round(r30.v))); dates.p30s = labelDate(r30); }
-      const r60 = pick(60); if (r60) { setP60s(String(Math.round(r60.v))); dates.p60s = labelDate(r60); }
-      const r720 = pick(720); if (r720) { setP12min(String(Math.round(r720.v))); dates.p12min = labelDate(r720); }
-      const r300 = pick(300); if (r300) { setMap5min(String(Math.round(r300.v))); dates.map5min = labelDate(r300); }
-      const r180 = pick(180); if (r180) { setCp3min(String(Math.round(r180.v))); dates.cp3min = labelDate(r180); }
-      const r1200 = pick(1200); if (r1200) { setP20min(String(Math.round(r1200.v))); dates.p20min = labelDate(r1200); }
-      setNolioDates(dates);
-      const count = Object.keys(dates).length;
+      const imported:BikeRecords = {};
+      const applyRecord = (field:BikeRecordField, sec:number, set:(value:string)=>void) => {
+        const r=pick(sec);
+        if(!r)return;
+        const enteredValue=String(Math.round(r.v));
+        set(enteredValue);
+        imported[field]={valueW:r.v,dateRecorded:r.d,origin:r.src,enteredValue};
+      };
+      applyRecord("p5s",5,setP5s);
+      applyRecord("p10s",10,setP10s);
+      applyRecord("p30s",30,setP30s);
+      applyRecord("p60s",60,setP60s);
+      applyRecord("p12min",720,setP12min);
+      applyRecord("map5min",300,setMap5min);
+      applyRecord("cp3min",180,setCp3min);
+      applyRecord("p20min",1200,setP20min);
+      setRecordStore(prev=>JSON.stringify({...decodeBikeRecords(prev),...imported}));
+      // A repeated import invalidates the previous declaration even if watts match.
+      setApprovedCp(null);setApprovedP20(null);setApprovedPower({});
+      setPowerDates(prev=>Object.fromEntries(Object.entries(prev).filter(([field])=>!imported[field as BikeRecordField])));
+      if(imported.p20min)setP20Date("");
+      const count = Object.keys(imported).length;
       const fmtFr = (s: string) => new Date(s).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" });
       toast({
         title: "Records importés",
@@ -201,12 +259,17 @@ export default function BikeTrackDayPage() {
       });
       setNolioPeriodOpen(false);
     } catch (e) {
+      if (!isCurrentScope()) return;
       toast({ title: "Erreur import Nolio", description: (e as Error).message, variant: "destructive" });
     } finally {
-      setNolioLoading(false);
+      if (isCurrentScope()) setNolioLoading(false);
     }
   };
 
+  const nolioDates = Object.fromEntries((Object.keys(records) as BikeRecordField[]).map(key=>{
+    const v=exactBikeRecord(records,key,{p5s,p10s,p30s,p60s,p12min,map5min,cp3min,p20min}[key]);
+    return [key,v?`${v.origin==="manual"?"Manuel (Nolio)":"Nolio"} · ${v.dateRecorded??"date inconnue"}`:null];
+  }));
   const fmtNolioDate = (d: string | null | undefined) => d || null;
 
 
@@ -220,10 +283,7 @@ export default function BikeTrackDayPage() {
     const ratioCp3Map = map > 0 && cp3 > 0 ? cp3 / map : 0;
     // Puissance critique : 12, 5 et 3 min maximaux, 30 min de récupération (régression travail–temps,
     // politique TFCL : 2 à 15 min, rapport ≥ 3). Remplace l'ancien W′ = (P3 − FTP) × 180.
-    const cpEfforts: CriticalEffort[] = ([[720, num(p12min)], [300, map], [180, cp3]] as const)
-      .filter(([, w]) => w > 0)
-      .map(([sec, w]) => ({ id: `bike-day-${sec}`, sport: "cycling" as const, durationSec: sec, value: w, measurement: "power" as const,
-        date: testDate, session: "TFCL Bike Day · puissance critique", conditions: setup === "ht" ? "home-trainer" : "route", source: "manual" as const, confirmed: cpConfirmed }));
+    const cpEfforts = bikeCriticalEfforts(criticalCapture, approvedCp);
     const cpFit = cpEfforts.length >= 2 ? fitCriticalEfforts(cpEfforts, "cycling", testDate) : null;
     const cpValid = !!cpFit && cpFit.status !== "insufficient";
     const cp = cpValid ? cpFit!.critical : 0;
@@ -274,26 +334,68 @@ export default function BikeTrackDayPage() {
       vlamaxWarnings: vlamaxResult.warnings,
       driftPct, ratioZ2Ftp,
     };
-  }, [setup, p5s, p10s, p30s, p60s, v10s, s10s, v30s, s30s, v60s, s60s, p12min, map5min, cp3min, p20min, rampeLast, testDate, cpConfirmed, fcDebutZ2, fcFinZ2, puissanceZ2, massKg]);
+  }, [setup, p5s, p10s, p30s, p60s, v10s, s10s, v30s, s30s, v60s, s60s, map5min, cp3min, p20min, rampeLast, testDate, criticalCapture, approvedCp, fcDebutZ2, fcFinZ2, puissanceZ2, massKg]);
 
-  const canCreate = !!currentAthlete && calc.ftp > 0;
+  const oldCp=confirmedBikeReference(saveBase);
+  const candidateCp=calc.cpFit&&calc.cp>0?toStoredCritical(calc.cpFit,calc.cpEfforts,cpConfirmed,testDate):null;
+  const adoptionKey=oldCp&&cpConfirmed&&eligibleBikeReferenceReplacement(saveBase,candidateCp)&&confirmationKey
+    ?JSON.stringify([saveBase?.id,saveBase?.ftp,oldCp.critical,oldCp.reserve,oldCp.latestEffortDate,confirmationKey]):null;
+  const adoptConfirmedCp=adoptionKey!==null&&adoptCpKey===adoptionKey;
+  const keepReference=!!oldCp&&calc.ftp>0&&!adoptConfirmedCp;
+  const canCreate = formReady && !nolioLoading && !!currentAthlete && calc.ftp > 0;
 
   const handleCreate = async () => {
+    if (!isCurrentScope() || nolioLoading) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
+    }
+    const fieldSources = withThresholdOrigin({}, "ftp", calc.ftpOrigin);
+    for (const row of measuredPowerRows) if(row.evidence)fieldSources[row.column]=row.evidence;
+    // The automatic mass is a reused value, not a new weighing. When the
+    // exact current campaign reference supplies it, let the fusion carry
+    // the field AND its original declaration, even if the Day date differs.
+    const exactMassSource=effectiveRefs.snapshotUsed&&effectiveRefs.sources.weightKg==="snapshot"&&
+      !effectiveRefs.carriedFrom?.weightKg&&effectiveRefs.weightKg===effectiveRefs.snapshotUsed.weight_kg&&massKg===effectiveRefs.weightKg
+      ?effectiveRefs.snapshotUsed:null;
+    const reuseCampaignMass=!!saveBase&&exactMassSource?.id===saveBase.id;
+    if(exactMassSource&&!reuseCampaignMass){
+      const sources=exactMassSource.field_sources;
+      if(sources&&typeof sources==="object"&&!Array.isArray(sources)&&Object.prototype.hasOwnProperty.call(sources,"weight_kg"))
+        fieldSources.weight_kg=sources.weight_kg;
+    }
+    if(setup==="route"){
+      for(const [field,seconds,speed,slope,result] of [
+        ["p30s_w",30,v30s,s30s,calc.p30],["p60s_w",60,v60s,s60s,calc.p60],
+      ] as const)if(result>0)fieldSources[field]={source:"estimated",estimate:true,testDate,durationSec:seconds,unit:"W",speedKmh:num(speed),slopePct:num(slope),massKg};
+    }
+    if(calc.ftpOrigin==="test_20min" && num(p20min)>0){
+      const imported=bikeRecordMetadata(records,"p20min",p20min);
+      fieldSources.ftp={source:"test_20min",protocol:"FTP = P20 × 0,95",testDate:p20Evidence?p20Evidence.testDate:(imported?imported.testDate:testDate),
+        durationSec:1200,measurement:"power",testPowerW:num(p20min),unit:"W",
+        ...(p20Confirmed?{maximal:true,estimate:false,conditions:p20Evidence?.conditions,temperatureC:p20Evidence?.temperatureC}:{}),
+        ...(imported?{recordValueW:imported.recordValueW,recordOrigin:imported.recordOrigin}: {})};
+    }else if(calc.ftpOrigin==="cp_test"){
+      const dates=calc.cpEfforts.map(e=>e.date);
+      fieldSources.ftp={source:"cp_test",protocol:"FTP = CP × 0,965",testDate:dates.every(Boolean)?[...dates].sort().at(-1)??null:null};
     }
     const { snapshot: snap, carried, completed } = await saveDaySnapshot({
       day: {
       athlete_id: currentAthlete.id,
       date: testDate,
       source: "bike_track_day",
-      weight_kg: massKg > 0 ? massKg : null,
+      weight_kg: !reuseCampaignMass&&massKg > 0 ? massKg : null,
       fc_repos: fcRepos > 0 ? fcRepos : null,
       fc_max: fcMax > 0 ? fcMax : null,
       ftp: calc.ftp ? Math.round(calc.ftp) : null,
-      field_sources: withThresholdOrigin({}, "ftp", calc.ftpOrigin),
-      ...(calc.cpFit && calc.cp > 0 ? { critical_metrics: { cycling: toStoredCritical(calc.cpFit, calc.cpEfforts, cpConfirmed, testDate) } } : {}),
+      field_sources: fieldSources,
+      critical_metrics: {
+        ...(candidateCp?{cycling:candidateCp}:{}),
+        bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date:testDate,selectedOrigin:calc.ftpOrigin,
+          proposedFtpW:Math.round(calc.ftp),p20:p20Evidence,
+          ...(calc.ftpRampe>0?{ramp:{lastStepW:num(rampeLast),ftpConventionW:calc.ftpRampe}}:{}),
+          adoptConfirmedCp},
+      },
       vlamax: calc.vlamaxEst || null,
       pmax_5s: num(p5s) || null,
       vlamax_source: "estimated",
@@ -312,6 +414,7 @@ export default function BikeTrackDayPage() {
     } as any,
       snapshots: snapshots ?? [], activeSnapshotId: currentAthlete.active_snapshot_id, addSnapshot, updateSnapshot, setActiveSnapshot, mode: saveMode,
     });
+    if (!isCurrentScope()) return;
     if (snap) {
       clearStorageOnly();
       toast(completed ? { title: "Bilan complété", description: "Les résultats de ce Day ont été ajoutés au bilan actuel, avec leur date de test." } : { title: "Nouveau bilan créé et activé", description: carried.length ? `${carried.length} valeur(s) du bilan précédent reprise(s).` : "Premier Day de la campagne." });
@@ -374,14 +477,14 @@ export default function BikeTrackDayPage() {
             </div>
             <div>
               <Label>Date</Label>
-              <Input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} />
+              <Input type="date" value={testDate} onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setApprovedP20(null);setApprovedPower({});setTestDate(e.target.value);}} />
             </div>
             <div>
               <Label>Setup</Label>
               <select
                 className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                 value={setup}
-                onChange={(e) => setSetup(e.target.value as "ht" | "route")}
+                onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setApprovedP20(null);setApprovedPower({});setSetup(e.target.value as "ht" | "route");}}
               >
                 <option value="ht">Home trainer (puissance)</option>
                 <option value="route">Vélo route (vitesse + pente)</option>
@@ -389,7 +492,7 @@ export default function BikeTrackDayPage() {
             </div>
             <div>
               <Label>Température (°C)</Label>
-              <Input type="number" value={tempC} onChange={(e) => setTempC(e.target.value)} placeholder="20" />
+              <Input type="number" value={tempC} onChange={(e) => {setApprovedCp(null);setAdoptCpKey(null);setApprovedP20(null);setApprovedPower({});setTempC(e.target.value);}} placeholder="20" />
             </div>
           </CardContent>
         </Card>
@@ -436,7 +539,7 @@ export default function BikeTrackDayPage() {
 
         {/* Import Nolio */}
         <div className="flex justify-end">
-          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete}>
+          <Button variant="outline" size="sm" onClick={() => setNolioPeriodOpen(true)} disabled={nolioLoading || !currentAthlete || !formReady}>
             <Download className="h-4 w-4 mr-1" />
             {nolioLoading ? "Import..." : "📥 Importer depuis Nolio"}
           </Button>
@@ -492,7 +595,7 @@ export default function BikeTrackDayPage() {
                     <div className="grid grid-cols-2 gap-2 items-end">
                       <div>
                         <Label className="text-xs">Puissance moy (W)</Label>
-                        <Input type="number" value={valW} onChange={(e) => setW?.(e.target.value)} placeholder={d === "10s" ? "1200" : d === "30s" ? "800" : "500"} />
+                        <Input type="number" value={valW} onChange={(e) => {if(setW)editRecordValue(d==="10s"?"p10s":d==="30s"?"p30s":"p60s",setW,e.target.value);}} placeholder={d === "10s" ? "1200" : d === "30s" ? "800" : "500"} />
                         {(() => {
                           const key = d === "10s" ? "p10s" : d === "30s" ? "p30s" : "p60s";
                           const lbl = fmtNolioDate(nolioDates[key]);
@@ -543,13 +646,13 @@ export default function BikeTrackDayPage() {
           <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <Label htmlFor="bike-day-five-sec">Meilleure puissance sur 5 s, si enregistrée (W)</Label>
-              <Input id="bike-day-five-sec" type="number" value={p5s} onChange={e => setP5s(e.target.value)} />
+              <Input id="bike-day-five-sec" type="number" value={p5s} onChange={e => editRecordValue("p5s",setP5s,e.target.value)} />
               {nolioDates.p5s && <small>{nolioDates.p5s}</small>}
               <Label>Puissance 12 min (W)</Label>
-              <Input type="number" value={p12min} onChange={(e) => setP12min(e.target.value)} placeholder="270" />
+              <Input type="number" value={p12min} onChange={(e) => editRecordValue("p12min",setP12min,e.target.value)} placeholder="270" />
               {fmtNolioDate(nolioDates.p12min) && <div className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtNolioDate(nolioDates.p12min)}</div>}
               <Label>PMA 5 min (W)</Label>
-              <Input type="number" value={map5min} onChange={(e) => setMap5min(e.target.value)} placeholder="350" />
+              <Input type="number" value={map5min} onChange={(e) => editRecordValue("map5min",setMap5min,e.target.value)} placeholder="350" />
               {fmtNolioDate(nolioDates.map5min) && (
                 <div className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtNolioDate(nolioDates.map5min)}</div>
               )}
@@ -560,7 +663,7 @@ export default function BikeTrackDayPage() {
             </div>
             <div>
               <Label>Puissance 3 min (W)</Label>
-              <Input type="number" value={cp3min} onChange={(e) => setCp3min(e.target.value)} placeholder="400" />
+              <Input type="number" value={cp3min} onChange={(e) => editRecordValue("cp3min",setCp3min,e.target.value)} placeholder="400" />
               {fmtNolioDate(nolioDates.cp3min) && <div className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtNolioDate(nolioDates.cp3min)}</div>}
               {(nolioDates.p12min || nolioDates.map5min || nolioDates.cp3min) && <p className="text-[10px] text-amber-700 dark:text-amber-400 mt-1">Records Nolio : meilleures valeurs de la période, pas forcément des efforts maximaux. Ne cocher « Je confirme » que s'ils viennent d'une vraie séance de test.</p>}
             </div>
@@ -568,16 +671,44 @@ export default function BikeTrackDayPage() {
               <Metric label="CP" value={fmt(calc.cp, 0)} unit="W" />
               <Metric label="W′" value={fmt(calc.wPrime / 1000, 1)} unit="kJ" />
               <Metric label="FTP (CP × 0,965)" value={fmt(calc.ftpCp, 0)} unit="W" />
-              <label className="col-span-full flex items-center gap-2 text-sm"><input type="checkbox" checked={cpConfirmed} onChange={e => setCpConfirmed(e.target.checked)} />Je confirme : trois efforts maximaux, mêmes conditions</label>
+              <label className="col-span-full flex items-center gap-2 text-sm"><input type="checkbox" checked={cpConfirmed} disabled={!confirmationKey || nolioLoading || !formReady} onChange={e => {setAdoptCpKey(null);setApprovedPower(prev=>({...prev,map5min:undefined}));setApprovedCp(e.target.checked ? confirmationKey : null);}} />Je confirme : trois efforts maximaux mesurés, dates et conditions exactes</label>
               {calc.cpFit && calc.cpFit.status === "eligible" && cpConfirmed && (
-                <p className="col-span-full text-[11px] text-emerald-700 dark:text-emerald-400">Puissance critique confirmée sur 3 points : elle sera utilisée directement par la grille de zones.</p>
+                <p className="col-span-full text-[11px] text-emerald-700 dark:text-emerald-400">Puissance critique confirmée sur 3 points. {oldCp?"Elle restera en attente sauf décision explicite de remplacer la référence.":"Elle sera utilisée par la grille de zones."}</p>
               )}
+              {oldCp&&candidateCp&&<div className="col-span-full rounded-lg border border-border p-3 space-y-2" data-testid="bike-reference-review">
+                <p className="text-sm font-medium">{keepReference?"Référence actuelle conservée":"Remplacement explicitement demandé"}</p>
+                <div className="grid grid-cols-2 gap-2 text-xs"><div><p className="text-muted-foreground">CP de référence</p><b>{fmt(oldCp.critical,0)} W</b><p>{oldCp.latestEffortDate}</p></div><div><p className="text-muted-foreground">CP proposée</p><b>{fmt(candidateCp.critical,0)} W</b><p>{candidateCp.status==="confirmed"?"Efforts confirmés":"Ajustement provisoire"}</p></div></div>
+                {saveBase?.ftp!=null&&<p className="text-xs">FTP du bilan : <b>{saveBase.ftp} W</b> · FTP proposée : {fmt(calc.ftp,0)} W</p>}
+                <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={adoptConfirmedCp} disabled={!adoptionKey||nolioLoading||!formReady} onChange={e=>setAdoptCpKey(e.target.checked?adoptionKey:null)}/>Adopter cette nouvelle CP et sa FTP comme références du bilan</label>
+                {keepReference&&<p className="text-xs text-muted-foreground">La proposition et ses efforts seront enregistrés séparément. La TTE reste liée au seuil de référence, sans nouvelle date de test.</p>}
+              </div>}
               {calc.cpFit && [...calc.cpFit.errors, ...calc.cpFit.warnings].length > 0 && (
                 <p className="col-span-full text-[11px] text-amber-700 dark:text-amber-400">{[...calc.cpFit.errors, ...calc.cpFit.warnings].join(" ")}</p>
               )}
             </div>
           </CardContent>
         </Card>
+
+        {measuredPowerRows.length>0&&<Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Preuves des efforts enregistrés</CardTitle>
+            <CardDescription className="text-xs">Facultatif · seulement les efforts réellement mesurés et maximaux. Aucun nouveau test exigé. Un record importé reste non confirmé sans déclaration du coach.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="bike-power-evidence">
+            {measuredPowerRows.map(row=><div key={row.field} className="rounded-lg border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2"><p className="font-medium text-sm">{row.label} <span className="ml-1 text-muted-foreground font-normal">· {fmt(num(row.input),0)} W</span></p>
+                <span className={row.confirmed?"text-xs text-emerald-700 dark:text-emerald-400":"text-xs text-muted-foreground"}>{row.confirmed?"Déclaré":"Non confirmé"}</span></div>
+              {row.record||row.fromCp?<p className="text-xs text-muted-foreground">{row.record?"Date du record Nolio":"Date du test CP"} : {row.record?row.record.dateRecorded??"inconnue":testDate}</p>:<div>
+                <Label className="text-xs" htmlFor={`bike-power-date-${row.field}`}>Date réelle de l'effort {row.label}</Label>
+                <Input id={`bike-power-date-${row.field}`} type="date" max={testDate} value={row.capture.effortDate} onChange={e=>{
+                  setApprovedPower(prev=>({...prev,[row.field]:undefined}));setPowerDates(prev=>({...prev,[row.field]:e.target.value}));}}/>
+              </div>}
+              <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={row.confirmed} disabled={!row.key||row.fromCp||nolioLoading||!formReady}
+                onChange={e=>setApprovedPower(prev=>({...prev,[row.field]:e.target.checked?row.key??undefined:undefined}))}/>
+                {row.fromCp?(row.confirmed?"Effort 5 min déclaré via la confirmation CP":"Date du 5 min à vérifier dans la déclaration CP"):`Je confirme : ${row.label} maximal mesuré, date et conditions exactes`}</label>
+            </div>)}
+          </CardContent>
+        </Card>}
 
         {/* Bloc 3 */}
         <Card>
@@ -595,7 +726,7 @@ export default function BikeTrackDayPage() {
           <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label>P 20 min (W)</Label>
-              <Input type="number" value={p20min} onChange={(e) => setP20min(e.target.value)} placeholder="290" />
+              <Input type="number" value={p20min} onChange={(e) => editRecordValue("p20min",setP20min,e.target.value)} placeholder="290" />
               {fmtNolioDate(nolioDates.p20min) && (
                 <div className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtNolioDate(nolioDates.p20min)}</div>
               )}
@@ -604,6 +735,19 @@ export default function BikeTrackDayPage() {
               <Label>FC moyenne 20' (bpm)</Label>
               <Input type="number" value={fc20Moy} onChange={(e) => setFc20Moy(e.target.value)} placeholder="172" />
             </div>
+            {p20Evidence&&<div className="sm:col-span-2 rounded-lg border p-3 space-y-2">
+              {!exactBikeRecord(records,"p20min",p20min)&&<div>
+                <Label htmlFor="bike-p20-date">Date réelle de l'effort 20 min</Label>
+                <Input id="bike-p20-date" type="date" value={p20Date} onChange={e=>{setApprovedP20(null);setP20Date(e.target.value);}}/>
+              </div>}
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={p20Confirmed} disabled={!p20ConfirmationKey||nolioLoading||!formReady} onChange={e=>setApprovedP20(e.target.checked?p20ConfirmationKey:null)}/>Je confirme : effort 20 min maximal mesuré, date et conditions exactes</label>
+              <p className="text-xs text-muted-foreground">{p20Confirmed?"Maximalité déclarée par le coach pour ce test précis. La FTP reste une convention calculée.":"Sans déclaration, la puissance est enregistrée sans qualification de maximalité."} {calc.ftpOrigin==="cp_test"?" Le P20 reste une preuve distincte de la FTP issue de CP.":""}</p>
+            </div>}
+            {keepReference&&!candidateCp&&<div className="sm:col-span-2 rounded-lg border p-3 space-y-2" data-testid="bike-reference-review">
+              <p className="font-medium text-sm">Référence actuelle conservée</p>
+              <div className="grid grid-cols-2 gap-2 text-xs"><div><p className="text-muted-foreground">FTP du bilan</p><b>{saveBase?.ftp??"—"} W</b></div><div><p className="text-muted-foreground">FTP proposée</p><b>{fmt(calc.ftp,0)} W</b></div></div>
+              <p className="text-xs text-muted-foreground">CP et FTP confirmées conservées avec leur propre provenance. Le P20 ou la rampe restent distincts ; aucune TTE ne sera recalibrée sur cette proposition.</p>
+            </div>}
             <div className="sm:col-span-2">
               <Label>Alternative — dernier palier rampe (W)</Label>
               <Input type="number" value={rampeLast} onChange={(e) => setRampeLast(e.target.value)} placeholder="380" />
@@ -611,7 +755,7 @@ export default function BikeTrackDayPage() {
             <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <Metric label="FTP (20min)" value={fmt(calc.ftp20, 0)} unit="W" />
               <Metric label="FTP (rampe)" value={fmt(calc.ftpRampe, 0)} unit="W" />
-              <Metric label={calc.ftpOrigin === "cp_test" ? "FTP retenue (CP)" : "FTP retenue"} value={fmt(calc.ftp, 0)} unit="W" />
+              <Metric label={keepReference?"FTP proposée":calc.ftpOrigin === "cp_test"?"FTP retenue (CP)":"FTP retenue"} value={fmt(calc.ftp, 0)} unit="W" />
               <Metric label="FTP/kg" value={fmt(calc.ftpKg, 2)} unit="W/kg" />
               <Metric label="FTP/MAP (fractUtil)" value={fmt(calc.fractUtil * 100, 0)} unit="%" />
             </div>

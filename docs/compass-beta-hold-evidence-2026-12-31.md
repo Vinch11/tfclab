@@ -1,0 +1,15 @@
+# Bêta — fiche continue de tenue au seuil, sans estimation de TTE
+
+## Correction et périmètre
+
+- Le formulaire existant `FieldHoldForm` enregistre une fiche `tfcl-continuous-hold-v1`, avec jour d'effort, intensité, durée, seuil exact et date de référence, type d'arrêt et conditions comparables. Avant cette modification, la projection Bêta ignorait ces fiches.
+- L'adaptateur sélectionne seulement les lignes de l'athlète actif ; le lecteur vérifie le protocole, le sport, les dates de référence et d'effort, l'inscription, les doublons, la fraîcheur existante et le seuil exact provenant du bilan, dont la provenance a été admise par le lecteur natif. Un conflit impliquant directement le seuil suspend la lecture. La date UTC d'inscription ne devient jamais la date réelle de l'effort.
+- Distinguer fiches enregistrées au plus tard le jour du bilan et fiches postérieures ; une inscription le même jour ne prouve pas l'heure relative ni que la fiche était dans le bilan. Pas d'apport des fiches postérieures à la revue du rang TTE.
+- Réutiliser l'algorithme existant `fieldHoldBounds` et ses gardes techniques : à intensité au moins égale au seuil, durée au moins tenue ; épuisement déclaré à intensité au plus égale au seuil, borne supérieure conditionnelle. En CAP l'allure en s/km est inversée par rapport à la vitesse. Arrêt volontaire sous le seuil : aucune borne. Minimum absent : jamais 0 min. Choix de série suspendu en cas de conditions divergentes au dernier jour d'effort. Contradiction entre bornes : valeurs déclarées visibles, aucune conclusion. Conditions déclarées et hypothèse monotone ne sont pas une mesure de TTE ou de durabilité après effort prolongé.
+- Une carte visuelle de deux bornes (y compris une borne unilatérale) est produite par la même projection dans les écrans, PDF coach/athlète et Brief B. Aucune valeur écrite, aucun score/cible, aucun reclassement, aucune nouvelle grille Goal Fit, aucune modification du moteur Stable ou du Brief A.
+- Correction supplémentaire : `useBetaProjection` n'avait pas transmis `performanceGoal` du contexte réel. Il transmet désormais cette entrée exacte et les fiches continues, avec dépendances de recalcul. Régression testée dans les quatre vues, y compris changement de chrono sans changement de bilan.
+
+## Preuves
+
+Cas synthétiques : 40 min à 285 W, arrêt volontaire ; 55 min à 260 W, épuisement déclaré ; seuil daté exact 270 W. Bornes conditionnelles ≥ 40 et ≤ 55 min. Tester les deux bornes seules, égalité, contradiction, référence de même valeur mais date différente, provenance inconnue, conflit direct, autre athlète, doublon, date d'inscription invalide, effort après inscription, fiche postérieure, conditions divergentes et sens de l'allure CAP. En lecture réelle des quatre vues, vérifier aussi la transmission et le recalcul du chrono déclaré.
+Relecture agrégée privée sur cinq dossiers autorisés : aucune fiche continue structurée de ce protocole dans l'extraction disponible. Aucune nouvelle durée interprétable dans ces dossiers ; mêmes références, rangs et valeurs dans la projection et Goal Fit. Aucune donnée individuelle dans ce dépôt.

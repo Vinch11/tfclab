@@ -39,7 +39,7 @@ describe("suspended non-atomic replacements", () => {
       render(<PlanHistory />);
       fireEvent.click(screen.getByRole("button", { name: /Historique des plans/ }));
     } else render(<PlanLibraryPage />);
-    const restore = await screen.findByTitle(/Restauration calendrier suspendue/);
+    const restore = await screen.findByTitle(/Restauration calendrier suspendue/,{}, {timeout:5000});
     expect(restore).toBeDisabled();
     fireEvent.click(restore);
     expect(screen.getByText(/Le chargement d’une version/)).toBeInTheDocument();

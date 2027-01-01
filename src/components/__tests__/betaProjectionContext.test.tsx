@@ -103,6 +103,7 @@ it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index 
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("256 %");
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
     expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
+    expect(within(screen.getByTestId("beta-visual-bike")).getAllByTestId("beta-visual-pair")).toHaveLength(2);
     expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
     rendered.unmount();
   }
@@ -146,10 +147,46 @@ it("le tableau de bord, le Compass et les rapports affichent la même hiérarchi
  const hierarchy=screen.getByTestId("dossier-beta-hierarchy").textContent;
  expect(screen.getByTestId("beta-dashboard-overview").getAttribute("data-snapshot-id")).toBe("ref");
  expect(screen.getByTestId("beta-dashboard-goal-fit").textContent).toContain("aucun indicateur comparable");
+ expect(screen.getByTestId("beta-visual-summary").textContent).toContain("250 W");
+ expect(screen.queryAllByTestId("beta-visual-pair")).toHaveLength(0);
  dashboard.unmount();
  for(const view of ["compass","reports","brief"] as const){
   const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
   expect(screen.getByTestId("dossier-beta-hierarchy").textContent).toBe(hierarchy);
   rendered.unmount();
  }
+});
+
+it("rend la nature de la lecture dans chaque rang, et la priorité en tête, sans reclassement",()=>{
+  const props={athleteId:"fictif",athleteName:"Fictif",goal:"IM",ambition:"competitor",today:"2026-12-30",
+    snapshot:{date:"2026-12-20",ftp:250,weight_kg:75},stableHierarchy:["FTP/kg","VLamax","FatMax"]};
+  for(const view of ["compass","reports","brief"] as const){
+    const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
+    const ranks=screen.getAllByTestId("dossier-beta-rank-stable");
+    expect(ranks.map(r=>within(r).getByTestId("beta-rank-review").getAttribute("data-review-state"))).toEqual(["suspendu","distinct","non_couvert"]);
+    expect(screen.getByTestId("beta-priority-review")).toHaveTextContent("Comparaison non évaluée");
+    expect(ranks[0]).toHaveTextContent("Rang 1");
+    expect(ranks[1]).toHaveTextContent("Pas d’équivalence");
+    expect(ranks[2]).toHaveTextContent("Non relu par la Bêta");
+    rendered.unmount();
+  }
+});
+
+it("transmet le chrono et les fiches de tenue jusqu'aux vues réelles et recalcule sans changer de bilan",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["TTE"],
+    snapshot:{date:"2026-12-20",ftp:270,field_sources:{ftp:{source:"test_20min",testDate:"2026-12-01",durationSec:1200,measurement:"power",estimate:false,maximal:true,testPowerW:284}}},
+    performanceGoal:{minutes:270,bikeWatts:210},
+    holdTests:[{id:"fictif",athlete_id:"fiction",sport:"bike",type:"tfcl-continuous-hold-v1",date:"2026-12-17",
+      raw:{protocol:"tfcl-continuous-hold-v1",sport:"bike",day:"2026-12-17",reference:270,referenceDate:"2026-12-01",intensity:280,minutes:42,exhausted:false,comparable:true,conditions:"home-trainer"}}]};
+  for(const view of ["compass","reports","brief","dashboard"] as const){
+    const jsx=(p:typeof props)=> <MemoryRouter>{view==="dashboard"?<BetaDashboardOverview {...p}/>:<DossierBetaReading view={view} {...p}/>}</MemoryRouter>;
+    const rendered=render(jsx(props));
+    expect(screen.getByTestId("beta-race-demand")).toHaveTextContent("4 h 30 min 00 s");
+    expect(screen.getByTestId("beta-hold-evidence")).toHaveTextContent("≥ 42 min");
+    expect(screen.getByTestId("dossier-beta-rank-stable")).toHaveTextContent("≥ 42 min");
+    rendered.rerender(jsx({...props,performanceGoal:{minutes:280,bikeWatts:205},holdTests:[]}));
+    expect(screen.getByTestId("beta-race-demand")).toHaveTextContent("4 h 40 min 00 s");
+    expect(screen.queryByTestId("beta-hold-evidence")).toBeNull();
+    rendered.unmount();
+  }
 });

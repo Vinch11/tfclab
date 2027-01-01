@@ -24,7 +24,8 @@ export default function PrintPreviewPage() {
 
   useEffect(() => {
     const key = params.get("d");
-    const stored = key ? sessionStorage.getItem(key) : null;
+    if(!key?.startsWith("tfc:printPreview:")){setMissing(true);return;}
+    const stored = (()=>{try{return sessionStorage.getItem(key);}catch{return null;}})();
     const autoPrint = params.get("autoPrint") === "1";
     const show = (html: string) => {
       document.open();
@@ -43,19 +44,35 @@ export default function PrintPreviewPage() {
       }
     };
     if (stored) return show(stored);
-    if (!key || !window.opener) { setMissing(true); return; }
-    // Stockage séparé (aperçu intégré) : demander le document à l'onglet d'origine.
-    const onMessage = (event: MessageEvent) => {
-      const d = event.data as { type?: string; key?: string; html?: string } | null;
-      if (event.origin !== window.location.origin || d?.type !== "tfcl-print-document" || d.key !== key || !d.html) return;
-      window.removeEventListener("message", onMessage);
-      clearTimeout(timer);
-      show(d.html);
+    const opener=window.opener as Window|null;
+    if (!opener) { setMissing(true); return; }
+    // WebKit can open a fresh sessionStorage. Read only the exact existing
+    // session key from the same-origin opener; never persist the HTML elsewhere.
+    try{
+      if(opener.location.origin===window.location.origin){
+        const original=opener.sessionStorage.getItem(key);
+        if(original)return show(original);
+      }
+    }catch{/* opener storage inaccessible: use the existing bounded relay */}
+    // Some embedded previews partition storage and temporarily delay events.
+    // Retry the same scoped request until the existing four-second deadline.
+    let finished=false;
+    const request=()=>{try{opener.postMessage({type:"tfcl-print-request",key},window.location.origin);}catch{/* inaccessible */}};
+    const cleanup=()=>{
+      finished=true;
+      window.removeEventListener("message",onMessage);
+      clearTimeout(timer);clearInterval(retry);
     };
-    window.addEventListener("message", onMessage);
-    try { window.opener.postMessage({ type: "tfcl-print-request", key }, window.location.origin); } catch { /* opener inaccessible */ }
-    const timer = setTimeout(() => { window.removeEventListener("message", onMessage); setMissing(true); }, 4000);
-    return () => { window.removeEventListener("message", onMessage); clearTimeout(timer); };
+    const onMessage=(event:MessageEvent)=>{
+      const d=event.data as {type?:string;key?:string;html?:string}|null;
+      if(finished||event.source!==opener||event.origin!==window.location.origin||d?.type!=="tfcl-print-document"||d.key!==key||typeof d.html!=="string"||!d.html)return;
+      cleanup();show(d.html);
+    };
+    window.addEventListener("message",onMessage);
+    const timer=setTimeout(()=>{cleanup();setMissing(true);},4000);
+    const retry=setInterval(request,250);
+    request();
+    return cleanup;
   }, [params]);
 
   if (!missing) return null;

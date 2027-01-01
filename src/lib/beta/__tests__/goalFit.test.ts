@@ -20,6 +20,30 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(p.readings[0].reading.gIndex.native.value).toBe(q.readings[0].reading.gIndex.native.value);
     expect(p.hierarchy.slice(0,2).map(r=>[r.rank,r.label])).toEqual([[1,"FTP/kg"],[2,"VMA"]]);
   });
+  it("isole un conflit entre efforts courts sans invalider une FTP indépendante, mais bloque les conflits directs",()=>{
+    const p=buildBetaProjection({...bike,p30s_w:420,p60s_w:500},ctx);
+    const g=p.readings[0].reading.gIndex.native;
+    expect(g.status).toBe("indetermine");
+    expect(g.powerConflicts?.map(c=>c.fields)).toEqual([["p30s_w","p60s_w"]]);
+    expect(row(p,"ftpkg")).toMatchObject({gap:-0.625,relation:"position_arithmetique"});
+    expect(row(p,"ftpkg").detail).toContain("ne concerne pas directement la FTP");
+    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
+    const report=betaReportChapterHTML(p,"coach"), brief=betaBriefMarkdown("PRESCRIPTION STABLE",p,"Fictif");
+    for(const v of [report,brief,p.reviewLines.join(" ")])expect(v).toContain("Conflits entre efforts");
+    const q=buildBetaProjection({...bike,p30s_w:420,p60s_w:500,map5min_w:240},ctx);
+    expect(q.readings[0].reading.gIndex.native.powerConflicts?.some(c=>c.fields.includes("ftp"))).toBe(true);
+    expect(row(q,"ftpkg").gap).toBeNull();
+    expect(row(q,"ftpkg").detail).toContain("directement lié à la FTP");
+  });
+  it("distingue la donnée manquante de la limite structurelle CAP dans la revue",()=>{
+    const p=buildBetaProjection(bike,ctx);
+    const review=p.reviewLines.join(" ");
+    expect(review).toContain("Limite du modèle CAP");
+    expect(review).toContain("refaire un test ne corrige pas");
+    expect(review).toContain("Entrées absentes pour le rejeu");
+    expect(betaReportChapterHTML(p,"coach")).toContain("Limite du modèle CAP");
+    expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("Limite du modèle CAP");
+  });
   it("conserve l'arithmétique mais refuse le repère comparatif si la masse n'est pas prouvée ou contemporaine",()=>{
     for(const m of [{},{...mass,estimate:true},{...mass,unit:"lb"},{...mass,testDate:"2026-10-10"},{...mass,date:"2026-12-19"},{...mass,testDate:"2026-11-25"}]){
       const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},{...ctx,today:"2027-01-02"});
@@ -67,4 +91,67 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(athlete).toContain("peuvent différer de ceux de ton rapport habituel");
     expect(JSON.stringify(bike)).toBe(before);
   });
+});
+
+describe("Goal Fit : inventaire séparé des limites sans nouveau classement",()=>{
+  it("distingue le contexte absent de données documentées : pas de faux déficit",()=>{
+    const p=buildBetaProjection(bike,{...ctx,goal:null});
+    expect(row(p,"ftpkg").relation).toBe("non_evalue");
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["context"]);
+    const p2=buildBetaProjection(bike,ctx);
+    expect(row(p2,"ftpkg").obstacles).toEqual([]);
+  });
+  it("sépare les preuves manquantes de l’absence de repère VMA pour un triathlon",()=>{
+    const p=buildBetaProjection({date,ftp:270,weight_kg:80,vma:17},ctx);
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["evidence"]);
+    expect(row(p,"vma").obstacles.map(o=>o.kind)).toEqual(["method","evidence"]);
+    expect(row(p,"vma").gap).toBeNull();
+    expect(p.hierarchy[0].review?.observations[0].status).toContain("Données à vérifier");
+    expect(betaReportChapterHTML(p,"coach")).toContain('data-beta-fit-obstacle-matrix="true"');
+    expect(betaBriefMarkdown("STABLE",p,"Fictif")).toContain("Données à vérifier");
+  });
+  it("un manque de norme ne devient pas un manque de données si la mesure n'est pas directement comparable",()=>{
+    const run:DossierSnapshot={date,vma:17,field_sources:{vma:{source:"vma_test"}},critical_metrics:{trackVma:{date,protocol:"6min_20min",metres6:1700,metres20:4800}}};
+    const p=buildBetaProjection(run,ctx);
+    expect(row(p,"vma").obstacles.map(o=>o.kind)).toEqual(["method"]);
+    expect(row(p,"vma").relation).toBe("non_evalue");
+    expect(row(p,"vma").display).toContain("17");
+  });
+  it("la masse suit le même contrat de date explicite que les autres preuves",()=>{
+    const {testDate,...rest}=mass;
+    for(const m of [{...rest,date:testDate},{...mass,date:testDate}]){
+      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+      expect(row(p,"ftpkg").gap).toBeCloseTo(-0.625);
+    }
+    for(const m of [{...mass,date:null},{...rest,date:null},{...mass,date:"2026-12-19"}]){
+      const p=buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+      expect(row(p,"ftpkg").gap).toBeNull();
+      expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toContain("evidence");
+    }
+  });
+  it("une ambition hors grille constitue une limite de méthode, pas une information à inventer",()=>{
+    const p=buildBetaProjection(bike,{...ctx,ambition:"world_class"});
+    expect(row(p,"ftpkg").obstacles.map(o=>o.kind)).toEqual(["method"]);
+    expect(row(p,"ftpkg").reference).toBeNull();
+  });
+});
+it("une VMA enregistrée mais exclue reste visible dans la matrice, sans comparaison",()=>{
+  const p=buildBetaProjection({date,vma:15,field_sources:{vma:{source:"calculator",estimate:true}}},{...ctx,goal:"Marathon"});
+  const v=row(p,"vma");
+  expect(v.display).toContain("15 km/h");
+  expect(v.display).toContain("comparaison suspendue");
+  expect(v.gap).toBeNull();
+  expect(v.obstacles.map(o=>o.kind)).toEqual(["evidence"]);
+});
+
+
+it("une déclaration de masse versionnée est liée exactement à la valeur et ne certifie pas une provenance physique",()=>{
+  const meta={...mass,captureProtocol:"tfcl-mass-v1",value:80,confirmed:true};
+  const project=(m:object)=>buildBetaProjection({...bike,field_sources:{...bike.field_sources as object,weight_kg:m}},ctx);
+  expect(row(project(meta),"ftpkg").gap).toBeCloseTo(-0.625);
+  expect(row(project(meta),"ftpkg").detail).toContain("non certifiée par TFCL");
+  for(const m of [{...meta,value:81},{...meta,confirmed:false},{...meta,captureProtocol:"tfcl-mass-v2"},{...meta,testDate:"2026-12-31"},{...meta,date:"2026-12-19"}]){
+    expect(row(project(m),"ftpkg").gap).toBeNull();
+    expect(row(project(m),"ftpkg").obstacles.some(o=>o.kind==="evidence")).toBe(true);
+  }
 });

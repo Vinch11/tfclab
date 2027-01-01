@@ -5,18 +5,24 @@
  */
 import { parseStoredCriticalMetrics, criticalForSessions, criticalEnvelope } from "@/lib/criticalMetrics";
 import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
-import { dateLimits, reviewCriticalFit } from "./criticalFitReview";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { dateLimits, reviewCriticalFit, readEvidenceDate } from "./criticalFitReview";
+import { MANUAL_TTE_CAPTURE,reviewManualTte,validTestDate } from "@/lib/testMeasurementReview";
 import { TTE_THRESHOLD_TOLERANCE } from "@/lib/snapshotTestDays";
 import { readRunningCriticalSpeed } from "@/lib/criticalSpeedVma";
 import { existingTteReference, resolveGoalFitContext } from "./goalFitContext";
 import { known, type BetaInput, type ObsInput } from "./crossReading";
-import { readNativeGIndex, type NativeSnapshot } from "./nativeGIndex";
+import { readNativeGIndex, sourceEntry, type NativeSnapshot } from "./nativeGIndex";
 
 /** Champs du bilan lus par la bêta (sous-ensemble de la ligne `snapshots`). */
 export interface DossierSnapshot extends NativeSnapshot {
   id?: string;
+  athlete_id?: string;
   vo2max?: number | null;
+  /** Same-distance declared records already carried by the selected snapshot. */
+  time_5k_sec?: number | null; time_5k_date?: string | null;
+  time_10k_sec?: number | null; time_10k_date?: string | null;
+  time_half_sec?: number | null; time_half_date?: string | null;
+  time_marathon_sec?: number | null; time_marathon_date?: string | null;
   css?: number | null;
   run_economy_score?: number | null;
   /** In-memory provenance marker from useCloudData; not proof of a measurement. */
@@ -74,6 +80,8 @@ export interface DossierContext {
   goal: string | null | undefined;
   ambition: string;
   age?: number | null;
+  /** Raw exact profile goal/ambition chrono entry, never a forecast or inferred target. */
+  performanceGoal?: unknown;
   /** Reference CSS in athlete.refs, separate from the selected snapshot. */
   profileCss?: number | null;
   /** Priorités affichées par TFCL 2.1, reprises telles quelles. */
@@ -81,6 +89,7 @@ export interface DossierContext {
   stableLimiterDetails?: readonly StableLimiterDetail[];
   today?: string;
   athleteId?: string;
+  holdTests?: readonly import("./holdEvidence").HoldTestRecord[];
   durabilityTests?: readonly import("./durabilityEvidence").DurabilityTestRecord[];
   /** Historical test inventory only; no links or values inferred for the reference. */
   archiveTests?: readonly import("./testArchiveReview").ArchiveTestRecord[];
@@ -99,10 +108,11 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   const bilan = dayLabel(s.date) ? `Bilan du ${dayLabel(s.date)}` : "Bilan";
   const metrics = parseStoredCriticalMetrics(s.critical_metrics);
   const gIndex = readNativeGIndex(snapshot, sport, { goal: ctx.goal, ambition: ctx.ambition, today, age: ctx.age });
-  // Distinguish an explicitly rejected protocol, a documented estimate and an entry
-  // whose origin is simply unknown. Rejection must propagate to dependent observations,
-  // not merely remove the field from the glycolytic estimate.
-  const entryOf = (field: string) => gIndex.entries.find(e => e.field === field);
+  // Source/protocol rejection propagates to dependent observations. A historical
+  // estimator's numerical guard does not invalidate an otherwise documented
+  // power window or its purely mechanical relations.
+  const nativeEntryOf = (field:string) => gIndex.entries.find(e => e.field === field);
+  const entryOf = (field: string) => sourceEntry(nativeEntryOf(field));
   const rawQuality = (field: string): NonNullable<ObsInput["quality"]> => {
     const entry = entryOf(field);
     if (entry?.verdict === "utilisee" && entry.calculated) return "calcul";
@@ -118,6 +128,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
       ...(rawQuality(field) === "enregistre" ? [`${entry.label} : provenance non vérifiée.`, ...(entry.reason ? [entry.reason] : [])] : []),
       ...(rawQuality(field) === "estimation" ? [`${entry.label} : valeur dérivée, non indépendante du test d'origine.`] : []),
       ...dateLimits(entry.date, today, entry.label),
+      ...(gIndex.powerConflicts??[]).filter(c=>c.fields.includes(field)).map(c=>c.detail),
     ];
   };
   const pairLimits = (...fields: string[]): string[] => {
@@ -128,8 +139,9 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     return unique(limits);
   };
   const rawSource = (field: string, label: string): string => {
-    const entry = entryOf(field);
-    return entry ? `${bilan} · ${label} · ${entry.provenance}${entry.reason ? " · " + entry.reason : ""}` : `${bilan} · ${label} · provenance non vérifiée`;
+    const entry = entryOf(field), native=nativeEntryOf(field);
+    const modelNote=native?.verdict==="ecartee_natif"&&native.sourceBeforeNativeGuard?` · Écartée du seul G-Index : ${native.reason??"garde numérique historique"}. L'observation mécanique garde ses propres conditions de lecture.`:"";
+    return entry ? `${bilan} · ${label} · ${entry.provenance}${entry.reason ? " · " + entry.reason : ""}${modelNote}` : `${bilan} · ${label} · provenance non vérifiée`;
   };
   const rejected = (field: string) => {
     const verdict = entryOf(field)?.verdict;
@@ -137,7 +149,8 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   };
   const blockedDerived = (field: string) => rejected(field) || entryOf(field)?.verdict === "ecartee_natif";
   const rawObservation = (field: string, value: number | null, label: string, input: string, missing: string): ObsInput =>
-    value == null ? absent(missing, snapshot?.[field as keyof DossierSnapshot] == null)
+    entryOf(field)?.verdict==="ecartee" ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
+      : value == null ? absent(missing, snapshot?.[field as keyof DossierSnapshot] == null)
       : rejected(field) ? absent(`${rawSource(field, label)} · valeur enregistrée : ${entryOf(field)?.display ?? value} · non admissible`)
       : { value, quality: rawQuality(field), provenance: rawSource(field, label), inputs: [input], limitations: inputLimits(field) };
   const blockedBy = (...fields: string[]) => fields.filter(blockedDerived).map(field => {
@@ -153,14 +166,25 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
   const archived = tteActive == null && num(tteRecord.value) != null;
   const tteValue = archived ? num(tteRecord.value) : tteActive;
   const tteMeta = archived ? tteRecord : fieldMeta(s, tteField);
-  const tteDate = tteMeta.testDate ?? tteMeta.date;
+  const tteDeclaration = readEvidenceDate(tteMeta);
+  const tteDate = tteDeclaration.date;
   // A carried duration does not necessarily have the date of the current bilan.
-  const tteLimits = tteValue == null ? [] : dateLimits(tteDate, today, "de durée au seuil");
+  const tteLimits = tteValue == null ? [] : [...dateLimits(tteDate, today, "de durée au seuil"),...(tteDeclaration.conflict?["Dates de durée au seuil contradictoires."]:[])];
   const ref = num(sport === "bike" ? tteMeta.refW : tteMeta.refPaceSec);
   const thresholdField = sport === "bike" ? "ftp" : "pace_threshold_sec_per_km";
   const threshold = num(s[thresholdField]);
+  const structured=tteMeta.captureProtocol===MANUAL_TTE_CAPTURE||tteMeta.source==="manual_tte";
+  const declared=structured?reviewManualTte({...tteMeta,tte_minutes:tteMeta.value,
+    ftp_target:tteMeta.refW,power_avg:tteMeta.actualW,pace_target:tteMeta.refPaceSec,pace_avg:tteMeta.actualPaceSec},sport,today):null;
+  const checkDeclaration=declared?.ok===true&&typeof tteMeta.testId==="string"&&!!tteMeta.testId&&declared.minutes===tteValue&&declared.testDate===tteDate;
   if (tteValue != null) {
+    if(structured){
+      if(!checkDeclaration)tteLimits.push("Métadonnées de la nouvelle fiche TTE non concordantes avec la durée enregistrée.");
+      if(declared?.ok&&(!(threshold===declared.reference)||entryOf(thresholdField)?.date!==declared.thresholdDate))
+        tteLimits.push("Seuil daté de la fiche TTE différent du seuil actuel : aucun rattachement, même à intensité numérique égale.");
+    }
     if (tteValue <= 0) tteLimits.push("Durée non positive enregistrée : non interprétable.");
+    if (tteMeta.referenceInferred===true) tteLimits.push("Ancien seuil du bilan utilisé pour l’exclusion ; intensité réellement tenue non documentée.");
     if (archived || (ref != null && ref > 0 && threshold != null && threshold > 0 && Math.abs(ref - threshold) / threshold > TTE_THRESHOLD_TOLERANCE))
       tteLimits.push("Durée tenue à un autre seuil : hors comparaison avec le seuil actuel (tolérance TFCL existante).");
     else if (ref == null || ref <= 0 || threshold == null || threshold <= 0)
@@ -174,15 +198,15 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     if (tteMeta.estimate === true || /^(calculator|watch|estimation|estimated|estimate|inferred|provisional|model)$/i.test(typeof tteMeta.source === "string" ? tteMeta.source.trim() : sourceOf(s, tteField) ?? ""))
       tteLimits.push("Durée estimée, pas une durée observée vérifiée.");
   }
-  const eligibleReference = tteLimits.length ? null : reference;
+  const eligibleReference = tteLimits.length||structured ? null : reference;
   const tte: BetaInput["tte"] = tteValue == null
     ? { value: null, provenance: "Aucune durée au seuil enregistrée dans le bilan", reference, missingInput: s[tteField] == null && tteRecord.value == null }
-    // Le type d'arrêt n'est pas enregistré de façon structurée : aucune mesure de TTE n'est déduite.
-    : { value: tteValue, quality: "enregistre", reference: eligibleReference, plannedStop: null, inputs: [tteField],
+    // The versioned capture can document declared exhaustion; never a certified TTE.
+    : { value: tteValue, quality: "enregistre", reference: eligibleReference, plannedStop: null, declaredExhaustion:checkDeclaration, inputs: [tteField],
         limitations: unique(tteLimits),
-        ...(!tteLimits.length ? { gauge: { min: 0, max: Math.max(tteValue, eligibleReference ?? 0) * 1.25, value: tteValue, caption: "Minutes enregistrées au seuil déclaré",
+        ...(!tteLimits.length&&!structured ? { gauge: { min: 0, max: Math.max(tteValue, eligibleReference ?? 0) * 1.25, value: tteValue, caption: "Minutes enregistrées au seuil déclaré",
           ...(eligibleReference != null ? { marker: { value: eligibleReference, label: `Repère existant ${eligibleReference} min (non calibré)` } } : {}) } } : {}),
-        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · seuil déclaré ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}` };
+        provenance: `${bilan} · ${archived ? "ancienne durée conservée hors calculs" : sourceOf(s, tteField) ?? "durée enregistrée"}${validTestDate(tteDate) ? " · test du " + dayLabel(tteDate) : " · date propre non attestée"}${ref != null ? ` · ${tteMeta.referenceInferred===true?"ancien seuil du bilan (référence déduite)":"seuil déclaré"} ${ref} ${sport === "bike" ? "W" : "s/km"}` : ""}${checkDeclaration&&declared?.ok?` · moyenne réelle déclarée ${declared.actual} ${sport==="bike"?"W":"s/km"} · seuil du ${dayLabel(declared.thresholdDate)} · épuisement déclaré`:""}` };
 
   const critical = sport === "bike" ? metrics.cycling : metrics.running;
   // parseStoredCriticalMetrics intentionally drops invalid fits. Distinguish such
@@ -214,7 +238,7 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
     sprint = rawObservation("pmax_5s", p5s, "puissance sur 5 s", "puissance 5 s", "Puissance sur 5 s absente du bilan");
     const invalidUtilisation = blockedBy("ftp", "map5min_w");
     utilisation = ftp != null && p5min != null && !invalidUtilisation && ftp > 0 && p5min > ftp
-      ? { value: round1(ftp / p5min * 100), quality: "calcul", limitations: pairLimits("ftp", "map5min_w"), provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min"],
+      ? { value: round1(ftp / p5min * 100), quality: "calcul", limitations: pairLimits("ftp", "map5min_w"), provenance: `${bilan} · FTP ÷ puissance sur 5 min · ${rawSource("ftp", "FTP")} ; ${rawSource("map5min_w", "puissance 5 min")}`, inputs: ["FTP", "puissance 5 min", ...(entryOf("ftp")?.calculationSource?.kind==="cp_fit"?["efforts de puissance critique"]:[])],
           caveat: "La puissance 5 min n'est pas une PMA mesurée : ce rapport approche seulement FTP / PMA.",
           gauge: { min: 50, max: 100, value: round1(ftp / p5min * 100), caption: "FTP en % de la puissance 5 min (fenêtre d'affichage 50–100 %)" } }
       : absent(ftp != null && p5min != null ? invalidUtilisation ? `Rapport non admissible : ${invalidUtilisation}` : "FTP et puissance sur 5 min incohérentes : rapport non interprétable" : "FTP ou puissance sur 5 min absente du bilan", (s.ftp == null || s.map5min_w == null) && ![s.ftp,s.map5min_w].some(v=>v!=null&&(!known(v)||v<=0)));
@@ -237,8 +261,9 @@ export function dossierInput(snapshot: DossierSnapshot | null, sport: DossierSpo
           ...(cs.usable && !csLimits.length ? { gauge: { min: 50, max: 100, value: cs.ratioPct, caption: "Vitesse critique en % de la VMA (fenêtre d'affichage 50–100 %)" } } : {}) }
       : absent(vma != null && invalidVma ? `Rapport non admissible : ${invalidVma}` : criticalIssues.length ? `Rapport non admissible : ${criticalIssues.join(" ; ")}` : rejectedFit ? "Archive du fit critique non admissible : rapport non interprétable" : critical?.coachReview?.verdict==="reject" ? "Fit critique écarté par le coach : rapport non interprétable" : "Vitesse critique ou VMA absente du bilan", rawCritical == null && !critical && s.vma == null);
     const drift = num(s.run_hr_drift_pct);
+    const driftDate = readEvidenceDate(fieldMeta(s, "run_hr_drift_pct"));
     durability = drift != null
-      ? { value: drift, quality: "enregistre", limitations: [...dateLimits(fieldMeta(s, "run_hr_drift_pct").testDate ?? fieldMeta(s, "run_hr_drift_pct").date, today, "de dérive cardiaque"), "Dérive cardiaque : protocole de découplage non établi."], provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
+      ? { value: drift, quality: "enregistre", limitations: [...dateLimits(driftDate.date, today, "de dérive cardiaque"), ...(driftDate.conflict?["Dates de dérive cardiaque contradictoires."]:[]), "Dérive cardiaque : protocole de découplage non établi."], provenance: `${bilan} · dérive cardiaque en course · ${sourceOf(s, "run_hr_drift_pct") ?? "protocole non documenté dans cette lecture"}`, inputs: ["dérive cardiaque"], caveat: "Ne démontre pas à elle seule un découplage vitesse / FC." }
       : absent("Dérive cardiaque en course non enregistrée dans le bilan", s.run_hr_drift_pct == null);
     reserve = absent("Vitesse maximale de sprint non enregistrée : la moyenne sur 15 s ne la remplace pas", s.sprint_15s_distance == null);
   }

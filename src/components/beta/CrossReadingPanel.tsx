@@ -52,7 +52,7 @@ const pct = (v: number, min: number, max: number) => `${Math.max(0, Math.min(100
 const dec2 = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Sortie native sur l'échelle héritée de l'estimateur : point, enveloppe heuristique et, s'ils sont évalués, les deux repères historiques. */
-function GIndexTrack({ reading }: { reading: CrossReading }) {
+export function GIndexTrack({ reading }: { reading: CrossReading }) {
   const n = reading.gIndex.native;
   if (!n.scale || n.value == null) return null;
   const { min, max } = n.scale;
@@ -72,6 +72,15 @@ function GIndexTrack({ reading }: { reading: CrossReading }) {
       <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
         Trait : sortie native. Bande pleine : enveloppe heuristique{n.comparison.ranges.length ? ". Cadre en tirets : repère historique par ambition ; cadre en pointillés : repère canonique par objectif (non calibrés)" : ""}.
       </p>
+      {!!n.tierBoundaryProbe?.length&&<div className="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-2.5" data-testid="beta-tier-boundary">
+        <p className="text-xs font-semibold">Sensibilité du modèle · comparaison suspendue</p>
+        <p className="text-[11px] text-muted-foreground">Bascule des pondérations à FTP / puissance 5 min = 85 %.</p>
+        {n.tierBoundaryProbe.map(probe=><div key={probe.field+":"+probe.adjacentW} className="grid min-w-0 grid-cols-2 gap-2">
+          <div className="min-w-0 rounded-lg bg-card p-2"><p className="text-[11px] text-muted-foreground">Sortie du bilan</p><p className="text-lg font-semibold tabular-nums">{dec2(probe.recordedOutput)}</p><p className="text-xs tabular-nums">{probe.field==="ftp"?"FTP":"5 min"} · {probe.recordedW} W</p></div>
+          <div className="min-w-0 rounded-lg border border-dashed border-amber-500/50 p-2"><p className="text-[11px] text-muted-foreground">Test numérique (non mesuré)</p><p className="text-lg font-semibold tabular-nums">{probe.adjacentOutput==null?"—":dec2(probe.adjacentOutput)}</p><p className="text-xs tabular-nums">{probe.field==="ftp"?"FTP":"5 min"} · {probe.adjacentW} W</p></div>
+        </div>)}
+        <p className="text-[11px] leading-snug text-muted-foreground">Le test adjacent ne représente ni une mesure, ni une marge d'erreur, ni une évolution de l'athlète.</p>
+      </div>}
     </div>
   );
 }
@@ -151,7 +160,7 @@ export function BetaCompassChart({ reading }: { reading: CrossReading }) {
   return (
     <div data-testid="beta-compass-chart" className="rounded-2xl bg-card p-3 sm:p-4">
       <p className="text-sm font-medium text-foreground">Axes du profil · ce que le bilan montre réellement</p>
-      <p className="text-xs text-muted-foreground">Chaque axe garde son unité : pas de score, pas de note sur 100. Un axe sans donnée reste vide. <span data-testid="beta-independent">{reading.independentCount} observation{reading.independentCount > 1 ? "s" : ""} indépendante{reading.independentCount > 1 ? "s" : ""} sans blocage de lecture identifié</span>.</p>
+      <p className="text-xs text-muted-foreground">Chaque axe garde son unité : pas de score, pas de note sur 100. Un axe sans donnée reste vide. <span data-testid="beta-independent">{reading.independentCount} lecture(s) retenue(s) sans doublon identifié · décompte technique, pas une preuve d’indépendance physiologique</span>.</p>
       <ul className="mt-3 space-y-3">
         {BETA_AXES.map((axis) => (
           <li key={axis.id} data-testid={`beta-axis-${axis.id}`} className="grid gap-x-4 gap-y-1 sm:grid-cols-[150px_1fr]">

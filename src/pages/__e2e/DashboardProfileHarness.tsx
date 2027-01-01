@@ -1,5 +1,8 @@
 /** Synthetic data only. Route guarded by import.meta.env.DEV. */
-import { useState } from "react";
+import { useState, type ContextType } from "react";
+import { AuthContext } from "@/contexts/AuthContext";
+import { CoachVersionSwitch, VersionModeProvider } from "@/components/beta/VersionSwitch";
+import { readBetaDossierContext } from "@/lib/diagnostic/betaDossierContext";
 import { ExportTools } from "@/components/ExportTools";
 import { CloudDataProvider } from "@/contexts/CloudDataContext";
 import { CoachDashboard } from "@/components/CoachDashboard";
@@ -37,14 +40,16 @@ const prior: DbSnapshot = {...snapshot, id:"s0", critical_metrics:null, date:"20
 const testRide = {id:"t1", athlete_id:"a1", coach_id:"c1", date:"2026-11-10", name:"Effort en paliers", sport:"bike", vlamax:null,
   raw:{protocol:"Paliers vélo", sensor:"Capteur témoin", streams:{time:[0,30,60,90], watts:[120,141,155,179], heartrate:[105,114,121,132]}}} as unknown as DbTest;
 
-export default function DashboardProfileHarness() {
+function DashboardProfileHarnessBody({ betaTest = false }: { betaTest?: boolean }) {
   const [reports, setReports] = useState(false);
-  const athlete = {id:"a1", name:"Camille · profil fictif", goal:"IM", birth_date:"1975-02-01", sex:"F", refs:{}, active_snapshot_id:"s1"} as DbAthlete;
+  const athlete = {id:"a1", name:"Camille · profil fictif", goal:"IM", birth_date:"1975-02-01", sex:"F", refs:betaTest ? {ambition:"competitor"} : {}, active_snapshot_id:"s1"} as DbAthlete;
+  const betaDossier = betaTest ? readBetaDossierContext(athlete,[snapshot,prior],[testRide],[],localStorage) : null;
   const compass = computeCoachingCompass(input);
   const flow = compassFlow(input, compass);
   const coverage = dashboardCoverage(input);
   return (
-    <main data-bevel-section="dashboard" className="mx-auto max-w-7xl p-3 sm:p-4">
+    <main data-bevel-section="dashboard" className="mx-auto max-w-7xl p-3 sm:p-4" data-reference-snapshot={snapshot.id}>
+        {betaTest && <div className="flex justify-end pb-3"><CoachVersionSwitch /></div>}
         <CoachDashboard
           athlete={{ id: "a1", name: "Athlète fictif", goal: "IM" }} athletes={[{ id: "a1", nom: "Athlète fictif" }]}
           onSelectAthlete={() => {}} ambition="competitor" onAmbitionChange={() => {}} onGoalChange={async () => {}}
@@ -58,7 +63,27 @@ export default function DashboardProfileHarness() {
         />
         {/* La checklist détaillée vit dans la carte « Profil » de l’onglet Fiche athlète ; rendue ici seule pour l’e2e. */}
         <DashboardTestChecklist input={input} today="2027-03-01" renderExporter={(route) => <p data-testid="exporter">Exporteur Nolio : {route}</p>} />
-        {reports && <CloudDataProvider><ExportTools athlete={athlete} dashboardInput={input} snapshots={[snapshot,prior]} tests={[testRide]} ambition="competitor" open onOpenChange={setReports}/></CloudDataProvider>}
+        {reports && <CloudDataProvider><ExportTools athlete={athlete} dashboardInput={input} snapshots={[snapshot,prior]} tests={[testRide]} ambition="competitor" betaDossier={betaDossier ?? undefined} open onOpenChange={setReports}/></CloudDataProvider>}
     </main>
   );
+}
+
+
+// Only the DEV test route can enable this synthetic wrapper. The normal
+// VersionModeProvider still checks the exact server role; Playwright
+// intercepts every external API request and supplies the fictitious role.
+const fixtureAuth = {
+  user: {id:"synthetic-report-coach",app_metadata:{},user_metadata:{},aud:"authenticated",created_at:"2026-01-01T00:00:00Z"},
+  session: null, loading:false,
+  signUp: async () => ({error:new Error("Test-only account")}),
+  signIn: async () => ({error:new Error("Test-only account")}),
+  signOut: async () => {},
+} satisfies NonNullable<ContextType<typeof AuthContext>>;
+
+export default function DashboardProfileHarness() {
+  const betaTest = new URLSearchParams(location.search).has("beta-reports");
+  if (!betaTest) return <DashboardProfileHarnessBody />;
+  return <AuthContext.Provider value={fixtureAuth}>
+    <VersionModeProvider><DashboardProfileHarnessBody betaTest /></VersionModeProvider>
+  </AuthContext.Provider>;
 }
