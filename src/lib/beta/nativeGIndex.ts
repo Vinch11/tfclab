@@ -14,6 +14,7 @@ import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
 import { readEvidenceDate, reviewCriticalFit } from "./criticalFitReview";
 import { reviewedBikePowerCapture, validTestDate, matchesTrackDistance, reviewedTrackDistance } from "@/lib/testMeasurementReview";
 import { resolveGoalFitContext } from "./goalFitContext";
+import { buildMechanicalProfile, type MechanicalProfile } from "./mechanicalProfile";
 import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
 import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
 import { estimateVLamaxCap } from "@/lib/v2/vlamaxCapEstimator";
@@ -113,6 +114,8 @@ export interface NativeGIndex {
   powerConflicts?:PowerConflict[];
   /** Same-bilan documented raw powers, never a new score or a glycolytic estimate. */
   shortPowerRatios?: ShortPowerRatio[];
+  /** Separate mechanical coaching signature. It never substitutes the native score. */
+  mechanicalProfile?: MechanicalProfile;
   /** Numerical counterfactual at the existing historical branch switch.
    * The adjacent 1 W probe is not a measurement, error bar or physiological norm. */
   tierBoundaryProbe?: {field:"ftp"|"map5min_w";recordedW:number;adjacentW:number;recordedOutput:number;adjacentOutput:number|null}[];
@@ -716,7 +719,8 @@ export function readNativeGIndex(snapshot: NativeSnapshot | null, sport: NativeS
   if (sport === "swim") return base("swim", "non_applicable", ["Le G-Index n'est pas défini pour la natation."]);
   if (!snapshot) return base(sport, "indetermine", ["Aucun bilan enregistré."]);
   const today = isoDay(ctx.today) ?? new Date().toISOString().slice(0, 10);
-  return sport === "bike" ? bike(snapshot, ctx, today) : run(snapshot, today);
+  const native = sport === "bike" ? bike(snapshot, ctx, today) : run(snapshot, today);
+  return {...native, mechanicalProfile:buildMechanicalProfile(snapshot,sport,native.entries.map(e=>sourceEntry(e)!),native.powerConflicts??[],resolveGoalFitContext(ctx).key,today,CRITICAL_POLICY)};
 }
 
 export const nativeDisplay = (g: NativeGIndex) => (g.value == null ? (g.status === "non_applicable" ? "—" : "Indéterminé") : fr2(g.value));
