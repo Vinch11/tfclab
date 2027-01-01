@@ -178,7 +178,6 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       if(n.mechanicalProfile)for(const r of n.mechanicalProfile.ratios){
         const detail=r.detail+` Rapport mécanique : ${fmt(r.pct)} %. Ne mesure ni la glycolyse ni la durabilité.`;
         pairs.push({label:`${r.label} · ${fmt(r.pct)} %`,firstLabel:r.firstLabel,first:r.first,secondLabel:r.secondLabel,second:r.second,unit:r.unit,detail});
-        if(r.referencePct!==undefined)pairs.push({label:`${r.label} · repère interne`,firstLabel:"Bilan",first:r.pct,secondLabel:"Milieu du repère TFCL",second:r.referencePct,unit:"%",detail:"Référence de coaching issue de l’échelle historique, non calibrée. "+r.detail});
       }
       if(!n.mechanicalProfile)for(const r of n.shortPowerRatios??[])pairs.push({label:`Puissance ${r.durationSec} s / FTP · ${fmt(r.pct)} %`,firstLabel:`${r.durationSec} s`,first:r.watts,secondLabel:"FTP",second:r.ftpWatts,unit:"W",detail:`Rapport mécanique descriptif ; effort ${r.date}, FTP ${r.ftpDate}. Ni G-Index ni catégorie glycolytique.`});
       if(!n.mechanicalProfile&&n.sprintMeanRatio){const r=n.sprintMeanRatio;pairs.push({label:`Vitesse moyenne 15 s / VMA · ${fmt(r.pct)} %`,firstLabel:"Moyenne 15 s",first:r.meanKmh,secondLabel:"VMA",second:r.vmaKmh,unit:"km/h",detail:"Rapport mécanique descriptif : ni vitesse maximale de sprint, ni réserve de vitesse, ni G-Index."});}
