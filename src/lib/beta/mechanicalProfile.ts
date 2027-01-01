@@ -14,6 +14,7 @@ export type MechanicalProfile = {
   direction: "explosive" | "endurance" | "mixed" | "partial" | "unknown";
   label: string; quality: "Documenté" | "Indicatif" | "Ancien bilan" | "Insuffisant";
   ratios: MechanicalRatio[]; coachLine: string; athleteLine: string; goalLine: string;
+  relevance: "potential" | "no_signal" | "unknown"; relevanceLabel: string;
 };
 type Policy = { maxAgeDays: number; maxDateSpanDays: number };
 type Sport = "bike" | "run";
@@ -114,13 +115,21 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
   const old=dated.some(d=>days(today,d)>policy.maxAgeDays)||([...selected].some(e=>!doc(e))&&day(s.date)&&days(today,s.date)>policy.maxAgeDays);
   const quality:MechanicalProfile["quality"]=!ratioRows.length?"Insuffisant":old?"Ancien bilan":ratioRows.every(r=>r.documented)&&!(sport==="bike"&&label.includes("5/30 s"))?"Documenté":"Indicatif";
   if(direction==="unknown"&&ratioRows.length)label="Rapports disponibles · dominante non établie";
+  // Contextual coaching flag, not an automatic limiter or a Goal Fit score.
+  // Duration alone never establishes that an athlete's absolute capabilities are sufficient.
+  const long=sport==="bike"?["703","IM"].includes(goal??""):["703","IM","Semi","Marathon"].includes(goal??"");
+  const short=sport==="bike"?["Sprint","Olympic"].includes(goal??""):["Sprint","Olympic","5K","10km"].includes(goal??"");
+  const relevance:MechanicalProfile["relevance"]=old||!long&&!short||!["explosive","endurance"].includes(direction)?"unknown"
+    :(long&&direction==="explosive"||short&&direction==="endurance")?"potential":"no_signal";
+  const relevanceLabel=relevance==="potential"?"Piste limitante potentielle · à confirmer":relevance==="no_signal"?"Pas de signal défavorable sur cette signature":"Adéquation non établie";
   if(direction==="unknown")goalLine="Aucune hypothèse de limiteur à partir de cette signature ; vérifier les données déjà disponibles.";
   else if(old)goalLine="Lecture historique uniquement. "+goalLine+" Ne pas l'utiliser comme profil actuel sans confirmation.";
   else if(!goalLine)goalLine="Objectif non reconnu ou absent : aucune adéquation supposée.";
   const ratios=ratioRows.map(r=>`${r.label} ${pct(r.pct)} %`).join(" ; ");
   const limit=quality==="Indicatif"?" Lecture indicative : couverture et/ou provenance à confirmer.":quality==="Ancien bilan"?" Lecture historique, pas le niveau actuel.":"";
   return {direction,label,quality,ratios:ratioRows,
-    coachLine:`${label} · ${quality}. ${explanation}${limit} ${goalLine} Repères de coaching internes non calibrés ; aucun rang automatique ni estimation de VLamax.`,
-    athleteLine:`${label} · ${quality}.${ratios?" "+ratios+".":""}${limit} ${goalLine} Ce profil décrit les capacités relatives, pas un taux de lactate.`,
+    relevance,relevanceLabel,
+    coachLine:`${label} · ${quality}. ${explanation}${limit} ${relevanceLabel}. ${goalLine} Repères de coaching internes non calibrés ; aucun rang automatique ni estimation de VLamax.`,
+    athleteLine:`${label} · ${quality}.${ratios?" "+ratios+".":""}${limit} ${relevanceLabel}. ${goalLine} Ce profil décrit les capacités relatives, pas un taux de lactate.`,
     goalLine};
 }
