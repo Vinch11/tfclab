@@ -52,6 +52,12 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     expect(n.mechanicalProfile?.quality).toBe("Indicatif");
     expect(n.mechanicalProfile?.ratios[0].pct).toBe(220);
   });
+  it("exposes legacy CAP short-to-sustained ratios as indicative without archive backfill",()=>{
+    const n=readNativeGIndex({date:"2026-12-15",sprint_15s_distance:100,vma:16,pace_threshold_sec_per_km:250},"run",{today,goal:"Semi"});
+    expect(n.mechanicalProfile?.direction).toBe("partial");
+    expect(n.mechanicalProfile?.quality).toBe("Indicatif");
+    expect(n.mechanicalProfile?.ratios[0].pct).toBe(150);
+  });
   it("never applies V15/V12 categories directly to V15/VMA",()=>{
     const snap={date:"2026-12-15",sprint_15s_distance:100,vma:16,pace_threshold_sec_per_km:250};
     const es=[entry("sprint_15s_distance"),entry("vma"),entry("pace_threshold_sec_per_km")];
