@@ -125,11 +125,12 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
   if(direction==="unknown")goalLine="Aucune hypothèse de limiteur à partir de cette signature ; vérifier les données déjà disponibles.";
   else if(old)goalLine="Lecture historique uniquement. "+goalLine+" Ne pas l'utiliser comme profil actuel sans confirmation.";
   else if(!goalLine)goalLine="Objectif non reconnu ou absent : aucune adéquation supposée.";
+  const athleteGoal=old?"Ton coach garde cette lecture historique et vérifiera ton niveau actuel.":relevance==="potential"?"Ton coach vérifiera si la relation entre tes efforts courts et soutenus est adaptée à ton objectif.":relevance==="no_signal"?"Ta signature relative ne présente pas de signal défavorable évident pour cette distance ; ton coach doit encore apprécier tes capacités et leur tenue.":"Ton coach croisera ces observations avec tes capacités soutenues et ton objectif.";
   const ratios=ratioRows.map(r=>`${r.label} ${pct(r.pct)} %`).join(" ; ");
   const limit=quality==="Indicatif"?" Lecture indicative : couverture et/ou provenance à confirmer.":quality==="Ancien bilan"?" Lecture historique, pas le niveau actuel.":"";
   return {direction,label,quality,ratios:ratioRows,
     relevance,relevanceLabel,
     coachLine:`${label} · ${quality}. ${explanation}${limit} ${relevanceLabel}. ${goalLine} Repères de coaching internes non calibrés ; aucun rang automatique ni estimation de VLamax.`,
-    athleteLine:`${label} · ${quality}.${ratios?" "+ratios+".":""}${limit} ${relevanceLabel}. ${goalLine} Ce profil décrit les capacités relatives, pas un taux de lactate.`,
+    athleteLine:`${label} · ${quality}.${ratios?" "+ratios+".":""}${limit} ${athleteGoal} Ce profil décrit tes capacités relatives, pas un taux de lactate.`,
     goalLine};
 }
