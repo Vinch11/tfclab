@@ -54,7 +54,7 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     add("p60s_w","ftp","Puissance 60 s / FTP","60 s","FTP",Number(s.p60s_w),ftp,"W",SHORT_REFERENCE.p60s_w);
     add("pmax_5s","ftp","Puissance 5 s / FTP","5 s","FTP",Number(s.pmax_5s),ftp,"W");
     add("map5min_w","ftp","Puissance 5 min / FTP","5 min","FTP",Number(s.map5min_w),ftp,"W");
-    const a=ratioRows.find(r=>r.firstLabel==="30 s"),b=ratioRows.find(r=>r.firstLabel==="60 s");
+    const a=ratioRows.find(r=>r.firstLabel==="30 s"),b=ratioRows.find(r=>r.firstLabel==="60 s"),peak=ratioRows.find(r=>r.firstLabel==="5 s");
     const shortFields=["ftp","p30s_w","p60s_w","pmax_5s","map5min_w"];
     const curveConflict=conflicts.some(c=>c.fields.every(f=>shortFields.includes(f)));
     const compatible=datedTogether([...selected])&&!curveConflict;
@@ -63,12 +63,20 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
       if(x>0&&y>0){direction="explosive";label="Tendance explosive";}
       else if(x<0&&y<0){direction="endurance";label="Tendance endurante";}
       else {direction="mixed";label="Profil intermédiaire / contrasté";}
+    }else if(a&&peak&&compatible){
+      // A 5 s effort describes a distinct neuromuscular component; use it
+      // only as a transparent fallback mechanical orientation, not as 60 s.
+      peak.referencePct=SHORT_REFERENCE.pmax_5s;
+      const x=a.pct-SHORT_REFERENCE.p30s_w,y=peak.pct-SHORT_REFERENCE.pmax_5s;
+      direction=x>0&&y>0?"explosive":x<0&&y<0?"endurance":"mixed";
+      label=direction==="explosive"?"Tendance explosive · 5/30 s":direction==="endurance"?"Tendance endurante · 5/30 s":"Profil contrasté · 5/30 s";
     }else if((a||b)&&compatible){
-      direction="partial";label="Signal court à confirmer";
+      direction="partial";const short=(a??b)!;label=short.pct>short.referencePct!?"Réserve courte élevée · signal partiel":short.pct<short.referencePct!?"Réserve courte réduite · signal partiel":"Réserve courte intermédiaire · signal partiel";
     }
     explanation=curveConflict?"Courbe de puissance incohérente : pas de dominante attribuée."
       :!compatible?"Les dates enregistrées sont trop éloignées pour attribuer une dominante."
       :a&&b?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 60 s : ${pct(b.pct)} % (140 %). Les deux rapports situent la réserve courte relativement à la FTP ; ils ne prouvent ni glycolyse ni résistance à la fatigue.`
+      :a&&peak?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 5 s : ${pct(peak.pct)} % (400 %). Orientation mécanique partielle, la composante neuromusculaire 5 s ne remplace pas un effort 60 s ; aucune obligation de nouveau test.`
       :a||b?`Un seul rapport court disponible : ${pct((a??b)!.pct)} % de FTP. La puissance très courte et celle de 5 min restent visibles séparément ; aucune obligation de nouveau test.`:"Pas de couple puissance courte / FTP admissible.";
     if(goal==="703"||goal==="IM"){
       goalLine=direction==="explosive"?"Longue distance : réserve courte élevée relativement au seuil. Vérifier si la puissance soutenue, le maintien sous fatigue et la capacité à courir après le vélo limitent plutôt la performance ; la réserve courte n'est pas en soi un défaut."
@@ -104,13 +112,13 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
   }
   const dated=[...selected].map(e=>e.date).filter(day);
   const old=dated.some(d=>days(today,d)>policy.maxAgeDays)||([...selected].some(e=>!doc(e))&&day(s.date)&&days(today,s.date)>policy.maxAgeDays);
-  const quality:MechanicalProfile["quality"]=!ratioRows.length?"Insuffisant":old?"Ancien bilan":ratioRows.every(r=>r.documented)?"Documenté":"Indicatif";
+  const quality:MechanicalProfile["quality"]=!ratioRows.length?"Insuffisant":old?"Ancien bilan":ratioRows.every(r=>r.documented)&&!(sport==="bike"&&label.includes("5/30 s"))?"Documenté":"Indicatif";
   if(direction==="unknown"&&ratioRows.length)label="Rapports disponibles · dominante non établie";
   if(direction==="unknown")goalLine="Aucune hypothèse de limiteur à partir de cette signature ; vérifier les données déjà disponibles.";
   else if(old)goalLine="Lecture historique uniquement. "+goalLine+" Ne pas l'utiliser comme profil actuel sans confirmation.";
   else if(!goalLine)goalLine="Objectif non reconnu ou absent : aucune adéquation supposée.";
   const ratios=ratioRows.map(r=>`${r.label} ${pct(r.pct)} %`).join(" ; ");
-  const limit=quality==="Indicatif"?" Lecture indicative : efforts du bilan, provenance/date à confirmer.":quality==="Ancien bilan"?" Lecture historique, pas le niveau actuel.":"";
+  const limit=quality==="Indicatif"?" Lecture indicative : couverture et/ou provenance à confirmer.":quality==="Ancien bilan"?" Lecture historique, pas le niveau actuel.":"";
   return {direction,label,quality,ratios:ratioRows,
     coachLine:`${label} · ${quality}. ${explanation}${limit} ${goalLine} Repères de coaching internes non calibrés ; aucun rang automatique ni estimation de VLamax.`,
     athleteLine:`${label} · ${quality}.${ratios?" "+ratios+".":""}${limit} ${goalLine} Ce profil décrit les capacités relatives, pas un taux de lactate.`,
