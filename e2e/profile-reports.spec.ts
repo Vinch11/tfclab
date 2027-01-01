@@ -182,6 +182,16 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(compact.locator('[data-beta-detail="decision"]')).toHaveCount(1);
   await expect(compact.locator('[data-beta-decision-ranks]')).toBeVisible();
   await expect(compact.locator('#lecture-coach')).toContainText('hors hiérarchie du Brief');
+  await expect(compact.locator('[data-beta-priority-card]').first()).toBeVisible();
+  await expect(compact.locator('#beta-decision [data-beta-fit-obstacle-matrix]')).toHaveCount(0);
+  const annex=compact.locator('#coach-appendices [data-beta-legacy-appendix]').first();
+  await expect(annex).toBeVisible();
+  expect(await annex.evaluate(el=>!(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  expect(await annex.evaluate(el=>(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  const figureBeforeText=await compact.evaluate(()=>{const figure=document.querySelector('#empreinte, #terrain, #natation, #metabolisme, #evolution');const stable=document.querySelector('#lecture-coach');return !figure || !!(stable && figure.compareDocumentPosition(stable)&Node.DOCUMENT_POSITION_FOLLOWING);});
+  expect(figureBeforeText).toBe(true);
   expect(await compact.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await compact.close();
 
@@ -191,6 +201,7 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(complete.locator('main')).toContainText('Camille');
   await expect(complete.locator('[data-beta-detail="decision"]')).toHaveCount(0);
   await expect(complete.locator('#beta-decision')).toBeVisible();
+  await expect(complete.locator('[data-beta-legacy-appendix]')).toHaveCount(0);
   await complete.close();
   await closeDialog();
 
