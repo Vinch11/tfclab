@@ -38,7 +38,7 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   const cpShared=bike?.gIndex.native.entries.some(v=>v.field==="ftp"&&v.calculationSource?.kind==="cp_fit")&&bike.rows.some(r=>r.key==="capacity"&&!unavailable(r.display));
   const csShared=run?.gIndex.native.entries.some(v=>v.field==="pace_threshold_sec_per_km"&&v.calculationSource?.kind==="cs_fit")&&run.rows.some(r=>r.key==="capacity"&&!unavailable(r.display));
   const vmaSource=run?.gIndex.native.entries.find(v=>v.field==="vma")?.calculationSource;
-  const vo2Shared=vmaSource?.kind==="track_6min"&&e.vo2Evidence.some(v=>v.calculationSource?.date===vmaSource.date);
+  const vo2Shared=vmaSource?.kind==="track_6min"&&e.vo2Evidence.some(v=>v.calculationSource?.date===vmaSource.date&&v.calculationSource.display===vmaSource.display);
   const coupling=cpShared?" FTP calculée et W′ viennent du même ajustement CP ; relire cette source commune, pas deux preuves distinctes.":"";
   const vcCoupling=csShared?" Allure seuil issue de la VC et D′ viennent du même ajustement ; relire la source commune.":"";
   const vo2Coupling=vo2Shared?" VMA et VO₂max estimée proviennent du même effort de 6 min ; une seule source, pas deux tests.":"";

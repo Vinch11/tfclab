@@ -98,7 +98,7 @@ export function sharedInputs(p:BetaProjection,sport:DossierSport):SharedInputVis
       if(origin.kind==="cp_fit"||origin.kind==="cs_fit")addRow("capacity");
       if(origin.kind==="cs_fit")addRow("utilisation");
       if(origin.kind==="track_6min"){
-        const v=p.vo2Evidence.find(v=>v.calculationSource?.kind==="track_6min"&&v.calculationSource.date===origin.date);
+        const v=p.vo2Evidence.find(v=>v.calculationSource?.kind==="track_6min"&&v.calculationSource.date===origin.date&&v.calculationSource.display===origin.display);
         if(v)siblings.push({label:v.label,value:v.display,state:"Estimation du même effort, pas mesure des gaz"});
       }
       const conflict=n.powerConflicts?.some(c=>c.fields.includes(e.field));

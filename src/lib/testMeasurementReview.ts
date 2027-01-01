@@ -98,3 +98,21 @@ export function testRegistrationDay(v:unknown):string|null {
   const parsed=new Date(normalized);
   return Number.isFinite(parsed.getTime())?parsed.toISOString().slice(0,10):null;
 }
+
+export const TRACK_DISTANCE_CAPTURE = "tfcl-track-distance-v1";
+export type TrackDuration = 15 | 360 | 1200;
+/** Exact raw distance for each calculation, not an independent sensor validation. */
+export function matchesTrackDistance(meta: Record<string, unknown>, value: unknown, duration: TrackDuration, today: string): boolean {
+  const d = meta.distanceM;
+  return meta.captureProtocol === TRACK_DISTANCE_CAPTURE && meta.durationSec === duration &&
+    typeof d === "number" && Number.isFinite(d) && d > 0 &&
+    (meta.conditions === "piste" || meta.conditions === "route") &&
+    validTestDate(meta.testDate) && meta.testDate <= today &&
+    (duration === 15 ? d : duration === 360 ? d / 100 : Math.round(3600 / (d * 0.003))) === value;
+}
+export function reviewedTrackDistance(meta: Record<string, unknown>, value: unknown, duration: TrackDuration, today: string): boolean {
+  return matchesTrackDistance(meta, value, duration, today) &&
+    meta.source === (duration === 15 ? "track_day" : duration === 360 ? "vma_test" : "test_20min") &&
+    meta.measurement === "distance" && meta.maximal === true && meta.estimate === false &&
+    meta.recordSpeedMps == null && meta.recordOrigin == null;
+}

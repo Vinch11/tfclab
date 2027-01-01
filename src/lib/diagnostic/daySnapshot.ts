@@ -116,6 +116,21 @@ export function completeDaySnapshot(day: DayPayload, base: Snap | null): { paylo
   const selected = criticalEnvelope(day.critical_metrics);
   const incoming = parseStoredCriticalMetrics(selected).running;
   const critical = { ...criticalEnvelope(base.critical_metrics), ...selected };
+  // Separate Track Day efforts can be saved on separate days. Preserve the
+  // raw counterpart (and its own historical date) when only one is entered.
+  // Do not turn the new Day date into the date of the carried effort.
+  if(day.source==="track_day"){
+    const oldCritical=criticalEnvelope(base.critical_metrics);
+    const ownDate=(row:Record<string,unknown>,field:string)=>Object.prototype.hasOwnProperty.call(row,field)?row[field]:row.date??null;
+    for(const [archive,fields] of [["trackVma",[["metres6","metres6Date"],["metres20","metres20Date"]]],["trackSprints",[["flying15Metres","flying15Date"]]]] as const){
+      const next=object(selected[archive]),old=object(oldCritical[archive]);
+      if(!Object.keys(next).length||!Object.keys(old).length)continue;
+      for(const [value,date] of fields)if(!present(next[value])&&present(old[value])){
+        next[value]=old[value];next[date]=ownDate(old,date);
+      }
+      critical[archive]=next;
+    }
+  }
   if(keepBike){
     critical.cycling=criticalEnvelope(base.critical_metrics).cycling;
     if(incomingBike)critical.cyclingCandidate=criticalEnvelope(day.critical_metrics).cycling;

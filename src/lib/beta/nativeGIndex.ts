@@ -12,7 +12,7 @@ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { criticalEnvelope, parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
 import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
 import { readEvidenceDate, reviewCriticalFit } from "./criticalFitReview";
-import { reviewedBikePowerCapture, validTestDate } from "@/lib/testMeasurementReview";
+import { reviewedBikePowerCapture, validTestDate, matchesTrackDistance, reviewedTrackDistance } from "@/lib/testMeasurementReview";
 import { resolveGoalFitContext } from "./goalFitContext";
 import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
 import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
@@ -577,33 +577,59 @@ function checkRunEntry(s: NativeSnapshot, admitted: Admitted, today: string): Ad
   const verified = (date: string, method: string, calculated = false, calculationSource?: NativeEntry["calculationSource"]): Admitted => ({
     ...admitted, unknownSource: false, entry: { ...admitted.entry, date, calculated, ...(calculationSource?{calculationSource}:{}), reason: null, provenance: `Provenance déclarée : ${method} · ${frDay(date)}` },
   });
-  const invalidCS = (reason: string): Admitted => ({ ...admitted, value: null, entry: {
+  const invalidEntry = (reason: string): Admitted => ({ ...admitted, value: null, entry: {
     ...admitted.entry, verdict: "ecartee", date: null, reason,
   } });
   if (field === "pace_threshold_sec_per_km" && source === "track_day_cs") {
     const running = parseStoredCriticalMetrics(s.critical_metrics).running;
-    if (!running) return invalidCS("Seuil dérivé d'une vitesse critique non admissible : ajustement absent.");
+    if (!running) return invalidEntry("Seuil dérivé d'une vitesse critique non admissible : ajustement absent.");
     const { limits, fit } = reviewCriticalFit(running,today,"run");
     if (running.status !== "confirmed" || !fit || limits.length || !sameDate(running.latestEffortDate))
-      return invalidCS("Seuil dérivé d'une vitesse critique non admissible : " + [...(running.status !== "confirmed" ? ["ajustement non confirmé"] : []),...limits,...(!sameDate(running.latestEffortDate)?["date de seuil incompatible ou invalide"]:[])].join(" ; "));
+      return invalidEntry("Seuil dérivé d'une vitesse critique non admissible : " + [...(running.status !== "confirmed" ? ["ajustement non confirmé"] : []),...limits,...(!sameDate(running.latestEffortDate)?["date de seuil incompatible ou invalide"]:[])].join(" ; "));
     const reference = referencePace({ ...s, field_sources: { pace_threshold_sec_per_km: "track_day_cs" } }, today);
     if (reference == null || Math.round(admitted.value) !== reference)
-      return invalidCS("Allure du bilan différente du seuil dérivé de la vitesse critique actuelle ou référence non admissible.");
+      return invalidEntry("Allure du bilan différente du seuil dérivé de la vitesse critique actuelle ou référence non admissible.");
     return verified(running.latestEffortDate, "allure calculée à partir de la vitesse critique, ajustement confirmé et rejoué", true,{kind:"cs_fit",date:running.latestEffortDate,display:`${fr2(fit.critical)} m/s (VC)`});
+  }
+  // Newly recorded efforts have their own exact raw value and date. The date
+  // of a separate Day (or an unrelated later archive) cannot qualify them.
+  if (typeof meta.captureProtocol === "string" && meta.captureProtocol.startsWith("tfcl-track-distance-")) {
+    const duration = field === "sprint_15s_distance" ? 15 : field === "vma" ? 360 : 1200;
+    if (!matchesTrackDistance(meta, admitted.value, duration, today))
+      return invalidEntry("Capture Track Day : valeur, durée ou date réelle non concordante.");
+    const date = testDate.date!;
+    if (!reviewedTrackDistance(meta, admitted.value, duration, today)) {
+      const isRecord = duration === 15 && source === "nolio" && meta.measurement === "speed" &&
+        finite(meta.recordSpeedMps) && meta.recordSpeedMps > 0 && Math.round(meta.recordSpeedMps * 15 * 10) / 10 === admitted.value &&
+        typeof meta.recordOrigin === "string";
+      if (isRecord) return { ...unknown("Record Nolio : vitesse moyenne convertie en distance ; mesure directe et maximalité non documentées."), entry: {
+        ...admitted.entry, date, provenance: "Record Nolio · distance convertie", reason: "Mesure directe et maximalité non documentées.",
+      } };
+      return { ...unknown("Distance enregistrée ; protocole maximal mesuré non confirmé."), entry: {
+        ...admitted.entry, date, provenance: "Distance déclarée · non vérifiée", reason: "Protocole maximal mesuré non confirmé.",
+      } };
+    }
+    if (duration === 15) return verified(date, "distance sur 15 s lancé et maximalité déclarées");
+    if (duration === 360) return verified(date, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)", true,
+      {kind:"track_6min",date,display:`${meta.distanceM} m / 6 min`});
+    return verified(date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré", true,
+      {kind:"track_20min",date,display:`${meta.distanceM} m / 20 min`});
   }
   // Prefer evidence for the declared method. The native timed Track Day
   // persists both raw distances in metres; the 20-min speed is not MLSS.
   const timed = obj(records.trackVma), sprint = obj(records.trackSprints);
+  const ownDate = (row:Record<string,unknown>,field:string) => Object.prototype.hasOwnProperty.call(row,field)?row[field]:row.date;
+  const sixDate=ownDate(timed,"metres6Date"), twentyDate=ownDate(timed,"metres20Date"), sprintEffortDate=ownDate(sprint,"flying15Date");
   if (field === "vma" && source === "estimated_1500") {
     // Shared input to the critical fit, never an independent VMA test.
     return { ...admitted, entry: {...admitted.entry,date:testDate.date} };
   }
   if (field === "vma" && source === "vma_test" && timed.protocol === "6min_20min" &&
-      sameDate(timed.date) && finite(timed.metres6) && timed.metres6 > 0 && timed.metres6/100 === admitted.value)
-    return verified(timed.date, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)",true,{kind:"track_6min",date:timed.date,display:`${timed.metres6} m / 6 min`});
+      sameDate(sixDate) && finite(timed.metres6) && timed.metres6 > 0 && timed.metres6/100 === admitted.value)
+    return verified(sixDate, "VMA de terrain calculée sur la distance déclarée en 6 min (m ÷ 100)",true,{kind:"track_6min",date:sixDate,display:`${timed.metres6} m / 6 min`});
   if (field === "pace_threshold_sec_per_km" && source === "test_20min" && timed.protocol === "6min_20min" &&
-      sameDate(timed.date) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
-    return verified(timed.date, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true,{kind:"track_20min",date:timed.date,display:`${timed.metres20} m / 20 min`});
+      sameDate(twentyDate) && finite(timed.metres20) && timed.metres20 > 0 && Math.round(3600/(timed.metres20*0.003)) === admitted.value)
+    return verified(twentyDate, "allure calculée sur la distance déclarée en 20 min ; pas de seuil lactate mesuré",true,{kind:"track_20min",date:twentyDate,display:`${timed.metres20} m / 20 min`});
   // Track Day can prefill the 15-s distance from a Nolio record; the saved
   // archive contains the selected Day date, not necessarily the actual record
   // date or an independently confirmed maximal effort. Never promote it alone.
@@ -620,7 +646,7 @@ function checkRunEntry(s: NativeSnapshot, admitted: Admitted, today: string): Ad
     if (field === "sprint_15s_distance" && ["track_day","manual","nolio","lab"].includes(source) &&
         meta.measurement === "distance" && meta.maximal === true &&
         (meta.durationSec === 15 || meta.duration_s === 15) &&
-        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprint.date))))
+        (source !== "track_day" || !Object.keys(sprint).length || (sprintArchiveMatches && sameDate(sprintEffortDate))))
       return verified(explicitDate,"distance sur 15 s et maximalité déclarées");
   }
   return unknown(field === "sprint_15s_distance"

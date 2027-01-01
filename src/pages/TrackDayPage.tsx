@@ -39,6 +39,8 @@ import { useAppLogo } from "@/hooks/useAppLogo";
 import { NolioImportPeriodDialog } from "@/components/NolioImportPeriodDialog";
 import { useTestFormPersistence } from "@/hooks/useTestFormPersistence";
 import { Trash2 } from "lucide-react";
+import { decodeSprintRecord, trackDistanceSource } from "@/lib/diagnostic/trackDayCapture";
+import { validTestDate } from "@/lib/testMeasurementReview";
 
 // ──────────────────────────────────────────────────────────────
 // Helpers
@@ -112,6 +114,15 @@ function TrackDayForm() {
   const [bonds5m, setBonds5m] = useState("");
   const [sprint15sM, setSprint15sM] = useState(""); // distance parcourue en 15s max — alimente vlamaxCapEstimator
 
+  // Dates propres aux efforts ; aucune qualification à partir de la date du bilan.
+  const [sprintDate, setSprintDate] = useState("");
+  const [sprintRecordRaw, setSprintRecordRaw] = useState("");
+  const [d6Date, setD6Date] = useState("");
+  const [d20Date, setD20Date] = useState("");
+  const [approvedDistances, setApprovedDistances] = useState<Record<string, string>>({});
+  const clearDistanceReview = (duration?: number) => setApprovedDistances(old => duration === undefined ? {} : { ...old, [duration]:"" });
+  const clearReview = () => { clearDistanceReview(); setApprovedRun(""); };
+
   // Bloc 2 — Glycolytique
   const [t400m, setT400m] = useState("");
   const [t1000m, setT1000m] = useState("");
@@ -173,6 +184,10 @@ function TrackDayForm() {
     cmjCm: { value: cmjCm, set: setCmjCm, default: "" },
     bonds5m: { value: bonds5m, set: setBonds5m, default: "" },
     sprint15sM: { value: sprint15sM, set: setSprint15sM, default: "" },
+    sprintDate: { value: sprintDate, set: setSprintDate, default: "" },
+    sprintRecordRaw: { value: sprintRecordRaw, set: setSprintRecordRaw, default: "" },
+    d6Date: { value: d6Date, set: setD6Date, default: "" },
+    d20Date: { value: d20Date, set: setD20Date, default: "" },
     t400m: { value: t400m, set: setT400m, default: "" },
     t1000m: { value: t1000m, set: setT1000m, default: "" },
     t600m: { value: t600m, set: setT600m, default: "" },
@@ -190,7 +205,7 @@ function TrackDayForm() {
 
   const handleClearForm = () => {
     if (typeof window !== "undefined" && window.confirm("Effacer toutes les données du test ?")) {
-      setApprovedRun("");
+      clearReview();
       setNolioDates({});
       clearForm();
     }
@@ -198,6 +213,7 @@ function TrackDayForm() {
 
   const importFromNolio = async (period: { dateFrom: string; dateTo: string }) => {
     if (!currentAthlete || !isCurrentScope()) return;
+    clearDistanceReview();
     setNolioLoading(true);
     try {
       const { data, error } = await supabase
@@ -230,6 +246,8 @@ function TrackDayForm() {
       if (r15 && r15.v > 0) {
         const dist = r15.v * 15; // m parcourus en 15 s
         setSprint15sM(String(Math.round(dist * 10) / 10));
+        setSprintRecordRaw(JSON.stringify({ speedMps: r15.v, date: validTestDate(r15.d) ? r15.d : null, origin: r15.src }));
+        setSprintDate("");
         dates.sprint15s = labelDate(r15);
       }
       const r360 = pick(360);
@@ -352,18 +370,44 @@ function TrackDayForm() {
     };
   }, [t30m, second30, t100m, t200m, cmjCm, bonds5m, t400m, t1000m, t600m, timed, track, profile, effectiveRefs.vma, d6min, d20min, fcDebutZ2, fcFinZ2, massKg, heightM]);
 
+  const sprintRecord = decodeSprintRecord(sprintRecordRaw, sprint15sM);
+  const reviewKey = (duration: number, value: string, date: string) => JSON.stringify([duration, value, date, testDate, surface, tempC, wind]);
+  const distanceReviewed = (duration: number, value: string, date: string) => approvedDistances[duration] === reviewKey(duration, value, date);
+  const distanceReview = (duration: number, value: string, date: string, setDate: (v: string) => void) => (
+    <div className="space-y-2 rounded-md border p-2 text-xs">
+      <label className="block">Date réelle de l'effort {duration === 15 ? "15 s" : duration === 360 ? "6 min" : "20 min"}
+        <Input type="date" max={todayISO()} value={date} onChange={e => { setDate(e.target.value); clearDistanceReview(duration); }} />
+      </label>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-1"
+        disabled={num(value) <= 0 || !validTestDate(date) || date > todayISO()}
+        checked={distanceReviewed(duration,value,date)}
+        onChange={e => setApprovedDistances(old => ({ ...old, [duration]: e.target.checked ? reviewKey(duration,value,date) : "" }))} />
+        Je confirme : effort {duration === 15 ? "15 s lancé" : duration === 360 ? "6 min indépendant" : "20 min"} maximal, distance réellement mesurée.
+      </label>
+    </div>
+  );
+
   const canCreateSnapshot =
-    formReady && !!currentAthlete && !!testDate && testDate <= todayISO() &&
+    formReady && !nolioLoading && !!currentAthlete && !!testDate && testDate <= todayISO() &&
     (timed ? (calc.vma6min > 0 || calc.vSeuilKmh > 0) : times.some(Boolean)
       ? !!track?.stored : [t30m, second30, sprint15sM].some(t => num(t) > 0));
 
 
   const handleCreateSnapshot = async () => {
-    if (!isCurrentScope()) return;
+    if (!isCurrentScope() || !canCreateSnapshot) return;
     if (!currentAthlete) {
       toast({ title: "Sélectionnez un athlète", variant: "destructive" });
       return;
     }
+    const sprintSource = trackDistanceSource({ value:sprint15sM, duration:15, date:sprintDate, approved:distanceReviewed(15,sprint15sM,sprintDate), surface, today:todayISO(), record:sprintRecord });
+    const vmaSource = trackDistanceSource({ value:d6min, duration:360, date:d6Date, approved:distanceReviewed(360,d6min,d6Date), surface, today:todayISO() });
+    const thresholdSource = trackDistanceSource({ value:d20min, duration:1200, date:d20Date, approved:distanceReviewed(1200,d20min,d20Date), surface, today:todayISO() });
+    const exactMassSource=effectiveRefs.snapshotUsed&&effectiveRefs.sources.weightKg==="snapshot"&&
+      !effectiveRefs.carriedFrom?.weightKg&&effectiveRefs.weightKg===effectiveRefs.snapshotUsed.weight_kg&&massKg===effectiveRefs.weightKg
+      ?effectiveRefs.snapshotUsed:null;
+    const reuseCampaignMass=!!saveBase&&exactMassSource?.id===saveBase.id;
+    const massSources=exactMassSource?.field_sources;
+    const exactMassMeta=!reuseCampaignMass&&massSources&&typeof massSources==="object"&&!Array.isArray(massSources)&&Object.prototype.hasOwnProperty.call(massSources,"weight_kg")?massSources.weight_kg:undefined;
     const { snapshot: snap, carried, completed } = await saveDaySnapshot({
       day: {
       athlete_id: currentAthlete.id,
@@ -373,11 +417,13 @@ function TrackDayForm() {
         ...([t30m, second30, sprint15sM].some(t => num(t) > 0) ? { trackSprints: {
           date: testDate, first30Sec: num(t30m) || null, second30Sec: num(second30) || null,
           flying15Metres: num(sprint15sM) || null, surface,
+          ...(num(sprint15sM) > 0 ? { flying15Date: sprintSource.testDate } : {}),
         } } : {}),
-        ...(timed ? { trackVma: { protocol: "6min_20min", date: testDate, metres6: num(d6min) || null, metres20: num(d20min) || null } } : {}),
+        ...(timed ? { trackVma: { protocol: "6min_20min", date: testDate, metres6: num(d6min) || null, metres20: num(d20min) || null,
+          ...(num(d6min)>0 ? { metres6Date:vmaSource.testDate } : {}), ...(num(d20min)>0 ? { metres20Date:thresholdSource.testDate } : {}) } } : {}),
         ...(track?.stored ? { trackDay: track.trackDay, running: track.stored } : {}),
       },
-      weight_kg: massKg > 0 ? massKg : null,
+      weight_kg: !reuseCampaignMass&&massKg > 0 ? massKg : null,
       fc_repos: fcRepos > 0 ? fcRepos : null,
       fc_max: fcMax > 0 ? fcMax : null,
       vma: calc.vma6min || calc.fallback1500 || null,
@@ -389,10 +435,12 @@ function TrackDayForm() {
 
       pace_threshold_sec_per_km: calc.vSeuilKmh > 0 ? Math.round(3600 / calc.vSeuilKmh) : null,
       field_sources: {
-        ...(calc.vSeuilKmh > 0 ? withThresholdOrigin({}, "pace_threshold_sec_per_km", timed ? "test_20min" : "track_day_cs") : {}),
-        ...(calc.vma6min > 0 ? { vma: { source: "vma_test", protocol: "Test indépendant 6 min" } }
+        ...(exactMassMeta!==undefined?{weight_kg:exactMassMeta}:{}),
+        ...(calc.vSeuilKmh > 0 ? (timed ? { pace_threshold_sec_per_km:thresholdSource } : withThresholdOrigin({}, "pace_threshold_sec_per_km", "track_day_cs")) : {}),
+        ...(num(sprint15sM)>0 ? { sprint_15s_distance:sprintSource } : {}),
+        ...(calc.vma6min > 0 ? { vma: vmaSource }
           : calc.fallback1500 > 0 ? { vma: { source: "estimated_1500", protocol: "VMA estimée sur le 1 500 m du test CS" } } : {}),
-        ...(calc.vo2maxEst > 0 ? { vo2max: { source: "estimated", protocol: "Estimation TFCL (3,5 × VMA, Track Day)" } } : {}),
+        ...(calc.vo2maxEst > 0 ? { vo2max: { ...vmaSource, source: "estimated", protocol: "Estimation TFCL (3,5 × VMA, Track Day)", estimate:true } } : {}),
       },
       sprint_15s_distance: num(sprint15sM) > 0 ? num(sprint15sM) : null,
       coach_notes: `TFCL Track Day™ — ${surface} — T° ${tempC || "?"}°C, vent ${wind || "?"} km/h${heightM > 0 ? ` — taille ${(heightM * 100).toFixed(0)}cm` : ""}`,
@@ -494,14 +542,14 @@ function TrackDayForm() {
             </div>
             <div>
               <Label>Date du test</Label>
-              <Input type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)} />
+              <Input type="date" value={testDate} onChange={(e) => { setTestDate(e.target.value); clearReview(); }} />
             </div>
             <div>
               <Label>Surface</Label>
               <select
                 className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                 value={surface}
-                onChange={(e) => setSurface(e.target.value as "piste" | "route")}
+                onChange={(e) => { setSurface(e.target.value as "piste" | "route"); clearReview(); }}
               >
                 <option value="piste">Piste 400m</option>
                 <option value="route">Route plate</option>
@@ -510,11 +558,11 @@ function TrackDayForm() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label>Température (°C)</Label>
-                <Input type="number" value={tempC} onChange={(e) => setTempC(e.target.value)} placeholder="18" />
+                <Input type="number" value={tempC} onChange={(e) => { setTempC(e.target.value); clearReview(); }} placeholder="18" />
               </div>
               <div>
                 <Label>Vent (km/h)</Label>
-                <Input type="number" value={wind} onChange={(e) => setWind(e.target.value)} placeholder="5" />
+                <Input type="number" value={wind} onChange={(e) => { setWind(e.target.value); clearReview(); }} placeholder="5" />
               </div>
             </div>
           </CardContent>
@@ -688,13 +736,11 @@ function TrackDayForm() {
             <OptionRow
               num="6"
               title="Sprint 15s — distance max (m)"
-              refLabel="TFCL VLamax CAP — Démarrer au signal, courir 15 secondes à vitesse maximale, marquer la position et mesurer la distance en mètres"
+              refLabel="Sprint lancé : mesurer la distance réellement parcourue pendant 15 secondes à effort maximal"
               input={
                 <>
-                  <Input type="number" step="0.1" value={sprint15sM} onChange={(e) => setSprint15sM(e.target.value)} placeholder="115" />
-                  {fmtNolioDate(nolioDates.sprint15s) && (
-                    <div className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtNolioDate(nolioDates.sprint15s)}</div>
-                  )}
+                  <Input type="number" step="0.1" value={sprint15sM} onChange={(e) => { setSprint15sM(e.target.value); setSprintRecordRaw(""); setSprintDate(""); clearDistanceReview(15); }} placeholder="115" />
+                  {sprintRecord && <p className="text-xs text-muted-foreground">Record Nolio · {sprintRecord.date ?? "date inconnue"} · {sprintRecord.speedMps} m/s · distance convertie, maximalité non documentée. Pour déclarer un test mesuré, saisir sa distance réelle.</p>}
                 </>
               }
               unit="m"
@@ -705,6 +751,7 @@ function TrackDayForm() {
               }
             />
 
+            {num(sprint15sM)>0 && !sprintRecord && distanceReview(15,sprint15sM,sprintDate,setSprintDate)}
             {/* Synthèse Profil Neuromusculaire */}
             <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-3 space-y-2">
               <div className="text-xs font-semibold flex items-center gap-2">
@@ -817,10 +864,12 @@ function TrackDayForm() {
               </select>
             </label>
             {timed ? <>
-              <label>Distance en 6 min (m)<Input type="number" min="1" value={d6min} onChange={e => setD6min(e.target.value)} />
+              <label>Distance en 6 min (m)<Input type="number" min="1" value={d6min} onChange={e => { setD6min(e.target.value); clearDistanceReview(360); }} />
                 {fmtNolioDate(nolioDates.d6min) && <small>{fmtNolioDate(nolioDates.d6min)}</small>}
               </label>
-              <label>Distance en 20 min (m, facultatif)<Input type="number" min="1" value={d20min} onChange={e => setD20min(e.target.value)} /></label>
+              <label>Distance en 20 min (m, facultatif)<Input type="number" min="1" value={d20min} onChange={e => { setD20min(e.target.value); clearDistanceReview(1200); }} /></label>
+              {num(d6min)>0 && distanceReview(360,d6min,d6Date,setD6Date)}
+              {num(d20min)>0 && distanceReview(1200,d20min,d20Date,setD20Date)}
               <Metric label="VMA terrain" value={fmt(calc.vma6min, 1)} unit="km/h" />
               <Metric label="Vitesse sur 20 min" value={fmt(calc.vSeuilKmh, 1)} unit="km/h" />
             </> : <>

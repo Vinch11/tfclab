@@ -1,7 +1,7 @@
 /** Shared recorded VO₂max: never duplicate or attribute an undifferentiated
  * snapshot field to two sports. Observation only; no ranking or prescription. */
 import { criticalEnvelope } from "@/lib/criticalMetrics";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { validTestDate, matchesTrackDistance } from "@/lib/testMeasurementReview";
 import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import type { DossierSnapshot } from "./fromDossier";
 
@@ -26,7 +26,7 @@ export interface Vo2Evidence {
   detail:string;
   athleteLine:string;
   /** Strict replay of the same raw Track Day distance; never inferred from equal VMA. */
-  calculationSource?:{kind:"track_6min";date:string};
+  calculationSource?:{kind:"track_6min";date:string;display:string};
 }
 export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence[] {
   if(!s) return [];
@@ -39,13 +39,18 @@ export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence
     const protocol=nonempty(meta.protocol)?meta.protocol.trim():null;
     const unitOK=meta.unit==null||(typeof meta.unit==="string"&&["ml/kg/min","ml·kg⁻¹·min⁻¹"].includes(meta.unit.toLowerCase().trim()));
     const track=obj(criticalEnvelope(s.critical_metrics).trackVma);
+    const sixDate=Object.prototype.hasOwnProperty.call(track,"metres6Date")?track.metres6Date:track.date;
     // Exact original Track Day arithmetic on the raw distance. Not a measurement
     // of oxygen uptake; no retrospective attribution from a coincident VMA alone.
     const trackDeclared=source==="estimated"&&protocol==="Estimation TFCL (3,5 × VMA, Track Day)";
-    const trackMatch=trackDeclared&&track.protocol==="6min_20min"&&positive(track.metres6)&&
-      Math.round(track.metres6/100*3.5*10)/10===s.vo2max&&validTestDate(track.date)&&
-      (!declaration.declared||declaration.date===track.date);
-    const date=trackMatch?track.date as string:validDate;
+    const versioned=typeof meta.captureProtocol==="string"&&meta.captureProtocol.startsWith("tfcl-track-distance-");
+    const versionMatch=trackDeclared&&versioned&&positive(meta.distanceM)&&
+      matchesTrackDistance(meta,meta.distanceM/100,360,today)&&validDate===meta.testDate&&
+      Math.round(meta.distanceM/100*3.5*10)/10===s.vo2max;
+    const trackMatch=versioned?versionMatch:trackDeclared&&track.protocol==="6min_20min"&&positive(track.metres6)&&
+      Math.round(track.metres6/100*3.5*10)/10===s.vo2max&&validTestDate(sixDate)&&
+      (!declaration.declared||declaration.date===sixDate);
+    const date=trackMatch?(versioned?validDate:sixDate as string):validDate;
     const sport=sportName(meta.sport);
     const trackConflict=trackMatch&&sport!=null&&sport!=="Course à pied";
     const attribution=trackConflict?"discipline conflictuelle":trackMatch?"Course à pied (calcul Track Day)":sport??"discipline non documentée";
@@ -68,7 +73,7 @@ export function readVo2Evidence(s:DossierSnapshot|null,today:string):Vo2Evidence
     ];
     const label="VO₂max du bilan";
     const value=unitOK?`${format(s.vo2max)} ml/kg/min`:`${format(s.vo2max)} (unité non confirmée)`;
-    rows.push({label,display:value,...(trackMatch&&!trackConflict&&!declaration.conflict&&unitOK?{calculationSource:{kind:"track_6min" as const,date:track.date as string}}:{}),state:kind+" · "+attribution+(dateLimits(date,today,"de VO₂max").length?" · date à vérifier":""),detail:`${value} · ${kind} · ${attribution}${date?` · test du ${day(date)}`:""}${trackMatch?" · dépendance : VMA (distance 6 min en m ÷ 100) × 3,5":protocol?" · protocole déclaré : "+protocol:""}${limits.length?" · "+limits.join(" "):""} Aucun nouveau classement bêta.`,
+    rows.push({label,display:value,...(trackMatch&&date&&!trackConflict&&!declaration.conflict&&unitOK?{calculationSource:{kind:"track_6min" as const,date,display:`${versioned?meta.distanceM:track.metres6} m / 6 min`}}:{}),state:kind+" · "+attribution+(dateLimits(date,today,"de VO₂max").length?" · date à vérifier":""),detail:`${value} · ${kind} · ${attribution}${date?` · test du ${day(date)}`:""}${trackMatch?" · dépendance : VMA (distance 6 min en m ÷ 100) × 3,5":protocol?" · protocole déclaré : "+protocol:""}${limits.length?" · "+limits.join(" "):""} Aucun nouveau classement bêta.`,
       athleteLine:`VO₂max : ${value}. ${kind==="Mesure des gaz déclarée"?"Mesure en laboratoire déclarée.":estimated||watchColumn?"C'est une estimation, pas une mesure directe de l'oxygène.":"L'origine de cette valeur doit être précisée avant de l'interpréter."} ${trackMatch&&!trackConflict?"Elle vient du test de course de 6 minutes, pas d'un deuxième test indépendant.":sport&&!trackConflict?"Discipline déclarée : "+sport+".":"Elle ne décrit pas automatiquement ton niveau dans les deux sports."}${limits.length?" Ton coach vérifie sa provenance et sa date.":""}`});
   }
   if(positive(watch.value)){

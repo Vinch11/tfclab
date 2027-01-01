@@ -152,7 +152,9 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   const openDialog=async()=>page.getByRole('button',{name:'Rapports coach et athlète'}).click();
   const closeDialog=async()=>{await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);};
   const appendix=page.getByRole('switch',{name:'Inclure l’annexe scientifique Bêta'});
-  await expect(stable).toHaveAttribute('aria-pressed','true');
+  // The offline dev server lazily loads the dashboard on the first Safari visit.
+  // Wait for that real control, retaining the exact Stable default assertion.
+  await expect(stable).toHaveAttribute('aria-pressed','true',{timeout:15_000});
   await openDialog();
   await expect(appendix).toHaveCount(0);
   const original=await openProfileReport(page,'coach');
