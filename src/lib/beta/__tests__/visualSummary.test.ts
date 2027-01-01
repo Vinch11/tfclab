@@ -182,3 +182,19 @@ it("les mêmes valeurs clés précèdent les matrices techniques sur les deux é
     if(audience==="coach"&&detail==="decision")expect(html.indexOf(marker)).toBeLessThan(html.indexOf("Priorités structurées du Brief Stable"));
   }
 });
+
+it("le P20 confirmé gardé comme alternative ne relabellise pas une ancienne CP candidate",()=>{
+  const date="2026-12-10",old={critical:285,reserve:18000,status:"confirmed",efforts:[],warnings:[],latestEffortDate:"2026-11-25"};
+  const snapshot={date,ftp:275,tte_observed_min:42,weight_kg:75,critical_metrics:{cycling:old},field_sources:{ftp:{source:"cp_test",testDate:"2026-11-25"}}};
+  const before=buildBetaProjection(snapshot,ctx);
+  const p=buildBetaProjection({...snapshot,critical_metrics:{cycling:old,cyclingCandidate:{...old,critical:250,status:"estimate"},
+    bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,selectedOrigin:"test_20min",referenceKept:true,proposedFtpW:257,
+      p20:{valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",testDate:date,source:"manual",maximal:true,estimate:false}}}},ctx);
+  expect(p.bikeThresholdReview).toMatchObject({referenceKept:true,referenceCp:285,referenceFtp:275,proposedCp:null,proposedFtp:257,p20:{maximal:true}});
+  expect(p.readings).toEqual(before.readings);expect(p.goalFit).toEqual(before.goalFit);expect(p.hierarchy).toEqual(before.hierarchy);
+  for(const variant of ["decision","complete"] as const){
+    const html=betaReportSectionsHTML(p,"coach",variant).decision;
+    expect(html).toContain("257 W");expect(html).toContain("Effort maximal mesuré déclaré");expect(html).not.toContain("CP en attente");
+  }
+  expect(betaBriefMarkdown("STABLE",p,"Fictif")).not.toContain("CP en attente");
+});

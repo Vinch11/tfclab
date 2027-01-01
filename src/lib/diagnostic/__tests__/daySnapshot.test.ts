@@ -220,6 +220,19 @@ describe("Bike Day : une proposition de CP ne remplace pas une référence confi
       expect(saved.critical_metrics).not.toHaveProperty("cyclingCandidate");
     }
   });
+  it("un P20 ou une rampe sans nouvel ajustement CP ne remplacent pas la FTP confirmée ; ancienne proposition préservée",()=>{
+    const earlier=day("estimate").critical_metrics.cycling;
+    const previous={...base,critical_metrics:{cycling:old,cyclingCandidate:earlier}};
+    for(const [origin,ftp] of [["test_20min",257],["entered",240]] as const){
+      const proposal={...day("estimate"),ftp,field_sources:{ftp:{source:origin,testDate:"2026-12-10"}},
+        critical_metrics:{bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date:"2026-12-10",selectedOrigin:origin,proposedFtpW:ftp,adoptConfirmedCp:false}}};
+      for(const saved of [completeDaySnapshot(proposal as never,previous as never).payload,completeInPlace(proposal as never,previous as never)]){
+        expect(saved).toMatchObject({ftp:275,tte_observed_min:42,vlamax:0.31,field_sources:base.field_sources,
+          critical_metrics:{cycling:old,cyclingCandidate:earlier,bikeDayThresholdReview:{referenceKept:true,proposedFtpW:ftp,selectedOrigin:origin}}});
+        expect(saved.field_sources).not.toHaveProperty("tte_observed_min_record");
+      }
+    }
+  });
   it("ne transforme pas un premier Bike Day en référence confirmée",()=>{
     const proposal=day("estimate");
     const {payload}=completeDaySnapshot(proposal as never,null);

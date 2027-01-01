@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {bikeConfirmationKey,bikeCriticalEfforts,bikeRecordMetadata,bike20MinuteEvidence,clearBikeRecord,decodeBikeRecords,type CriticalBikeCapture} from "../bikeDayCapture";
+import {bikeConfirmationKey,bikeCriticalEfforts,bikeRecordMetadata,bike20ConfirmationKey,bike20MinuteEvidence,clearBikeRecord,decodeBikeRecords,type CriticalBikeCapture,type Bike20Capture} from "../bikeDayCapture";
 import {fitCriticalEfforts} from "@/lib/criticalEfforts";
 import {toStoredCritical} from "@/lib/criticalMetrics";
 
@@ -55,4 +55,22 @@ it("P20 garde le record brut et sa date réelle même s’il n’est pas le seui
   expect(evidence).not.toHaveProperty("maximal");
   expect(bike20MinuteEvidence({p20min:{...record,dateRecorded:null}},"270","2026-12-10")?.testDate).toBeNull();
   expect(bike20MinuteEvidence({p20min:record},"","2026-12-10")).toBeNull();
+});
+
+it("une déclaration P20 exige sa propre date et est liée exactement aux watts, source et conditions",()=>{
+  const capture:Bike20Capture={testDate:"2026-12-10",effortDate:"2026-12-09",setup:"ht" as const,tempC:"20",input:"270",records:{}};
+  const key=bike20ConfirmationKey(capture);
+  expect(key).not.toBeNull();
+  const read=(c:Bike20Capture)=>bike20MinuteEvidence(c.records,c.input,c.testDate,{...c,approvedKey:key});
+  expect(read(capture)).toMatchObject({valueW:270,ftpConventionW:256.5,testDate:"2026-12-09",maximal:true,estimate:false});
+  for(const edited of [{...capture,input:"271"},{...capture,effortDate:"2026-12-08"},{...capture,testDate:"2026-12-11"},{...capture,tempC:"21"},{...capture,setup:"route" as const}]){
+    expect(read(edited)).not.toHaveProperty("maximal");
+  }
+  expect(bike20ConfirmationKey({...capture,effortDate:""})).toBeNull();
+  expect(bike20ConfirmationKey({...capture,effortDate:"2026-12-11"})).toBeNull();
+  const record={valueW:270.2,enteredValue:"270",dateRecorded:"2026-11-28",origin:"nolio"};
+  const imported={...capture,records:{p20min:record}};
+  expect(read(imported)).not.toHaveProperty("maximal");
+  expect(bike20ConfirmationKey({...imported,records:{p20min:{...record,dateRecorded:null}}})).toBeNull();
+  expect(bike20MinuteEvidence(imported.records,imported.input,imported.testDate,{...imported,approvedKey:bike20ConfirmationKey(imported)})).toMatchObject({testDate:"2026-11-28",recordValueW:270.2,maximal:true});
 });

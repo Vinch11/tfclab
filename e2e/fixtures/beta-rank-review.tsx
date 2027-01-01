@@ -36,6 +36,11 @@ const bikeCandidate=buildBetaProjection({date,ftp:270,weight_kg:75,field_sources
   bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,referenceKept:true,proposedFtpW:241,
     p20:{valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",source:"manual",testDate:date}}}},
   {goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"]});
+const bikeP20=buildBetaProjection({date,ftp:270,weight_kg:75,field_sources:{ftp:{source:"cp_test",testDate:date}},critical_metrics:{
+  cycling,cyclingCandidate:{...cycling,critical:250,status:"estimate",latestEffortDate:date},
+  bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,selectedOrigin:"test_20min",referenceKept:true,proposedFtpW:257,
+    p20:{valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",source:"manual",testDate:date,maximal:true,estimate:false}}}},
+  {goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"]});
 const query=new URLSearchParams(location.search);
-const projection=query.has("bikeCandidate")?bikeCandidate:query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
+const projection=query.has("bikeP20")?bikeP20:query.has("bikeCandidate")?bikeCandidate:query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
 createRoot(document.getElementById("root")!).render(<MemoryRouter><div className="mx-auto max-w-6xl p-3 sm:p-6"><BetaReadingBody projection={projection} view="compass" athleteName="Athlète fictif" sameDossierNote={false}/></div></MemoryRouter>);

@@ -72,15 +72,34 @@ export function bikeRecordMetadata(records:BikeRecords,key:BikeRecordField,input
     measurement:"power",recordValueW:r.valueW,recordOrigin:r.origin};
 }
 
+export type Bike20Capture = {
+  testDate:string; effortDate:string; setup:"ht"|"route"; tempC:string;
+  input:string; records:BikeRecords;
+};
+
+/** A manual P20 may have been performed on another day. A record's own
+ * date takes precedence; neither the Day date nor import proves maximality. */
+export function bike20ConfirmationKey(c:Bike20Capture):string|null {
+  const record=exactBikeRecord(c.records,"p20min",c.input);
+  const effortDate=record?record.dateRecorded:c.effortDate;
+  if(!validTestDate(c.testDate)||!validTestDate(effortDate)||effortDate>c.testDate||watts(c.input)<=0)return null;
+  return JSON.stringify([c.testDate,effortDate,c.setup,c.tempC,c.input,record??null]);
+}
+
 /** A raw alternative stays available even when the historical CP-first
- * convention picks another FTP. No maximality or confirmation is inferred. */
-export function bike20MinuteEvidence(records:BikeRecords,input:string,testDate:string){
+ * convention picks another FTP. Only a declaration for the exact capture
+ * documents a maximal measured effort; the FTP itself is still calculated. */
+export function bike20MinuteEvidence(records:BikeRecords,input:string,testDate:string,
+  declaration?:Pick<Bike20Capture,"effortDate"|"setup"|"tempC">&{approvedKey:string|null}){
   const value=watts(input);
   if(!value)return null;
   const raw=bikeRecordMetadata(records,"p20min",input);
+  const key=declaration?bike20ConfirmationKey({records,input,testDate,...declaration}):null;
+  const confirmed=key!==null&&key===declaration?.approvedKey;
   return {valueW:value,ftpConventionW:value*0.95,durationSec:1200,measurement:"power",unit:"W",
-    testDate:raw?raw.testDate:testDate,source:raw?"nolio":"manual",
-    ...(raw?{recordValueW:raw.recordValueW,recordOrigin:raw.recordOrigin}:{})};
+    testDate:raw?raw.testDate:declaration?(declaration.effortDate||null):testDate,source:raw?"nolio":"manual",
+    ...(raw?{recordValueW:raw.recordValueW,recordOrigin:raw.recordOrigin}:{}),
+    ...(confirmed?{maximal:true as const,estimate:false as const,conditions:declaration!.setup==="ht"?"home-trainer":"route",temperatureC:declaration!.tempC||null}:{})};
 }
 
 export type BikeReferenceSource={id?:string;ftp?:number|null;critical_metrics?:unknown};
