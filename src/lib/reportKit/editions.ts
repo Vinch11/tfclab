@@ -203,7 +203,7 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
     const cycleIndex = multi ? cycles.findIndex(c => phase.startWeek >= c.startWeek && phase.startWeek <= c.endWeek) : -1;
     const header = cycleIndex >= 0 && cycleIndex !== shown
       ? (shown = cycleIndex, `<li class="journey-cycle"><div></div><div><small>Course ${cycleIndex + 1} sur ${cycles.length}</small><h4>${esc(cycleRaceLabel(cycles[cycleIndex]))}</h4></div></li>`) : '';
-    const action = athlete ? athletePhaseLabel(roadmap, phase) : phaseActions[base] || base;
+    const action = athlete && roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || (athlete ? safeNolioPhase(base) : base);
     const explanation = athlete && roadmap.source === 'nolio' ? 'Ton coach adapte cette étape selon les observations du suivi.' : phasePurposes.find(([re]) => re.test(base))?.[1] || (athlete ? 'Ton coach ajuste cette étape en fonction de ta progression et de ta récupération.' : phase.focus);
     return `${header}<li><span class="journey-pin" aria-hidden="true">${athlete ? '' : index + 1}</span><div><small>${esc(span(phase))}</small><h4>${esc(action)}</h4>
         <p>${esc(explanation)}</p>${!athlete && phase.focus !== explanation ? `<p class="journey-detail"><b>Travail prévu</b> · ${esc(phase.focus)}</p>` : ''}

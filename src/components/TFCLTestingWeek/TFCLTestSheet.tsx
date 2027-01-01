@@ -32,7 +32,6 @@ import {
   getProtocolQualityColor 
 } from "@/data/tfclTestingWeek";
 import { useCloudDataContext } from "@/contexts/CloudDataContext";
-import { persistLegacyTestingBilan } from "@/lib/legacyTestingBilan";
 import { useAuth } from "@/contexts/AuthContext";
 import type { DbSnapshot } from "@/hooks/useCloudData";
 import { supabase } from "@/integrations/supabase/client";
@@ -137,15 +136,19 @@ export function TFCLTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: TF
         if (formData.cadence_avg) snapshotUpdates.bike_cadence_rpm = parseInt(formData.cadence_avg);
       }
 
-      const bilan = await persistLegacyTestingBilan({
-        snapshot, athleteId: athlete.id, coachId: user.id,
-        date: new Date().toISOString().split("T")[0], source: "tfcl_testing_week",
-        updates: snapshotUpdates as Partial<DbSnapshot>, addSnapshot, updateSnapshot,
-      });
-      if (bilan !== "updated" && bilan !== "created") {
-        toast.error(bilan === "no_data" ? "Saisis un résultat avant de créer le bilan."
-          : "Bilan non confirmé : les saisies restent ouvertes, aucun test archivé.");
-        return;
+      if (snapshot) {
+        await updateSnapshot(snapshot.id, snapshotUpdates as Partial<DbSnapshot>);
+        toast.success(`${dayKey} enregistré dans le profil existant`);
+      } else {
+        const newSnapshot = {
+          athlete_id: athlete.id,
+          coach_id: user.id,
+          date: new Date().toISOString().split('T')[0],
+          source: "tfcl_testing_week",
+          ...snapshotUpdates
+        } as Omit<DbSnapshot, "id" | "created_at" | "updated_at">;
+        await addSnapshot(newSnapshot);
+        toast.success(`${dayKey} enregistré dans un nouveau profil`);
       }
 
       // Save as test entry for continuous calibration (D1/D3/D5/D7)
@@ -183,7 +186,7 @@ export function TFCLTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: TF
         }
 
         const reliability = 0.5 + (protocolQuality - 3) * 0.075;
-        const savedTest = await addTest(
+        await addTest(
           athlete.id,
           testType,
           testName,
@@ -193,10 +196,6 @@ export function TFCLTestSheet({ dayKey, athlete, snapshot, onClose, onSave }: TF
           rawData as never,
           `Semaine de Référence TFCL — ${dayKey}`
         );
-        if (!savedTest) {
-          toast.error("Bilan mis à jour, mais archive du test non confirmée. Les saisies sont conservées.");
-          return;
-        }
 
         // Create calibration_evidence row to feed the 42-day continuous calibration window
         const evidenceTypeMap: Record<string, string> = {

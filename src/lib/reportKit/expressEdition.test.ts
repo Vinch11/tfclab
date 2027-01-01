@@ -8,9 +8,8 @@ describe('rapports Express', () => {
   it('raconte le point de départ et le contrôle sans inventer de limiteur ni de programme', () => {
     const html = buildExpressEdition({ ...profile, coach: false });
     expect(html).toContain('185 bpm');
-    expect(html).toContain('data-athlete-quick-overview="true"');
-    expect(html).toContain('Vers quoi tu te diriges');
-    expect(html).toContain('Un effort de référence dans ta discipline');
+    expect(html).not.toContain('data-athlete-quick-overview');
+    expect(html).not.toContain('athlete-first-page');
     expect(html).toContain('À renseigner');
     expect(html).toContain('Aucune séance à venir');
     expect(html).toContain('Au prochain bilan');
@@ -36,7 +35,12 @@ it("insère les lectures Express bêta près des repères et du suivi, sans les 
   const position=b.querySelector('[data-beta-native]')!.compareDocumentPosition(b.querySelector("#preparation")!);
   expect(position & (coach ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING)).toBeTruthy();
   expect(b.querySelector("[data-beta-chapter]")).toBeNull();
-  b.querySelectorAll("[data-beta-native],a[href^='#beta-'],[data-athlete-beta-context]").forEach(el=>el.remove());
-  expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(a.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
+  expect(a.querySelector('[data-athlete-quick-overview]')).toBeNull();
+  expect(b.querySelectorAll('[data-athlete-quick-overview]')).toHaveLength(coach ? 0 : 1);
+  if(!coach) {
+   for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) expect(b.querySelector('[data-athlete-quick-overview]')?.textContent).toContain(heading);
+   expect(b.querySelector('main')?.textContent).not.toContain('Source fictive');
+  }
+  expect(buildExpressEdition(input)).not.toContain('athlete-quick-overview');
  }
 });

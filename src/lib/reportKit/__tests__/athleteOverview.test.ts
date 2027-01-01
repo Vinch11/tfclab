@@ -1,4 +1,5 @@
 import {describe,expect,it} from 'vitest';
+import {buildBetaProjection} from '../../beta/betaProjection';
 import {athleteOverviewHTML,athleteOverviewInput} from '../athleteOverview';
 import {athleteRoadmapHighlights} from '../editions';
 import {buildAthleteProfileReportHTML} from '../../athleteProfileReport/buildAthleteProfileReportHTML';
@@ -23,7 +24,11 @@ describe('Synthèse visuelle athlète au début du rapport',()=>{
     expect(overview).not.toContain('SECRET-');
     expect(athleteRoadmapHighlights(roadmap).filter(s=>s.omitted)).toHaveLength(1);
     expect(overview).not.toContain('score de préparation');
-    const html=buildAthleteProfileReportHTML(input);
+    const stable=buildAthleteProfileReportHTML(input);
+    expect(stable).not.toContain('data-athlete-quick-overview');
+    const projection=buildBetaProjection({date:'2026-12-19',ftp:250},{goal:'70.3',ambition:'competitor',today:'2027-01-01'});
+    const html=buildAthleteProfileReportHTML({...input,betaProjection:projection});
+    expect(buildAthleteProfileReportHTML(input)).toBe(stable);
     expect(html.indexOf('data-athlete-quick-overview')).toBeLessThan(html.indexOf('id="preparation"'));
     expect(html.indexOf('id="preparation"')).toBeLessThan(html.indexOf('id="portrait"'));
     expect(html).not.toContain('SECRET-');

@@ -1,0 +1,84 @@
+name: TFCL · Audit temporaire isolation Stable Bêta #638
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event.pull_request.number == 638
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Calculer les empreintes exactes (sans déploiement)
+        run: |
+          node scripts/preproduction/plan-release-source.mjs --write
+          cat supabase/functions/_shared/planReleaseManifest.ts
+      - name: Contrôler les sources de capture et les sorties Stable
+        run: |
+          set -eu
+          BASE=6d48f6c6388d467f1751fd48bad3e3b48e083297
+          git diff --exit-code "$BASE" -- src/components/CAPTestingWeek/CAPTestSheet.tsx src/components/TFCLTestingWeek/TFCLTestSheet.tsx src/lib/testingWeekSnapshotMerge.ts
+          git show "$BASE:src/lib/athleteProfileReport/buildAthleteProfileReportHTML.ts" > src/lib/athleteProfileReport/buildAthleteProfileReportHTML.baseline.ts
+          git show "$BASE:src/lib/reportKit/expressEdition.ts" > src/lib/reportKit/expressEdition.baseline.ts
+          cat > src/lib/reportKit/__tests__/stableReportIsolation.audit.test.ts <<'TS'
+          import { describe, expect, it } from 'vitest';
+          import { buildAthleteProfileReportHTML as current } from '../../athleteProfileReport/buildAthleteProfileReportHTML';
+          import { buildAthleteProfileReportHTML as baseline } from '../../athleteProfileReport/buildAthleteProfileReportHTML.baseline';
+          import { buildExpressEdition as expressCurrent } from '../expressEdition';
+          import { buildExpressEdition as expressBaseline } from '../expressEdition.baseline';
+          import { buildBetaProjection } from '../../beta/betaProjection';
+          const snapshot={date:'2026-12-19',ftp:250,fc_max:183,weight_kg:73};
+          const projection=buildBetaProjection(snapshot,{goal:'703',ambition:'competitor',today:'2027-01-01'});
+          const basic={athleteName:'Athlète fictif',objectifLabel:'70.3',ambitionLabel:'Compétiteur',age:40,generatedAt:'01/01/2027',snapshotDate:snapshot.date,
+            dataCompleteness:80,readiness:null,profileNarrative:'Profil.',metrics:[],radar:[],economyAxis:null,targetProgress:[],limiters:[],levers:[],decision:null,
+            zoneSets:[],roadmap:null,nextSteps:[],glossary:[],sports:['bike','run'],calendar:[],mainRace:'Course A · juin',nextRace:'Course B · mai'};
+          describe('Isolation de la version Stable publiée',()=>{
+            for(const profile of [basic,{...basic,sports:['swim'],swimming:{css:95}},{...basic,mainRace:undefined,nextRace:undefined,sports:['run'],objectifLabel:'Marathon'}]) {
+              it('rapport athlète HTML octet pour octet',()=>{
+                const old=baseline(profile as never);
+                expect(current(profile as never)).toBe(old);
+                expect(current({...profile,betaProjection:projection} as never)).toContain('data-athlete-quick-overview');
+                expect(current(profile as never)).toBe(old);
+              });
+            }
+            for(const coach of [false,true]) it('Express HTML octet pour octet',()=>{
+              const x={name:'Athlète fictif',goal:'Marathon',ambition:'Finisher',date:snapshot.date,logo:'',sport:'run' as const,snapshot,calendar:[],evidence:'<section>Source fictive</section>',coach};
+              const old=expressBaseline(x);
+              expect(expressCurrent(x)).toBe(old);
+              expressCurrent({...x,betaProjection:projection});
+              expect(expressCurrent(x)).toBe(old);
+            });
+          });
+          TS
+          bunx vitest run src/lib/reportKit/__tests__/stableReportIsolation.audit.test.ts src/lib/reportKit/__tests__/athleteOverview.test.ts src/lib/athleteProfileReport/__tests__/athleteReportNextBilan.test.ts src/lib/reportKit/expressEdition.test.ts src/pages/__tests__/PrintPreviewPage.test.tsx
+      - name: Lecture seule des versions réellement servies
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const cfg=readFileSync('.env','utf8');
+          const key=cfg.match(/^VITE_SUPABASE_PUBLISHABLE_KEY="?([^"\r\n]+)"?$/m)?.[1];
+          if (!key) throw Error('Public frontend key indisponible');
+          const get=async(url, headers={})=>{
+            const r=await fetch(url,{headers:{...headers,'Cache-Control':'no-cache'},signal:AbortSignal.timeout(15000)});
+            if(!r.ok) return {http:r.status};
+            const d=await r.json();
+            return {http:r.status,releaseId:d.releaseId,frontend:d.components?.frontend,functionName:d.functionName,functionVersion:d.functionVersion,components:d.components,contractHash:d.contractHash,catalogueHash:d.catalogueHash,lockHash:d.lockHash};
+          };
+          const web=await get('https://tfcl.twoforcoaching.be/plan-release.json');
+          console.log('TFCL_CURRENT_FRONTEND',JSON.stringify(web));
+          for(const name of ['ai-training-plan-test','ai-training-plan']){
+            const d=await get('https://wtwjkmawntybyehatkjo.supabase.co/functions/v1/'+name+'?release=1',{Authorization:'Bearer '+key,apikey:key});
+            console.log('TFCL_CURRENT_FUNCTION',name,JSON.stringify(d));
+          }
+          JS

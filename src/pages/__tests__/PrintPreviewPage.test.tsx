@@ -126,19 +126,20 @@ describe("PrintPreviewPage", () => {
 
 describe("groupement natif des introductions", () => {
   const visual = '<section class="visual-chapter"><h2>Chapitre</h2><p class="edition-deck">Introduction</p><div class="lab-figure">Graphique</div><p>Suite libre</p></section>';
-  it("groupe une fois les introductions de la couverture coach ou athlète, sans toucher un hors-édition", () => {
+  it("groupe une fois les introductions de la couverture Bêta, sans toucher les autres éditions", () => {
     const doc = new DOMParser().parseFromString(
       '<main id="coach" class="edition"><header class="folio-cover"></header>'+visual+'</main>'+
       '<main id="athlete" class="edition"><div class="athlete-first-page"><header class="folio-cover"></header></div>'+visual+'</main>'+
       '<main id="other" class="edition"><div><header class="folio-cover"></header></div>'+visual+'</main>', "text/html");
     groupReportIntroductions(doc);
     groupReportIntroductions(doc);
-    for(const id of ["coach","athlete"]){
+    for(const id of ["athlete"]){
       const chapter=doc.querySelector("#"+id+" .visual-chapter")!;
       expect(chapter.querySelectorAll(".print-introduction")).toHaveLength(1);
       expect(Array.from(chapter.children[0].children).map(el=>el.tagName)).toEqual(["H2","P","DIV"]);
       expect(chapter.children[1].textContent).toBe("Suite libre");
     }
     expect(doc.querySelector("#other .print-introduction")).toBeNull();
+    expect(doc.querySelector("#coach .print-introduction")).toBeNull();
   });
 });

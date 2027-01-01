@@ -60,6 +60,11 @@ it("insère la projection dans la structure native sans modifier le contenu stab
   expect(b.querySelector("#beta-profil")!.compareDocumentPosition(b.querySelector("#preparation")!)&Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   expect(b.querySelector("#beta-suivi")!.compareDocumentPosition(b.querySelector("#suivi")!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(b.querySelector("[data-beta-chapter]")).toBeNull();
-  b.querySelectorAll("[data-beta-native],a[href^='#beta-'],[data-athlete-beta-context]").forEach(el=>el.remove());
-  expect(b.querySelector("main")?.textContent?.replace(/\s+/g," ").trim()).toBe(s.querySelector("main")?.textContent?.replace(/\s+/g," ").trim());
+  expect(b.querySelector('[data-athlete-quick-overview]')).not.toBeNull();
+  expect(s.querySelector('[data-athlete-quick-overview]')).toBeNull();
+  expect(s.querySelector('.athlete-first-page')).toBeNull();
+  expect(s.querySelector('.folio-cover')?.textContent).toContain('Ambition');
+  expect(s.querySelector('#portrait')!.compareDocumentPosition(s.querySelector('#preparation')!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(buildAthleteProfileReportHTML(base)).toBe(stable);
+  expect(stable).not.toContain('athlete-quick-overview');
 });
