@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaReportSectionsHTML,betaBriefMarkdown} from "../betaProjection";
 import {BETA_SCENARIOS,SCENARIO_TODAY,syntheticFtpEvidence,syntheticBikePowerEvidence} from "../scenarios";
-import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric,stableFitTarget} from "../visualSummary";
+import {visualSports,signedBar,fitStates,fitReferenceCards,headlineMetric,stableFitTarget,gIndexInputFlow} from "../visualSummary";
 import {summarizeDurability} from "@/lib/durability/longSessionDurability";
 const ctx={goal:"IM",ambition:"competitor",today:SCENARIO_TODAY,stableHierarchy:["FTP/kg"]};
 describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
@@ -227,5 +227,42 @@ describe("deux sources de repères sans fausse équivalence",()=>{
     expect(pair.coachDetail).toContain("Cible du Brief Stable : 3,7");
     expect(betaReportSectionsHTML(p,"coach").decision).toContain("Cible du Brief Stable : 3,7");
     expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain("Cible du Brief Stable : 3,7");
+  });
+});
+
+describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
+  it("montre les trois entrées minimales et les absences, même sans résultat",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},{...ctx,goal:"703"});
+    const before=JSON.stringify(p), sports=visualSports(p), bike=sports.find(s=>s.sport==="bike")!.gIndexFlow!;
+    expect(bike.inputs.map(m=>m.label)).toEqual(["FTP","Puissance 30 s","Puissance 5 min"]);
+    expect(bike.inputs[0].value).toBe("240 W");
+    expect(bike.inputs[0].evidence).toBe("unverified");
+    expect(bike.inputs.slice(1).map(m=>m.evidence)).toEqual(["absent","absent"]);
+    expect(bike.value).toBe("Indéterminé");
+    const run=sports.find(s=>s.sport==="run")!.gIndexFlow!;
+    expect(run.inputs.map(m=>m.label)).toEqual(["Sprint 15 s","VMA","Allure seuil"]);
+    expect(run.methodLimit).toContain("refaire un test ne corrige pas");
+    expect(sports.find(s=>s.sport==="swim")?.gIndexFlow).toBeUndefined();
+    const coach=betaReportSectionsHTML(p,"coach","decision").decision;
+    expect(coach).toContain('data-beta-gindex-input-flow="true"');
+    expect(coach).toContain('data-beta-gindex-method-limit="true"');
+    expect(betaReportSectionsHTML(p,"athlete").decision).not.toContain('data-beta-gindex-input-flow');
+    expect(betaBriefMarkdown("PRESCRIPTION INCHANGÉE",p,"Fictif")).toContain("Entrées minimales : FTP : 240 W");
+    expect(JSON.stringify(p)).toBe(before);
+  });
+  it("absence de bilan : aucune fausse valeur, ni score, ni exigence de nouveau test",()=>{
+    const p=buildBetaProjection(null,ctx);
+    const flow=gIndexInputFlow(p.readings.find(r=>r.sport==="bike")!.reading.gIndex.native)!;
+    expect(flow.inputs.map(x=>[x.value,x.state])).toEqual([["—","Non transmise"],["—","Non transmise"],["—","Non transmise"]]);
+    expect(flow.value).toBe("Indéterminé");
+    expect(flow.reason).toBe("Aucun bilan enregistré.");
+  });
+  it("garde une provenance rejetée et les sorties techniques distinctes des données absentes",()=>{
+    const p=buildBetaProjection({date:"2026-12-20",ftp:240,p30s_w:430,map5min_w:300,field_sources:{p30s_w:{source:"nolio",nonMaximal:true}}},ctx);
+    const flow=visualSports(p).find(r=>r.sport==="bike")!.gIndexFlow!;
+    expect(flow.inputs[1].value).toBe("430 W");
+    expect(flow.inputs[1].evidence).toBe("excluded");
+    expect(flow.inputs[1].state).toContain("Écartée");
+    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
   });
 });

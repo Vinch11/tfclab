@@ -206,3 +206,19 @@ test("Bêta : deux dossiers fictifs de même FTP, preuves versionnées et lectur
   }
   expect(values[0]).not.toBe(values[1]);
 });
+
+test("G-Index : flux d’entrées réel lisible même si le calcul est indéterminé",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/e2e/fixtures/beta-rank-review.html?legacy");
+  const bike=page.getByTestId("beta-visual-bike").getByTestId("beta-gindex-input-flow");
+  await expect(bike).toContainText("240 W");
+  await expect(bike).toContainText("Puissance 30 s");
+  await expect(bike).toContainText("Puissance 5 min");
+  await expect(bike).toContainText("Indéterminé");
+  await expect(bike.locator("[data-evidence=absent]")).toHaveCount(2);
+  await expect(bike).toContainText("pas des tests à imposer");
+  expect(await bike.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  const run=page.getByTestId("beta-visual-run").getByTestId("beta-gindex-input-flow");
+  await expect(run.getByTestId("beta-gindex-method-limit")).toContainText("refaire un test ne corrige pas");
+  await expect(page.getByTestId("beta-visual-swim").getByTestId("beta-gindex-input-flow")).toHaveCount(0);
+});

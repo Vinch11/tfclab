@@ -123,11 +123,26 @@ export interface NativeGIndex {
   comparison: Comparison;
 }
 
+/** Minimum existing inputs for native replay, not an instruction to conduct tests. */
+export const NATIVE_CORE_FIELDS={
+  bike:[{field:"ftp",label:"FTP"},{field:"p30s_w",label:"Puissance 30 s"},{field:"map5min_w",label:"Puissance 5 min"}],
+  run:[{field:"sprint_15s_distance",label:"Sprint 15 s"},{field:"vma",label:"VMA"},{field:"pace_threshold_sec_per_km",label:"Allure seuil"}],
+  swim:[],
+} as const;
+
+/** A limitation of the historical estimator, independent of filling a dossier. */
+export function nativeModelLimit(g:NativeGIndex):string|null {
+  if(g.sport==="run")return "Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.";
+  if(g.sport==="bike"&&g.tierBoundaryProbe?.length)return "Limite du modèle vélo : bascule discontinue de ses pondérations lorsque FTP / puissance 5 min franchit 85 %. Le test numérique à 1 W de distance n'est pas une nouvelle mesure ; compléter le dossier ne corrige pas cette limite. Aucun repère directionnel.";
+  if(g.sport==="bike"&&g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))return "Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.";
+  return null;
+}
+
 /** Separate the work a coach can do on an existing dossier from a defect
  * of the estimator itself. This is not a test prescription or a new score. */
 export function gIndexReviewNote(g:NativeGIndex,today:string):string {
   if(g.sport==="swim")return "Sans objet pour la natation.";
-  const required=g.sport==="bike"?["ftp","p30s_w","map5min_w"]:["sprint_15s_distance","vma","pace_threshold_sec_per_km"];
+  const required:string[] = NATIVE_CORE_FIELDS[g.sport].map(e=>e.field);
   const sources=g.entries.map(e=>sourceEntry(e)!);
   const missing=sources.filter(e=>required.includes(e.field)&&e.verdict==="absente").map(e=>e.label);
   const excluded=sources.filter(e=>e.verdict==="ecartee").map(e=>e.label+(e.reason?" ("+e.reason+")":""));
@@ -139,9 +154,7 @@ export function gIndexReviewNote(g:NativeGIndex,today:string):string {
     ...(g.powerConflicts?.length?["Conflits entre efforts : "+g.powerConflicts.map(c=>c.detail).join(" ")+" Vérifier les traces concernées, sans invalider les autres observations par association."]:[]),
     ...datesIssue(sources,today),
   ];
-  if(g.sport==="run") lines.push("Limite du modèle CAP : discontinuité de la formule au passage de 140 m. Compléter le bilan ou refaire un test ne corrige pas cette limite ; aucune catégorie glycolytique ni rang. Les observations mécaniques restent distinctes.");
-  else if(g.tierBoundaryProbe?.length)lines.push("Limite du modèle vélo : bascule discontinue de ses pondérations lorsque FTP / puissance 5 min franchit 85 %. Le test numérique à 1 W de distance n'est pas une nouvelle mesure ; compléter le dossier ne corrige pas cette limite. Aucun repère directionnel.");
-  else if(g.replayMethod&&(g.replayMethod.cpQuality===null||["implausible","suspect"].includes(g.replayMethod.cpQuality)))lines.push("Limite du modèle vélo : ajustement CP historique non admissible ou à vérifier avec les efforts courts. Un fit critique indépendant ou un nouveau test ne valide pas cette formule ; les efforts documentés gardent leur propre lecture mécanique.");
+  const methodLimit=nativeModelLimit(g);if(methodLimit)lines.push(methodLimit);
   if(g.entries.some(e=>e.verdict==="ecartee_natif"))lines.push("Exclusion propre à l'estimateur : ne pas effacer une observation de terrain ni ses rapports descriptifs lorsque leurs propres conditions sont remplies.");
   if(g.status==="indetermine"&&!missing.length&&!excluded.length&&!g.powerConflicts?.length&&g.reasons[0])lines.push(g.reasons[0]);
   if(g.status==="exploratoire")lines.push("Couverture partielle : aucun rapprochement avec une couverture différente ; pas de test supplémentaire imposé.");

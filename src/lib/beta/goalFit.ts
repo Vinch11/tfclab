@@ -9,7 +9,7 @@ import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import { resolveGoalFitContext,existingTteReference,type GoalFitContext } from "./goalFitContext";
 import type { DossierContext,DossierSnapshot,DossierSport } from "./fromDossier";
 import {durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
-import {sourceEntry} from "./nativeGIndex";
+import {sourceEntry,NATIVE_CORE_FIELDS} from "./nativeGIndex";
 import type { CrossReading } from "./crossReading";
 
 export const FIT_OBSTACLE_LABELS={context:"Contexte à préciser",evidence:"Données à vérifier",method:"Limite de méthode"} as const;
@@ -120,7 +120,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
       athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. ${tte?.state==="duree_declaree"?"Le type d’arrêt est déclaré ; cette durée n’établit pas à elle seule ta limite physiologique.":"Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir."}`,
       inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"],obstacles:[...contextObstacle(scope),...evidenceObstacle([...(tte?.limitations??[]),...(tte?.state==="duree_declaree"?[]:["Durée au seuil et type d’arrêt à établir ; une durée enregistrée n’est pas une TTE mesurée."])]),obstacle("method","Pas de comparaison calibrée de cette durée de terrain à l’objectif, même avec épuisement déclaré.")]});
     const cmp=g.native.comparison;
-    const required=sport==="bike"?["ftp","p30s_w","map5min_w"]:["sprint_15s_distance","vma","pace_threshold_sec_per_km"];
+    const required=NATIVE_CORE_FIELDS[sport].map(e=>e.field);
     const unverified=required.map(k=>sourceEntry(g.native.entries.find(e=>e.field===k))).filter(e=>!e||e.verdict!=="utilisee"||!e.provenance.startsWith("Provenance déclarée :")||!!e.reason);
     const gEvidence=[...unverified.map(e=>e?e.label+" : "+(e.reason??e.provenance??"preuve non établie"):"Entrée requise non transmise."),...(g.native.powerConflicts??[]).map(c=>c.detail)];
     rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,

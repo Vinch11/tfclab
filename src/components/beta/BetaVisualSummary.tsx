@@ -5,7 +5,7 @@ import { REVIEW_STATES } from "@/lib/beta/limiterReview";
 import { Bike, Footprints, Waves, ChevronDown, BarChart3, ArrowRight } from "lucide-react";
 import { GIndexTrack } from "./CrossReadingPanel";
 import { SPORT_LABEL, type BetaProjection } from "@/lib/beta/betaProjection";
-import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,headlineMetric,FIT_REFERENCE_NOTE,FIT_STABLE_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual,type VisualSport } from "@/lib/beta/visualSummary";
+import { barWidth,visualSports,signedBar,signedPct,fitStates,fitMatrix,fitReferenceCards,headlineMetric,FIT_REFERENCE_NOTE,FIT_STABLE_REFERENCE_NOTE,FIT_MATRIX_COLUMNS,FIT_MATRIX_NOTE,BEST20_CAPTION,GINDEX_FLOW_NOTE,type GIndexInputFlow,type Best20Visual,type VisualPair,type VisualMetric,type SharedInputVisual,type VisualSport } from "@/lib/beta/visualSummary";
 
 const icons={bike:Bike,run:Footprints,swim:Waves};
 const fmt=(n:number)=>n.toLocaleString("fr-FR",{maximumFractionDigits:2});
@@ -105,6 +105,23 @@ function Best20Chart({chart}:{chart:Best20Visual}){
   </figure>;
 }
 
+/** The three inputs required for native replay, visible even for incomplete dossiers. */
+function GIndexFlow({flow}:{flow:GIndexInputFlow}){
+  return <section className="rounded-xl border border-border/70 bg-background/70 p-3" data-testid="beta-gindex-input-flow">
+    <h5 className="text-sm font-semibold">G-Index · entrées du calcul</h5>
+    <div className="mt-2 grid grid-cols-3 gap-1.5">
+      {flow.inputs.map(m=><details key={m.label} className={`min-w-0 rounded-lg border p-2 ${evidenceStyle[m.evidence??"unverified"]}`} data-evidence={m.evidence}>
+        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="block break-words text-[11px] leading-tight text-muted-foreground">{m.label}</span><b className="mt-1 block break-words text-sm tabular-nums">{m.value}</b><span className="mt-1 block break-words text-[10px] leading-tight">{m.state}</span></summary>
+        <p className="mt-1 break-words text-[10px] text-muted-foreground">{m.detail}</p></details>)}
+    </div>
+    <div aria-hidden className="mx-auto my-1 h-3 w-px bg-slate-400"/>
+    <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-2.5"><span className="text-[11px] font-medium text-muted-foreground">Sortie du lecteur natif</span><p className="mt-0.5 break-words text-base font-semibold tabular-nums">{flow.value}</p><p className="text-xs">{flow.status}</p>{flow.reason&&<p className="mt-1 text-[11px] text-muted-foreground">{flow.reason}</p>}</div>
+    {flow.additional.length>0&&<div className="mt-2 flex flex-wrap gap-1.5">{flow.additional.map(m=><span key={m.label} className="min-w-0 rounded-md border border-border/60 px-1.5 py-1 text-[10px] text-muted-foreground">{m.label} · {m.value} · {m.state}</span>)}</div>}
+    {flow.methodLimit&&<p className="mt-2 rounded-md border border-amber-500/40 p-2 text-[11px] leading-snug" data-testid="beta-gindex-method-limit">{flow.methodLimit}</p>}
+    <p className="mt-2 text-[10px] leading-snug text-muted-foreground">{GINDEX_FLOW_NOTE}</p>
+  </section>;
+}
+
 function SourceMap({links,status}:{links:VisualMetric[];status:string}){
   const included=links.filter(m=>m.evidence==="retained"||m.evidence==="unverified"), excluded=links.filter(m=>!included.includes(m));
   const cells=(items:VisualMetric[])=><div className="grid grid-cols-2 gap-1.5">{items.map(m=><details key={m.label} className={`rounded-md border p-2 ${evidenceStyle[m.evidence??"unverified"]}`} data-evidence={m.evidence}><summary className="cursor-pointer text-xs"><span className="block text-muted-foreground">{m.label}</span><b className="text-base tabular-nums">{m.value}</b><span className="block text-[10px] text-muted-foreground">{m.state}</span></summary><p className="mt-1 text-[11px] text-muted-foreground">{m.detail}</p></details>)}</div>;
@@ -179,12 +196,13 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
     <GoalFitCoverage projection={projection}/>
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label} · {e.display}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}
     <div className="grid items-start gap-3 lg:grid-cols-2">
-      {sports.map(item=>{const {sport,pairs,links,best20,shared}=item;const metrics=item.metrics.filter(m=>m!==headlineMetric(item));if(!metrics.length&&!links.length&&!best20&&!pairs.length&&!shared?.length)return null;const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
+      {sports.map(item=>{const {sport,pairs,links,best20,shared,gIndexFlow}=item;const metrics=item.metrics.filter(m=>m!==headlineMetric(item)&&(!gIndexFlow||m.label!=="G-Index"));if(!metrics.length&&!links.length&&!best20&&!pairs.length&&!shared?.length&&!gIndexFlow)return null;const Icon=icons[sport];const reading=projection.readings.find(r=>r.sport===sport)?.reading;const missing=metrics.filter(m=>m.label!=="G-Index"&&(m.value==="—"||m.value==="Indéterminé"));const visible=metrics.filter(m=>!missing.includes(m));return <section key={sport} className={`min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card ${sport==="swim"?"lg:col-span-2":""}`} data-testid={`beta-visual-${sport}`}>
         <header className="flex items-center gap-2 border-b border-border/60 px-4 py-3"><span className="rounded-lg bg-sky-500/10 p-2 text-sky-700 dark:text-sky-300"><Icon className="size-5" aria-hidden/></span><h4 className="font-semibold">{SPORT_LABEL[sport]}</h4></header>
         {visible.length>0&&<div className={`grid ${visible.length>1?"grid-cols-2":"grid-cols-1"} gap-px bg-border/50`}>
           {visible.map(m=><details key={m.label} className={`group min-w-0 bg-card p-3 ${m.evidence==="excluded"?"border-l-2 border-amber-500/70":""}`}><summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><div className="flex items-start justify-between gap-1"><span className="text-xs font-medium text-muted-foreground">{m.label}</span><ChevronDown className="size-3 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden/></div><p className="mt-1 break-words text-base font-semibold leading-snug tabular-nums">{m.value}</p><p className="mt-1 text-[11px] leading-snug text-muted-foreground">{m.state}</p></summary><p className="mt-2 break-words text-xs leading-relaxed text-muted-foreground">{m.detail}</p></details>)}
         </div>}
         {missing.length>0&&<details className="border-t border-border/60 px-3 py-2"><summary className="cursor-pointer text-xs text-muted-foreground">{missing.length} {missing.length===1?"repère sans valeur":"repères sans valeur"} · afficher</summary><ul className="mt-2 space-y-1 text-xs text-muted-foreground">{missing.map(m=><li key={m.label}><b>{m.label} :</b> {m.detail}</li>)}</ul></details>}
+        {gIndexFlow&&<div className="border-t border-border/60 p-3"><GIndexFlow flow={gIndexFlow}/></div>}
         {reading?.gIndex.native.value!=null&&<details className="border-t border-border/60 px-3 py-2" data-testid="beta-gindex-technical-disclosure"><summary className="cursor-pointer text-xs font-semibold">G-Index · sortie et enveloppe technique</summary><GIndexTrack reading={reading}/></details>}
         {best20&&<div className="border-t border-border/60 p-3"><Best20Chart chart={best20}/></div>}
         {sport!=="swim"&&<div className="space-y-2 border-t border-border/60 p-3"><h5 className="flex items-center gap-1.5 text-xs font-semibold"><ArrowRight className="size-3.5 text-primary" aria-hidden/> Relations entre capacités</h5>
