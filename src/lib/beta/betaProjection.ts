@@ -40,7 +40,7 @@ const range2 = (a: number, b: number) => `${a.toLocaleString("fr-FR", { minimumF
 export function gIndexLines(reading: CrossReading): string[] {
   const n = reading.gIndex.native;
   if (n.status === "non_applicable") return ["Natation : G-Index non applicable."];
-  const out = [`Statut : ${reading.gIndex.statusLabel}.`];
+  const out = [...(n.mechanicalProfile?[`Signature mécanique : ${n.mechanicalProfile.coachLine}`]:[]),`Statut : ${reading.gIndex.statusLabel}.`];
   if (n.value != null) out.push(`Sortie native : ${reading.gIndex.display} · enveloppe ${reading.gIndex.envelope}. ${n.envelopeNote}`);
   if (n.formula) out.push(`Calcul : ${n.formula}`);
   const missing = n.entries.filter(e => e.verdict === "absente" && e.display === "—" && !e.reason && e.provenance === "Absente du bilan");
@@ -145,7 +145,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     const dependency=used.length?` Entrées retenues : ${used.join(", ")}. Ce lecteur est distinct, mais ses entrées communes avec le profil aérobie, la réserve et/ou les fits critiques ne sont pas un deuxième vote.`:"";
     hierarchy.push({
       kind: "gindex", label: readings.length > 1 ? `G-Index · ${SPORT_LABEL[sport]}` : "G-Index", rank: null, rankLabel: g.status==="non_applicable"?"Sans objet":RANK_TO_CONFIRM,
-      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
+      detail: `${g.native.mechanicalProfile?g.native.mechanicalProfile.coachLine+" ":""}${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
     });
     const tte = reading.rows.find((r) => r.key === "tte");
     if (tte?.state === "duree_observee"||tte?.state==="duree_declaree") {
@@ -399,7 +399,7 @@ function decisionRankTableHTML(p:BetaProjection):string {
   <h3 style="font-size:14px;margin:10px 0 4px">Priorités structurées du Brief Stable</h3>
   ${ranked.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang du Brief</th><th style="${TH}">Facteur</th><th style="${TH}">Lecture des preuves en Bêta</th></tr></thead><tbody>${ranked.map(r=>`<tr style="break-inside:avoid"><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD}"><b>${esc(r.label)}</b>${r.stableComparison?`<div style="font-size:10px;color:#475569">Valeur / cible Stable : ${num(r.stableComparison.value)} / ${num(r.stableComparison.target)} (unité non transmise)</div>`:""}</td><td style="${TD}">${review(r)}</td></tr>`).join("")}</tbody></table>`:`<p>${esc(p.stableNote??"Aucun rang transmis.")}</p>`}
   <h3 style="font-size:14px;margin:10px 0 4px">Hypothèses non classées</h3>
-  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${open.map(r=>{const reading=r.kind==="gindex"?p.readings.find(({sport})=>(r.label==="G-Index"&&p.readings.length===1)||r.label===`G-Index · ${SPORT_LABEL[sport]}`)?.reading:null; const g=reading?.gIndex;return `<div data-beta-unranked="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:7px;break-inside:avoid"><b>${esc(r.label)}</b><div style="font-size:10px;color:#475569">${esc(r.rankLabel)}</div>${g?`<strong>${esc(g.statusLabel)}</strong>${g.native.value!=null?`<div>Sortie native : ${esc(g.display)} · enveloppe ${esc(g.envelope)}</div>`:""}<p style="font-size:10px;margin:3px 0">${esc(g.native.comparison.relationLabel)} · ${esc(g.native.comparison.line)}</p>`:`<p style="font-size:10px;margin:3px 0">${esc(r.detail)}</p>`}</div>`;}).join("")}</div></div>`;
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${open.map(r=>{const reading=r.kind==="gindex"?p.readings.find(({sport})=>(r.label==="G-Index"&&p.readings.length===1)||r.label===`G-Index · ${SPORT_LABEL[sport]}`)?.reading:null; const g=reading?.gIndex;return `<div data-beta-unranked="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:7px;break-inside:avoid"><b>${esc(r.label)}</b><div style="font-size:10px;color:#475569">${esc(r.rankLabel)}</div>${g?`<strong>${esc(g.native.mechanicalProfile?g.native.mechanicalProfile.label+" · "+g.native.mechanicalProfile.quality:g.statusLabel)}</strong>${g.native.mechanicalProfile?`<p style="font-size:10px;margin:3px 0">${esc(g.native.mechanicalProfile.goalLine)}</p>`:""}${g.native.value!=null?`<div>Sortie native : ${esc(g.display)} · enveloppe ${esc(g.envelope)}</div>`:""}<p style="font-size:10px;margin:3px 0">${esc(g.native.comparison.relationLabel)} · ${esc(g.native.comparison.line)}</p>`:`<p style="font-size:10px;margin:3px 0">${esc(r.detail)}</p>`}</div>`;}).join("")}</div></div>`;
 }
 export type BetaCoachReportDetail="decision"|"complete";
 /** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
