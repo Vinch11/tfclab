@@ -104,6 +104,8 @@ it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index 
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
     expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
     expect(within(screen.getByTestId("beta-visual-bike")).getAllByTestId("beta-visual-pair")).toHaveLength(2);
+    expect(screen.getByTestId("beta-mechanical-overview").textContent).toContain("Tendance explosive");
+    expect(screen.getByTestId("beta-mechanical-overview").textContent).toContain("Piste limitante potentielle");
     expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
     rendered.unmount();
   }
