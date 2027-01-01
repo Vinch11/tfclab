@@ -29,6 +29,8 @@ const badReason = /contradictoire|différente? (?:de|du|des)|divergente?|non adm
 export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:NativeEntry[],conflicts:PowerConflict[],goal:string|null,today:string,policy:Policy):MechanicalProfile {
   const ratioRows:MechanicalRatio[]=[];
   const selected=new Set<NativeEntry>();
+  const ratioEvidence=new Map<MechanicalRatio,NativeEntry[]>();
+  let directionRows:MechanicalRatio[]=[];
   const entry=(field:keyof NativeSnapshot)=>{
     const e=entries.find(x=>x.field===field);
     // The legacy CAP reader reports an ambiguous "missing evidence OR divergent archive"
@@ -48,9 +50,11 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     if(conflicts.some(c=>c.fields.includes(a)&&c.fields.includes(b)))return;
     const documented=doc(x)&&doc(y);
     selected.add(x);selected.add(y);
-    ratioRows.push({label,firstLabel,secondLabel,first,second,unit,pct:100*first/second,documented,
+    const historical=[x,y].some(e=>day(e.date)&&days(today,e.date)>policy.maxAgeDays);
+    const row:MechanicalRatio={label,firstLabel,secondLabel,first,second,unit,pct:100*first/second,documented,
       ...(ref!==undefined?{referencePct:ref}:{}),
-      detail:documented?`Entrées documentées : ${x.date}, ${y.date}.`:"Valeurs du même bilan ; date réelle et/ou provenance à confirmer."});
+      detail:(documented?`Entrées documentées : ${x.date}, ${y.date}.`:"Valeurs du même bilan ; date réelle et/ou provenance à confirmer.")+(historical?" Observation ancienne.":"")};
+    ratioRows.push(row);ratioEvidence.set(row,[x,y]);
   };
   let direction:MechanicalProfile["direction"]="unknown", label="Profil non déterminé", explanation="", goalLine="";
   if(sport==="bike"){
@@ -62,7 +66,10 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     const a=ratioRows.find(r=>r.firstLabel==="30 s"),b=ratioRows.find(r=>r.firstLabel==="60 s"),peak=ratioRows.find(r=>r.firstLabel==="5 s");
     const shortFields=["ftp","p30s_w","p60s_w","pmax_5s","map5min_w"];
     const curveConflict=conflicts.some(c=>c.fields.every(f=>shortFields.includes(f)));
-    const compatible=datedTogether([...selected])&&!curveConflict;
+    // Only the ratios that actually determine the direction must be contemporary.
+    // A separate older 5 min or 5 s observation may still be useful as an individual ratio.
+    directionRows=a&&b?[a,b]:a&&peak?[a,peak]:a||b?[(a??b)!]:[];
+    const compatible=datedTogether(directionRows.flatMap(r=>ratioEvidence.get(r)??[]))&&!curveConflict;
     if(a&&b&&compatible){
       const x=a.pct-SHORT_REFERENCE.p30s_w,y=b.pct-SHORT_REFERENCE.p60s_w;
       if(x>0&&y>0){direction="explosive";label="Tendance explosive";}
@@ -102,6 +109,7 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     // hypothetical maximal 12 min average under comparable conditions.
     const v6=entry("vma"),v20=entry("pace_threshold_sec_per_km");
     if(short&&sustained&&v6?.calculationSource?.kind==="track_6min"&&v20?.calculationSource?.kind==="track_20min"&&short.documented&&sustained.documented&&datedTogether([...selected])){
+      directionRows=[short,sustained];
       const lo=sprint/vma, hi=sprint/threshold;
       if(lo>1.75){direction="explosive";label="Tendance explosive";}
       else if(hi<1.55){direction="endurance";label="Tendance endurante";}
@@ -109,15 +117,17 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
       else {direction="partial";label="Réserve courte · profil à préciser";}
       explanation=`V15/V12 serait entre ${pct(lo*100)} et ${pct(hi*100)} % si les efforts maximaux de 6, 12 et 20 min étaient comparables. Encadrement hypothétique par les vitesses 6 et 20 min, pas de 12 min mesuré ; repères internes TFCL 155–175 %.`;
     }else if(short){
-      direction="partial";label="Réserve courte relative";
+      direction="partial";label="Réserve courte relative";directionRows=[short,...(sustained?[sustained]:[])];
       explanation=`La vitesse moyenne 15 s est ${pct(short.pct)} % de la VMA${sustained?` ; la vitesse soutenue représente ${pct(sustained.pct)} % de la VMA`:""}. La grille TFCL V15/V12 ne peut pas être transférée à V15/VMA : pas de classe calibrée.`;
     }else explanation="Vitesse moyenne 15 s et VMA comparables non disponibles.";
     if(["703","IM","Semi","Marathon"].includes(goal??""))goalLine="Objectif long : examiner la vitesse soutenue et sa tenue sous fatigue, puis la résistance musculaire et, en triathlon, la course après le vélo. Le rapport sprint/VMA ne démontre pas à lui seul un limiteur.";
     else if(["Sprint","Olympic","5K","10km"].includes(goal??""))goalLine="Objectif court : examiner les vitesses courtes et soutenues ensemble, sans transposer les seuils du test 12 min.";
   }
-  const dated=[...selected].map(e=>e.date).filter(day);
-  const old=dated.some(d=>days(today,d)>policy.maxAgeDays)||([...selected].some(e=>!doc(e))&&day(s.date)&&days(today,s.date)>policy.maxAgeDays);
-  const quality:MechanicalProfile["quality"]=!ratioRows.length?"Insuffisant":old?"Ancien bilan":ratioRows.every(r=>r.documented)&&!(sport==="bike"&&label.includes("5/30 s"))?"Documenté":"Indicatif";
+  const basis=direction!=="unknown"&&directionRows.length?directionRows:ratioRows;
+  const basisEntries=direction!=="unknown"&&directionRows.length?directionRows.flatMap(r=>ratioEvidence.get(r)??[]):[...selected];
+  const dated=basisEntries.map(e=>e.date).filter(day);
+  const old=dated.some(d=>days(today,d)>policy.maxAgeDays)||(basisEntries.some(e=>!doc(e))&&day(s.date)&&days(today,s.date)>policy.maxAgeDays);
+  const quality:MechanicalProfile["quality"]=!ratioRows.length?"Insuffisant":old?"Ancien bilan":basis.every(r=>r.documented)&&!(sport==="bike"&&label.includes("5/30 s"))?"Documenté":"Indicatif";
   if(direction==="unknown"&&ratioRows.length)label="Rapports disponibles · dominante non établie";
   // Contextual coaching flag, not an automatic limiter or a Goal Fit score.
   // Duration alone never establishes that an athlete's absolute capabilities are sufficient.

@@ -4,6 +4,7 @@ on:
     types: [opened, synchronize]
     paths:
       - '.github/workflows/tfcl-beta-regenerate-declaration-temporary.yml'
+      - 'src/lib/beta/**'
 permissions:
   contents: read
 jobs:

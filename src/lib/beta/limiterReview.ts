@@ -58,9 +58,15 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
     return {state,observations:[fitObservation(row)],check:check+(fitId==="ftpkg"?coupling:fitId==="vma"?vo2Coupling:vcCoupling)};
   }
   if(metric==="vlamax"){
-    return {state:"distinct",observations:e.readings.filter(r=>r.sport!=="swim").map(({sport,reading})=>({
-      label:"G-Index · "+sportLabel[sport],value:reading.gIndex.native.value==null?"—":reading.gIndex.display,status:reading.gIndex.statusLabel})),
-      check:"Le G-Index est une estimation distincte de la VLamax ; aucune conversion ni validation du rang Stable. Examiner les entrées, la couverture et les limites du modèle avant de choisir un levier glycolytique."};
+    const relevant=e.readings.filter(r=>r.sport!=="swim");
+    return {state:"distinct",observations:[
+      ...relevant.flatMap(({sport,reading})=>{
+        const m=reading.gIndex.native.mechanicalProfile;
+        return m?.ratios.length?[{label:"Signature mécanique TFCL · "+sportLabel[sport],value:m.label,status:m.quality+" · "+m.relevanceLabel}]:[];
+      }),
+      ...relevant.map(({sport,reading})=>({label:"Estimateur historique G-Index · "+sportLabel[sport],value:reading.gIndex.native.value==null?"—":reading.gIndex.display,status:reading.gIndex.statusLabel}))
+      ],
+      check:"La signature TFCL décrit les capacités courtes et soutenues. Utiliser une orientation actuelle documentée ou indicative comme piste de coaching, à confronter à l’objectif et aux capacités soutenues. L’estimateur historique reste distinct de la VLamax : aucune conversion ni validation du rang Stable."};
   }
   if(metric==="vo2max"){
     return {state:e.vo2Evidence.length?"descriptif":"suspendu",observations:e.vo2Evidence.map(r=>({label:r.label,value:r.display,status:r.state})),

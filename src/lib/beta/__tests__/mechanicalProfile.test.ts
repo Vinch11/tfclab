@@ -40,6 +40,14 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     const e=bikeEntries.map(e=>e.field==="p60s_w"?{...e,date:"2026-08-01"}:e);
     expect(build(s,e).direction).not.toBe("explosive");
   });
+  it("does not suppress the current 30/60 s orientation because an optional 5 min observation is older",()=>{
+    const entries=bikeEntries.map(e=>({...e,date:e.field==="ftp"?"2026-10-15":e.field==="map5min_w"?"2026-09-20":"2026-11-15"}));
+    const r=build(s,entries);
+    expect(r.direction).toBe("explosive");
+    expect(r.quality).toBe("Documenté");
+    expect(r.relevance).toBe("potential");
+    expect(r.ratios.find(x=>x.firstLabel==="5 min")?.detail).toContain("Observation ancienne");
+  });
   it("rejects known excluded or incoherent records and no-data snapshots",()=>{
     const e=bikeEntries.map(e=>e.field==="p30s_w"?{...e,verdict:"ecartee" as const}:e);
     expect(build(s,e).ratios.some(r=>r.firstLabel==="30 s")).toBe(false);

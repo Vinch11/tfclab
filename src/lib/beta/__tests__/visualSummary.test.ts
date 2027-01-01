@@ -295,13 +295,16 @@ describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
 });
 
 
-it("édition décisionnelle : matrice Goal Fit avant les détails, entrées G-Index non répétées, preuves conservées dans l’annexe",()=>{
+it("édition décisionnelle : contraintes Goal Fit résumées avant les détails, matrice technique en annexe, entrées G-Index non répétées",()=>{
   const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},ctx),before=JSON.stringify(p);
-  const decision=betaReportSectionsHTML(p,"coach","decision").decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
-  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"';
-  expect(decision.match(/data-beta-fit-obstacle-matrix=/g)).toHaveLength(1);
-  expect(decision.indexOf(matrix)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
-  expect(decision.indexOf(matrix)).toBeLessThan(decision.indexOf(flow));
+  const short=betaReportSectionsHTML(p,"coach","decision"),decision=short.decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
+  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"',constraints='data-beta-fit-constraint-summary="true"';
+  expect(short.evidence).toContain(matrix);
+  expect(complete).toContain(matrix);
+  expect(decision).not.toContain(matrix);
+  expect(decision).toContain(constraints);
+  expect(decision.indexOf(constraints)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
+  expect(decision.indexOf(constraints)).toBeLessThan(decision.indexOf(flow));
   expect(decision).not.toContain("Carte des entrées du G-Index");
   expect(complete).toContain("Carte des entrées du G-Index");
   for(const sport of ["bike","run","swim"] as const){
