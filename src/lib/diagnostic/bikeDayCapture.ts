@@ -1,4 +1,4 @@
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { BIKE_POWER_CAPTURE, validTestDate } from "@/lib/testMeasurementReview";
 import type { CriticalEffort } from "@/lib/criticalEfforts";
 import { parseStoredCriticalMetrics,type StoredCriticalSport } from "@/lib/criticalMetrics";
 
@@ -70,6 +70,32 @@ export function bikeRecordMetadata(records:BikeRecords,key:BikeRecordField,input
   if(!r)return undefined;
   return {source:"nolio",testDate:r.dateRecorded,durationSec:BIKE_RECORD_SECONDS[key],unit:"W",
     measurement:"power",recordValueW:r.valueW,recordOrigin:r.origin};
+}
+
+export const BIKE_POWER_FIELDS=["p5s","p30s","p60s","map5min"] as const;
+export type BikePowerField=typeof BIKE_POWER_FIELDS[number];
+export type BikePowerCapture={field:BikePowerField;testDate:string;effortDate:string;setup:"ht"|"route";tempC:string;input:string;records:BikeRecords};
+
+/** The road speed/slope conversions cannot be declared sensor observations.
+ * The 5 s and 5 min fields are always entered in watts, independently. */
+export function bikePowerConfirmationKey(c:BikePowerCapture):string|null {
+  if(c.setup==="route"&&(c.field==="p30s"||c.field==="p60s"))return null;
+  const record=exactBikeRecord(c.records,c.field,c.input);
+  const effortDate=record?record.dateRecorded:c.effortDate;
+  if(!validTestDate(c.testDate)||!validTestDate(effortDate)||effortDate>c.testDate||watts(c.input)<=0)return null;
+  return JSON.stringify([c.field,c.testDate,effortDate,c.setup,c.tempC,c.input,record??null]);
+}
+
+/** A date, value, duration and source declaration for one measured power
+ * window. Unconfirmed imported records retain raw provenance, not maximality. */
+export function bikePowerEvidence(c:BikePowerCapture,approvedKey:string|null) {
+  if(c.setup==="route"&&(c.field==="p30s"||c.field==="p60s"))return undefined;
+  const imported=bikeRecordMetadata(c.records,c.field,c.input);
+  const key=bikePowerConfirmationKey(c);
+  if(!key||key!==approvedKey)return imported??(watts(c.input)>0?{source:"bike_track_day",testDate:c.effortDate||null,durationSec:BIKE_RECORD_SECONDS[c.field],unit:"W"}:undefined);
+  return {...(imported??{source:"bike_track_day",testDate:c.effortDate,durationSec:BIKE_RECORD_SECONDS[c.field],measurement:"power",unit:"W"}),
+    captureProtocol:BIKE_POWER_CAPTURE,valueW:watts(c.input),maximal:true,estimate:false,
+    conditions:c.setup==="ht"?"home-trainer":"route",temperatureC:c.tempC||null};
 }
 
 export type Bike20Capture = {

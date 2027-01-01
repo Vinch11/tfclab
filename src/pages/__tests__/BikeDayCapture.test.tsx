@@ -182,4 +182,76 @@ describe("Bike Day · capture réelle du formulaire, stockage simulé",()=>{
       critical_metrics:{cycling:{critical:285},bikeDayThresholdReview:{referenceKept:true,selectedOrigin:"test_20min",proposedFtpW:257,p20:{maximal:true,testDate:"2026-12-08"}}}});
   });
 
+  const powerReview=(label:string)=>screen.getByRole("checkbox",{name:new RegExp("Je confirme : "+label+" maximal mesuré")});
+  it("confirme séparément les quatre efforts réellement mesurés et rejoue le G-Index sans modifier la valeur numérique de l'estimateur",async()=>{
+    render(<BikeTrackDayPage/>);
+    const p5s=screen.getByLabelText("Meilleure puissance sur 5 s, si enregistrée (W)");
+    for(const [input,value] of [[p5s,"1050"],[screen.getByPlaceholderText("800"),"760"],[screen.getByPlaceholderText("500"),"500"],[screen.getByPlaceholderText("350"),"310"]] as const){
+      fireEvent.change(input,{target:{value}});
+    }
+    for(const label of ["5 s","30 s","60 s","5 min"]){
+      expect(powerReview(label)).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Date réelle de l'effort "+label),{target:{value:"2026-12-08"}});
+      fireEvent.click(powerReview(label));expect(powerReview(label)).toBeChecked();
+    }
+    fireEvent.change(screen.getByLabelText("Date réelle de l'effort 30 s"),{target:{value:"2026-12-09"}});
+    expect(powerReview("30 s")).not.toBeChecked();
+    expect(powerReview("60 s")).toBeChecked();
+    fireEvent.change(screen.getByLabelText("Date réelle de l'effort 30 s"),{target:{value:"2026-12-08"}});
+    expect(powerReview("30 s")).not.toBeChecked();
+    fireEvent.click(powerReview("30 s"));
+    fireEvent.change(screen.getByPlaceholderText("290"),{target:{value:"284"}});
+    fireEvent.change(screen.getByLabelText("Date réelle de l'effort 20 min"),{target:{value:"2026-12-08"}});
+    fireEvent.click(reviewP20());
+    fireEvent.click(screen.getByRole("button",{name:"Créer un nouveau bilan"}));
+    await waitFor(()=>expect(mocks.add).toHaveBeenCalledTimes(1));
+    const s=mocks.add.mock.calls[0][0];
+    const fields=[["pmax_5s",5,1050],["p30s_w",30,760],["p60s_w",60,500],["map5min_w",300,310]] as const;
+    for(const [field,durationSec,valueW] of fields)expect(s.field_sources[field]).toMatchObject({captureProtocol:"tfcl-bike-power-v1",valueW,durationSec,testDate:"2026-12-08",maximal:true,estimate:false});
+    const ctx={goal:"703",ambition:"competitor",today:"2026-12-10",age:50};
+    const g=buildBetaProjection(s,ctx).readings.find(r=>r.sport==="bike")!.reading.gIndex.native;
+    expect(g.status).toBe("rejeu_strict");
+    const noDeclaration={...s,field_sources:{ftp:s.field_sources.ftp}};
+    const technical=buildBetaProjection(noDeclaration,ctx).readings.find(r=>r.sport==="bike")!.reading.gIndex.native;
+    expect(technical.status).toBe("technique");expect(technical.value).toBe(g.value);
+  });
+  it("un changement de watts, un changement de setup et une réimportation retirent les preuves, jamais les records bruts",async()=>{
+    render(<BikeTrackDayPage/>);
+    const importRecords=async()=>{
+      fireEvent.click(screen.getByRole("button",{name:/Importer depuis Nolio/}));
+      fireEvent.click(screen.getByRole("button",{name:"Confirmer import fictif"}));
+      await waitFor(()=>expect(screen.getByPlaceholderText("800")).toHaveValue(620));
+    };
+    await importRecords();
+    expect(powerReview("30 s")).not.toBeChecked();
+    fireEvent.click(powerReview("30 s"));expect(powerReview("30 s")).toBeChecked();
+    fireEvent.change(screen.getByPlaceholderText("800"),{target:{value:"621"}});
+    fireEvent.change(screen.getByPlaceholderText("800"),{target:{value:"620"}});
+    expect(powerReview("30 s")).not.toBeChecked();
+    await importRecords();fireEvent.click(powerReview("30 s"));expect(powerReview("30 s")).toBeChecked();
+    const setup=screen.getAllByRole("combobox").find(e=>Array.from((e as HTMLSelectElement).options).some(o=>o.value==="route"))!;
+    fireEvent.change(setup,{target:{value:"route"}});
+    expect(screen.queryByRole("checkbox",{name:/Je confirme : 30 s maximal mesuré/})).toBeNull();
+    fireEvent.change(setup,{target:{value:"ht"}});
+    expect(powerReview("30 s")).not.toBeChecked();
+    fireEvent.click(powerReview("30 s"));expect(powerReview("30 s")).toBeChecked();
+    await importRecords();await waitFor(()=>expect(powerReview("30 s")).not.toBeChecked());
+    fireEvent.click(screen.getByRole("button",{name:"Créer un nouveau bilan"}));
+    await waitFor(()=>expect(mocks.add).toHaveBeenCalledTimes(1));
+    expect(mocks.add.mock.calls[0][0].field_sources.p30s_w).toMatchObject({recordValueW:620,testDate:"2026-11-27",source:"nolio"});
+    expect(mocks.add.mock.calls[0][0].field_sources.p30s_w).not.toHaveProperty("maximal");
+  });
+  it.each(["complete","new","new-campaign"] as const)("la masse automatique reste attachée à sa preuve et date de mesure : %s",async(mode)=>{
+    const mass={captureProtocol:"tfcl-mass-v1",source:"manual",measurement:"mass",unit:"kg",estimate:false,confirmed:true,value:75,testDate:mode==="new-campaign"?"2026-09-09":"2026-11-24"};
+    mocks.snapshots.push({id:"old",athlete_id:mocks.athlete.id,date:mode==="new-campaign"?"2026-09-10":"2026-11-25",source:"manual",weight_kg:75,field_sources:{weight_kg:mass}});
+    render(<BikeTrackDayPage/>);
+    fireEvent.change(screen.getByPlaceholderText("290"),{target:{value:"284"}});
+    if(mode==="new")fireEvent.click(screen.getByRole("radio",{name:/Créer un nouveau bilan/}));
+    const button=mode==="complete"?screen.getByRole("button",{name:/Compléter le bilan/}):screen.getByRole("button",{name:"Créer un nouveau bilan"});
+    fireEvent.click(button);
+    const save=mode==="complete"?mocks.update:mocks.add;await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
+    const s=mode==="complete"?save.mock.calls[0][1]:save.mock.calls[0][0];
+    expect(s).toMatchObject({weight_kg:75,field_sources:{weight_kg:mass}});
+  });
+
 });

@@ -173,3 +173,30 @@ test("Bike Day : P20 maximal déclaré en alternative, sans réétiqueter une an
   await expect(page.getByTestId("beta-headline-bike")).toContainText("270 W");
   expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
 });
+
+test("Bêta : deux dossiers fictifs de même FTP, preuves versionnées et lectures G-Index distinctes sans nouveau rang",async({page})=>{
+  test.setTimeout(60000);
+  const values:string[]=[];
+  for(const [kind,p30,p60] of [["low","550 W","420 W"],["high","760 W","500 W"]]){
+    await page.goto("/e2e/fixtures/beta-rank-review.html?bikeProof="+kind);
+    await page.getByTestId("beta-deep-reading").locator("summary").first().click();
+    const bike=page.getByTestId("dossier-beta-bike"),g=bike.getByTestId("beta-gindex");
+    await expect(g).toBeVisible();
+    await expect(g).toHaveAttribute("data-status",/piste|caracteristique/);
+    await expect(g).toContainText("Rang : aucun");
+    await expect(g.getByTestId("beta-gindex-value")).toHaveText(/\d/);
+    values.push((await g.getByTestId("beta-gindex-value").innerText()).trim());
+    await expect(page.getByTestId("beta-headline-bike")).toContainText("270 W");
+    const visual=page.getByTestId("beta-visual-bike");
+    const short30=visual.getByTestId("beta-visual-pair").filter({hasText:"Puissance 30 s / FTP"});
+    const short60=visual.getByTestId("beta-visual-pair").filter({hasText:"Puissance 60 s / FTP"});
+    await expect(short30).toContainText(p30);await expect(short60).toContainText(p60);
+    await expect(page.getByTestId("goal-fit-ftpkg")).toContainText("3,6 W/kg");
+    expect(await visual.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+    const source=visual.getByTestId("beta-source-map");
+    await source.locator("summary").first().click();
+    await expect(source.locator('[data-evidence="retained"]')).toHaveCount(5);
+    expect(await source.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  }
+  expect(values[0]).not.toBe(values[1]);
+});

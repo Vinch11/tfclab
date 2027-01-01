@@ -12,7 +12,7 @@ import { CRITICAL_POLICY } from "@/lib/criticalEfforts";
 import { criticalEnvelope, parseStoredCriticalMetrics, referencePace } from "@/lib/criticalMetrics";
 import { THRESHOLD_TO_CRITICAL } from "@/lib/zones/anchoredZoneGrid";
 import { readEvidenceDate, reviewCriticalFit } from "./criticalFitReview";
-import { validTestDate } from "@/lib/testMeasurementReview";
+import { reviewedBikePowerCapture, validTestDate } from "@/lib/testMeasurementReview";
 import { resolveGoalFitContext } from "./goalFitContext";
 import { readHistoricalAmbitionVlamax } from "@/lib/physiologicalTargets";
 import { computeVLamaxBikeV2Enhanced } from "@/lib/v2/vlamaxBikeV2Enhanced";
@@ -221,6 +221,8 @@ function admit(s: NativeSnapshot, sport: "bike" | "run", field: keyof NativeSnap
     return rejected("Estimation ou effort déclaré non maximal : n'entre pas dans le calcul natif.", `Provenance déclarée : ${declaration ?? "non confirmée"}`);
   }
   const expected = EFFORT_SECONDS[field];
+  if(sport==="bike"&&expected&&typeof meta.captureProtocol==="string"&&meta.captureProtocol.startsWith("tfcl-bike-power-")&&!reviewedBikePowerCapture(meta,raw,expected))
+    return rejected("Déclaration Bike Day non concordante avec la valeur, la durée ou la preuve brute enregistrée.", "Provenance déclarée : capture à vérifier");
   const durations = [meta.durationSec, meta.duration_s].filter(v => v != null);
   if (expected) for (const duration of durations) {
     if (!finite(duration)) return rejected("Durée déclarée malformée : protocole non confirmé.", declaration ?? "Protocole déclaré");

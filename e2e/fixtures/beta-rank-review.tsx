@@ -6,6 +6,7 @@ import {buildBetaProjection} from "../../src/lib/beta/betaProjection";
 import {syntheticBikePowerEvidence,syntheticFtpEvidence} from "../../src/lib/beta/scenarios";
 import {fitCriticalEfforts,type CriticalEffort} from "../../src/lib/criticalEfforts";
 import {toStoredCritical} from "../../src/lib/criticalMetrics";
+import {bikePowerConfirmationKey,bikePowerEvidence,type BikePowerCapture} from "../../src/lib/diagnostic/bikeDayCapture";
 import "../../src/index.css";
 
 // Synthetic-only component fixture. It does not initialize an athlete or fetch a dossier.
@@ -41,6 +42,18 @@ const bikeP20=buildBetaProjection({date,ftp:270,weight_kg:75,field_sources:{ftp:
   bikeDayThresholdReview:{protocol:"tfcl-bike-threshold-review-v1",date,selectedOrigin:"test_20min",referenceKept:true,proposedFtpW:257,
     p20:{valueW:270,ftpConventionW:256.5,durationSec:1200,measurement:"power",unit:"W",source:"manual",testDate:date,maximal:true,estimate:false}}}},
   {goal:"703",ambition:"competitor",today:"2026-12-30",stableHierarchy:["FTP/kg"]});
+// Two disjoint synthetic dossiers, deliberately equal FTP, P5 min and mass.
+// The versioned declarations use the actual capture helper, not a bypass.
+const declaredBike=(high:boolean)=>{
+  const fields=[["pmax_5s","p5s",high?1050:850],["p30s_w","p30s",high?760:550],["p60s_w","p60s",high?500:420],["map5min_w","map5min",310]] as const;
+  const sources=Object.fromEntries(fields.map(([column,field,value])=>{
+    const capture:BikePowerCapture={field,testDate:date,effortDate:date,setup:"ht",tempC:"20",input:String(value),records:{}};
+    return [column,bikePowerEvidence(capture,bikePowerConfirmationKey(capture))];
+  }));
+  return buildBetaProjection({date,ftp:270,weight_kg:75,...Object.fromEntries(fields.map(([column,,value])=>[column,value])),
+    field_sources:{...sources,ftp:syntheticFtpEvidence(date,270),weight_kg:{captureProtocol:"tfcl-mass-v1",source:"manual",measurement:"mass",unit:"kg",estimate:false,confirmed:true,value:75,testDate:date}}},
+    {goal:"703",ambition:"competitor",today:"2026-12-30",age:50,stableHierarchy:["FTP/kg"]});
+};
 const query=new URLSearchParams(location.search);
-const projection=query.has("bikeP20")?bikeP20:query.has("bikeCandidate")?bikeCandidate:query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
+const projection=query.has("bikeProof")?declaredBike(query.get("bikeProof")==="high"):query.has("bikeP20")?bikeP20:query.has("bikeCandidate")?bikeCandidate:query.has("legacy")?legacy:query.has("road")?road:query.has("cp")?cp:query.has("hold")?hold:query.has("manual")?manual:query.has("tier")?tier:tri;
 createRoot(document.getElementById("root")!).render(<MemoryRouter><div className="mx-auto max-w-6xl p-3 sm:p-6"><BetaReadingBody projection={projection} view="compass" athleteName="Athlète fictif" sameDossierNote={false}/></div></MemoryRouter>);

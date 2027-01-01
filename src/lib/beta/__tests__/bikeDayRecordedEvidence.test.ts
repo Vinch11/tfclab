@@ -55,3 +55,15 @@ describe("preuve champ par champ du Bike Day", () => {
     expect(nonMax.entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
   });
 });
+
+it("la capture versionnée exige une concordance exacte des watts et de l'enregistrement importé",()=>{
+  const declared={...evidence(30,"nolio"),captureProtocol:"tfcl-bike-power-v1",unit:"W",valueW:760,recordValueW:760.2,recordOrigin:"nolio",conditions:"home-trainer"};
+  const snapshot={...legacy,field_sources:{...documented,p30s_w:declared}};
+  expect(read(snapshot).status).toBe("rejeu_strict");
+  for(const changed of [{valueW:759},{recordValueW:765},{durationSec:60},{recordOrigin:undefined},{conditions:undefined},{unit:"kW"},{source:"bike_track_day"},{captureProtocol:"tfcl-bike-power-v2"}]){
+    const reading=read({...snapshot,field_sources:{...documented,p30s_w:{...declared,...changed}}});
+    expect(reading.entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
+    expect(reading.comparison.relation).toBe("non_evalue");
+  }
+  expect(read({...snapshot,p30s_w:761}).entries.find(e=>e.field==="p30s_w")?.verdict).toBe("ecartee");
+});

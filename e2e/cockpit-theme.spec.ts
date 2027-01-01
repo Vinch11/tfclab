@@ -96,3 +96,24 @@ test("Cockpit : le dock mobile donne accès aux destinations secondaires et aux 
   await expect(page.getByRole("button", { name: "Configuration" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Exporter un rapport" })).toBeVisible();
 });
+
+test("Cockpit : la palette mémorisée est appliquée avant le chargement de l'application",async({page})=>{
+  test.setTimeout(60_000);
+  await page.addInitScript(()=>{
+    localStorage.setItem("theme_default_version","bevel-v2");
+    localStorage.setItem("theme","cockpit");
+  });
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  let pending=false;
+  await page.route("**/src/App.tsx*",async route=>{pending=true;await gate;await route.continue();});
+  try{
+    await page.goto("/__e2e/dashboard-profile",{waitUntil:"commit"});
+    await expect.poll(()=>pending,{timeout:15000}).toBe(true);
+    await expect(page.locator("html")).toHaveClass(/cockpit/);
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    // App has not loaded: no dashboard nor user data is necessary to restore the palette.
+    await expect(page.getByRole("region",{name:"Cockpit de performance"})).toHaveCount(0);
+  }finally{release();}
+  await expect(page.getByRole("region",{name:"Cockpit de performance"})).toBeVisible({timeout:15000});
+});

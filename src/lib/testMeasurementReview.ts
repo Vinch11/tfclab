@@ -3,6 +3,20 @@ export function validTestDate(value: unknown): value is string {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+/** Exact, coach-declared measured power window. Not independent validation
+ * of the sensor, maximality, or a physiological interpretation. */
+export const BIKE_POWER_CAPTURE="tfcl-bike-power-v1";
+export function reviewedBikePowerCapture(meta:Record<string,unknown>,value:unknown,durationSec:number):boolean {
+  return meta.captureProtocol===BIKE_POWER_CAPTURE
+    && (meta.source==="bike_track_day"||meta.source==="nolio")
+    && typeof value==="number"&&Number.isFinite(value)&&value>0&&meta.valueW===value
+    && [5,30,60,300].includes(durationSec)&&meta.durationSec===durationSec
+    && meta.measurement==="power"&&meta.unit==="W"&&meta.estimate===false&&meta.maximal===true
+    && validTestDate(meta.testDate)&&(meta.conditions==="home-trainer"||meta.conditions==="route")
+    && (meta.source==="nolio"?(typeof meta.recordValueW==="number"&&Number.isFinite(meta.recordValueW)
+      && meta.recordValueW>0&&Math.round(meta.recordValueW)===value&&typeof meta.recordOrigin==="string"):
+      meta.recordValueW==null&&meta.recordOrigin==null);
+}
 /** Optional coach-declared mass measurement. A date is never taken from the bilan,
  * and changing the numeric value invalidates the declaration. Not a certified weighing. */
 export const MASS_CAPTURE = "tfcl-mass-v1";

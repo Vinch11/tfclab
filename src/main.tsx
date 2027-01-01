@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import PrintPreviewPage from "./pages/PrintPreviewPage";
+import {bootstrapTheme} from "./lib/themePreference";
 import "./index.css";
 
 // --- Stale chunk recovery -------------------------------------------------
@@ -90,5 +91,8 @@ if(isPrintRoute){
   // Normal app routes still use App and its existing guards and providers.
   root.render(<BrowserRouter><PrintPreviewPage/></BrowserRouter>);
 }else{
+  // Apply the very same stored preference before the large app graph loads.
+  // The standalone print route deliberately does not inherit app theme state.
+  bootstrapTheme();
   void import("./App.tsx").then(({default:App})=>root.render(<App/>));
 }
