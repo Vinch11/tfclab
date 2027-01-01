@@ -18,6 +18,8 @@ describe("revue Bêta des rangs existants",()=>{
     expect(stable(p).map(r=>[r.label,r.rank])).toEqual(ctx.stableHierarchy.map((x,i)=>[x,i+1]));
     expect(row(p,"FTP/kg").review).toMatchObject({state:"comparaison",observations:[{label:"FTP / masse",value:"3,38 W/kg (calcul sur valeurs enregistrées)",status:"Repère interne"}]});
     expect(row(p,"VLamax").review?.state).toBe("distinct");
+    expect(row(p,"VLamax").review?.observations[0]).toMatchObject({label:"Signature mécanique TFCL · Vélo"});
+    expect(row(p,"VLamax").review?.check).toContain("piste de coaching");
     expect(row(p,"TTE").review).toMatchObject({state:"descriptif",observations:[{label:"Vélo · durée au seuil",value:"38 min"},{label:"CAP · durée au seuil"}]});
     expect(row(p,"VO2max").review?.observations).toEqual([{label:"VO₂max du bilan",value:"55 ml/kg/min",status:"Estimation · discipline non documentée · date à vérifier"}]);
     expect(row(p,"FatMax").review?.state).toBe("non_couvert");

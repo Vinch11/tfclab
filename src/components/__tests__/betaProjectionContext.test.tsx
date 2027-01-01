@@ -69,7 +69,12 @@ it("rend avec le même bilan les deux blocs existants sur les trois surfaces san
   const rendered=render(<MemoryRouter><DossierBetaReading view={view} {...props}/></MemoryRouter>);
   expect(screen.getByTestId("durability-bike").textContent).toContain("+6,7 %");
   expect(screen.getByTestId("durability-run").textContent).not.toContain("+6,7 %");
-  expect(screen.getByTestId("goal-fit-durability-bike").textContent).toContain("Non évalué");
+  const goalFit=screen.getByTestId("goal-fit-durability-bike");
+  expect(goalFit.textContent).toContain("Repère descriptif");
+  expect(goalFit.textContent).toContain("+6,7 %");
+  expect(goalFit.textContent).toContain("Pas de repère applicable");
+  expect(goalFit.textContent).not.toContain("Écart arithmétique");
+  expect(screen.getByTestId("goal-fit-durability-run").textContent).toContain("Non évalué");
   expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("+6,7 %");
   rendered.unmount();
  }
@@ -104,6 +109,8 @@ it("rend les mêmes ratios mécaniques documentés sans réhabiliter le G-Index 
     expect(bike.getByTestId("beta-short-power-ratios").textContent).toContain("186 %");
     expect(bike.getByTestId("beta-gindex").getAttribute("data-status")).toBe("technique");
     expect(within(screen.getByTestId("beta-visual-bike")).getAllByTestId("beta-visual-pair")).toHaveLength(2);
+    expect(screen.getByTestId("beta-mechanical-overview").textContent).toContain("Tendance explosive");
+    expect(screen.getByTestId("beta-mechanical-overview").textContent).toContain("Piste limitante potentielle");
     expect(screen.getByTestId("dossier-beta-rank-stable").textContent).toContain("FTP/kg");
     rendered.unmount();
   }

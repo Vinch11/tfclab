@@ -14,8 +14,13 @@ describe("Édition décisionnelle du rapport coach Bêta",()=>{
   expect(short.decision).toContain("Rang 1");expect(short.decision).toContain("FTP/kg");
   expect(short.decision).toContain("3,2 / 3,8");
   expect(short.decision).toContain("Hypothèses non classées");
-  expect(short.decision).toContain('data-beta-unranked="true"');expect(short.decision).toContain('data-beta-fit-obstacle-matrix="true"');
-  expect(short.decision).toContain("760 W");expect(short.decision).toContain("270 W");
+  expect(short.decision).toContain('data-beta-unranked="true"');
+  expect(short.decision).toContain('data-beta-priority-card="true"');
+  expect(short.decision).not.toContain('data-beta-fit-obstacle-matrix="true"');
+  expect(short.evidence).toContain('data-beta-fit-obstacle-matrix="true"');
+  expect(short.evidence).toContain('<details data-beta-decision-appendix="true"');
+  expect(full.decision).toContain('data-beta-fit-obstacle-matrix="true"');
+  expect(Object.values(short).join("")).toContain("760 W");expect(short.decision).toContain("270 W");
   const native=p.readings[0].reading.gIndex;
   expect(short.decision).toContain(native.display);
   expect(short.decision).toContain(native.envelope);
@@ -25,7 +30,7 @@ describe("Édition décisionnelle du rapport coach Bêta",()=>{
   expect(short.decision).toContain("Édition décisionnelle");
   expect(JSON.stringify(p)).toEqual(before);
   expect(betaBriefMarkdown("BASE STABLE EXACTE",p,"Fictif")).toBe(brief);
-  expect(Object.values(short).join("").length).toBeLessThan(Object.values(full).join("").length);
+  expect(short.decision.length).toBeLessThan(full.decision.length);
   expect(betaReportSectionsHTML(p,"athlete","decision")).toEqual(betaReportSectionsHTML(p,"athlete","complete"));
  });
  it("ne classe aucun facteur absent ni n'invente de comparaisons; expose les entrées écartées",()=>{

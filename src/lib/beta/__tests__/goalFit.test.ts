@@ -20,6 +20,34 @@ describe("Goal Fit : comparaisons des repères TFCL existants, sans score global
     expect(p.readings[0].reading.gIndex.native.value).toBe(q.readings[0].reading.gIndex.native.value);
     expect(p.hierarchy.slice(0,2).map(r=>[r.rank,r.label])).toEqual([[1,"FTP/kg"],[2,"VMA"]]);
   });
+  it("utilise la signature mécanique comme un repère de coaching même si le calcul historique est indisponible",()=>{
+    const raw={date,ftp:250,p30s_w:550,p60s_w:400};
+    const p=buildBetaProjection(raw,ctx),g=row(p,"gindex-bike");
+    expect(g).toMatchObject({display:"Tendance explosive · Indicatif",relation:"repere_descriptif",gap:null,reference:null});
+    expect(g.plot).toBeUndefined();
+    expect(g.detail).toContain("Piste limitante potentielle");
+    expect(g.athleteLine).toContain("orientation pour ta distance");
+    expect(g.athleteLine).not.toContain("L'adéquation à ton objectif n'est pas évaluée");
+    expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
+    const q=buildBetaProjection(raw,{...ctx,goal:"Sprint"});
+    expect(row(q,"gindex-bike").detail).toContain("Pas de signal défavorable");
+    expect(row(q,"gindex-bike").relation).toBe("repere_descriptif");
+    const mixed=buildBetaProjection({...raw,p30s_w:410,p60s_w:375},ctx);
+    expect(row(mixed,"gindex-bike")).toMatchObject({display:"Profil intermédiaire / contrasté · Indicatif",relation:"repere_descriptif"});
+    expect(mixed.readings.find(r=>r.sport==="bike")?.reading.gIndex.native.mechanicalProfile?.relevance).toBe("unknown");
+    expect(row(buildBetaProjection(raw,{...ctx,goal:null}),"gindex-bike").relation).toBe("non_evalue");
+    expect(row(buildBetaProjection({...raw,date:"2026-03-01"},ctx),"gindex-bike").relation).toBe("non_evalue");
+  });
+  it("exploite une durée au seuil actuel comme repère descriptif, sans l'assimiler à une TTE mesurée",()=>{
+    const s={...bike,tte_observed_min:38,field_sources:{...bike.field_sources as object,tte_observed_min:{source:"manual",refW:270,testDate:date}}};
+    const p=buildBetaProjection(s,ctx),r=row(p,"tte-bike");
+    expect(r).toMatchObject({display:"38 min",relation:"repere_descriptif",gap:null});
+    expect(r.plot).toBeUndefined();
+    expect(r.detail).toContain("pas une TTE mesurée");
+    expect(r.athleteLine).toContain("suivre ta tenue au seuil");
+    expect(row(buildBetaProjection({...s,field_sources:{...s.field_sources,tte_observed_min:{source:"manual",refW:240,testDate:date}}},ctx),"tte-bike").relation).toBe("non_evalue");
+    expect(row(buildBetaProjection({...s,field_sources:{...s.field_sources,tte_observed_min:{source:"manual",refW:270,testDate:"2026-07-01"}}},ctx),"tte-bike").relation).toBe("non_evalue");
+  });
   it("isole un conflit entre efforts courts sans invalider une FTP indépendante, mais bloque les conflits directs",()=>{
     const p=buildBetaProjection({...bike,p30s_w:420,p60s_w:500},ctx);
     const g=p.readings[0].reading.gIndex.native;

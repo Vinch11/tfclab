@@ -8,7 +8,7 @@ import { validTestDate, reviewedMassCapture } from "@/lib/testMeasurementReview"
 import { dateLimits, readEvidenceDate } from "./criticalFitReview";
 import { resolveGoalFitContext,existingTteReference,type GoalFitContext } from "./goalFitContext";
 import type { DossierContext,DossierSnapshot,DossierSport } from "./fromDossier";
-import {durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
+import {durabilityDisplay,DURABILITY_CURRENT_WINDOW_DAYS,type DurabilityEvidence} from "./durabilityEvidence";
 import {sourceEntry,NATIVE_CORE_FIELDS} from "./nativeGIndex";
 import type { CrossReading } from "./crossReading";
 
@@ -70,6 +70,7 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
     const g=reading.gIndex;
     const get=(k:string)=>reading.rows.find(r=>r.key===k);
     const allowed=!scope.reason&&scope.key&&scope.ambition;
+    const descriptiveContext=!!allowed&&(scope.family==="triathlon"||sport==="run"&&scope.family==="road");
     if(sport==="bike"){
       const ftp=sourceEntry(g.native.entries.find(e=>e.field==="ftp"));
       const mass=massEvidence(s,today);
@@ -115,21 +116,39 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
         inputs:["VMA","efforts de vitesse critique"],obstacles:[...contextObstacle(scope),...evidenceObstacle(!cs?.gauge||cs.limitations.length?cs?.limitations.length?cs.limitations:["VC et VMA admissibles nécessaires."]:[]),obstacle("method","Repère de course à frais, non spécifique à la distance ou l’ambition ; ne démontre pas la tenue après le vélo.")]});
     }
     const tte=get("tte"), ref=existingTteReference(scope,sport);
-    rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (table historique TFCL non calibrée)`,gap:null,relation:"non_evalue",
-      detail:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:tte?.state==="duree_declaree"?"Épuisement déclaré, durée de terrain : aucune comparaison calibrée.":"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")} ${tte?.provenance??""}. ${scope.ageNote}`,
-      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. ${tte?.state==="duree_declaree"?"Le type d’arrêt est déclaré ; cette durée n’établit pas à elle seule ta limite physiologique.":"Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir."}`,
-      inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"],obstacles:[...contextObstacle(scope),...evidenceObstacle([...(tte?.limitations??[]),...(tte?.state==="duree_declaree"?[]:["Durée au seuil et type d’arrêt à établir ; une durée enregistrée n’est pas une TTE mesurée."])]),obstacle("method","Pas de comparaison calibrée de cette durée de terrain à l’objectif, même avec épuisement déclaré.")]});
+    const tteDescriptive=descriptiveContext&&!!tte&&!tte.limitations.length&&["duree_declaree","duree_observee","borne"].includes(tte.state);
+    rows.push({id:"tte-"+sport,sport,label:"Durée au seuil",display:tte?.display??"—",reference:ref==null?null:`${ref} min (table historique TFCL non calibrée)`,gap:null,relation:tteDescriptive?"repere_descriptif":"non_evalue",
+      detail:`${tteDescriptive?`Repère descriptif pour suivre la tenue au seuil actuel : ${tte!.display}. ${tte!.state==="duree_declaree"?"Épuisement déclaré, durée de terrain.":tte!.state==="borne"?"Borne observée, limite réelle inconnue.":"Type d’arrêt non établi : durée observée, pas une TTE mesurée."} Ce repère aide à orienter le travail de tenue au seuil, sans écart calibré ni durée cible imposée.`:`Non évalué : ${scope.reason??(tte?.limitations.length?tte.limitations.join(" "):ref==null?noRef:tte?.state==="duree_declaree"?"Épuisement déclaré, durée de terrain : aucune comparaison calibrée.":"Type d'arrêt non établi ou durée absente : pas de TTE mesurée.")}`} ${tte?.provenance??""}. ${scope.ageNote}`,
+      athleteLine:`${sports[sport]} : durée au seuil ${tte?.display??"—"}. ${tteDescriptive?"Ce repère aide ton coach à suivre ta tenue au seuil ; il ne fixe pas à lui seul ta limite physiologique.":tte?.state==="duree_declaree"?"Le type d’arrêt est déclaré ; cette durée n’établit pas à elle seule ta limite physiologique.":"Sans effort jusqu'à la limite documenté, on ne sait pas combien de temps tu pourrais réellement tenir."}`,
+      inputs:[sport==="bike"?"FTP":"allure seuil","durée au seuil"],obstacles:[...contextObstacle(scope),...evidenceObstacle([...(tte?.limitations??[]),...(tte?.state==="duree_declaree"?[]:[tteDescriptive?"Type d’arrêt non établi : durée utile comme repère de terrain, pas comme TTE mesurée.":"Durée au seuil et type d’arrêt à établir ; une durée enregistrée n’est pas une TTE mesurée."])]),obstacle("method","Pas de comparaison calibrée de cette durée de terrain à l’objectif, même avec épuisement déclaré.")]});
     const cmp=g.native.comparison;
     const required=NATIVE_CORE_FIELDS[sport].map(e=>e.field);
     const unverified=required.map(k=>sourceEntry(g.native.entries.find(e=>e.field===k))).filter(e=>!e||e.verdict!=="utilisee"||!e.provenance.startsWith("Provenance déclarée :")||!!e.reason);
     const gEvidence=[...unverified.map(e=>e?e.label+" : "+(e.reason??e.provenance??"preuve non établie"):"Entrée requise non transmise."),...(g.native.powerConflicts??[]).map(c=>c.detail)];
-    rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,
-      relation:cmp.ranges.length?"position_experimentale":"non_evalue",detail:`${cmp.relationLabel} — ${cmp.line} Même estimation native, aucune indépendance ajoutée par Goal Fit.`,
-      athleteLine:`${sports[sport]} : le profil glycolytique reste une estimation expérimentale. ${cmp.ranges.length?"Les anciens repères permettent seulement de discuter d'une tendance.":"L'adéquation à ton objectif n'est pas évaluée."}`,inputs:g.native.entries.filter(e=>e.verdict==="utilisee").map(e=>e.label),obstacles:[...contextObstacle(scope),...evidenceObstacle(gEvidence),obstacle("method",g.native.tierBoundaryProbe?.length?cmp.line+" Estimation expérimentale distincte de la VLamax ; aucun rang validé.":"Estimation expérimentale distincte de la VLamax ; repères internes non calibrés, aucun rang validé.")]});
+    // The historical native estimate and the practical mechanical signature answer
+    // different questions. Do not mark the latter as unavailable just because
+    // the former cannot be compared. A descriptive orientation never adds a rank.
+    const mechanical=g.native.mechanicalProfile;
+    const hasMechanical=!!mechanical?.ratios.length&&mechanical.quality!=="Ancien bilan"&&mechanical.quality!=="Insuffisant";
+    const practical=!cmp.ranges.length&&descriptiveContext&&hasMechanical&&mechanical!.direction!=="unknown";
+    const mechanicalLimits=mechanical?.quality==="Indicatif"?["Signature indicative : consulter la provenance des rapports retenus, sans nouveau test systématique."]:[];
+    rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:!cmp.ranges.length&&hasMechanical?`${mechanical!.label} · ${mechanical!.quality}`:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,
+      relation:cmp.ranges.length?"position_experimentale":practical?"repere_descriptif":"non_evalue",
+      detail:`${practical?"Repère descriptif de coaching pour la distance déclarée. ":""}${mechanical?mechanical.coachLine+" ":""}Estimateur historique distinct : ${cmp.relationLabel} — ${cmp.line} Même estimation native, aucune indépendance ajoutée par Goal Fit.`,
+      athleteLine:`${sports[sport]} : ${mechanical?mechanical.athleteLine+" ":""}${practical?"Cette signature donne une orientation pour ta distance, sans verdict global sur ta préparation.":cmp.ranges.length?"Le profil glycolytique reste une estimation expérimentale. Les anciens repères permettent seulement de discuter d'une tendance.":"L'adéquation à ton objectif n'est pas évaluée."}`,
+      inputs:practical?Array.from(new Set(mechanical!.ratios.flatMap(r=>[r.firstLabel,r.secondLabel]))):g.native.entries.filter(e=>e.verdict==="utilisee").map(e=>e.label),
+      obstacles:[...contextObstacle(scope),...evidenceObstacle(practical?mechanicalLimits:gEvidence),
+        obstacle("method",practical?"Repères mécaniques internes de coaching, pas une mesure de VLamax ni un rang. L’estimateur historique reste distinct et ne conditionne pas cette orientation."+(g.native.tierBoundaryProbe?.length?" "+cmp.line:""):g.native.tierBoundaryProbe?.length?cmp.line+" Estimation expérimentale distincte de la VLamax ; aucun rang validé.":"Estimation expérimentale distincte de la VLamax ; repères internes non calibrés, aucun rang validé.")]});
     const dur=get("durability"), d=durability.find(x=>x.sport===sport);
-    rows.push({id:"durability-"+sport,sport,label:"Durabilité",display:d&&(d.long.status!=="absent"||d.pair.status!=="absent")?`Best20 ${durabilityDisplay(d.long)} · deux blocs ${durabilityDisplay(d.pair)}`:dur?.state!=="indetermine"&&dur?.display?`Dérive/découplage du bilan ${dur.display}`:"—",reference:null,gap:null,relation:"non_evalue",
-      detail:`Non évalué : durée, intensité, conditions et fatigue préalable nécessaires ; pas de déduction à partir du TTE. Les deux méthodes descriptives sont détaillées dans la lecture durabilité, sans verdict pour l’objectif. ${dur?.provenance??""} ${dur?.limitations.join(" ")??""}`,
-      athleteLine:`${sports[sport]} : tenir tes capacités sous fatigue reste à apprécier séparément, sans le déduire d'un test court.`,inputs:["observations sous fatigue"],obstacles:[...evidenceObstacle(d?.long.status==="descriptif"||d?.pair.status==="descriptif"?[]:["Aucune observation sous fatigue rejouée et rattachable au bilan ; vérifier les données déjà disponibles et leurs conditions."]),obstacle("method","Best20 et deux blocs décrivent les observations ; aucun repère d’adéquation calibré à l’objectif.")]});
+    // Only the fresh, replayed observations through the reference date can be
+    // an operational descriptive marker. Later and older data remain in the detailed reading.
+    const currentDur=(r:DurabilityEvidence["long"]|undefined)=>r?.status==="descriptif"&&validTestDate(r.date)&&validTestDate(s.date)&&r.date<=s.date&&r.date<=today&&(Date.parse(today)-Date.parse(r.date))/86400000<=DURABILITY_CURRENT_WINDOW_DAYS;
+    const longCurrent=currentDur(d?.long),pairCurrent=currentDur(d?.pair);
+    const usableDur=[...(longCurrent&&d?[`Best20 ${durabilityDisplay(d.long)}`]:[]),...(pairCurrent&&d?[`deux blocs ${durabilityDisplay(d.pair)}`]:[])];
+    const durDescriptive=descriptiveContext&&usableDur.length>0;
+    rows.push({id:"durability-"+sport,sport,label:"Durabilité",display:durDescriptive?usableDur.join(" · "):d&&(d.long.status!=="absent"||d.pair.status!=="absent")?`Best20 ${durabilityDisplay(d.long)} · deux blocs ${durabilityDisplay(d.pair)}`:dur?.state!=="indetermine"&&dur?.display?`Dérive/découplage du bilan ${dur.display}`:"—",reference:null,gap:null,relation:durDescriptive?"repere_descriptif":"non_evalue",
+      detail:`${durDescriptive?`Repère descriptif sous fatigue : ${usableDur.join(" ; ")}. Utiliser ces observations pour suivre la tenue en fin d’effort et comparer des conditions similaires ; les conventions des deux méthodes restent distinctes, sans verdict pour l’objectif.`:"Non évalué : durée, intensité, conditions et fatigue préalable nécessaires ; les observations anciennes ou postérieures ne qualifient pas le bilan de référence. Les deux méthodes descriptives sont détaillées dans la lecture durabilité."} Pas de déduction à partir du TTE. ${dur?.provenance??""} ${dur?.limitations.join(" ")??""}`,
+      athleteLine:`${sports[sport]} : ${durDescriptive?`tes observations sous fatigue (${usableDur.join(" ; ")}) aident ton coach à suivre la tenue en fin d’effort, sans présumer ce que tu pourras faire en course.`:"tenir tes capacités sous fatigue reste à apprécier séparément, sans le déduire d'un test court."}`,inputs:["observations sous fatigue"],obstacles:[...contextObstacle(scope),...evidenceObstacle(usableDur.length?[]:["Aucune observation actuelle sous fatigue rejouée et rattachable au bilan ; consulter les données déjà disponibles et leurs conditions."]),obstacle("method","Best20 et deux blocs décrivent les observations ; aucun repère d’adéquation calibré à l’objectif.")]});
   }
   const css=other.find(e=>e.id==="css"),economy=other.find(e=>e.id==="economy");
   if(css||scope.family==="triathlon"||readings.some(r=>r.sport==="swim"))

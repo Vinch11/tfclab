@@ -152,6 +152,24 @@ export function cycleRaceLabel(c: Cycle): string {
     .filter((v, i, all) => v && all.indexOf(v) === i).join(' · ');
 }
 
+function athletePhaseLabel(roadmap: Roadmap, phase: Roadmap['phases'][number]): string {
+  const base = phase.name.replace(CYCLE_SUFFIX, '');
+  return roadmap.source === 'nolio' ? safeNolioPhase(base) : phaseActions[base] || safeNolioPhase(base);
+}
+
+/** Same public phase descriptions as the detailed timeline. Only an extract of the
+ * actual phases, never a schedule, prescription, private phase name or progress score. */
+export function athleteRoadmapHighlights(roadmap: Roadmap): {label:string;period:string;omitted?:number}[] {
+  const phases = roadmap.phases;
+  const item = (phase: Roadmap['phases'][number]) => ({
+    label: athletePhaseLabel(roadmap, phase),
+    period: phase.startWeek === phase.endWeek ? 'Semaine ' + phase.startWeek : 'Semaines ' + phase.startWeek + ' à ' + phase.endWeek,
+  });
+  // First steps and destination make the overview legible. All phases follow in the full timeline.
+  if (phases.length <= 3) return phases.map(item);
+  return [item(phases[0]), item(phases[1]), {label:'',period:'',omitted:phases.length-3}, item(phases[phases.length-1])];
+}
+
 export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: string, athlete: boolean) {
   if (!roadmap?.phases.length) return '';
   const phases = roadmap.phases;

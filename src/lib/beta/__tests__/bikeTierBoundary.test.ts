@@ -28,7 +28,10 @@ describe("G-Index vélo : garde-fou de recherche de la frontière de pondératio
   const bike=p.readings.find(r=>r.sport==="bike")!.reading;
   expect(bike.gIndex.status).toBe("garde_fou");
   expect(bike.gIndex.profileLine).toContain("Test numérique (non mesuré)");
-  expect(p.goalFit.rows.find(r=>r.id==="gindex-bike")).toMatchObject({relation:"non_evalue",reference:null,obstacles:[{kind:"method",detail:expect.stringContaining("bascule discontinue")}]});
+  expect(bike.gIndex.native.comparison).toMatchObject({relation:"non_evalue",ranges:[]});
+  const fit=p.goalFit.rows.find(r=>r.id==="gindex-bike")!;
+  expect(fit).toMatchObject({relation:"repere_descriptif",reference:null,gap:null,display:expect.stringContaining("Tendance explosive"),obstacles:[{kind:"method",detail:expect.stringContaining("bascule discontinue")}]});
+  expect(fit.plot).toBeUndefined();
   expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank==null)).toBe(true);
   for(const doc of [betaBriefMarkdown("STABLE EXACT",p,"Fictif"),betaReportChapterHTML(p,"coach")])expect(doc).toContain("Test numérique (non mesuré)");
   expect(betaReportChapterHTML(p,"athlete")).toContain("pas assez fiable pour être interprété");
@@ -51,6 +54,10 @@ it("rejoue la grille synthétique de frontière sans faire basculer le moindre r
   if(s.p30s_w<s.p60s_w||s.p60s_w<lo+1)continue;
   const a=readNativeGIndex(s,"bike",ctx),b=readNativeGIndex({...s,map5min_w:lo+1},"bike",ctx);
   pairs++;
+  // One watt can change the historical G-Index branch, but not the independent
+  // 30/60 s mechanical direction for these otherwise identical dossiers.
+  expect(a.mechanicalProfile?.direction).toBe(b.mechanicalProfile?.direction);
+  expect(a.mechanicalProfile?.relevance).toBe(b.mechanicalProfile?.relevance);
   if(![a,b].every(g=>g.replayMethod?.cpQuality==="good"&&g.entries.every(e=>e.verdict==="utilisee")&&g.value!=null&&g.envelope!=null&&["rejeu_strict","garde_fou"].includes(g.status)))continue;
   previousStrict++;
   for(const goal of ["Sprint","Olympic","703","IM"])for(const ambition of ["finisher","age_group","competitor","elite"]){

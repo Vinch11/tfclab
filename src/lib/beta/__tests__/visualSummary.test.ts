@@ -59,6 +59,24 @@ describe("synthèse visuelle, mêmes données sur écran et PDF",()=>{
     expect(html).toContain("760 W");expect(html).toContain("270 W");expect(html).toContain("Rapport mécanique descriptif");
     expect(betaReportSectionsHTML(p,"athlete").decision).toContain('data-beta-visual-summary="true"');
   });
+  it("affiche la signature mécanique indicative dans les deux rapports, le Brief et la hiérarchie, sans altérer les rangs ni la sortie native",()=>{
+    const snapshot={date:"2026-12-20",ftp:250,p30s_w:550,p60s_w:400,map5min_w:300,pmax_5s:900};
+    const p=buildBetaProjection(snapshot,{...ctx,goal:"703"});
+    const bike=p.readings.find(r=>r.sport==="bike")!.reading;
+    expect(bike.gIndex.native.mechanicalProfile).toMatchObject({direction:"explosive",quality:"Indicatif"});
+    expect(visualSports(p).find(r=>r.sport==="bike")!.metrics.find(m=>m.label==="G-Index · signature mécanique")?.value).toBe("Tendance explosive");
+    const rank=p.hierarchy.find(h=>h.kind==="gindex"&&h.label.includes("Vélo"));
+    expect(rank?.rank).toBeNull();expect(rank?.detail).toContain("Tendance explosive");
+    for(const audience of ["coach","athlete"] as const){
+      const html=betaReportSectionsHTML(p,audience).decision;
+      expect(html).toContain('data-beta-mechanical-profile="bike"');
+      expect(html).toContain("Tendance explosive");expect(html).toContain("Indicatif");expect(html).toContain("220 %");
+    }
+    const brief=betaBriefMarkdown("STABLE EXACT",p,"Fictif");
+    expect(brief.split("# Partie B")[0]).not.toContain("Tendance explosive");
+    expect(brief.split("# Partie B")[1]).toContain("Tendance explosive");
+    expect(p.goalFit.rows.find(r=>r.id==="gindex-bike")?.detail).toContain("Tendance explosive");
+  });
   it("encode séparément les conflits entre efforts et les exclusions propres au modèle",()=>{
     const date="2026-12-20";
     const snapshot={date,ftp:250,p30s_w:620,p60s_w:430,map5min_w:320,pmax_5s:1350,
@@ -90,7 +108,9 @@ describe("repères affichés sans comparaison non justifiée",()=>{
     expect(row.gap).toBeNull();expect(row.plot).toBeUndefined();
     expect(fitReferenceCards(p).find(r=>r.id==="ftpkg")).toEqual({id:"ftpkg",sport:"bike",label:"FTP / masse",recorded:row.display,reference:row.reference,stableTarget:"3,7"});
     for(const detail of ["decision","complete"] as const){
-      const html=betaReportSectionsHTML(p,"coach",detail).decision;
+      const parts=betaReportSectionsHTML(p,"coach",detail);
+      const html=detail==="decision"?parts.evidence:parts.decision;
+      if(detail==="decision")expect(parts.decision).not.toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain('data-beta-fit-reference="ftpkg"');
       expect(html).toContain(row.display);expect(html).toContain(row.reference!);
       expect(html).toContain("ne remplace pas la cible du Brief Stable");
@@ -178,13 +198,17 @@ it("les mêmes valeurs clés précèdent les matrices techniques sur les deux é
   const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,css:100,weight_kg:80},ctx);
   const marker='data-beta-headline-metrics="true"';
   for(const [audience,detail] of [["coach","decision"],["coach","complete"],["athlete","complete"]] as const){
-    const html=betaReportSectionsHTML(p,audience,detail).decision;
+    const parts=betaReportSectionsHTML(p,audience,detail);
+    const html=parts.decision;
     expect(html.match(/data-beta-headline-metrics=/g)).toHaveLength(1);
     expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-goal-fit-coverage="true"'));
     const headline=html.slice(html.indexOf(marker),html.indexOf("</section>",html.indexOf(marker)));
     for(const v of ["240 W","15 km/h","100 s/100 m"])expect(headline).toContain(v);
     if(audience==="coach"){
-      expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-fit-obstacle-matrix="true"'));
+      if(detail==="decision") {
+        expect(html).not.toContain('data-beta-fit-obstacle-matrix="true"');
+        expect(parts.evidence).toContain('data-beta-fit-obstacle-matrix="true"');
+      } else expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-beta-fit-obstacle-matrix="true"'));
       expect(html).toContain("indicateurs non évalués");
     }
     if(audience==="coach"&&detail==="decision")expect(html.indexOf(marker)).toBeLessThan(html.indexOf("Priorités structurées du Brief Stable"));
@@ -271,13 +295,16 @@ describe("G-Index : schéma du calcul sans fonction prescriptive",()=>{
 });
 
 
-it("édition décisionnelle : matrice Goal Fit avant les détails, entrées G-Index non répétées, preuves conservées dans l’annexe",()=>{
+it("édition décisionnelle : contraintes Goal Fit résumées avant les détails, matrice technique en annexe, entrées G-Index non répétées",()=>{
   const p=buildBetaProjection({date:"2026-12-20",ftp:240,vma:15,weight_kg:80},ctx),before=JSON.stringify(p);
-  const decision=betaReportSectionsHTML(p,"coach","decision").decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
-  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"';
-  expect(decision.match(/data-beta-fit-obstacle-matrix=/g)).toHaveLength(1);
-  expect(decision.indexOf(matrix)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
-  expect(decision.indexOf(matrix)).toBeLessThan(decision.indexOf(flow));
+  const short=betaReportSectionsHTML(p,"coach","decision"),decision=short.decision,complete=betaReportSectionsHTML(p,"coach","complete").decision;
+  const matrix='data-beta-fit-obstacle-matrix="true"',flow='data-beta-gindex-input-flow="true"',constraints='data-beta-fit-constraint-summary="true"';
+  expect(short.evidence).toContain(matrix);
+  expect(complete).toContain(matrix);
+  expect(decision).not.toContain(matrix);
+  expect(decision).toContain(constraints);
+  expect(decision.indexOf(constraints)).toBeGreaterThan(decision.indexOf('data-beta-goal-fit-coverage="true"'));
+  expect(decision.indexOf(constraints)).toBeLessThan(decision.indexOf(flow));
   expect(decision).not.toContain("Carte des entrées du G-Index");
   expect(complete).toContain("Carte des entrées du G-Index");
   for(const sport of ["bike","run","swim"] as const){

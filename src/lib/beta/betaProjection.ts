@@ -40,7 +40,7 @@ const range2 = (a: number, b: number) => `${a.toLocaleString("fr-FR", { minimumF
 export function gIndexLines(reading: CrossReading): string[] {
   const n = reading.gIndex.native;
   if (n.status === "non_applicable") return ["Natation : G-Index non applicable."];
-  const out = [`Statut : ${reading.gIndex.statusLabel}.`];
+  const out = [...(n.mechanicalProfile?[`Signature mécanique : ${n.mechanicalProfile.coachLine}`]:[]),`Statut : ${reading.gIndex.statusLabel}.`];
   if (n.value != null) out.push(`Sortie native : ${reading.gIndex.display} · enveloppe ${reading.gIndex.envelope}. ${n.envelopeNote}`);
   if (n.formula) out.push(`Calcul : ${n.formula}`);
   const missing = n.entries.filter(e => e.verdict === "absente" && e.display === "—" && !e.reason && e.provenance === "Absente du bilan");
@@ -145,7 +145,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     const dependency=used.length?` Entrées retenues : ${used.join(", ")}. Ce lecteur est distinct, mais ses entrées communes avec le profil aérobie, la réserve et/ou les fits critiques ne sont pas un deuxième vote.`:"";
     hierarchy.push({
       kind: "gindex", label: readings.length > 1 ? `G-Index · ${SPORT_LABEL[sport]}` : "G-Index", rank: null, rankLabel: g.status==="non_applicable"?"Sans objet":RANK_TO_CONFIRM,
-      detail: `${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
+      detail: `${g.native.mechanicalProfile?g.native.mechanicalProfile.coachLine+" ":""}${g.statusLabel}${g.native.value != null ? ` — sortie native ${g.display} (enveloppe ${g.envelope})` : ""}. ${g.compatibilityLine}${verification ? " " + verification : ""} ${admissibility}${dependency}`,
     });
     const tte = reading.rows.find((r) => r.key === "tte");
     if (tte?.state === "duree_observee"||tte?.state==="duree_declaree") {
@@ -326,6 +326,13 @@ function goalFitCoverageHTML(p:BetaProjection):string {
   }
   return `<div data-beta-goal-fit-coverage="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0;break-inside:avoid"><b>Goal Fit · nature des lectures</b>${total?`<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:#e2e8f0;margin:6px 0">${states.map((s,i)=>s.count?`<span style="width:${100*s.count/total}%;background:${colors[i]}"></span>`:"").join("")}</div>`:""}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:10px">${states.map((s,i)=>`<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${colors[i]};margin-right:4px"></span>${esc(s.label)} : <b>${s.count}</b></span>`).join("")}</div><p style="font-size:10px;color:#475569;margin:4px 0 0">${total} indicateurs · répartition des lectures, pas un score de forme. « Non évalué » ne signifie pas un déficit.</p></div>`;
 }
+/** Compact count by type of constraint; full technical matrix stays in the annex.
+ * These are overlapping review categories, never a readiness score. */
+function goalFitConstraintSummaryHTML(p:BetaProjection):string {
+  const counts=FIT_MATRIX_COLUMNS.map(c=>({label:c.label,kind:c.kind,count:p.goalFit.rows.filter(r=>r.obstacles.some(o=>o.kind===c.kind)).length})).filter(c=>c.count);
+  if(!counts.length)return "";
+  return `<div data-beta-fit-constraint-summary="true" style="border:1px solid #dbeafe;border-radius:8px;padding:7px;margin:6px 0;break-inside:avoid"><b>Points à examiner</b><div style="display:grid;grid-template-columns:repeat(${counts.length},minmax(0,1fr));gap:5px;margin:5px 0">${counts.map(c=>`<div style="background:#f8fafc;padding:5px;border-radius:5px;overflow-wrap:anywhere"><span style="font-size:10px;color:#475569">${esc(c.label)}</span><br><b>${c.count}</b> <span style="font-size:10px">lecture(s)</span></div>`).join("")}</div><p style="font-size:10px;margin:2px 0;color:#475569">Plusieurs contraintes peuvent concerner une même lecture. Détail dans l’annexe Goal Fit.</p></div>`;
+}
 function goalFitReferenceHTML(p:BetaProjection):string {
   const cards=fitReferenceCards(p);
   if(!cards.length)return "";
@@ -369,23 +376,31 @@ function betaHeadlineHTML(p:BetaProjection):string {
   if(!cards.length)return "";
   return `<section data-beta-headline-metrics="true" style="break-inside:avoid;margin:7px 0;display:grid;grid-template-columns:repeat(${cards.length},minmax(0,1fr));gap:5px">${cards.map(({sport,metric:m})=>`<div data-beta-headline="${sport}" style="min-width:0;overflow-wrap:anywhere;padding:7px;border-radius:8px;border:1px solid ${m.evidence==="excluded"?"#d97706":"#bfdbfe"};background:#f8fafc"><p style="font-size:11px;color:#0369a1;margin:0;font-weight:600">${SPORT_LABEL[sport]}</p><p style="font-size:11px;color:#475569;margin:3px 0 0">${esc(m.label)}</p><b style="font-size:17px;line-height:1.2">${esc(m.value)}</b><p style="font-size:10px;color:#475569;margin:3px 0 0">${esc(m.state)}</p></div>`).join("")}</section>`;
 }
+/** Print-safe copy of the same first-screen mechanical profile. */
+function mechanicalOverviewHTML(p:BetaProjection):string {
+  return p.readings.map(({sport,reading})=>{const m=reading.gIndex.native.mechanicalProfile;if(!m)return "";
+    const scale=Math.max(100,...m.ratios.flatMap(r=>[r.pct,r.referencePct??100]));
+    return `<section data-beta-mechanical-profile="${sport}" style="break-inside:avoid;border:1px solid #bfdbfe;border-radius:8px;padding:8px;margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:10px;color:#0369a1"><b>G-Index · signature mécanique · ${esc(SPORT_LABEL[sport])}</b><span>${esc(m.quality)}</span></div><h3 style="font-size:15px;margin:4px 0">${esc(m.label)}</h3>${m.ratios.map(r=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between;font-size:11px"><span>${esc(r.label)}</span><b>${r.pct.toLocaleString("fr-FR",{maximumFractionDigits:1})} %</b></div><div style="position:relative;height:7px;background:#e2e8f0;border-radius:5px"><div style="height:7px;background:#0369a1;border-radius:5px;width:${barWidth(r.pct,scale)}%"></div><div style="position:absolute;height:11px;top:-2px;border-left:1px solid #475569;left:${barWidth(r.referencePct??100,scale)}%"></div></div><div style="display:flex;justify-content:space-between;font-size:9px;color:#475569"><span>${r.first.toLocaleString("fr-FR",{maximumFractionDigits:1})} / ${r.second.toLocaleString("fr-FR",{maximumFractionDigits:1})} ${esc(r.unit)}</span><span>${r.referencePct!==undefined?"Repère interne "+r.referencePct+" %":"Base 100 %"}</span></div></div>`).join("")}${m.ratios.length?'<p style="font-size:9px;color:#475569;margin:4px 0">Échelle commune en % · trait : repère interne ou base 100 %. Pas de mesure de glycolyse.</p>':""}<p style="font-size:10px;margin:5px 0 0;background:#eff6ff;padding:5px"><b>${esc(m.relevanceLabel)}</b> · ${esc(m.goalLine)}</p></section>`;
+  }).join("");
+}
+
 /** Print-safe summary using the identical display rows and same-unit bars as the on-screen cards. */
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete",includePriority=true,includeHeadlines=true,decisionLayout=false):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${includeHeadlines?betaHeadlineHTML(p):""}${audience==="coach"?bikeThresholdReviewHTML(p):""}${goalFitCoverageHTML(p)}${audience==="coach"&&decisionLayout?goalFitMatrixHTML(p):""}${audience==="coach"?goalFitReferenceHTML(p):""}${visualSports(p).map(s=>{
-    const metrics=s.metrics.filter(m=>m!==headlineMetric(s)&&(audience!=="coach"||!s.gIndexFlow||m.label!=="G-Index"));
+  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${includeHeadlines?betaHeadlineHTML(p):""}${mechanicalOverviewHTML(p)}${audience==="coach"?bikeThresholdReviewHTML(p):""}${goalFitCoverageHTML(p)}${audience==="coach"&&decisionLayout?goalFitConstraintSummaryHTML(p):""}${audience==="coach"&&!decisionLayout?goalFitReferenceHTML(p):""}${visualSports(p).map(s=>{
+    const metrics=s.metrics.filter(m=>m!==headlineMetric(s)&&m.label!=="G-Index · signature mécanique"&&(audience!=="coach"||!s.gIndexFlow||m.label!=="G-Index"));
     const visible=metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=metrics.filter(m=>!visible.includes(m));
     if(!metrics.length&&!s.pairs.length&&!s.links.length&&!s.best20&&!s.shared?.length&&!s.gIndexFlow)return "";
     const g=p.readings.find(r=>r.sport===s.sport)?.reading.gIndex,n=g?.native;
     // A compact status map, not a numerical chart; no raw archive or extra coach data in athlete edition.
-    const sourceMap=audience==="coach"&&s.links.length&&(!decisionLayout||!s.gIndexFlow)?`<div style="margin:8px 0"><h4 style="font-size:11px;margin:4px 0;color:#475569">Carte des entrées du G-Index</h4><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${s.links.map(m=>`<div style="padding:5px;border:1px ${m.evidence==="absent"?"dashed":"solid"} ${m.evidence==="excluded"?"#d97706":m.evidence==="retained"?"#7dd3fc":"#cbd5e1"};border-radius:5px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:12px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div><p style="font-size:10px;color:#475569;margin:4px 0">Une entrée retenue ne garantit ni une sortie native ni une interprétation physiologique.</p></div>`:"";
+    const sourceMap=audience==="coach"&&!decisionLayout&&s.links.length?`<div style="margin:8px 0"><h4 style="font-size:11px;margin:4px 0;color:#475569">Carte des entrées du G-Index</h4><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${s.links.map(m=>`<div style="padding:5px;border:1px ${m.evidence==="absent"?"dashed":"solid"} ${m.evidence==="excluded"?"#d97706":m.evidence==="retained"?"#7dd3fc":"#cbd5e1"};border-radius:5px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:12px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div><p style="font-size:10px;color:#475569;margin:4px 0">Une entrée retenue ne garantit ni une sortie native ni une interprétation physiologique.</p></div>`:"";
     const track=n?.scale&&n.value!=null&&n.envelope?(()=>{
       const min=n.scale.min,max=n.scale.max,at=(v:number)=>barWidth(v-min,max-min);
       return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">G-Index · sortie et enveloppe technique</figcaption><div style="position:relative;height:18px;margin:6px 2px"><div style="position:absolute;top:7px;left:0;right:0;height:5px;background:#e2e8f0;border-radius:4px"></div>${n.comparison.ranges.map((r,i)=>`<div style="position:absolute;left:${at(r.min)}%;width:${Math.max(0,at(r.max)-at(r.min))}%;height:15px;top:2px;border:1px ${i?"dotted":"dashed"} #475569;border-radius:4px"></div>`).join("")}<div style="position:absolute;top:7px;height:5px;background:#93c5fd;left:${at(n.envelope!.low)}%;width:${Math.max(0,at(n.envelope!.high)-at(n.envelope!.low))}%"></div><div style="position:absolute;top:1px;height:17px;width:3px;background:#0369a1;left:${at(n.value!)}%"></div></div><div style="display:flex;justify-content:space-between;font-size:10px;color:#475569"><span>${fmt(min)}</span> <span>Échelle héritée non validée</span> <span>${fmt(max)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Sortie ${esc(g!.display)} · enveloppe ${esc(g!.envelope)}. Trait : résultat natif ; bande : enveloppe heuristique${n.comparison.ranges.length?" ; cadres : repères historiques non calibrés":""}.</p></figure>`;
     })():"";
-    return `<div style="margin:8px 0 12px"><h3 style="font-size:14px;margin:4px 0">${SPORT_LABEL[s.sport]}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${visible.map(m=>`<div style="border:1px solid #dbeafe;border-radius:8px;padding:7px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:14px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div>${absent.length?`<p style="font-size:10px;color:#475569">Sans valeur : ${absent.map(m=>esc(m.label)).join(" · ")}</p>`:""}${audience==="coach"?gIndexFlowHTML(s.gIndexFlow):""}${track}${best20ChartHTML(s.best20)}${audience==="coach"?sharedInputsHTML(s.shared):""}${sourceMap}${s.pairs.map(r=>{const max=Math.max(r.first,r.second);return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">${esc(r.label)}</figcaption>${([[r.firstLabel,r.first,"#0369a1"],[r.secondLabel,r.second,"#93c5fd"]] as const).map(([label,v,color])=>`<div style="display:flex;justify-content:space-between;font-size:10px"><span>${esc(label)}</span><b>${fmt(v)} ${esc(r.unit)}</b></div><div style="height:6px;border-radius:5px;background:#e2e8f0;margin:3px 0"><div style="height:6px;background:${color};border-radius:5px;width:${barWidth(v,max)}%"></div></div>`).join("")}<div style="display:flex;justify-content:space-between;font-size:9px;color:#475569"><span>0</span><span>${fmt(max)} ${esc(r.unit)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(r.detail)}${audience==="coach"&&r.coachDetail?" "+esc(r.coachDetail):""}</p></figure>`}).join("")}</div>`;
+    return `<div style="margin:8px 0 12px"><h3 style="font-size:14px;margin:4px 0">${SPORT_LABEL[s.sport]}</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${visible.map(m=>`<div style="border:1px solid #dbeafe;border-radius:8px;padding:7px;break-inside:avoid"><div style="font-size:10px;color:#475569">${esc(m.label)}</div><b style="font-size:14px">${esc(m.value)}</b><div style="font-size:10px;color:#475569">${esc(m.state)}</div></div>`).join("")}</div>${absent.length?`<p style="font-size:10px;color:#475569">Sans valeur : ${absent.map(m=>esc(m.label)).join(" · ")}</p>`:""}${audience==="coach"?gIndexFlowHTML(s.gIndexFlow):""}${track}${best20ChartHTML(s.best20)}${audience==="coach"?sharedInputsHTML(decisionLayout?s.shared?.slice(0,1):s.shared):""}${sourceMap}${s.pairs.map(r=>{const max=Math.max(r.first,r.second);return `<figure style="margin:7px 0;padding:8px;border:1px solid #dbeafe;border-radius:8px;break-inside:avoid"><figcaption style="font-weight:600">${esc(r.label)}</figcaption>${([[r.firstLabel,r.first,"#0369a1"],[r.secondLabel,r.second,"#93c5fd"]] as const).map(([label,v,color])=>`<div style="display:flex;justify-content:space-between;font-size:10px"><span>${esc(label)}</span><b>${fmt(v)} ${esc(r.unit)}</b></div><div style="height:6px;border-radius:5px;background:#e2e8f0;margin:3px 0"><div style="height:6px;background:${color};border-radius:5px;width:${barWidth(v,max)}%"></div></div>`).join("")}<div style="display:flex;justify-content:space-between;font-size:9px;color:#475569"><span>0</span><span>${fmt(max)} ${esc(r.unit)}</span></div><p style="font-size:10px;color:#475569;margin:4px 0 0">${esc(r.detail)}${audience==="coach"&&r.coachDetail?" "+esc(r.coachDetail):""}</p></figure>`}).join("")}</div>`;
   }).join("")}${raceDemandHTML(p)}${holdEvidenceHTML(p)}${audience==="coach"&&!decisionLayout?goalFitMatrixHTML(p):""}</div>`;
 }
 /** Presentation-only, deliberately no ranking of the experimental observations.
@@ -394,12 +409,12 @@ function decisionRankTableHTML(p:BetaProjection):string {
   const num=(n:number|null)=>n==null?"—":n.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const ranked=p.hierarchy.filter(r=>r.kind==="stable");
   const open=p.hierarchy.filter(r=>r.kind!=="stable");
-  const review=(r:BetaHierarchyRow)=>r.review?`<b data-beta-rank-review="${r.review.state}">${esc(REVIEW_STATES[r.review.state])}</b>${r.review.observations.map(o=>`<div>${esc(o.label)} : <strong>${esc(o.value)}</strong> · ${esc(o.status)}</div>`).join("")}`:"";
+  const review=(r:BetaHierarchyRow)=>r.review?`<div style="background:#eff6ff;border-radius:6px;padding:8px;margin-top:8px"><small style="color:#475569">Lecture des preuves en Bêta</small><br><b data-beta-rank-review="${r.review.state}">${esc(REVIEW_STATES[r.review.state])}</b>${r.review.observations.slice(0,2).map(o=>`<div style="margin-top:4px;font-size:11px">${esc(o.label)} : <strong>${esc(o.value)}</strong> · ${esc(o.status)}</div>`).join("")}</div><p style="font-size:11px;margin:6px 0 0"><b>Contrôle coach :</b> ${esc(r.review.check)}</p>`:"";
   return `<div data-beta-decision-ranks="true">
   <h3 style="font-size:14px;margin:10px 0 4px">Priorités structurées du Brief Stable</h3>
-  ${ranked.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Rang du Brief</th><th style="${TH}">Facteur</th><th style="${TH}">Lecture des preuves en Bêta</th></tr></thead><tbody>${ranked.map(r=>`<tr style="break-inside:avoid"><td style="${TD};white-space:nowrap;font-weight:600">${esc(r.rankLabel)}</td><td style="${TD}"><b>${esc(r.label)}</b>${r.stableComparison?`<div style="font-size:10px;color:#475569">Valeur / cible Stable : ${num(r.stableComparison.value)} / ${num(r.stableComparison.target)} (unité non transmise)</div>`:""}</td><td style="${TD}">${review(r)}</td></tr>`).join("")}</tbody></table>`:`<p>${esc(p.stableNote??"Aucun rang transmis.")}</p>`}
+  ${ranked.length?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px">${ranked.map((r,i)=>`<article data-beta-priority-card="true" style="border:1px solid ${i===0?"#60a5fa":"#cbd5e1"};border-radius:10px;padding:10px;background:${i===0?"#f0f7ff":"#fff"};break-inside:avoid;min-width:0;overflow-wrap:anywhere"><div style="font-size:11px;color:#0369a1;font-weight:700">${esc(r.rankLabel)}</div><h4 style="font-size:16px;margin:3px 0;color:#0f172a">${esc(r.label)}</h4>${r.stableComparison?`<p style="font-size:10px;color:#475569;margin:4px 0">Valeur / cible Stable · unité non transmise</p><div style="font-size:20px;font-weight:700;color:#0f172a">${num(r.stableComparison.value)} / ${num(r.stableComparison.target)}</div>`:""}${review(r)}</article>`).join("")}</div>`:`<p>${esc(p.stableNote??"Aucun rang transmis.")}</p>`}
   <h3 style="font-size:14px;margin:10px 0 4px">Hypothèses non classées</h3>
-  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${open.map(r=>{const reading=r.kind==="gindex"?p.readings.find(({sport})=>(r.label==="G-Index"&&p.readings.length===1)||r.label===`G-Index · ${SPORT_LABEL[sport]}`)?.reading:null; const g=reading?.gIndex;return `<div data-beta-unranked="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:7px;break-inside:avoid"><b>${esc(r.label)}</b><div style="font-size:10px;color:#475569">${esc(r.rankLabel)}</div>${g?`<strong>${esc(g.statusLabel)}</strong>${g.native.value!=null?`<div>Sortie native : ${esc(g.display)} · enveloppe ${esc(g.envelope)}</div>`:""}<p style="font-size:10px;margin:3px 0">${esc(g.native.comparison.relationLabel)} · ${esc(g.native.comparison.line)}</p>`:`<p style="font-size:10px;margin:3px 0">${esc(r.detail)}</p>`}</div>`;}).join("")}</div></div>`;
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${open.map(r=>{const reading=r.kind==="gindex"?p.readings.find(({sport})=>(r.label==="G-Index"&&p.readings.length===1)||r.label===`G-Index · ${SPORT_LABEL[sport]}`)?.reading:null; const g=reading?.gIndex;return `<div data-beta-unranked="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:7px;break-inside:avoid"><b>${esc(r.label)}</b><div style="font-size:10px;color:#475569">${esc(r.rankLabel)}</div>${g?`<strong>${esc(g.native.mechanicalProfile?g.native.mechanicalProfile.label+" · "+g.native.mechanicalProfile.quality:g.statusLabel)}</strong>${g.native.mechanicalProfile?`<p style="font-size:10px;margin:3px 0">${esc(g.native.mechanicalProfile.relevanceLabel)} · ${esc(g.native.mechanicalProfile.goalLine)}</p>`:""}${g.native.value!=null?`<div>Sortie native : ${esc(g.display)} · enveloppe ${esc(g.envelope)}</div>`:""}<p style="font-size:10px;margin:3px 0">${esc(g.native.comparison.relationLabel)} · ${esc(g.native.comparison.line)}</p>`:`<p style="font-size:10px;margin:3px 0">${esc(r.detail)}</p>`}</div>`;}).join("")}</div></div>`;
 }
 export type BetaCoachReportDetail="decision"|"complete";
 /** Native report inserts. Stable builders pass nothing in stable mode; the three inserts use
@@ -408,45 +423,59 @@ export function betaReportSectionsHTML(p: BetaProjection, audience: "coach" | "a
   const part=(id:string,title:string,body:string)=>`<section id="beta-${id}" data-beta-native="${audience}" class="edition-section" style="border-top:2px solid #bfdbfe;margin:16px 0;padding-top:10px;font-size:12px;line-height:1.45;color:#0f172a">
 <div style="${MARK_STYLE}">${esc(BETA_MARK)}</div><h2 style="font-size:18px;margin:12px 0 6px">${esc(title)}</h2>${body}</section>`;
   if(audience==="athlete") {
+    // The main athlete story is the usual test profile and the actual preparation.
+    // The experimental reading comes afterwards, with charts and one short interpretation
+    // per sport; longer explanations remain available without dominating the PDF.
+    const extra=(label:string,body:string)=>body.trim()?`<details data-beta-athlete-details="true" style="border:1px solid #dbeafe;border-radius:8px;padding:8px;margin:6px 0"><summary style="font-weight:600;color:#0369a1;cursor:pointer">${esc(label)}</summary><div style="margin-top:5px">${body}</div></details>`:"";
+    const fit=goalFitSummary(p,"athlete");
     return {
       decision:part("profil","Ton profil — nouvelle lecture expérimentale",`
-<p style="margin:0 0 8px">Ton coach teste une nouvelle façon de lire ton profil. Elle part des mêmes tests que le reste de ce rapport et ne change ni ton plan ni tes zones. Aucune nouvelle priorité : les pistes ne deviennent pas des limiteurs tant que les données et leur pertinence ne sont pas établies.</p>
-<p style="margin:0 0 8px">${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
+<p style="margin:0 0 8px">Ton coach teste une nouvelle lecture des mêmes tests. Elle ne modifie ni ton plan ni tes zones. Aucune nouvelle priorité n’est créée.</p>
 ${betaVisualSummaryHTML(p,"athlete")}
-${p.vo2Evidence.length ? ul(p.vo2Evidence.map(e=>e.athleteLine)) : ""}
-${p.otherNativeEvidence.length ? ul(p.otherNativeEvidence.map(e=>e.athleteLine)) : ""}
-<h3 style="font-size:14px;margin:14px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(goalFitSummary(p,"athlete"))}
-${p.readings.map(({ sport, reading }) => `<div style="break-inside:avoid;margin:12px 0;padding:12px;border:1px solid #dbeafe;border-radius:14px">
-${p.readings.length > 1 ? `<h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]}</h3>` : ""}${ul(athleteInterpretation(reading))}</div>`).join("")}`),
+<h3 style="font-size:14px;margin:10px 0 4px">Ton objectif et tes capacités — Goal Fit</h3>${ul(fit.slice(0,2))}
+${fit.length>2?extra("Comprendre les comparaisons de ton objectif",ul(fit.slice(2))):""}
+${p.readings.map(({ sport, reading }) => {
+  const lines=athleteInterpretation(reading);
+  return `<div style="margin:8px 0;padding:9px;border:1px solid #dbeafe;border-radius:10px;break-inside:avoid">
+  <h3 style="font-size:14px;margin:0 0 4px">${SPORT_LABEL[sport]} · ce que tu dois retenir</h3>
+  ${lines[0]?`<p style="margin:2px 0">${esc(lines[0])}</p>`:""}${lines.length>1?extra("Pourquoi ton coach lit ces repères ainsi",ul(lines.slice(1))):""}</div>`;
+}).join("")}
+${extra("Détails de ton bilan et provenance",`<p>${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>${p.vo2Evidence.length?ul(p.vo2Evidence.map(e=>e.athleteLine)):""}${p.otherNativeEvidence.length?ul(p.otherNativeEvidence.map(e=>e.athleteLine)):""}`)}`),
       evidence:"",
       review:part("suivi","Ce que ton coach vérifie avec toi",`
-${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:14px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3>${ul(durabilitySummary(p,"athlete"))}` : ""}
-${p.testingDayPair ? `<h3 style="font-size:14px;margin:14px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.athleteLines)}` : ""}
-<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures sont expérimentales : elles ouvrent des pistes à confirmer, elles ne disent pas si tu es prêt pour ton objectif.</p>`),
+${p.durabilityEvidence.length ? `<h3 style="font-size:14px;margin:8px 0 4px">Ce que tu gardes en fin de sortie — durabilité</h3><p>Ton coach compare les efforts documentés en début et en fin de sortie. Des conditions différentes empêchent parfois de conclure.</p>${extra("Voir les observations de durabilité",ul(durabilitySummary(p,"athlete")))}` : ""}
+${p.testingDayPair ? `<h3 style="font-size:14px;margin:8px 0 4px">Deux bilans choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${extra("Voir les deux bilans",ul(p.testingDayPair.athleteLines))}` : ""}
+<p style="margin:8px 0 0;color:#475569;font-size:12px">Ces lectures ouvrent des pistes à confirmer : elles ne disent pas si tu es prêt pour ton objectif.</p>`),
     };
   }
   if(detail==="decision"){
+    // The decision edition is the visual reading. The long proof tables remain accessible
+    // on screen and in the complete scientific edition, without interrupting the printed summary.
+    const appendix=(label:string,body:string)=>`<details data-beta-decision-appendix="true" style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin:8px 0"><summary style="font-weight:600;color:#0369a1;cursor:pointer">${esc(label)}</summary><div style="margin-top:8px">${body}</div></details>`;
     const reviewRows=p.hierarchy.filter(r=>r.kind==="stable"&&r.review);
     const reviewTable=reviewRows.length?`<table style="width:100%;border-collapse:collapse"><thead><tr><th style="${TH}">Facteur du Brief</th><th style="${TH}">Contrôle de la preuve</th></tr></thead><tbody>${reviewRows.map(r=>`<tr style="break-inside:avoid"><td style="${TD}"><b>${esc(r.label)}</b></td><td style="${TD}">${esc(r.review!.check)}</td></tr>`).join("")}</tbody></table>`:"";
     return {
       decision:part("decision","Hiérarchie bêta des limiteurs",`
-<p>${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
-<p style="color:#475569">${esc(ACTIONS_NOTE)} ${esc(PROFILE_CONTEXT_NOTE)}</p>
+<p style="font-size:11px;color:#475569">${esc(p.bilanLabel)}. ${esc(p.profileContextLabel)}.</p>
 ${betaHeadlineHTML(p)}
 ${decisionRankTableHTML(p)}
 <p style="font-size:11px;color:#475569">Aucun reclassement : les preuves ne permettent pas de pondérer les écarts et la pertinence relative entre indicateurs. Le G-Index n’est pas une VLamax mesurée.</p>
 ${betaVisualSummaryHTML(p,"coach",false,false,true)}
+<p style="font-size:11px;color:#475569">${esc(ACTIONS_NOTE)} ${esc(PROFILE_CONTEXT_NOTE)}</p>
 <p data-beta-detail="decision" style="font-size:11px;color:#475569">Édition décisionnelle : les preuves détaillées, les références scientifiques et les contrôles d’archives restent disponibles dans le rapport coach avec annexe scientifique et dans le Brief Bêta.</p>`),
       evidence:part("preuves","Repères et conditions d’interprétation",`
+<p style="font-size:11px;color:#475569">Les preuves détaillées restent consultables ci-dessous ; le rapport coach complet les imprime intégralement.</p>
+${appendix("Voir les références et la matrice Goal Fit",goalFitReferenceHTML(p)+goalFitMatrixHTML(p))}
+${appendix("Voir les observations, les entrées et leur provenance",`
 ${p.vo2Evidence.length?ul(p.vo2Evidence.map(e=>e.label+" : "+e.detail)):""}
 ${p.otherNativeEvidence.length?ul(p.otherNativeEvidence.map(e=>e.label+" : "+e.detail)):""}
 ${p.testingDayPair?`<h3>Deux Testing Days choisis — ${SPORT_LABEL[p.testingDayPair.sport]}</h3>${ul(p.testingDayPair.coachLines)}`:""}
 ${p.durabilityEvidence.length?`<h3>Durabilité — observations natives distinctes</h3>${ul(durabilitySummary(p,"coach"))}`:""}
 ${p.readings.map(({sport,reading})=>`<h3 style="font-size:14px;margin:10px 0 4px">${SPORT_LABEL[sport]}</h3>${reading.gIndex.status==="non_applicable"?"":ul([reading.gIndex.statusLabel+": "+reading.gIndex.native.comparison.line,...reading.gIndex.native.reasons])}${observationTableHTML(reading)}`).join("")}
-<p style="font-size:11px;color:#475569">Les états du Goal Fit sont expliqués dans la matrice en début de rapport. Une comparaison non évaluée n’est pas un déficit ; une limite méthodologique ne se résout pas nécessairement par un nouveau test.</p>`),
+${visualSports(p).map(s=>sharedInputsHTML(s.shared)).join("")}`)}
+<p style="font-size:11px;color:#475569">Une comparaison non évaluée n’est pas un déficit ; une limite méthodologique ne se résout pas nécessairement par un nouveau test.</p>`),
       review:part("suivi","Revue coach — vérifications avant le plan (non classées)",`
-${reviewTable}
-${ul(p.reviewLines.filter(line=>line.includes(" · Réserve et G-Index :")))}
+${appendix("Consulter les contrôles détaillés",reviewTable+ul(p.reviewLines.filter(line=>line.includes(" · Réserve et G-Index :"))))}
 <p style="font-size:11px;color:#475569">Relire les sources, dates et protocoles et les consignes du coach. Le potentiel de progression, la phase de saison et la réponse à l’entraînement ne sont pas établis par un bilan isolé. Aucune séance ni dose prescrite.</p>`),
     };
   }

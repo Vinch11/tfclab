@@ -78,6 +78,8 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
       await expect(report.locator('#staff-evidence')).toContainText('Note réservée au coach');
       await expect(report.locator('#lecture-coach')).toBeVisible();
     } else {
+      const summary=report.locator('[data-athlete-quick-overview]');
+      await expect(summary).toHaveCount(0);
       await expect(report.locator('main')).not.toContainText('Note réservée au coach');
       await expect(report.locator('#preparation')).toContainText('Ce qui est déjà dans ton calendrier');
       await expect(report.locator('#reperes-swim')).toContainText('1:40 min/100 m');
@@ -107,6 +109,7 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
         const firstPage = first.items.map(item => 'str' in item ? item.str : '').join(' ');
         for (const fact of await cover.locator('dd').allTextContents()) expect(firstPage).toContain(fact);
         expect(firstPage).toContain('Camille');
+        if(audience==='athlète') expect(firstPage).not.toContain('Où tu en es');
         const pages = [];
         for (let i = 2; i <= pdf.numPages; i++) {
           const pageText = await (await pdf.getPage(i)).getTextContent();
@@ -124,7 +127,7 @@ test('les deux éditions du dashboard ouvrent le bon contenu sur téléphone et 
 });
 
 test('Bêta : même profil, rapport décisionnel par défaut, annexe complète et retour Stable sans écriture', async ({page,context})=>{
-  test.setTimeout(60_000); // four independent native report openings
+  test.setTimeout(90_000); // seven independent native report openings
   const writes:string[]=[];
   await context.route('**/*',async route=>{
     const url=new URL(route.request().url()), method=route.request().method();
@@ -162,6 +165,10 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(original.locator('[data-beta-native]')).toHaveCount(0);
   const originalText=await original.locator('main').innerText();
   await original.close();
+  const stableAthlete=await openProfileReport(page,'athlète');
+  await expect(stableAthlete.locator('[data-athlete-quick-overview]')).toHaveCount(0);
+  const stableAthleteText=await stableAthlete.locator('main').innerText();
+  await stableAthlete.close();
   await closeDialog();
 
   await beta.click();
@@ -176,14 +183,38 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   const reading=page.getByTestId('dossier-beta');
   await expect(reading).toHaveAttribute('data-athlete-id','a1');
   await expect(reading).toHaveAttribute('data-snapshot-id','s1');
+  // The actual Stable reader may produce no ranked diagnostic for this fixture.
+  // Report cards must match its exact count, never invent a priority to satisfy a test.
+  const stableRankCount=await reading.getByTestId('dossier-beta-rank-stable').count();
   await fold.locator(':scope > summary').click();
   const compact=await openProfileReport(page,'coach');
   await expect(compact.locator('main')).toContainText('Camille');
   await expect(compact.locator('[data-beta-detail="decision"]')).toHaveCount(1);
   await expect(compact.locator('[data-beta-decision-ranks]')).toBeVisible();
   await expect(compact.locator('#lecture-coach')).toContainText('hors hiérarchie du Brief');
+  const priorityCards=compact.locator('[data-beta-priority-card]');
+  await expect(priorityCards).toHaveCount(stableRankCount);
+  if(stableRankCount)await expect(priorityCards.first()).toBeVisible();
+  else await expect(compact.locator('[data-beta-decision-ranks]')).toContainText('Aucune priorité structurée');
+  await expect(compact.locator('#beta-decision [data-beta-fit-constraint-summary]')).toBeVisible();
+  await expect(compact.locator('#beta-decision [data-beta-fit-obstacle-matrix]')).toHaveCount(0);
+  const annex=compact.locator('#coach-appendices [data-beta-legacy-appendix]').first();
+  await expect(annex).toBeVisible();
+  expect(await annex.evaluate(el=>!(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  expect(await annex.evaluate(el=>(el as HTMLDetailsElement).open)).toBe(true);
+  await annex.locator('summary').click();
+  const figureBeforeText=await compact.evaluate(()=>{const figure=document.querySelector('#empreinte, #terrain, #natation, #metabolisme, #evolution');const stable=document.querySelector('#lecture-coach');return !figure || !!(stable && figure.compareDocumentPosition(stable)&Node.DOCUMENT_POSITION_FOLLOWING);});
+  expect(figureBeforeText).toBe(true);
   expect(await compact.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
   await compact.close();
+  const betaAthlete=await openProfileReport(page,'athlète');
+  const summary=betaAthlete.locator('[data-athlete-quick-overview]');
+  await expect(summary).toBeVisible();
+  for(const heading of ['Où tu en es','Vers quoi tu te diriges','Comment ça va se passer']) await expect(summary).toContainText(heading);
+  await expect(summary).toContainText('1:40 /100 m');
+  await expect(betaAthlete.locator('main')).not.toContainText('Note réservée au coach');
+  await betaAthlete.close();
 
   await appendix.click();
   await expect(appendix).toBeChecked();
@@ -191,6 +222,7 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(complete.locator('main')).toContainText('Camille');
   await expect(complete.locator('[data-beta-detail="decision"]')).toHaveCount(0);
   await expect(complete.locator('#beta-decision')).toBeVisible();
+  await expect(complete.locator('[data-beta-legacy-appendix]')).toHaveCount(0);
   await complete.close();
   await closeDialog();
 
@@ -202,6 +234,10 @@ test('Bêta : même profil, rapport décisionnel par défaut, annexe complète e
   await expect(returned.locator('[data-beta-native]')).toHaveCount(0);
   expect(await returned.locator('main').innerText()).toBe(originalText);
   await returned.close();
+  const returnedAthlete=await openProfileReport(page,'athlète');
+  await expect(returnedAthlete.locator('[data-athlete-quick-overview]')).toHaveCount(0);
+  expect(await returnedAthlete.locator('main').innerText()).toBe(stableAthleteText);
+  await returnedAthlete.close();
   expect(writes).toEqual([]);
 });
 

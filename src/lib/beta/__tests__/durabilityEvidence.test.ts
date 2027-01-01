@@ -21,7 +21,7 @@ describe("Durabilité : deux observations natives distinctes",()=>{
   expect(b.long.best20Points).toEqual([{date:"2026-12-06",durationMin:120,changePct:-10,afterBilan:false},{date:"2026-12-10",durationMin:120,changePct:-10,afterBilan:false}]);
   expect(b.pair.value).toBeCloseTo(6.66667);
   expect(r.long.status).toBe("absent");expect(r.pair.value).toBeCloseTo(9.0909);
-  expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="non_evalue"&&r.gap===null)).toBe(true);
+  expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="repere_descriptif"&&r.gap===null&&r.plot==null&&r.reference===null)).toBe(true);
   expect(p.hierarchy.filter(h=>h.rank!=null).map(h=>h.label)).toEqual(ctx.stableHierarchy);
  });
  it("refuse un agrégat incohérent, historique ou mal daté mais conserve le chiffre enregistré",()=>{
@@ -46,6 +46,13 @@ describe("Durabilité : deux observations natives distinctes",()=>{
   expect(d.long.status).toBe("descriptif");expect(d.long.detail).toContain("postérieures");
   expect(d.long.best20Points?.map(r=>r.afterBilan)).toEqual([false,true]);
   expect(d.pair.value).toBeNull();
+ });
+ it("ne qualifie pas le bilan de référence par des observations plus anciennes, postérieures ou hors objectif",()=>{
+  const row=(p:BetaProjection)=>p.goalFit.rows.find(r=>r.id==="durability-bike");
+  expect(row(read())?.display).toContain("Best20");
+  expect(row(read({...snapshot,date:"2026-12-07"},[pair()]))?.relation).toBe("non_evalue");
+  expect(row(read(snapshot,[pair()],{today:"2027-04-15"}))?.relation).toBe("non_evalue");
+  expect(row(read(snapshot,[pair()],{goal:null}))?.relation).toBe("non_evalue");
  });
  it("les deux méthodes et leur prudence suivent la même projection sans noms de séances ni notes brutes",()=>{
   const tests=[pair(),pair("run")],before=JSON.stringify([snapshot,tests]),p=read(snapshot,tests);
@@ -72,7 +79,7 @@ it("un zéro ou une amélioration arithmétique restent des descriptifs, jamais 
  const p=read(snapshot,[{...bike,raw:{...bike.raw,hr2:140}}, {...pair("run"),raw:{...pair("run").raw,late:"4:45"}}]);
  expect(sport(p).pair.value).toBe(0);
  expect(sport(p,"run").pair.value).toBeLessThan(0);
- expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="non_evalue")).toBe(true);
+ expect(p.goalFit.rows.filter(r=>r.id.startsWith("durability")).every(r=>r.relation==="repere_descriptif"&&r.gap===null&&r.plot==null)).toBe(true);
 });
 
 it("rend le test postérieur séparément, sans le substituer ni changer Goal Fit, et bloque un doublon",()=>{

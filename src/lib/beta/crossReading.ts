@@ -306,6 +306,7 @@ export function coachInterpretation(r: CrossReading): string[] {
   }
   const out: string[] = [];
   const g = r.gIndex;
+  if(g.native.mechanicalProfile)out.push(`Signature mécanique — ${g.native.mechanicalProfile.coachLine}`);
   out.push(`G-Index — ${g.statusLabel.toLowerCase()}. ${g.profileLine}`);
   out.push(`Comparaison aux repères — ${g.compatibilityLine}`);
   out.push(g.rankNote);
@@ -340,6 +341,7 @@ export function athleteInterpretation(r: CrossReading): string[] {
     return ["En natation, cette lecture ne s'applique pas : rien à interpréter ici pour toi."];
   }
   const out: string[] = [];
+  if(r.gIndex.native.mechanicalProfile)out.push(r.gIndex.native.mechanicalProfile.athleteLine);
   switch (r.gIndex.status) {
     case "indetermine":
       out.push("Ton G-Index n'est pas connu pour l'instant : les tests de ton bilan ne permettent pas de le calculer. On ne le devine pas à partir de tes autres tests.");
