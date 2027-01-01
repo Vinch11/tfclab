@@ -55,7 +55,9 @@ test.describe("MobileBottomNav — bouton Plus (menu more-menu)", () => {
 
   test("taper Plus puis Exporter un rapport déclenche onExportClick exactement une fois", async ({ page }) => {
     await page.goto(HARNESS_URL);
-    await expect(page.getByTestId("export-click-count")).toHaveText("0");
+    // WebKit can take longer to mount the lazily loaded dev-only harness in CI.
+    // Keep the post-interaction callback assertion at the standard five seconds.
+    await expect(page.getByTestId("export-click-count")).toHaveText("0", { timeout: 15_000 });
 
     const button = plusButton(page);
     await button.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 1, clientY: 1 }] });
@@ -79,7 +81,9 @@ test.describe("MobileBottomNav — bouton Plus (menu more-menu)", () => {
    */
   test("taper Plus (tactile) puis Exporter un rapport (tactile seul, sans clic de secours) déclenche onExportClick", async ({ page }) => {
     await page.goto(HARNESS_URL);
-    await expect(page.getByTestId("export-click-count")).toHaveText("0");
+    // WebKit can take longer to mount the lazily loaded dev-only harness in CI.
+    // Keep the post-interaction callback assertion at the standard five seconds.
+    await expect(page.getByTestId("export-click-count")).toHaveText("0", { timeout: 15_000 });
 
     const plus = plusButton(page);
     await plus.dispatchEvent("touchstart", { touches: [{ identifier: 0, clientX: 1, clientY: 1 }] });
