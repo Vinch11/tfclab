@@ -161,6 +161,7 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       row("durability",sport==="bike"?"Découplage du bilan":"Dérive cardiaque du bilan");
       row("capacity");
       if(sport==="run"){const eco=p.otherNativeEvidence.find(e=>e.id==="economy");if(eco)metrics.push({label:"Économie CAP",value:eco.display,state:eco.display==="—"?"Donnée absente":"Score Stable · non mesuré",detail:eco.detail});}
+      if(n.mechanicalProfile)metrics.push({label:"G-Index · signature mécanique",value:n.mechanicalProfile.label,state:n.mechanicalProfile.quality,detail:n.mechanicalProfile.coachLine});
       metrics.push({label:"G-Index",value:n.value==null?"—":g.display,state:g.statusLabel,detail:g.profileLine+" "+g.compatibilityLine+" "+g.rankNote});
       const d=p.durabilityEvidence.find(v=>v.sport===sport);
       if(d){
@@ -174,8 +175,13 @@ export function visualSports(p:BetaProjection):VisualSport[] {
       // A source map is not a gauge: even unqualified numbers can be shown as
       // recorded inputs, but they must not be joined into a quantitative curve.
       for(const e of n.entries)links.push(rawMetric(e,e.label,n.powerConflicts));
-      for(const r of n.shortPowerRatios??[])pairs.push({label:`Puissance ${r.durationSec} s / FTP · ${fmt(r.pct)} %`,firstLabel:`${r.durationSec} s`,first:r.watts,secondLabel:"FTP",second:r.ftpWatts,unit:"W",detail:`Rapport mécanique descriptif ; effort ${r.date}, FTP ${r.ftpDate}. Ni G-Index ni catégorie glycolytique.`});
-      if(n.sprintMeanRatio){const r=n.sprintMeanRatio;pairs.push({label:`Vitesse moyenne 15 s / VMA · ${fmt(r.pct)} %`,firstLabel:"Moyenne 15 s",first:r.meanKmh,secondLabel:"VMA",second:r.vmaKmh,unit:"km/h",detail:"Rapport mécanique descriptif : ni vitesse maximale de sprint, ni réserve de vitesse, ni G-Index."});}
+      if(n.mechanicalProfile)for(const r of n.mechanicalProfile.ratios){
+        const detail=r.detail+` Rapport mécanique : ${fmt(r.pct)} %. Ne mesure ni la glycolyse ni la durabilité.`;
+        pairs.push({label:`${r.label} · ${fmt(r.pct)} %`,firstLabel:r.firstLabel,first:r.first,secondLabel:r.secondLabel,second:r.second,unit:r.unit,detail});
+        if(r.referencePct!==undefined)pairs.push({label:`${r.label} · repère interne`,firstLabel:"Bilan",first:r.pct,secondLabel:"Milieu du repère TFCL",second:r.referencePct,unit:"%",detail:"Référence de coaching issue de l’échelle historique, non calibrée. "+r.detail});
+      }
+      if(!n.mechanicalProfile)for(const r of n.shortPowerRatios??[])pairs.push({label:`Puissance ${r.durationSec} s / FTP · ${fmt(r.pct)} %`,firstLabel:`${r.durationSec} s`,first:r.watts,secondLabel:"FTP",second:r.ftpWatts,unit:"W",detail:`Rapport mécanique descriptif ; effort ${r.date}, FTP ${r.ftpDate}. Ni G-Index ni catégorie glycolytique.`});
+      if(!n.mechanicalProfile&&n.sprintMeanRatio){const r=n.sprintMeanRatio;pairs.push({label:`Vitesse moyenne 15 s / VMA · ${fmt(r.pct)} %`,firstLabel:"Moyenne 15 s",first:r.meanKmh,secondLabel:"VMA",second:r.vmaKmh,unit:"km/h",detail:"Rapport mécanique descriptif : ni vitesse maximale de sprint, ni réserve de vitesse, ni G-Index."});}
     }
     for(const fit of p.goalFit.rows.filter(r=>r.sport===sport&&r.relation==="position_arithmetique"&&r.plot)){
       const v=fit.plot!, stableTarget=stableFitTarget(p,fit.id);pairs.push({label:`${fit.label} · Goal Fit`,firstLabel:"Bilan",first:v.value,secondLabel:"Repère interne",second:v.reference,unit:v.unit,detail:"Repère TFCL historique non calibré ; différence arithmétique, pas un verdict sur la préparation.",...(stableTarget!==undefined?{coachDetail:"Cible du Brief Stable : "+stableTarget+". "+FIT_STABLE_REFERENCE_NOTE}:{})});
