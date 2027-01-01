@@ -17,6 +17,9 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     expect(build(s,bikeEntries,[],"Sprint").direction).toBe("explosive");
     expect(build(s).ratios.find(r=>r.firstLabel==="30 s")?.pct).toBe(220);
     expect(build(s).goalLine).toContain("Longue distance");
+    expect(build(s).relevance).toBe("potential");
+    expect(build(s,bikeEntries,[],"Sprint").relevance).toBe("no_signal");
+    expect(build(s,bikeEntries,[],null).relevance).toBe("unknown");
   });
   it("does not turn a single short effort into a definitive profile",()=>{
     const r=build({...s,p60s_w:null,pmax_5s:null});
@@ -30,6 +33,7 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     expect(build(s,entries).quality).toBe("Indicatif");
     expect(build({...s,date:"2026-03-01"},entries).quality).toBe("Ancien bilan");
     expect(build({...s,date:"2026-03-01"},entries).goalLine).toContain("historique");
+    expect(build({...s,date:"2026-03-01"},entries).relevance).toBe("unknown");
   });
   it("does not classify a conflicting power curve or separated known effort dates",()=>{
     expect(build(s,bikeEntries,[{kind:"power_order",fields:["p30s_w","p60s_w"],detail:"conflict"}]).direction).toBe("unknown");
