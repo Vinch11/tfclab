@@ -13,6 +13,7 @@ import {durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
 export const REVIEW_STATES = {
   comparaison:"Écart arithmétique disponible",
   descriptif:"Lecture descriptive",
+  ecart_stable:"Écart du Brief Stable · indicatif",
   suspendu:"Comparaison non évaluée",
   distinct:"Pas d’équivalence",
   non_couvert:"Non relu par la Bêta",
@@ -21,6 +22,8 @@ export type LimiterReview = {
   state:keyof typeof REVIEW_STATES;
   observations:{label:string;value:string;status:string}[];
   check:string;
+  /** Strictly arithmetic on the two fields transmitted by the Stable Brief. */
+  stableGap?:{display:string;note:string};
 };
 type Evidence = {goalFit:GoalFit;readings:{sport:DossierSport;reading:CrossReading}[];
   vo2Evidence:Vo2Evidence[];durabilityEvidence:DurabilityEvidence[];otherNativeEvidence:OtherNativeEvidence[];holdEvidence:HoldEvidence[]};
@@ -35,8 +38,27 @@ const unavailable=(value:string)=>!value||value==="—"||value==="Indéterminé"
 const nonCovered=():LimiterReview=>({state:"non_couvert",observations:[],check:"Aucune règle de lecture spécifique dans la Bêta. Relire le diagnostic Stable et son origine ; ne pas assimiler ce rang à une autre capacité."});
 const fitObservation=(row:GoalFit["rows"][number])=>({label:row.label,value:row.display,status:row.relation==="position_arithmetique"?"Repère interne":row.relation==="repere_descriptif"?"Repère descriptif":"Comparaison non évaluée"+(row.obstacles.length?" · "+fitObstacleLabels(row).join(" · "):"")});
 
+type StablePair={value:number|null;target:number|null};
+/** The canonical Stable metric and its own target form a separate arithmetic
+ * pair, never a comparison to the Goal Fit landmark or a measure validation.
+ * Relative percentage describes the recorded distance from that target only. */
+export function stableBriefGap(label:string,pair?:StablePair):LimiterReview["stableGap"] {
+  const id=stableFitMetricId(label);
+  if(id!=="ftpkg"&&id!=="vma")return undefined;
+  const v=pair?.value,t=pair?.target;
+  if(typeof v!=="number"||typeof t!=="number"||!Number.isFinite(v)||!Number.isFinite(t)||v<=0||t<=0)return undefined;
+  const gap=v-t,relative=100*gap/t;
+  if(!Number.isFinite(relative))return undefined;
+  const signed=(n:number,d:number)=>{
+    const rounded=Math.round(Math.abs(n)*10**d)/10**d;
+    return (rounded===0?"":n>0?"+":"−")+rounded.toLocaleString("fr-FR",{maximumFractionDigits:d});
+  };
+  return {display:`${signed(gap,2)} (${signed(relative,1)} % de la cible Stable)`,
+    note:"Écart brut entre la valeur et la cible du même rang Stable, unité non transmise séparément. La provenance et l'adéquation Goal Fit restent à confirmer ; ce n’est ni une mesure revalidée, ni une nouvelle priorité."};
+}
+
 /** Stable rank is deliberately not an input: evidence cannot reorder it. */
-export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
+export function reviewStableLimiter(label:string,e:Evidence,stablePair?:StablePair):LimiterReview {
   const metric=normalize(label);
   const bike=e.readings.find(r=>r.sport==="bike")?.reading;
   const run=e.readings.find(r=>r.sport==="run")?.reading;
@@ -51,11 +73,12 @@ export function reviewStableLimiter(label:string,e:Evidence):LimiterReview {
   if(fitId){
     const row=e.goalFit.rows.find(r=>r.id===fitId);
     if(!row)return {state:"suspendu",observations:[],check:"Aucune lecture correspondante dans la discipline de cet objectif. Ne pas transférer un repère d’un autre sport."};
-    const state=row.relation==="position_arithmetique"?"comparaison":row.relation==="repere_descriptif"?"descriptif":"suspendu";
+    const stableGap=row.relation==="non_evalue"?stableBriefGap(label,stablePair):undefined;
+    const state=row.relation==="position_arithmetique"?"comparaison":row.relation==="repere_descriptif"?"descriptif":stableGap?"ecart_stable":"suspendu";
     const check=fitId==="ftpkg"?"Relire FTP et masse datées ; tenir compte du parcours et de l’endurance. Ce repère ne fixe pas un objectif de poids."
       :fitId==="vma"?"Relire le test de VMA indépendant et l’économie ; ne pas confondre vitesse aérobie de frais et performance après le vélo."
       :"Relire les efforts de VC et la VMA ; la même VMA intervient dans plusieurs lectures. Un ratio à frais ne démontre pas la tenue après le vélo.";
-    return {state,observations:[fitObservation(row)],check:check+(fitId==="ftpkg"?coupling:fitId==="vma"?vo2Coupling:vcCoupling)};
+    return {state,...(stableGap?{stableGap}:{}),observations:[...(stableGap?[{label:"Écart brut du Brief Stable",value:stableGap.display,status:stableGap.note}]:[]),fitObservation(row)],check:check+(fitId==="ftpkg"?coupling:fitId==="vma"?vo2Coupling:vcCoupling)};
   }
   if(metric==="vlamax"){
     const relevant=e.readings.filter(r=>r.sport!=="swim");

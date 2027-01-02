@@ -197,3 +197,17 @@ it("transmet le chrono et les fiches de tenue jusqu'aux vues réelles et recalcu
     rendered.unmount();
   }
 });
+
+it("affiche l'écart brut du Brief séparément du Goal Fit dans les quatre vues Bêta",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-12-30",
+    snapshot:{date:"2026-12-20",ftp:240,weight_kg:75},stableHierarchy:["FTP/kg"],
+    stableLimiterDetails:[{metric:"FTP/kg",value:3.2,target:3.8,note:null}]};
+  for(const view of ["compass","reports","brief","dashboard"] as const){
+    const rendered=render(<MemoryRouter>{view==="dashboard"?<BetaDashboardOverview {...props}/>:<DossierBetaReading view={view} {...props}/>}</MemoryRouter>);
+    expect(screen.getByTestId("beta-priority-review")).toHaveTextContent("Écart du Brief Stable · indicatif");
+    expect(screen.getByTestId("beta-priority-stable-gap")).toHaveTextContent("−0,6 (−15,8 % de la cible Stable)");
+    expect(screen.getByTestId("dossier-beta-rank-stable")).toHaveTextContent("Comparaison non évaluée");
+    expect(screen.getByTestId("dossier-beta-rank-stable")).toHaveTextContent("Rang 1");
+    rendered.unmount();
+  }
+});

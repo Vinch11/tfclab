@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {buildBetaProjection,betaBriefMarkdown,betaReportChapterHTML} from "../betaProjection";
-import {limiterReviewLine,REVIEW_STATES} from "../limiterReview";
+import {limiterReviewLine,REVIEW_STATES,stableBriefGap} from "../limiterReview";
 import {syntheticBikePowerEvidence,syntheticFtpEvidence} from "../scenarios";
 
 const date="2026-12-20";
@@ -54,5 +54,43 @@ describe("revue Bêta des rangs existants",()=>{
     expect(md.split("# Partie B")[0]).not.toContain(REVIEW_STATES[item.state]);
     expect(athlete).not.toContain("data-beta-rank-review");
     expect(athlete).not.toContain(REVIEW_STATES.distinct);
+  });
+});
+
+describe("écart brut du Brief Stable, distinct du Goal Fit",()=>{
+  const legacy={date,ftp:240,weight_kg:75};
+  const details=[{metric:"FTP/kg",value:3.2,target:3.8,note:null}];
+  const context={...ctx,stableHierarchy:["FTP/kg"],stableLimiterDetails:details};
+  it("montre l'écart de travail exact, sans qualifier la provenance ni créer un nouveau rang",()=>{
+    const p=buildBetaProjection(legacy,context);
+    const previous=buildBetaProjection(legacy,{...context,stableLimiterDetails:[]});
+    const review=row(p,"FTP/kg").review!;
+    expect(review.state).toBe("ecart_stable");
+    expect(review.stableGap?.display).toBe("−0,6 (−15,8 % de la cible Stable)");
+    expect(review.stableGap?.note).toContain("ni une mesure revalidée");
+    expect(review.observations[1].status).toContain("Comparaison non évaluée");
+    expect(p.goalFit).toEqual(previous.goalFit);
+    expect(p.hierarchy.map(r=>[r.rank,r.label])).toEqual(previous.hierarchy.map(r=>[r.rank,r.label]));
+    expect(row(p,"FTP/kg").stableComparison).toEqual({value:3.2,target:3.8});
+    const md=betaBriefMarkdown("BASE STABLE",p,"Fictif");
+    expect(md.split("# Partie B")[1]).toContain(review.stableGap!.display);
+    expect(md.split("# Partie B")[0]).not.toContain(review.stableGap!.display);
+    expect(betaReportChapterHTML(p,"coach")).toContain(review.stableGap!.display);
+    expect(betaReportChapterHTML(p,"athlete")).not.toContain(review.stableGap!.display);
+  });
+  it("ne calcule rien à partir d'une cible seule, ambiguë, invalide ou autre métrique",()=>{
+    expect(stableBriefGap("FTP/kg",{value:0,target:3.8})).toBeUndefined();
+    expect(stableBriefGap("VMA",{value:null,target:18})).toBeUndefined();
+    expect(stableBriefGap("VMA",{value:16,target:0})).toBeUndefined();
+    expect(stableBriefGap("FTP/kg",{value:NaN,target:3.8})).toBeUndefined();
+    expect(stableBriefGap("VLamax",{value:0.4,target:0.3})).toBeUndefined();
+    expect(stableBriefGap("VMA",{value:16,target:16})?.display).toBe("0 (0 % de la cible Stable)");
+    const duplicate=buildBetaProjection(legacy,{...context,stableLimiterDetails:[...details,{...details[0],target:4.2}]});
+    expect(row(duplicate,"FTP/kg").review?.stableGap).toBeUndefined();
+    const duplicateRank=buildBetaProjection(legacy,{...context,stableHierarchy:["FTP/kg","FTP / masse"]});
+    expect(stable(duplicateRank).every(r=>!r.review?.stableGap)).toBe(true);
+    const documented=buildBetaProjection(bike,context);
+    expect(row(documented,"FTP/kg").review?.state).toBe("comparaison");
+    expect(row(documented,"FTP/kg").review?.stableGap).toBeUndefined();
   });
 });
