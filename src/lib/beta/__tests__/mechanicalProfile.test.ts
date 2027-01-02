@@ -103,3 +103,23 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     expect(bounded.coachLine).toContain("Encadrement hypothétique");
   });
 });
+
+it("clarifies contradictory 30/60 with the existing 5/30 landmark without changing primary direction or relevance",()=>{
+  const mixed={...s,p30s_w:410,p60s_w:375,pmax_5s:720};
+  const r=build(mixed);
+  expect(r.direction).toBe("mixed");expect(r.relevance).toBe("unknown");
+  expect(r.label).toContain("tendance endurante sur 5/30 s");
+  expect(r.coachLine).toContain("60 s reste discordant");
+  expect(r.ratios.find(x=>x.firstLabel==="5 s")?.referencePct).toBe(400);
+  const oldPeak=bikeEntries.map(e=>e.field==="pmax_5s"?{...e,date:"2026-03-01"}:e);
+  expect(build(mixed,oldPeak).label).toBe("Profil intermédiaire / contrasté");
+  const opposite=build({...mixed,p30s_w:460,p60s_w:340,pmax_5s:1100});
+  expect(opposite.direction).toBe("mixed");
+  expect(opposite.label).toContain("tendance explosive sur 5/30 s");
+  expect(build({...mixed,pmax_5s:null}).label).toBe("Profil intermédiaire / contrasté");
+});
+it("makes the recorded CAP reserve legible without borrowing the V15/V12 class",()=>{
+  const r=readNativeGIndex({date:"2026-12-15",sprint_15s_distance:100,vma:16,pace_threshold_sec_per_km:250},"run",{today,goal:"Semi"}).mechanicalProfile;
+  expect(r?.label).toContain("+50 % / VMA");
+  expect(r?.direction).toBe("partial");expect(r?.relevance).toBe("unknown");
+});

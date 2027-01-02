@@ -56,8 +56,9 @@ export function athleteOverviewInput(d: AthleteProfileReportInput): OverviewInpu
       meaning: isBike ? 'Ton repère pour les efforts soutenus à vélo.' : 'Ton repère de vitesse pour les efforts intenses.' });
   }
   const comparisons: OverviewComparison[] = [];
-  const support = d.brief?.supports[0];
-  const gap = d.brief?.ranked[0];
+  const eligible = (entry: {r:{key:string}}) => !['vlamax','tte','durability'].includes(entry.r.key);
+  const support = d.betaProjection ? d.brief?.supports.find(eligible) : d.brief?.supports[0];
+  const gap = d.betaProjection ? d.brief?.ranked.find(eligible) : d.brief?.ranked[0];
   const comparison = (entry: typeof support | typeof gap, title: string) => {
     if (!entry || !positive(entry.r.value) || !entry.r.zone) return;
     const low=entry.r.zone.low, high=entry.r.zone.high, max=Math.max(entry.r.value,high);
@@ -67,8 +68,8 @@ export function athleteOverviewInput(d: AthleteProfileReportInput): OverviewInpu
       value: num(entry.r.value, entry.r.unit === 'mmol/L/s' ? 2 : 1) + ' ' + entry.r.unit,
       reference: referenceRange(entry.r), rail });
   };
-  comparison(support, 'Point d’appui dans les repères');
-  comparison(gap, 'Écart à discuter avec ton coach');
+  comparison(support, d.betaProjection ? 'Repère historique dans la plage' : 'Point d’appui dans les repères');
+  comparison(gap, d.betaProjection ? 'Écart de comparaison historique' : 'Écart à discuter avec ton coach');
   return { goal: d.objectifLabel, ambition: d.ambitionLabel, mainRace: d.mainRace, nextRace: d.nextRace,
     metrics, comparisons, roadmap: d.roadmap, beta: !!d.betaProjection };
 }

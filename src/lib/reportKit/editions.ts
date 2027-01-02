@@ -170,7 +170,7 @@ export function athleteRoadmapHighlights(roadmap: Roadmap): {label:string;period
   return [item(phases[0]), item(phases[1]), {label:'',period:'',omitted:phases.length-3}, item(phases[phases.length-1])];
 }
 
-export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: string, athlete: boolean) {
+export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: string, athlete: boolean, betaLinked = false) {
   if (!roadmap?.phases.length) return '';
   const phases = roadmap.phases;
   const cycles = (roadmap.cycles ?? []).filter(c => c.endWeek >= c.startWeek);
@@ -179,7 +179,8 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
   const finalGoal = lastCycle ? cycleRaceLabel(lastCycle) : goal;
   const start = roadmap.startDate;
   // Sans date de départ, la frise est un gabarit : elle ne compte pas les semaines restantes.
-  const heading = multi
+  const linkedReading = betaLinked && roadmap.source === 'nolio';
+  const heading = linkedReading ? `${roadmap.totalWeeks} semaines dans le modèle lié` : multi
     ? `${cycles.length} courses · ${roadmap.totalWeeks} semaines de préparation`
     : start ? `${roadmap.totalWeeks} semaines jusqu’à l’objectif` : `Trajectoire type sur ${roadmap.totalWeeks} semaines`;
   const span = (phase: Roadmap['phases'][number]) => {
@@ -212,7 +213,7 @@ export function preparationTimeline(roadmap: Roadmap | null | undefined, goal: s
   return `<section class="journey-map${athlete ? ' athlete-journey' : ''}"><p class="journey-kicker">${roadmap.source === 'nolio' ? 'Modèle Nolio lié · aperçu des grandes étapes' : athlete ? 'Trajectoire théorique · à adapter avec ton coach' : 'Trajectoire théorique proposée (hors modèle Nolio)'}</p>
     <h3>${esc(heading)}</h3>
     <ol>${items}</ol>
-    <div class="journey-goal"><small>${multi ? 'Dernière course de la trajectoire' : 'Objectif'}</small><strong>${esc(finalGoal)}</strong></div></section>`;
+    ${linkedReading ? '' : `<div class="journey-goal"><small>${multi ? 'Dernière course de la trajectoire' : 'Objectif'}</small><strong>${esc(finalGoal)}</strong></div>`}</section>`;
 }
 
 export function calendarPreview(rows: CalendarEntry[] | null | undefined, athlete = false, hideEmpty = false): string {

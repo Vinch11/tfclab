@@ -79,11 +79,33 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     // A separate older 5 min or 5 s observation may still be useful as an individual ratio.
     directionRows=a&&b?[a,b]:a&&peak?[a,peak]:a||b?[(a??b)!]:shortOnly;
     const compatible=datedTogether(directionRows.flatMap(r=>ratioEvidence.get(r)??[]))&&!curveConflict;
+    let complementaryShortReading = "";
     if(a&&b&&compatible){
       const x=a.pct-SHORT_REFERENCE.p30s_w,y=b.pct-SHORT_REFERENCE.p60s_w;
       if(x>0&&y>0){direction="explosive";label="Tendance explosive";}
       else if(x<0&&y<0){direction="endurance";label="Tendance endurante";}
-      else {direction="mixed";label="Profil intermédiaire / contrasté";}
+      else {
+        direction="mixed";label="Profil intermédiaire / contrasté";
+        // When 30 and 60 s disagree, the existing independent 5/30 s
+        // mechanical view can clarify which component drives that contrast.
+        // Never reweight the primary 30/60 reading, add a vote or use
+        // a known historical peak to qualify a current pair.
+        const primaryEntries = [a,b].flatMap(r=>ratioEvidence.get(r)??[]);
+        const isOld = (e:NativeEntry) => day(e.date) && days(today,e.date)>policy.maxAgeDays;
+        const peakEntries = peak ? ratioEvidence.get(peak)??[] : [];
+        const peakCompatible = peak && datedTogether([...primaryEntries,...peakEntries]) &&
+          (!peakEntries.some(isOld) || primaryEntries.some(isOld));
+        if(peakCompatible && peak){
+          const z=peak.pct-SHORT_REFERENCE.pmax_5s;
+          const orientation=x<0&&z<0?"endurante":x>0&&z>0?"explosive":null;
+          if(orientation){
+            peak.referencePct=SHORT_REFERENCE.pmax_5s;
+            directionRows=[a,b,peak];
+            label=`Contraste 30/60 s · tendance ${orientation} sur 5/30 s`;
+            complementaryShortReading=` En complément, 5 s : ${pct(peak.pct)} % de FTP (repère interne 400 %). Les efforts 5/30 s indiquent ensemble une tendance ${orientation}, mais 60 s reste discordant. C'est une lecture mécanique complémentaire, pas une classe globale ni un vote supplémentaire.`;
+          }
+        }
+      }
     }else if(a&&peak&&compatible){
       // A 5 s effort describes a distinct neuromuscular component; use it
       // only as a transparent fallback mechanical orientation, not as 60 s.
@@ -101,6 +123,7 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
       :a&&b?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 60 s : ${pct(b.pct)} % (140 %). Les deux rapports situent la réserve courte relativement à la FTP ; ils ne prouvent ni glycolyse ni résistance à la fatigue.`
       :a&&peak?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 5 s : ${pct(peak.pct)} % (400 %). Orientation mécanique partielle, la composante neuromusculaire 5 s ne remplace pas un effort 60 s ; aucune obligation de nouveau test.`
       :a||b?`Un seul rapport court disponible : ${pct((a??b)!.pct)} % de FTP. La puissance très courte et celle de 5 min restent visibles séparément ; aucune obligation de nouveau test.`:"Pas de couple puissance courte / FTP admissible.";
+    if(complementaryShortReading)explanation+=complementaryShortReading;
     // Make the available evidence actionable even if the historical G-Index
     // does not compute. Never recast an isolated ratio as a class.
     if(shortOnly.length)explanation=(curveConflict||!compatible?explanation+" ":"")+shortOnly.map(r=>`${r.label} : ${pct(r.pct)} %`).join(" ; ")+". Comparaisons descriptives entre les efforts courts enregistrés ; sans FTP admissible, la réserve relativement au seuil et la dominante restent inconnues.";
@@ -131,7 +154,7 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
       else {direction="partial";label="Réserve courte · profil à préciser";}
       explanation=`V15/V12 serait entre ${pct(lo*100)} et ${pct(hi*100)} % si les efforts maximaux de 6, 12 et 20 min étaient comparables. Encadrement hypothétique par les vitesses 6 et 20 min, pas de 12 min mesuré ; repères internes TFCL 155–175 %.`;
     }else if(short){
-      direction="partial";label="Réserve courte relative";directionRows=[short,...(sustained?[sustained]:[])];
+      direction="partial";label=`Réserve courte relative · +${pct(short.pct-100)} % / VMA`;directionRows=[short,...(sustained?[sustained]:[])];
       explanation=`La vitesse moyenne 15 s est ${pct(short.pct)} % de la VMA${sustained?` ; la vitesse soutenue représente ${pct(sustained.pct)} % de la VMA`:""}. La grille TFCL V15/V12 ne peut pas être transférée à V15/VMA : pas de classe calibrée.`;
     }else explanation="Vitesse moyenne 15 s et VMA comparables non disponibles.";
     if(["703","IM","Semi","Marathon"].includes(goal??""))goalLine="Objectif long : examiner la vitesse soutenue et sa tenue sous fatigue, puis la résistance musculaire et, en triathlon, la course après le vélo. Le rapport sprint/VMA ne démontre pas à lui seul un limiteur.";
