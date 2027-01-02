@@ -183,3 +183,15 @@ it("une déclaration de masse versionnée est liée exactement à la valeur et n
     expect(row(project(m),"ftpkg").obstacles.some(o=>o.kind==="evidence")).toBe(true);
   }
 });
+
+it("conserve les rapports entre puissances courtes sans FTP dans le dossier, sans orientation liée à la distance",()=>{
+  const p=buildBetaProjection({date,ftp:240,p30s_w:450,p60s_w:385,pmax_5s:720,
+    field_sources:{ftp:{estimate:true,source:"estimated"}}},ctx);
+  const g=p.readings[0].reading.gIndex.native.mechanicalProfile!;
+  expect(g.direction).toBe("partial");
+  expect(g.ratios.map(r=>r.secondLabel)).toEqual(["60 s","30 s"]);
+  expect(row(p,"gindex-bike")).toMatchObject({display:"Efforts courts disponibles · FTP à confirmer · Indicatif",relation:"non_evalue",gap:null});
+  expect(row(p,"gindex-bike").athleteLine).not.toContain("orientation pour ta distance");
+  expect(row(p,"gindex-bike").athleteLine).toContain("L'adéquation à ton objectif n'est pas évaluée");
+  expect(p.hierarchy.filter(r=>r.kind==="gindex").every(r=>r.rank===null)).toBe(true);
+});

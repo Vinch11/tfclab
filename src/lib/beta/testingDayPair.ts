@@ -65,6 +65,16 @@ function partialTwoPoints(g:NativeGIndex){return g.status==="exploratoire"&&g.re
 function eligible(g:NativeGIndex){return (g.status==="rejeu_strict"||g.status==="exploratoire")&&g.value!==null&&g.envelope!==null&&!!g.replayMethod&&
   (!["suspect","implausible"].includes(g.replayMethod.cpQuality??"")||partialTwoPoints(g));}
 const fmt=(v:number)=>v.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+/** Each snapshot has its own date window and its own admissible ratios. These
+ * observations are historical independently of whether a pair delta is possible. */
+function signatureLine(s:PairSnapshot,r:Replay,today:string,label:string):string {
+  const m=r.g.mechanicalProfile;
+  const prefix=`Signature du bilan ${label} (${day(s.date!)}) · lecture de ce bilan uniquement : `;
+  if(s.date!>today||!m?.ratios.length)return prefix+"rapports admissibles non disponibles.";
+  return prefix+`${m.label} · confiance au moment du bilan : ${m.quality}. `+
+    m.ratios.map(x=>`${x.label} : ${fmt(x.pct)} % (${x.documented?"documenté":"indicatif"})`).join(" ; ")+
+    ". Pas le profil actuel, ni une estimation de VLamax.";
+}
 export function readTestingDayPair(selection:TestingDaySelection|null|undefined,snapshots:readonly PairSnapshot[],athleteId:string,today:string):TestingDayPair|null {
   if(!selection||!athleteId||selection.athleteId!==athleteId||selection.firstId===selection.secondId||
     !["bike","run"].includes(selection.sport)||!validTestDate(today))return null;
@@ -95,7 +105,7 @@ export function readTestingDayPair(selection:TestingDaySelection|null|undefined,
   const summary=delta==null?"Écart non évalué : "+reasons.join(" "):
     `Écart arithmétique sur la même échelle native : ${delta>0?"+":""}${fmt(delta)} ; enveloppes heuristiques ${envelopeOverlap?"se recouvrent":"ne se recouvrent pas"}. Cela ne démontre ni une adaptation physiologique ni une amélioration.${partialTwoPoints(r1.g)?" Couverture partielle identique : seulement deux points de régression CP, poids natifs réduits ; CP/W′ non confirmés.":""}`;
   return {sport,first:one,second:two,delta,envelopeOverlap,reasons,
-    coachLines:[firstLine,secondLine,summary,"Deux bilans sélectionnés explicitement. Aucun effet sur le profil actuel, le classement, l'objectif ou les prescriptions ; aucun test supplémentaire imposé."],
+    coachLines:[firstLine,signatureLine(first,r1,today,"avant"),secondLine,signatureLine(second,r2,today,"après"),summary,"Deux bilans sélectionnés explicitement. Aucun effet sur le profil actuel, le classement, l'objectif ou les prescriptions ; aucun test supplémentaire imposé."],
     athleteLines:[`Ton coach compare deux bilans choisis, sans modifier ton profil actuel : ${one.date} et ${two.date}.`,
       delta==null?"Les conditions ou données ne permettent pas de conclure à un changement de ton profil avec cet indice.":"Les deux calculs peuvent être relus sur la même échelle, mais leur différence ne prouve pas une progression physiologique.",
       "Aucun nouveau test n'est imposé et cette observation ne change pas ton plan."]};

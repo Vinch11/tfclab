@@ -52,7 +52,29 @@ describe("Mechanical signature, separate from native G-Index",()=>{
     const e=bikeEntries.map(e=>e.field==="p30s_w"?{...e,verdict:"ecartee" as const}:e);
     expect(build(s,e).ratios.some(r=>r.firstLabel==="30 s")).toBe(false);
     expect(build({},[]).quality).toBe("Insuffisant");
-    expect(build(s,bikeEntries.map(e=>e.field==="ftp"?{...e,reason:"FTP enregistrée différente de la convention."}:e)).ratios.length).toBe(0);
+    const rejectedFtp=build(s,bikeEntries.map(e=>e.field==="ftp"?{...e,reason:"FTP enregistrée différente de la convention."}:e));
+    expect(rejectedFtp.ratios.every(r=>r.secondLabel!=="FTP")).toBe(true);
+    expect(rejectedFtp.direction).toBe("partial");
+  });
+  it("preserves recorded short effort relations when the FTP is unavailable, without a profile class or a target",()=>{
+    const entries=bikeEntries.map(e=>e.field==="ftp"?{...e,verdict:"ecartee" as const,reason:"Estimation déclarée."}:e);
+    const r=build(s,entries);
+    expect(r.direction).toBe("partial");
+    expect(r.label).toBe("Efforts courts disponibles · FTP à confirmer");
+    expect(r.relevance).toBe("unknown");
+    expect(r.ratios.map(x=>[x.label,x.pct,x.referencePct])).toEqual([
+      ["Puissance 30 s / 60 s",137.5,undefined],
+      ["Puissance 5 s / 30 s",100*900/550,undefined],
+    ]);
+    expect(r.goalLine).toContain("aucune obligation de refaire");
+    const distinct=build(s,entries,[{kind:"power_order",fields:["p30s_w","p60s_w"],detail:"conflict"}]);
+    expect(distinct.direction).toBe("unknown");
+    expect(distinct.ratios.some(x=>x.label==="Puissance 30 s / 60 s")).toBe(false);
+    const excluded=build(s,entries.map(e=>e.field==="p30s_w"?{...e,verdict:"ecartee" as const}:e));
+    expect(excluded.ratios).toHaveLength(0);
+    const stale=build(s,entries.map(e=>({...e,date:"2026-03-01"})));
+    expect(stale.quality).toBe("Ancien bilan");
+    expect(stale.goalLine).toContain("historique");
   });
   it("preserves native safeguards but exposes legacy mechanics on the exact same reference",()=>{
     const n=readNativeGIndex(s,"bike",{today,goal:"703"});

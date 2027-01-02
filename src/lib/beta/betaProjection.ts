@@ -9,7 +9,7 @@ import {
   BETA_SOURCES, athleteInterpretation, buildCrossReading, coachInterpretation, type CrossReading,
 } from "./crossReading";
 import { validTestDate } from "@/lib/testMeasurementReview";
-import { limiterReviewLine, reviewStableLimiter, REVIEW_STATES, type LimiterReview } from "./limiterReview";
+import { limiterReviewLine, reviewStableLimiter, stableFitMetricId, REVIEW_STATES, type LimiterReview } from "./limiterReview";
 import { readVo2Evidence, type Vo2Evidence } from "./vo2Evidence";
 import { readOtherNativeEvidence, type OtherNativeEvidence } from "./otherNativeEvidence";
 import {readDurabilityEvidence,durabilityDisplay,type DurabilityEvidence} from "./durabilityEvidence";
@@ -18,7 +18,7 @@ import { readRaceDemand, durationLabel, type RaceDemand } from "./raceDemand";
 import { readGoalFit, fitObstacleLabels, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import {gIndexReviewNote,type EntryVerdict} from "./nativeGIndex";
-import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
+import { missingEvidenceArchiveCandidates, formatMissingEvidenceArchiveLines, type MissingEvidenceCandidate } from "./missingEvidenceArchive";
 import { testArchiveReviewLines } from "./testArchiveReview";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
@@ -83,6 +83,8 @@ export interface BetaProjection {
   hierarchy: BetaHierarchyRow[];
   /** Agenda de vérification, non classé, commun aux quatre surfaces ; jamais une prescription. */
   reviewLines: string[];
+  /** Earlier recorded fields to consult, not inputs to the current signature. Coach only. */
+  archiveCandidates?:MissingEvidenceCandidate[];
   rerankNote: string;
   /** Phrase affichée quand TFCL 2.1 ne transmet aucune priorité classée à cet écran. */
   stableNote: string | null;
@@ -121,7 +123,14 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
     ranked.detail+=" Ce rang est une décision de référence du moteur/coach, pas une validation scientifique.";
   }
   // The review is a read-only index into existing evidence. It does not change order.
-  for(const ranked of hierarchy)ranked.review=reviewStableLimiter(ranked.label,{goalFit,readings,vo2Evidence,durabilityEvidence,otherNativeEvidence,holdEvidence});
+  for(const ranked of hierarchy){
+    const id=stableFitMetricId(ranked.label);
+    // Never use an ambiguous/duplicate canonical candidate for the original
+    // Stable pair. Goal Fit evidence and its direct target remain unchanged.
+    const unique=id&&hierarchy.filter(r=>stableFitMetricId(r.label)===id).length===1
+      &&ctx.stableLimiterDetails?.filter(r=>stableFitMetricId(r.metric)===id).length===1;
+    ranked.review=reviewStableLimiter(ranked.label,{goalFit,readings,vo2Evidence,durabilityEvidence,otherNativeEvidence,holdEvidence},unique?ranked.stableComparison:undefined);
+  }
   // Contextualise an existing rank; Goal Fit is not an extra limiter or a second vote.
   for(const ranked of hierarchy){
     const row=goalFit.rows.find(r=>r.id==="ftpkg"&&/ftp\s*\/\s*(?:kg|masse)/i.test(ranked.label)
@@ -155,10 +164,11 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   // This is a review agenda, not a second ordered ladder. Group correlated observations
   // under their source families; never sum gaps or infer training responsiveness.
+  const archiveCandidates=missingEvidenceArchiveCandidates(snapshot,ctx,readings);
   const reviewLines = [
     "Avant de décider du plan — confronter les rangs stables aux sources du bilan, à l’objectif et à l’ambition déclarés. Vérifier les exclusions/consignes du coach ; aucune séance ni dose n’est proposée ici.",
     ...(goalFit.rows.length && !goalFit.rows.some(r=>r.relation!=="non_evalue")?["Goal Fit : aucun de ses indicateurs n’autorise actuellement une comparaison aux repères. Ce manque de couverture ne signifie ni objectif irréaliste ni absence de limiteur. Les observations descriptives et les rangs stables restent distincts."]:[]),
-    ...missingEvidenceArchiveLines(snapshot,ctx,readings),
+    ...formatMissingEvidenceArchiveLines(archiveCandidates),
     ...testArchiveReviewLines(snapshot,ctx,readings),
     ...holdEvidence.map(h=>SPORT_LABEL[h.sport]+" · Fiches de tenue : "+h.lines.join(" ")),
     "Potentiel de progression et phase de saison : non établis par un bilan isolé. Même deux Testing Days comparables ne donnent qu’un écart arithmétique, pas une réponse attendue à l’entraînement. Le coach situe ces observations dans le calendrier existant.",
@@ -177,7 +187,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   if(otherNativeEvidence.length)reviewLines.push("Autres repères : "+otherNativeEvidence.map(e=>e.label+" "+e.display).join(" ; ")+". Contrôle : relire l'origine du champ et le protocole déjà enregistré ; ni score indépendant, ni glycolyse natation, ni coût énergétique mesuré déduit.");
   reviewLines.push("Après la revue : consigner la décision du coach dans le processus habituel si justifiée. En l’état, les observations manquantes ou conflictuelles restent non évaluées ; vérifier les traces existantes, aucun nouveau Testing Day obligatoire.");
-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, bikeThresholdReview, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
+  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, bikeThresholdReview, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, archiveCandidates, rerankNote: RERANK_NOTE,
     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
 }
 
@@ -388,7 +398,7 @@ function mechanicalOverviewHTML(p:BetaProjection):string {
 function betaVisualSummaryHTML(p:BetaProjection,audience:"coach"|"athlete",includePriority=true,includeHeadlines=true,decisionLayout=false):string {
   const fmt=(v:number)=>v.toLocaleString("fr-FR",{maximumFractionDigits:2});
   const selected=p.hierarchy.find(r=>r.kind==="stable");
-  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}</p>`:""}</div>`:""}${includeHeadlines?betaHeadlineHTML(p):""}${mechanicalOverviewHTML(p)}${audience==="coach"?bikeThresholdReviewHTML(p):""}${goalFitCoverageHTML(p)}${audience==="coach"&&decisionLayout?goalFitConstraintSummaryHTML(p):""}${audience==="coach"&&!decisionLayout?goalFitReferenceHTML(p):""}${visualSports(p).map(s=>{
+  return `<div data-beta-visual-summary="true">${audience==="coach"&&includePriority?`<div style="break-inside:avoid;border:1px solid #bfdbfe;background:#eff6ff;padding:8px;border-radius:8px;margin:6px 0"><b>Priorité du Brief Stable :</b> ${selected?esc(selected.rankLabel+" · "+selected.label):"aucun rang transmis"}. <span style="color:#475569">Rang non modifié par la Bêta.</span>${selected?.stableComparison?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:6px;color:#0f172a"><div>Valeur Stable <b>${selected.stableComparison.value==null?"—":fmt(selected.stableComparison.value)}</b></div><div>Cible Stable <b>${selected.stableComparison.target==null?"—":fmt(selected.stableComparison.target)}</b></div></div><p style="font-size:10px;color:#475569;margin:4px 0 0">Champs reproduits, non revalidés par la Bêta ; unité non transmise séparément.</p>`:""}${selected?.review?`<p style="font-size:11px;color:#0f172a;margin:5px 0 0"><b>Lecture Bêta :</b> ${esc(REVIEW_STATES[selected.review.state])}${selected.review.stableGap?` · <strong data-beta-stable-gap="true">${esc(selected.review.stableGap.display)}</strong><br><span style="font-size:10px;color:#475569">${esc(selected.review.stableGap.note)}</span>`:""}</p>`:""}</div>`:""}${includeHeadlines?betaHeadlineHTML(p):""}${mechanicalOverviewHTML(p)}${audience==="coach"?bikeThresholdReviewHTML(p):""}${goalFitCoverageHTML(p)}${audience==="coach"&&decisionLayout?goalFitConstraintSummaryHTML(p):""}${audience==="coach"&&!decisionLayout?goalFitReferenceHTML(p):""}${visualSports(p).map(s=>{
     const metrics=s.metrics.filter(m=>m!==headlineMetric(s)&&m.label!=="G-Index · signature mécanique"&&(audience!=="coach"||!s.gIndexFlow||m.label!=="G-Index"));
     const visible=metrics.filter(m=>m.label==="G-Index"||m.value!=="—"&&m.value!=="Indéterminé");
     const absent=metrics.filter(m=>!visible.includes(m));

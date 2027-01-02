@@ -1,7 +1,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { DossierBetaReading, BetaDashboardOverview } from "@/components/beta/DossierBetaReading";
+import { DossierBetaReading, BetaDashboardOverview, BetaReadingBody } from "@/components/beta/DossierBetaReading";
+import { buildBetaProjection } from "@/lib/beta/betaProjection";
+import { readTestingDayPair } from "@/lib/beta/testingDayPair";
 vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
 afterEach(cleanup);
 describe("contexte d'ambition sans valeur supposée", () => {
@@ -196,4 +198,55 @@ it("transmet le chrono et les fiches de tenue jusqu'aux vues réelles et recalcu
     expect(screen.queryByTestId("beta-hold-evidence")).toBeNull();
     rendered.unmount();
   }
+});
+
+it("affiche l'écart brut du Brief séparément du Goal Fit dans les quatre vues Bêta",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-12-30",
+    snapshot:{date:"2026-12-20",ftp:240,weight_kg:75},stableHierarchy:["FTP/kg"],
+    stableLimiterDetails:[{metric:"FTP/kg",value:3.2,target:3.8,note:null}]};
+  for(const view of ["compass","reports","brief","dashboard"] as const){
+    const rendered=render(<MemoryRouter>{view==="dashboard"?<BetaDashboardOverview {...props}/>:<DossierBetaReading view={view} {...props}/>}</MemoryRouter>);
+    expect(screen.getByTestId("beta-priority-review")).toHaveTextContent("Écart du Brief Stable · indicatif");
+    expect(screen.getByTestId("beta-priority-stable-gap")).toHaveTextContent("−0,6 (−15,8 % de la cible Stable)");
+    expect(screen.getByTestId("dossier-beta-rank-stable")).toHaveTextContent("Comparaison non évaluée");
+    expect(screen.getByTestId("dossier-beta-rank-stable")).toHaveTextContent("Rang 1");
+    rendered.unmount();
+  }
+});
+
+it("oriente vers les bilans existants sans transférer leurs valeurs dans les quatre vues",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-12-30",
+    snapshot:{id:"reference",athlete_id:"fiction",date:"2026-12-20",ftp:240,weight_kg:75},
+    comparisonSnapshots:[{id:"old-bike",athlete_id:"fiction",date:"2026-12-12",p30s_w:617,map5min_w:319},
+      {id:"old-run",athlete_id:"fiction",date:"2026-12-10",sprint_15s_distance:113},
+      {id:"foreign",athlete_id:"different",date:"2026-12-19",sprint_15s_distance:151,vma:18}],
+    stableHierarchy:[]};
+  for(const view of ["compass","reports","brief","dashboard"] as const){
+    const rendered=render(<MemoryRouter>{view==="dashboard"?<BetaDashboardOverview {...props}/>:<DossierBetaReading view={view} {...props}/>}</MemoryRouter>);
+    const card=screen.getByTestId("beta-existing-gindex-tests");
+    expect(card).toHaveTextContent("12/12/2026");
+    expect(card).toHaveTextContent("Puissance 30 s · Puissance 5 min");
+    expect(card).toHaveTextContent("10/12/2026");
+    expect(card).toHaveTextContent("Sprint 15 s");
+    expect(card).not.toHaveTextContent("617");
+    expect(card).not.toHaveTextContent("113");
+    expect(card).not.toHaveTextContent("19/12/2026");
+    expect(screen.getByTestId("beta-mechanical-overview")).toHaveTextContent("Profil non déterminé");
+    rendered.unmount();
+  }
+});
+
+it("rend immédiatement le résultat choisi même si les bilans ne sont pas comparables",()=>{
+  const a={id:"old",athlete_id:"fiction",date:"2026-06-30",vma:16,sprint_15s_distance:105,pace_threshold_sec_per_km:260};
+  const b={id:"new",athlete_id:"fiction",date:"2026-12-18",vma:17};
+  const today="2026-12-30";
+  const pair=readTestingDayPair({athleteId:"fiction",firstId:a.id,secondId:b.id,sport:"run"},[a,b],"fiction",today)!;
+  expect(pair.delta).toBeNull();
+  const projection=buildBetaProjection(b,{goal:"Semi",ambition:"competitor",today},pair);
+  render(<MemoryRouter><BetaReadingBody projection={projection} view="compass" athleteName="Fictif"/></MemoryRouter>);
+  const result=screen.getByTestId("testing-day-result");
+  expect(result.closest("details")).toBeNull();
+  expect(result).toHaveTextContent("Écart non évalué");
+  expect(result).toHaveTextContent("Signature du bilan avant (30/06/2026)");
+  expect(result).toHaveTextContent("Signature du bilan après (18/12/2026)");
 });

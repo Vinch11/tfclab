@@ -130,7 +130,10 @@ export function readGoalFit(snapshot:DossierSnapshot|null,ctx:DossierContext,rea
     // the former cannot be compared. A descriptive orientation never adds a rank.
     const mechanical=g.native.mechanicalProfile;
     const hasMechanical=!!mechanical?.ratios.length&&mechanical.quality!=="Ancien bilan"&&mechanical.quality!=="Insuffisant";
-    const practical=!cmp.ranges.length&&descriptiveContext&&hasMechanical&&mechanical!.direction!=="unknown";
+    // The fallback relations between short efforts alone have no threshold
+    // denominator. Show them, but don't treat them as distance orientation.
+    const shortOnly=sport==="bike"&&hasMechanical&&!mechanical!.ratios.some(r=>r.secondLabel==="FTP");
+    const practical=!cmp.ranges.length&&descriptiveContext&&hasMechanical&&!shortOnly&&mechanical!.direction!=="unknown";
     const mechanicalLimits=mechanical?.quality==="Indicatif"?["Signature indicative : consulter la provenance des rapports retenus, sans nouveau test systématique."]:[];
     rows.push({id:"gindex-"+sport,sport,label:"G-Index",display:!cmp.ranges.length&&hasMechanical?`${mechanical!.label} · ${mechanical!.quality}`:g.native.value==null?"—":g.display,reference:cmp.ranges.length?"Deux repères historiques TFCL non calibrés":null,gap:null,
       relation:cmp.ranges.length?"position_experimentale":practical?"repere_descriptif":"non_evalue",

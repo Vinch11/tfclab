@@ -19,6 +19,9 @@ describe("relecture de deux Testing Days explicitement choisis",()=>{
     expect(r.reasons).toEqual([]);
     expect(r.first.date).toContain("20/08/2026");
     expect(r.second.date).toContain("20/12/2026");
+    expect(r.coachLines.join(" ")).toContain("Signature du bilan avant (20/08/2026)");
+    expect(r.coachLines.join(" ")).toContain("Signature du bilan après (20/12/2026)");
+    expect(r.coachLines.join(" ")).toContain("Pas le profil actuel, ni une estimation de VLamax.");
     expect(r.coachLines.join(" ")).toContain("ne démontre ni une adaptation physiologique ni une amélioration");
     expect(r.athleteLines.join(" ")).toContain("ne prouve pas une progression physiologique");
   });
@@ -28,6 +31,10 @@ describe("relecture de deux Testing Days explicitement choisis",()=>{
     expect(read({...a,p60s_w:null,p30s_w:400},{...b,p60s_w:null})!.delta).toBeNull(); // CP natif incohérente
     expect(read({...a,p60s_w:null},b)!.delta).toBeNull();
     expect(read({...a,p60s_w:null},b)!.reasons.join(" ")).toContain("Couverture différente");
+    const unequal=read({...a,p60s_w:null},b)!;
+    expect(unequal.coachLines.join(" ")).toContain("Signature du bilan avant");
+    expect(unequal.coachLines.join(" ")).toContain("Signature du bilan après");
+    expect(unequal.delta).toBeNull();
   });
   it("source, conditions ou protocole absents ou discordants : ne pas inventer une équivalence",()=>{
     const meta=b.field_sources as Record<string,object>;
