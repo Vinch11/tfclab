@@ -21,7 +21,13 @@ describe("inventaire des champs manquants — jamais un autre profil",()=>{
    expect(lines[1]).toContain("10/07/2026 (Allure soutenue (seuil))");
    expect(lines.join(" ")).not.toMatch(/511|312|99|255/);
    expect(lines[0]).toContain("Aucune valeur ancienne n’est transférée");
-   expect({...q,reviewLines:p.reviewLines}).toEqual(p);
+   expect(q.archiveCandidates).toEqual([
+     {sport:"bike",date:"2026-09-10",labels:["Puissance 30 s"]},
+     {sport:"bike",date:"2026-08-10",labels:["Puissance 5 min"]},
+     {sport:"run",date:"2026-08-10",labels:["Sprint 15 s"]},
+     {sport:"run",date:"2026-07-10",labels:["Allure soutenue (seuil)"]},
+   ]);
+   expect({...q,reviewLines:p.reviewLines,archiveCandidates:p.archiveCandidates}).toEqual(p);
    expect(q.reviewLines.some(l=>l.includes("aucun de ses indicateurs"))).toBe(true);
    const brief=betaBriefMarkdown("STABLE EXACT",q,"Fictif");
    expect(brief.split("# Partie B")[0]).not.toContain("enregistrés ailleurs");
