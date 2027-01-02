@@ -211,6 +211,12 @@ export function BetaVisualSummary({projection}:{projection:BetaProjection}){
       <HeadlineMetricCards sports={sports}/>
     </div>
     <MechanicalProfileCards projection={projection}/>
+    {!!projection.archiveCandidates?.length&&<section className="rounded-2xl border border-sky-500/25 bg-card p-4" data-testid="beta-existing-gindex-tests">
+      <h4 className="text-sm font-semibold">Données de test à retrouver dans les bilans existants</h4>
+      <p className="mt-1 text-xs text-muted-foreground">Ces champs manquent au bilan actif mais sont déjà enregistrés ailleurs. Vérifier ces bilans avant d'envisager de nouveaux tests.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">{projection.archiveCandidates.map((candidate,i)=><div key={candidate.sport+candidate.date+i} className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2"><p className="text-xs font-medium text-muted-foreground">{SPORT_LABEL[candidate.sport]} · bilan du {candidate.date.split("-").reverse().join("/")}</p><p className="mt-1 text-sm font-semibold">{candidate.labels.join(" · ")}</p></div>)}</div>
+      <p className="mt-2 text-xs text-muted-foreground">Présence dans le dossier, pas de date d'effort certifiée. Aucune valeur n'est fusionnée automatiquement.</p>
+    </section>}
     {projection.bikeThresholdReview&&<BikeThresholdReviewCard review={projection.bikeThresholdReview}/>}
     <GoalFitCoverage projection={projection}/>
     {projection.vo2Evidence.length>0&&<div className="rounded-xl border border-border/70 bg-card px-4 py-3"><p className="text-xs font-medium text-muted-foreground">VO₂max · observation commune</p>{projection.vo2Evidence.map(e=><details key={e.label}><summary className="cursor-pointer text-sm font-semibold">{e.label} · {e.display}</summary><p className="text-xs text-muted-foreground">{e.detail}</p></details>)}</div>}

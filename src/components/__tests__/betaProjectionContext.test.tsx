@@ -211,3 +211,25 @@ it("affiche l'écart brut du Brief séparément du Goal Fit dans les quatre vues
     rendered.unmount();
   }
 });
+
+it("oriente vers les bilans existants sans transférer leurs valeurs dans les quatre vues",()=>{
+  const props={athleteId:"fiction",athleteName:"Fictif",goal:"703",ambition:"competitor",today:"2026-12-30",
+    snapshot:{id:"reference",athlete_id:"fiction",date:"2026-12-20",ftp:240,weight_kg:75},
+    comparisonSnapshots:[{id:"old-bike",athlete_id:"fiction",date:"2026-12-12",p30s_w:617,map5min_w:319},
+      {id:"old-run",athlete_id:"fiction",date:"2026-12-10",sprint_15s_distance:113},
+      {id:"foreign",athlete_id:"different",date:"2026-12-19",sprint_15s_distance:151,vma:18}],
+    stableHierarchy:[]};
+  for(const view of ["compass","reports","brief","dashboard"] as const){
+    const rendered=render(<MemoryRouter>{view==="dashboard"?<BetaDashboardOverview {...props}/>:<DossierBetaReading view={view} {...props}/>}</MemoryRouter>);
+    const card=screen.getByTestId("beta-existing-gindex-tests");
+    expect(card).toHaveTextContent("12/12/2026");
+    expect(card).toHaveTextContent("Puissance 30 s · Puissance 5 min");
+    expect(card).toHaveTextContent("10/12/2026");
+    expect(card).toHaveTextContent("Sprint 15 s");
+    expect(card).not.toHaveTextContent("617");
+    expect(card).not.toHaveTextContent("113");
+    expect(card).not.toHaveTextContent("19/12/2026");
+    expect(screen.getByTestId("beta-mechanical-overview")).toHaveTextContent("Profil non déterminé");
+    rendered.unmount();
+  }
+});

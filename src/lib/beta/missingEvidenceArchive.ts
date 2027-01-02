@@ -14,7 +14,9 @@ type RequiredField = keyof typeof REQUIRED.bike | keyof typeof REQUIRED.run;
 const positive = (v:unknown):v is number => typeof v==="number"&&Number.isFinite(v)&&v>0;
 const frDate = (d:string) => d.split("-").reverse().join("/");
 
-export function missingEvidenceArchiveLines(snapshot:DossierSnapshot|null,ctx:DossierContext,readings:readonly {sport:DossierSport;reading:CrossReading}[]):string[] {
+export type MissingEvidenceCandidate={sport:"bike"|"run";date:string;labels:string[]};
+/** Exact recorded-field presence, never the numerical value or an inferred test date. */
+export function missingEvidenceArchiveCandidates(snapshot:DossierSnapshot|null,ctx:DossierContext,readings:readonly {sport:DossierSport;reading:CrossReading}[]):MissingEvidenceCandidate[] {
   if(!snapshot?.id||!validTestDate(snapshot.date)||!ctx.athleteId||!ctx.comparisonSnapshots?.length)return [];
   const referenceDate=snapshot.date;
   const today=validTestDate(ctx.today)?ctx.today:new Date().toISOString().slice(0,10);
@@ -25,7 +27,7 @@ export function missingEvidenceArchiveLines(snapshot:DossierSnapshot|null,ctx:Do
   for(const s of scoped)counts.set(s.id,(counts.get(s.id)??0)+1);
   const archives=scoped.filter(s=>counts.get(s.id)===1&&validTestDate(s.date)&&s.date<referenceDate)
     .sort((a,b)=>b.date!.localeCompare(a.date!)||a.id.localeCompare(b.id));
-  const result:string[]=[];
+  const result:MissingEvidenceCandidate[]=[];
   for(const {sport,reading} of readings){
     if(sport==="swim")continue;
     const required=REQUIRED[sport] as Partial<Record<RequiredField,string>>;
@@ -42,10 +44,19 @@ export function missingEvidenceArchiveLines(snapshot:DossierSnapshot|null,ctx:Do
       groups.set(found.id,group);
     }
     const matches=[...groups.values()].sort((a,b)=>b.date.localeCompare(a.date));
-    if(matches.length){
-      const text=matches.map(m=>`bilan du ${frDate(m.date)} (${m.labels.join(", ")})`).join(" ; ");
-      result.push(`${sport==="bike"?"Vélo":"Course à pied"} · Champs requis absents du bilan de référence, mais enregistrés ailleurs : ${text}. Relire les bilans séparément et vérifier la provenance et la date réelle des tests. Aucune valeur ancienne n’est transférée au bilan actuel ; aucune comparaison ou priorité n'en est déduite.`);
-    }
+    result.push(...matches.map(m=>({sport,date:m.date,labels:m.labels})));
   }
   return result;
+}
+
+export function missingEvidenceArchiveLines(snapshot:DossierSnapshot|null,ctx:DossierContext,readings:readonly {sport:DossierSport;reading:CrossReading}[]):string[] {
+  return formatMissingEvidenceArchiveLines(missingEvidenceArchiveCandidates(snapshot,ctx,readings));
+}
+export function formatMissingEvidenceArchiveLines(candidates:readonly MissingEvidenceCandidate[]):string[]{
+  return (["bike","run"] as const).flatMap(sport=>{
+    const groups=candidates.filter(m=>m.sport===sport);
+    if(!groups.length)return [];
+    const text=groups.map(m=>`bilan du ${frDate(m.date)} (${m.labels.join(", ")})`).join(" ; ");
+    return [`${sport==="bike"?"Vélo":"Course à pied"} · Champs requis absents du bilan de référence, mais enregistrés ailleurs : ${text}. Relire les bilans séparément et vérifier la provenance et la date réelle des tests. Aucune valeur ancienne n’est transférée au bilan actuel ; aucune comparaison ou priorité n'en est déduite.`];
+  });
 }

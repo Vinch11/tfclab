@@ -64,11 +64,20 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
     add("pmax_5s","ftp","Puissance 5 s / FTP","5 s","FTP",Number(s.pmax_5s),ftp,"W");
     add("map5min_w","ftp","Puissance 5 min / FTP","5 min","FTP",Number(s.map5min_w),ftp,"W");
     const a=ratioRows.find(r=>r.firstLabel==="30 s"),b=ratioRows.find(r=>r.firstLabel==="60 s"),peak=ratioRows.find(r=>r.firstLabel==="5 s");
+    // Even when the threshold is missing or not usable, a coherent pair of
+    // short recorded efforts remains a mechanical observation of the same
+    // dossier. Do not rank it, use a threshold, or infer FTP from it.
+    const unavailableFtp=!entry("ftp");
+    if(unavailableFtp){
+      add("p30s_w","p60s_w","Puissance 30 s / 60 s","30 s","60 s",Number(s.p30s_w),Number(s.p60s_w),"W");
+      add("pmax_5s","p30s_w","Puissance 5 s / 30 s","5 s","30 s",Number(s.pmax_5s),Number(s.p30s_w),"W");
+    }
+    const shortOnly=unavailableFtp?ratioRows.filter(r=>r.secondLabel!=="FTP"):[];
     const shortFields=["ftp","p30s_w","p60s_w","pmax_5s","map5min_w"];
     const curveConflict=conflicts.some(c=>c.fields.every(f=>shortFields.includes(f)));
     // Only the ratios that actually determine the direction must be contemporary.
     // A separate older 5 min or 5 s observation may still be useful as an individual ratio.
-    directionRows=a&&b?[a,b]:a&&peak?[a,peak]:a||b?[(a??b)!]:[];
+    directionRows=a&&b?[a,b]:a&&peak?[a,peak]:a||b?[(a??b)!]:shortOnly;
     const compatible=datedTogether(directionRows.flatMap(r=>ratioEvidence.get(r)??[]))&&!curveConflict;
     if(a&&b&&compatible){
       const x=a.pct-SHORT_REFERENCE.p30s_w,y=b.pct-SHORT_REFERENCE.p60s_w;
@@ -84,12 +93,17 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
       label=direction==="explosive"?"Tendance explosive · 5/30 s":direction==="endurance"?"Tendance endurante · 5/30 s":"Profil contrasté · 5/30 s";
     }else if((a||b)&&compatible){
       direction="partial";const short=(a??b)!;label=short.pct>short.referencePct!?"Réserve courte élevée · signal partiel":short.pct<short.referencePct!?"Réserve courte réduite · signal partiel":"Réserve courte intermédiaire · signal partiel";
+    }else if(shortOnly.length&&compatible){
+      direction="partial";label="Efforts courts disponibles · FTP à confirmer";
     }
     explanation=curveConflict?"Courbe de puissance incohérente : pas de dominante attribuée."
       :!compatible?"Les dates enregistrées sont trop éloignées pour attribuer une dominante."
       :a&&b?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 60 s : ${pct(b.pct)} % (140 %). Les deux rapports situent la réserve courte relativement à la FTP ; ils ne prouvent ni glycolyse ni résistance à la fatigue.`
       :a&&peak?`30 s : ${pct(a.pct)} % de FTP (repère interne 175 %), 5 s : ${pct(peak.pct)} % (400 %). Orientation mécanique partielle, la composante neuromusculaire 5 s ne remplace pas un effort 60 s ; aucune obligation de nouveau test.`
       :a||b?`Un seul rapport court disponible : ${pct((a??b)!.pct)} % de FTP. La puissance très courte et celle de 5 min restent visibles séparément ; aucune obligation de nouveau test.`:"Pas de couple puissance courte / FTP admissible.";
+    // Make the available evidence actionable even if the historical G-Index
+    // does not compute. Never recast an isolated ratio as a class.
+    if(shortOnly.length)explanation=(curveConflict||!compatible?explanation+" ":"")+shortOnly.map(r=>`${r.label} : ${pct(r.pct)} %`).join(" ; ")+". Comparaisons descriptives entre les efforts courts enregistrés ; sans FTP admissible, la réserve relativement au seuil et la dominante restent inconnues.";
     if(goal==="703"||goal==="IM"){
       goalLine=direction==="explosive"?"Longue distance : réserve courte élevée relativement au seuil. Vérifier si la puissance soutenue, le maintien sous fatigue et la capacité à courir après le vélo limitent plutôt la performance ; la réserve courte n'est pas en soi un défaut."
         :direction==="endurance"?"Longue distance : réserve courte relativement réduite, cohérente avec une orientation endurante ; vérifier séparément le niveau de FTP et sa tenue sous fatigue, sans déclarer la préparation suffisante."
@@ -138,6 +152,7 @@ export function buildMechanicalProfile(s:NativeSnapshot,sport:Sport,entries:Nati
   const relevanceLabel=relevance==="potential"?"Piste limitante potentielle · à confirmer":relevance==="no_signal"?"Pas de signal défavorable sur cette signature":"Adéquation non établie";
   if(direction==="unknown")goalLine="Aucune hypothèse de limiteur à partir de cette signature ; vérifier les données déjà disponibles.";
   else if(old)goalLine="Lecture historique uniquement. "+goalLine+" Ne pas l'utiliser comme profil actuel sans confirmation.";
+  else if(sport==="bike"&&direction==="partial"&&basis.every(r=>r.secondLabel!=="FTP"))goalLine="Les efforts courts restent utilisables comme observations. Relire d’abord la référence FTP déjà enregistrée ; aucune obligation de refaire les sprints et aucune adéquation au seuil déduite.";
   else if(!goalLine)goalLine="Objectif non reconnu ou absent : aucune adéquation supposée.";
   const athleteGoal=old?"Ton coach garde cette lecture historique et vérifiera ton niveau actuel.":relevance==="potential"?"Ton coach vérifiera si la relation entre tes efforts courts et soutenus est adaptée à ton objectif.":relevance==="no_signal"?"Ta signature relative ne présente pas de signal défavorable évident pour cette distance ; ton coach doit encore apprécier tes capacités et leur tenue.":"Ton coach croisera ces observations avec tes capacités soutenues et ton objectif.";
   const ratios=ratioRows.map(r=>`${r.label} ${pct(r.pct)} %`).join(" ; ");

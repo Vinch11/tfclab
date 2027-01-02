@@ -18,7 +18,7 @@ import { readRaceDemand, durationLabel, type RaceDemand } from "./raceDemand";
 import { readGoalFit, fitObstacleLabels, type GoalFit, type GoalFitRow } from "./goalFit";
 import type { TestingDayPair } from "./testingDayPair";
 import {gIndexReviewNote,type EntryVerdict} from "./nativeGIndex";
-import { missingEvidenceArchiveLines } from "./missingEvidenceArchive";
+import { missingEvidenceArchiveCandidates, formatMissingEvidenceArchiveLines, type MissingEvidenceCandidate } from "./missingEvidenceArchive";
 import { testArchiveReviewLines } from "./testArchiveReview";
 import { getObjectifLabel, type ObjectifType } from "@/types/athlete";
 import { AMBITION_DEFINITIONS, type AmbitionLevel } from "@/types/ambitionLevel";
@@ -83,6 +83,8 @@ export interface BetaProjection {
   hierarchy: BetaHierarchyRow[];
   /** Agenda de vérification, non classé, commun aux quatre surfaces ; jamais une prescription. */
   reviewLines: string[];
+  /** Earlier recorded fields to consult, not inputs to the current signature. Coach only. */
+  archiveCandidates?:MissingEvidenceCandidate[];
   rerankNote: string;
   /** Phrase affichée quand TFCL 2.1 ne transmet aucune priorité classée à cet écran. */
   stableNote: string | null;
@@ -162,10 +164,11 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   // This is a review agenda, not a second ordered ladder. Group correlated observations
   // under their source families; never sum gaps or infer training responsiveness.
+  const archiveCandidates=missingEvidenceArchiveCandidates(snapshot,ctx,readings);
   const reviewLines = [
     "Avant de décider du plan — confronter les rangs stables aux sources du bilan, à l’objectif et à l’ambition déclarés. Vérifier les exclusions/consignes du coach ; aucune séance ni dose n’est proposée ici.",
     ...(goalFit.rows.length && !goalFit.rows.some(r=>r.relation!=="non_evalue")?["Goal Fit : aucun de ses indicateurs n’autorise actuellement une comparaison aux repères. Ce manque de couverture ne signifie ni objectif irréaliste ni absence de limiteur. Les observations descriptives et les rangs stables restent distincts."]:[]),
-    ...missingEvidenceArchiveLines(snapshot,ctx,readings),
+    ...formatMissingEvidenceArchiveLines(archiveCandidates),
     ...testArchiveReviewLines(snapshot,ctx,readings),
     ...holdEvidence.map(h=>SPORT_LABEL[h.sport]+" · Fiches de tenue : "+h.lines.join(" ")),
     "Potentiel de progression et phase de saison : non établis par un bilan isolé. Même deux Testing Days comparables ne donnent qu’un écart arithmétique, pas une réponse attendue à l’entraînement. Le coach situe ces observations dans le calendrier existant.",
@@ -184,7 +187,7 @@ export function buildBetaProjection(snapshot: DossierSnapshot | null, ctx: Dossi
   }
   if(otherNativeEvidence.length)reviewLines.push("Autres repères : "+otherNativeEvidence.map(e=>e.label+" "+e.display).join(" ; ")+". Contrôle : relire l'origine du champ et le protocole déjà enregistré ; ni score indépendant, ni glycolyse natation, ni coût énergétique mesuré déduit.");
   reviewLines.push("Après la revue : consigner la décision du coach dans le processus habituel si justifiée. En l’état, les observations manquantes ou conflictuelles restent non évaluées ; vérifier les traces existantes, aucun nouveau Testing Day obligatoire.");
-  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, bikeThresholdReview, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, rerankNote: RERANK_NOTE,
+  return { bilanLabel: dayLabel(snapshot?.date) ? `Bilan de référence du ${dayLabel(snapshot?.date)}` : "Aucun bilan enregistré", profileContextLabel, vo2Evidence, otherNativeEvidence, bikeThresholdReview, goalFit, raceDemand, durabilityEvidence, holdEvidence, testingDayPair, readings, hierarchy, reviewLines, archiveCandidates, rerankNote: RERANK_NOTE,
     stableNote: stable.length ? null : "Aucune priorité structurée du Brief IA TFCL 2.1 pour ce dossier : rien n'est inventé à sa place." };
 }
 
