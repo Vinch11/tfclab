@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { PWA_RECOVERY_PATH } from "@/lib/pwaDelivery";
 import { SplashScreen } from "@/components/SplashScreen";
 import ScrollToTop from "./components/ScrollToTop";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -116,6 +117,9 @@ export default function App() {
               <Suspense fallback={<SplashScreen label="Ouverture de la page…" />}>
                 <SectionSurface>
                 <Routes>
+                  {/* Recovery HTML is fetched outside the previous worker’s app-shell route.
+                      A client-side redirect keeps the new bundle and existing auth gates. */}
+                  <Route path={PWA_RECOVERY_PATH} element={<Navigate to="/" replace />} />
                   {/* Auth */}
                   <Route path="/auth" element={<AuthPage />} />
                   <Route path="/onboarding" element={<AuthGate><OnboardingPage /></AuthGate>} />
@@ -238,3 +242,4 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+
