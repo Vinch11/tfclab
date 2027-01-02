@@ -82,6 +82,7 @@ function HierarchyLadder({ rows, note, rerankNote }: { rows: BetaHierarchyRow[];
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">{r.label}</span>
+              {r.stableStatusLabel&&<span className="block text-xs text-muted-foreground" data-testid="beta-stable-rank-status">Statut Stable : {r.stableStatusLabel}</span>}
               <>{r.stableComparison&&<span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground"><span>Valeur Stable <b className="text-foreground">{r.stableComparison.value?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span><span>Cible Stable <b className="text-foreground">{r.stableComparison.target?.toLocaleString("fr-FR",{maximumFractionDigits:2})??"—"}</b></span></span>}</>
               {r.review&&<div data-testid="beta-rank-review" data-review-state={r.review.state} className="mt-2 space-y-1.5">
                 <span className="inline-flex max-w-full rounded-md border border-sky-600/25 bg-sky-500/5 px-2 py-1 text-[11px] font-medium leading-tight text-foreground">{REVIEW_STATES[r.review.state]}</span>

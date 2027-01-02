@@ -1,6 +1,7 @@
 import { declaredObjective, NO_OBJECTIVE_EXPLANATION } from "@/lib/declaredObjective";
 import { buildUnassignedObjectiveEdition } from "@/lib/reportKit/unassignedObjectiveEdition";
 import { linkedPlanRoadmap, raceMilestones, milestoneHTML, type ReportRaceMilestone } from '@/lib/reportKit/linkedPlanRoadmap';
+import { reviewBetaLinkedPlan, betaLinkedPlanReviewHTML } from '@/lib/reportKit/betaLinkedPlanReview';
 import { readExternalPlanRef } from '@/lib/nolioPlan/templateToPlan';
 import { nolioPlanCall } from '@/lib/nolioPlan/readPlanTemplate';
 import { fieldHoldBounds } from "@/lib/diagnostic/fieldHold";
@@ -218,6 +219,7 @@ interface ExportPayload {
   mainRace?: string;
   milestones?: ReportRaceMilestone[];
   reportRoadmapOverride?: import("@/lib/athleteProfileReport/types").ReportRoadmap | null;
+  betaLinkedPlanUnavailable?: boolean;
   calendar?: CalendarEntry[] | null;
   athlete: {
     id: string;
@@ -8326,7 +8328,9 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ['metabolisme','Métabolisme selon l’intensité','Lecture des courbes calculées à partir du profil vélo. Les mesures nécessaires pour une confrontation directe sont les puissances et les prélèvements par palier.',visuals.metabolism],
     ['evolution','Évolution individuelle','Même indicateur, même discipline. Les dates, les résultats et leur provenance permettent de discuter la comparabilité de deux bilans.',visuals.evolution],
   ].filter(([, , , content])=>content);
-  const strategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
+  const stableStrategy = payload.reportRoadmapOverride ?? reportRoadmap({ objectif: athlete.goal, limiterResult: payload.unifiedLimiter, raceGoals: payload.raceGoals, planStartDate: payload.planStartDate });
+  const linkedReview = betaProjection ? reviewBetaLinkedPlan(stableStrategy, payload.milestones, payload.betaLinkedPlanUnavailable) : null;
+  const strategy = linkedReview ? linkedReview.roadmap : stableStrategy;
   const betaSections=betaProjection?betaReportSectionsHTML(betaProjection,'coach', options.betaDetail ?? 'decision'):null;
   const compactBeta=!!betaSections && options.betaDetail !== 'complete';
   const visualPlates=plates.map(([id,title,deck,content])=>visualChapter(id,title,deck,content)).join('');
@@ -8335,7 +8339,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
   if(betaSections)nav.push(['beta-decision','Hiérarchie bêta']);
   if(compactBeta)nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   if (payload.reportBrief) nav.push(['lecture-coach', betaSections ? 'Écarts Stable' : 'Décision']);
-  if (strategy || payload.calendar !== undefined) nav.push(['planification', 'Ligne du temps']);
+  if (strategy || payload.calendar !== undefined || (linkedReview && linkedReview.state !== 'not-linked')) nav.push(['planification', 'Ligne du temps']);
   if(!compactBeta)nav.push(...plates.map(([id,title]):[string,string]=>[id,title]));
   const gridPreview = anchoredGridPreviewHTML(payload);
   if (gridPreview) nav.push(['grille-corrigee', 'Grille corrigée (aperçu)']);
@@ -8354,7 +8358,7 @@ function buildStaffGradeReportHTML(payload: ExportPayload, performance: Performa
     ${css}${REPORT_KIT_FONT_LINK}${REPORT_KIT_SKIN_CSS}<style>${editionCSS}</style></head><body>
     <main class="edition coach-edition">${coverHTML}${editionNav(nav)}
     ${betaSections?.decision??''}${compactBeta?visualPlates:''}${payload.reportBrief ? coachDecision(payload.reportBrief, !!betaSections, compactBeta) : ''}
-    ${strategy || payload.calendar !== undefined ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
+    ${strategy || payload.calendar !== undefined || (linkedReview && linkedReview.state !== 'not-linked') ? `<section class="edition-section" id="planification"><h2>Planification vers l’objectif</h2>${linkedReview ? betaLinkedPlanReviewHTML(linkedReview, false) : ''}${preparationTimeline(strategy, [getObjectifLabel(athlete.goal), payload.mainRace].filter(Boolean).join(' · '), false, !!linkedReview)}${milestoneHTML(payload.milestones)}${calendarPreview(payload.calendar)}</section>` : ''}
     ${compactBeta?'':visualPlates}
     ${gridPreview}
 
@@ -9825,6 +9829,7 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
   const betaInput = betaDossier?.athleteId === athlete.id ? betaDossier : null;
   const betaProjection = useBetaProjection(betaInput);
 
+  if (betaProjection && linked && !externalRoadmap.isLoading && !externalRoadmap.data) payload.betaLinkedPlanUnavailable = true;
   const preparing = logo.isLoading || goalsLoading || externalRoadmap.isLoading;
   function exportReport(kind: "coach" | "athlete" | "performance") {
     if (!exportCheck.ok || isExporting) return;
@@ -9854,7 +9859,7 @@ function ObjectiveExportTools({ betaDossier, dashboardInput, athlete, snapshots,
         } else if (kind === "athlete") {
           const profile = mapExportPayloadToProfileReport(payload, opts);
           const extras = athleteReportExtras(athlete, snapshots, tests, exportRaceGoals, lcwManual);
-          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length, betaLegacyReading: !!betaProjection }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection });
+          html = buildAthleteProfileReportHTML({ ...profile, visuals: buildVisualProfile(payload, performance, false, { raceTableBelow: !!extras.raceIntensity?.summary?.rows.length, betaLegacyReading: !!betaProjection }), ...extras, functional: toAthleteFunctional(functionalPick), betaProjection, betaLinkedPlanUnavailable: payload.betaLinkedPlanUnavailable });
         } else {
           html = buildPerformanceReportHTML(performance,buildVisualProfile(payload,performance,false));
         }

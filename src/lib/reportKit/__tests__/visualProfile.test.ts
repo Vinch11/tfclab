@@ -109,3 +109,15 @@ describe('illustrations personnalisées des rapports', () => {
     expect(() => generateTestCalibrationSection([stored()], 'a', null)).not.toThrow();
   });
 });
+
+it('Bêta : ne classe pas la dominante du profil vélo avec le seul rapport 5 min / FTP',()=>{
+  const withEfforts={...current,pmax_5s:500,p30s_w:420,p60s_w:350,map5min_w:290};
+  const dossier={...inputs,effectiveSnapshot:withEfforts,snapshotHistory:[withEfforts]};
+  const stable=buildVisualProfile(dossier,perf,true);
+  const beta=buildVisualProfile(dossier,perf,true,{betaLegacyReading:true});
+  expect(stable.terrain).toContain('profil d’endurance plutôt qu’explosif');
+  expect(beta.terrain).toContain('de la FTP');
+  expect(beta.terrain).toContain('aucune seconde classification');
+  expect(beta.terrain).not.toContain('profil d’endurance plutôt qu’explosif');
+  expect(buildVisualProfile(dossier,perf,true)).toEqual(stable);
+});

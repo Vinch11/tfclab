@@ -52,3 +52,14 @@ describe('Synthèse visuelle athlète au début du rapport',()=>{
     expect(missing).not.toMatch(/250 W|16,5 km\/h|1:35|14 semaines|athlete-quick-stage"/);
   });
 });
+it('en Bêta ne présente pas la VLamax historique comme point d’appui ou écart sur la première page',()=>{
+ const projection=buildBetaProjection({date:'2026-12-19',ftp:250},{goal:'70.3',ambition:'competitor',today:'2027-01-01'});
+ const legacy={sport:'bike',r:{key:'vlamax',label:'VLamax',unit:'mmol/L/s',value:.3,zone:{low:.2,high:.4},state:'inside'}};
+ const actual={sport:'run',r:{key:'vma',label:'VMA',unit:'km/h',value:15,zone:{low:16,high:20},state:'below'},gap:6.25};
+ const brief={supports:[legacy],ranked:[legacy,actual]} as unknown as AthleteProfileReportInput['brief'];
+ expect(athleteOverviewHTML(athleteOverviewInput({...input,brief}))).toContain('VLamax');
+ const beta=athleteOverviewHTML(athleteOverviewInput({...input,brief,betaProjection:projection}));
+ expect(beta).not.toContain('VLamax');
+ expect(beta).toContain('Écart de comparaison historique');
+ expect(beta).toContain('15,0 km/h');
+});

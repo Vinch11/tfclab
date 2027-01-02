@@ -23,8 +23,8 @@ describe("la bêta reprend le vrai ordre structuré du Brief", () => {
     expect(context.stableHierarchy[0]).toBe(promoted);
     expect(context.stableHierarchy).not.toContain(excluded);
     const stable = briefLimiters({ athlete, snapshots: [snapshot], tests: [], checkins: [] }, storage);
-    expect(context.stableHierarchy).toEqual(stable.limiters.filter(l => l.status === "limiting").map(l => l.metric));
-    expect(context.stableLimiterDetails).toEqual(stable.limiters.filter(l=>l.status==="limiting").map(({metric,value,target,note})=>({metric,value,target,note})));
+    expect(context.stableHierarchy).toEqual(stable.limiters.map(l => l.metric));
+    expect(context.stableLimiterDetails).toEqual(stable.limiters.map(({metric,value,target,note,status})=>({metric,value,target,note,status})));
     expect(JSON.stringify([...memory])).toBe(before);
   });
 });

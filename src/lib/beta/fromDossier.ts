@@ -74,7 +74,7 @@ function sourceOf(snapshot: DossierSnapshot, field: string): string | null {
 
 const absent = (provenance: string, missingInput = false): ObsInput => ({ value: null, provenance, missingInput });
 
-export type StableLimiterDetail = {metric:string;value:number|null;target:number|null;note?:string|null};
+export type StableLimiterDetail = {metric:string;value:number|null;target:number|null;note?:string|null;status?:"limiting"|"acceptable"|"optimal"|"unknown"};
 
 export interface DossierContext {
   goal: string | null | undefined;

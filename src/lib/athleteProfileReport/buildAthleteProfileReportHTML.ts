@@ -1,4 +1,5 @@
 import { milestoneHTML } from '../reportKit/linkedPlanRoadmap';
+import { reviewBetaLinkedPlan, betaLinkedPlanReviewHTML } from '../reportKit/betaLinkedPlanReview';
 import { esc, num, reportDocument, rich } from '../reportKit';
 import { ATHLETE_VISUAL_CSS, sportPhoto } from '../reportKit/story';
 import { PEDAGOGY_CSS, sportDiagramHTML } from '../reportKit/pedagogy';
@@ -68,6 +69,8 @@ function swimGapNote(g: import('../reportKit/profileGauges').ExtraGauge | null |
 }
 
 export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): string {
+  const linkedReview = d.betaProjection ? reviewBetaLinkedPlan(d.roadmap, d.milestones, d.betaLinkedPlanUnavailable) : null;
+  if (linkedReview) d = {...d, roadmap: linkedReview.roadmap ?? null};
   const sports = d.sports ?? [];
   const brief = d.brief;
   const first = brief?.ranked[0];
@@ -92,7 +95,7 @@ export function buildAthleteProfileReportHTML(d: AthleteProfileReportInput): str
     ${first ? `<h3>${betaSections ? 'Écart de comparaison' : 'Ce qui mérite ton attention'} en ${sportName[first.sport].toLowerCase()}</h3><p><b>${esc(first.r.label)}.</b> ${esc(betaSections ? 'Ce repère montre un écart de comparaison, pas une priorité de travail.' : guide[first.r.key] ?? 'Ce repère aide à préciser la qualité à travailler pour ton épreuve.')}</p>${gapFigure(brief.ranked.slice(0, 3), false, brief, objectiveFamily(d.objectifLabel), undefined, !!betaSections)}${swimGapNote(d.swimming?.gauge)}` : ''}
     ${flow ? betaSections ? `<div class="note"><b>La suite de ton entraînement</b><p>Ton coach conserve la priorité de travail déjà retenue avec toi et vérifie les pistes expérimentales avant tout changement.</p></div>` : `<div class="note"><b>Orientation de travail à confirmer avec ton coach</b><p>${first ? esc(first.r.label) : 'À préciser avec ton coach'}</p></div>` : ''}`);
   const journey = chapter('preparation', 'Comment on prépare ton objectif', `
-    ${preparationTimeline(d.roadmap, [d.objectifLabel, d.mainRace].filter(Boolean).join(' · '), true)}
+    ${linkedReview ? betaLinkedPlanReviewHTML(linkedReview, true) : ''}${preparationTimeline(d.roadmap, [d.objectifLabel, d.mainRace].filter(Boolean).join(' · '), true, !!linkedReview)}
     <div class="note next-step"><b>Prochaine étape avec ton coach</b><p>${d.betaProjection ? `${d.roadmap?.phases.length ? 'Cette trajectoire présente les grandes étapes, pas un programme de séances.' : 'Ton coach précisera les grandes étapes de ta préparation.'} Les séances sont adaptées à tes tests, tes retours et ta récupération puis communiquées dans Nolio.` : 'Cette trajectoire présente les grandes étapes, pas un programme de séances. Ton coach adapte la planification à tes tests, tes retours et ta récupération. Les séances détaillées sont communiquées progressivement dans Nolio.'}</p></div>
     ${milestoneHTML(d.milestones)}
     ${calendarPreview(d.calendar, true, true)}`);

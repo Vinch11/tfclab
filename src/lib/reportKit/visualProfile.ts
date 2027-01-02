@@ -102,7 +102,7 @@ function historyFigures(d: Dossier, sport: Sport, coach: boolean, includeShared:
   return views.join('');
 }
 
-function runningLandmarks(s: DbSnapshot, tu = false): string {
+function runningLandmarks(s: DbSnapshot, tu = false, beta = false): string {
   const rows = [
     { label: 'VMA', speed: s.vma },
     {
@@ -122,12 +122,12 @@ function runningLandmarks(s: DbSnapshot, tu = false): string {
     'De la vitesse maximale à l’allure soutenue',
     diagram,
     // Lecture pédagogique (rapport du 04/12/2026) : ce que montre l'écart VMA / seuil et l'usage de chaque allure.
-    [tu ? 'Ces deux vitesses sont des repères de comparaison à confirmer avec ton coach. Elles ne constituent pas une prescription.' : runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, false), tu ? null : runSessionExamples(s.vma, s.pace_threshold_sec_per_km)].filter(Boolean).join(' ') || 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
+    [beta && !tu ? 'Vitesses du bilan enregistré : la lecture mécanique Bêta distingue les rapports utilisables de leurs limites de provenance. Ces deux allures ne déterminent pas une priorité à elles seules.' : tu ? 'Ces deux vitesses sont des repères de comparaison à confirmer avec ton coach. Elles ne constituent pas une prescription.' : runLandmarkReading(s.vma, s.pace_threshold_sec_per_km, false), tu || beta ? null : runSessionExamples(s.vma, s.pace_threshold_sec_per_km)].filter(Boolean).join(' ') || 'Les barres comparent des vitesses sur une même échelle, à partir de zéro. Le temps par kilomètre permet de retrouver ces repères sur la montre.',
     'Repères enregistrés · course à pied',
   );
 }
 
-function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = false): string {
+function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = false, beta = false): string {
   const efforts = [
     [5, s.pmax_5s],
     [30, s.p30s_w],
@@ -147,7 +147,7 @@ function bikeLandmarks(s: DbSnapshot, family: ObjectiveFamily = 'other', tu = fa
     source: 'Valeurs enregistrées · vélo',
     guides: valid(s.ftp) ? [{ value: s.ftp, label: 'FTP du bilan' }] : [],
     // Lecture du profil (endurant / polyvalent / explosif) depuis la puissance 5 min et le seuil.
-    reading: [tu ? 'La puissance sur différentes durées aide à comprendre ton profil. Ton coach vérifiera la qualité et la comparabilité des efforts avant de conclure.' : bikeProfileReading(s.map5min_w, s.ftp, family, false), tu ? null : bikeProfileExample(s.map5min_w, s.ftp, family, false)].filter(Boolean).join(' ') || (points.length
+    reading: [beta && !tu ? (valid(s.map5min_w) && valid(s.ftp) ? `Sur les valeurs enregistrées, la puissance 5 min représente ${fmt(100 * s.map5min_w / s.ftp)} % de la FTP. ` : '') + 'Ce rapport décrit deux durées, pas la dominante du profil. La signature mécanique Bêta présente les efforts courts et soutenus avec leur provenance ; aucune seconde classification à partir du seul 5 min.' : tu ? 'La puissance sur différentes durées aide à comprendre ton profil. Ton coach vérifiera la qualité et la comparabilité des efforts avant de conclure.' : bikeProfileReading(s.map5min_w, s.ftp, family, false), tu || beta ? null : bikeProfileExample(s.map5min_w, s.ftp, family, false)].filter(Boolean).join(' ') || (points.length
       ? 'De ' +
         pace(points[0].x) +
         ' à ' +
@@ -360,7 +360,7 @@ export function buildVisualProfile(d: Dossier, p: PerformanceReportInput, coach:
   const terrain = sports
     .map(
       (sport) =>
-        (snapshot ? (sport === 'run' ? runningLandmarks(snapshot, !coach) : bikeLandmarks(snapshot, objectiveFamily(d.athlete.goal), !coach)) : '') +
+        (snapshot ? (sport === 'run' ? runningLandmarks(snapshot, !coach, !!o.betaLegacyReading) : bikeLandmarks(snapshot, objectiveFamily(d.athlete.goal), !coach, !!o.betaLegacyReading)) : '') +
         (snapshot ? criticalFigure(sport === 'bike' ? critical.cycling : critical.running, sport,
           d.reportBrief?.sections.find(s => s.sport === sport)?.rows ?? [], coach) : '') +
         pairedFigure(pairs.find(pair => pair.sport === sport), coach) +
