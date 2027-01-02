@@ -22,7 +22,9 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
     checkins: checkins.filter(c => c.athlete_id === athlete.id),
   };
   const { limiters } = briefLimiters(scoped, storage);
-  const ranked=limiters.filter(l=>l.status==="limiting");
+  // The actual Brief ranks all entries returned by briefLimiters, including the
+  // "acceptable" (sous-optimal) status. Dropping those rows silently changes its order.
+  const ranked=limiters;
   // The stable reader retains its existing default. Beta must not treat a default as declared evidence.
   const refs = athlete.refs;
   const declaredAmbition = refs && typeof refs === "object" && !Array.isArray(refs) ? refs.ambition : null;
@@ -41,7 +43,7 @@ export function readBetaDossierContext(athlete: DbAthlete | null | undefined, sn
     durabilityTests: scoped.tests.filter(t=>t.type===durabilityProtocol),
     archiveTests: scoped.tests.filter(t=>t.type==="TTE"||t.type==="VLAMAX"),
     stableHierarchy: ranked.map(l=>l.metric),
-    stableLimiterDetails: ranked.map(({metric,value,target,note})=>({metric,value,target,note})),
+    stableLimiterDetails: ranked.map(({metric,value,target,note,status})=>({metric,value,target,note,status})),
   };
 }
 export type BetaDossierContext = NonNullable<ReturnType<typeof readBetaDossierContext>>;

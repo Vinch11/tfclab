@@ -15,19 +15,23 @@ const storage = { getItem: vi.fn(() => null) };
 
 describe("contexte canonique en lecture seule", () => {
   it("même athlète et bilan actif brut, références structurées dans l'ordre retourné par le Brief", () => {
-    reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }, { metric: "VMA", status: "ok" }, { metric: "VO₂max", status: "limiting" }] });
+    reader.read.mockReturnValue({ limiters: [{ metric: "TTE", status: "limiting" }, { metric: "VMA", status: "acceptable" }, { metric: "VO₂max", status: "limiting" }] });
     const context = readBetaDossierContext(athlete, [other, recent, old], tests, checkins, storage)!;
     expect(context.snapshot).toBe(old);
     expect(context.comparisonSnapshots).toEqual([recent,old]);
     expect(context.comparisonSnapshots[1]).toBe(old);
-    expect(context.stableHierarchy).toEqual(["TTE", "VO₂max"]);
+    expect(context.stableHierarchy).toEqual(["TTE", "VMA", "VO₂max"]);
     expect(reader.read).toHaveBeenLastCalledWith({ athlete, snapshots: [recent, old], tests: [tests[0]], checkins: [checkins[0]] }, storage);
     const p = buildBetaProjection(context.snapshot, { ...context, today: "2026-11-12" });
     expect(p.hierarchy.filter(r => r.kind === "stable").map(r => r.label)).toEqual(context.stableHierarchy);
     const brief = betaBriefMarkdown("Aucun changement du Brief stable", p, "Fictif");
     const report = betaReportChapterHTML(p, "coach");
     expect(brief).toContain("Rang 1 — TTE");
-    expect(brief).toContain("Rang 2 — VO₂max");
+    expect(brief).toContain("Rang 2 — VMA");
+    expect(brief).toContain("Statut du Brief Stable : sous-optimal");
+    expect(brief).toContain("Rang 3 — VO₂max");
+    expect(p.hierarchy.filter(r=>r.kind==="stable").map(r=>r.stableStatusLabel)).toEqual(["limitant","sous-optimal","limitant"]);
+    expect(report).toContain("sous-optimal");
     expect(report.indexOf("TTE")).toBeLessThan(report.indexOf("VO₂max"));
   });
   it("nouvelle référence ou nouvel objectif visibles sans modifier les bilans; aucune contamination autre athlète", () => {
