@@ -73,6 +73,8 @@ if (!isPrintRoute && import.meta.env.PROD && !isInIframe && "serviceWorker" in n
           const check = () => {
             if (navigator.onLine) void registration.update().catch(() => {});
           };
+          // Explicit launch check, also after loading the recovery route.
+          check();
           document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") check();
           });
@@ -96,3 +98,4 @@ if(isPrintRoute){
   bootstrapTheme();
   void import("./App.tsx").then(({default:App})=>root.render(<App/>));
 }
+

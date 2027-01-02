@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
+import { isolateOfflineShell, onlineNavigation } from "./src/lib/pwaDelivery";
 import { checkedPlanRelease, readDeclaration } from "./scripts/preproduction/plan-release-source.mjs";
 
 // https://vitejs.dev/config/
@@ -77,18 +78,18 @@ export default defineConfig(async ({ mode, command }) => {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB pour accommoder les librairies PDF
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,woff,ttf,json}", "**/auth-track-mobile-*.webp"],
         // The build probe must describe the hosted release, not an installed PWA's old cache.
-        // Leave app-shell and all other offline assets unchanged.
         globIgnores: ["**/node_modules/**/*", "**/plan-release.json"],
-        navigateFallback: "/index.html",
-        navigateFallbackAllowlist: [/^(?!\/__).*/],
-        // Important: never fallback to index.html for DOCX downloads/fetches
-        navigateFallbackDenylist: [/\.docx$/i, /^\/plan-release\.json(?:\?|$)/],
+        // The precached HTML is reserved for offline fallback. Online navigation
+        // must not resolve / or /index.html to an old precache entry.
+        directoryIndex: null,
+        manifestTransforms: [isolateOfflineShell],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === "/plan-release.json",
             handler: "NetworkOnly",
             options: { fetchOptions: { cache: "no-store" } }
           },
+          onlineNavigation,
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "CacheFirst",
@@ -155,3 +156,4 @@ export default defineConfig(async ({ mode, command }) => {
   },
  };
 });
+
