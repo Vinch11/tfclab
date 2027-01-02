@@ -79,3 +79,25 @@ describe("Page de garde : déroulés manquants signalés", () => {
     expect(templateCover(t, { start: null, edition: "10/12/2026", stepsMissing: 1 }).intro).toContain("1 séance est imprimée sans son déroulé");
   });
 });
+
+describe("Lecture Bêta de l'unité CSS Nolio (données brutes conservées)", () => {
+  const css = (value: number, unit: string) => ({ status: "set" as const, key: "VITESSECRITIQUENATATION", value, unit, date: "2026-12-09" });
+  it.each([[80, "1:20"], [115, "1:55"]] as const)("affiche %s avec unité catalogue discordante, sans certifier la conversion", (value, pace) => {
+    const row = css(value, "min/100m");
+    const result = targetCheck("Athlète", [row], true);
+    expect(result.ok).toBe(false);
+    expect(result.lines[0]).toContain(`${pace} /100 m (lecture en secondes à confirmer ; brut Nolio : ${value} min/100m)`);
+    expect(result.lines[1]).toContain("Ni la donnée, ni les cibles du plan ne sont modifiées");
+    expect(row).toEqual(css(value, "min/100m"));
+    expect(targetCheck("Athlète", [row])).toEqual({ ok: true, lines: [`Dans Nolio : vitesse critique en natation ${value} min/100m (09/12/2026).`] });
+  });
+  it("affiche une unité en secondes explicite sans alerte et ne réinterprète pas les minutes décimales", () => {
+    expect(targetCheck("Athlète", [css(90, "s/100m")], true)).toEqual({ ok: true, lines: ["Dans Nolio : vitesse critique en natation 1:30 /100 m (09/12/2026)."] });
+    expect(targetCheck("Athlète", [css(1.33, "min/100m")], true)).toEqual(targetCheck("Athlète", [css(1.33, "min/100m")]));
+  });
+  it("ne convertit pas une valeur hors plage, un autre sport ou une valeur manquante", () => {
+    for (const row of [css(450, "min/100m"), { ...css(250, "W"), key: "FTP" }, { key: "VITESSECRITIQUENATATION", status: "missing" as const }]) {
+      expect(targetCheck("Athlète", [row], true)).toEqual(targetCheck("Athlète", [row]));
+    }
+  });
+});

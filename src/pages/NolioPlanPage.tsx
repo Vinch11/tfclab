@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAthletes } from "@/contexts/AthleteContext";
+import { useVersionMode } from "@/components/beta/VersionSwitch";
 import { useCloudData } from "@/hooks/useCloudData";
 import { useAthleteRaceGoals } from "@/hooks/useAthleteRaceGoals";
 import { NolioPlanOverview } from "@/components/nolioPlan/NolioPlanOverview";
@@ -53,6 +54,13 @@ const fmtMin = (m: number) => { const r = Math.round(m); return `${Math.floor(r 
 const isMonday = (s: string) => new Date(s + "T00:00:00Z").getUTCDay() === 1;
 
 export default function NolioPlanPage() {
+  const { beta } = useVersionMode();
+  // An in-memory beta preview must not become the next Stable selection,
+  // including when a Nolio request completes after switching modes.
+  return <NolioPlanContent key={beta ? "beta" : "stable"} beta={beta} />;
+}
+
+function NolioPlanContent({ beta }: { beta: boolean }) {
   const { currentAthlete } = useAthletes();
   const { athletes, snapshots, tests, checkins, updateAthlete } = useCloudData();
   const [activeTab, setActiveTab] = useState("planning");
@@ -121,7 +129,7 @@ export default function NolioPlanPage() {
     })().catch(() => { /* vérification facultative : la page reste utilisable */ });
     return () => { live = false; };
   }, [athlete?.name, targetKeys, briefNolioAthlete]);
-  const check = targets ? targetCheck(targets.name, targets.list) : null;
+  const check = targets ? targetCheck(targets.name, targets.list, beta) : null;
 
   const mainRace = pickMainRace(athlete?.goal, raceGoals ?? [], iso(new Date()), athlete?.refs ?? {});
   const suggested = content ? templateStartDate(content, mainRace?.race_date ?? null) : null;
@@ -132,6 +140,10 @@ export default function NolioPlanPage() {
     if (!t) return;
     const start = startDate || templateStartDate(t, mainRace?.race_date ?? null)?.start || "";
     setStartDate(start);
+    if (beta) {
+      toast.success("Aperçu Bêta affiché, lien partagé inchangé");
+      return;
+    }
     const ok = await updateAthlete(athlete.id, { refs: withExternalPlanRef(athlete.refs, { template: templateId, startDate: start || null, name: t.name }) as never });
     if (ok) toast.success("Plan affiché et rattaché à l'athlète");
   };
@@ -178,6 +190,10 @@ export default function NolioPlanPage() {
         ) : (
           <>
             <Card><CardContent className="p-4 space-y-3">
+              {beta && <div className="rounded-md border border-primary/20 bg-primary/5 p-2.5 space-y-1 text-xs">
+                <p><strong>Modèle enregistré :</strong> {saved?.name || (saved ? templates?.find(t => t.id === saved.template)?.name || "Nom indisponible" : "Aucun")}{saved?.startDate ? ` · début ${frDate(saved.startDate)}` : ""}</p>
+                <p className="text-muted-foreground">Aperçu Bêta uniquement. Le modèle et la date sélectionnés ici ne modifient pas le lien partagé avec TFCL 2.1.</p>
+              </div>}
               <div className="space-y-1.5">
                 <p className="text-xs text-muted-foreground">Modèle de plan Nolio</p>
                 <Select value={templateId} onValueChange={v => { setTemplateId(v); setContent(null); setStartDate(""); }}>
@@ -199,7 +215,7 @@ export default function NolioPlanPage() {
                 {suggested && !suggested.consistent && <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertTriangle className="size-3.5 mt-0.5 shrink-0" />Le jour de course du modèle ne tombe pas le même jour de semaine que la course A enregistrée.</p>}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button className="min-h-11 gap-2" disabled={!templateId || busy} onClick={show}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} /> {busy ? "Lecture…" : "Afficher le plan"}</Button>
+                <Button className="min-h-11 gap-2" disabled={!templateId || busy} onClick={show}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} /> {busy ? "Lecture…" : beta ? "Prévisualiser le plan" : "Afficher le plan"}</Button>
                 {content && content.id === templateId && !busy && <CoachSheetButton source={{ template: content, stepsMissing }} athleteName={athlete.name} startDate={start} />}
                 {plan && <>
                   <Button variant="outline" className="min-h-11 gap-2" onClick={() => pdf("landscape")}><FileDown className="size-4" /> PDF paysage</Button>
