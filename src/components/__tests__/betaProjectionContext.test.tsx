@@ -1,7 +1,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { DossierBetaReading, BetaDashboardOverview } from "@/components/beta/DossierBetaReading";
+import { DossierBetaReading, BetaDashboardOverview, BetaReadingBody } from "@/components/beta/DossierBetaReading";
+import { buildBetaProjection } from "@/lib/beta/betaProjection";
+import { readTestingDayPair } from "@/lib/beta/testingDayPair";
 vi.mock("@/components/beta/VersionSwitch", () => ({ BETA_ROUTE: "/beta", useVersionMode: () => ({ beta: true, setBeta: () => {} }) }));
 afterEach(cleanup);
 describe("contexte d'ambition sans valeur supposée", () => {
@@ -232,4 +234,19 @@ it("oriente vers les bilans existants sans transférer leurs valeurs dans les qu
     expect(screen.getByTestId("beta-mechanical-overview")).toHaveTextContent("Profil non déterminé");
     rendered.unmount();
   }
+});
+
+it("rend immédiatement le résultat choisi même si les bilans ne sont pas comparables",()=>{
+  const a={id:"old",athlete_id:"fiction",date:"2026-06-30",vma:16,sprint_15s_distance:105,pace_threshold_sec_per_km:260};
+  const b={id:"new",athlete_id:"fiction",date:"2026-12-18",vma:17};
+  const today="2026-12-30";
+  const pair=readTestingDayPair({athleteId:"fiction",firstId:a.id,secondId:b.id,sport:"run"},[a,b],"fiction",today)!;
+  expect(pair.delta).toBeNull();
+  const projection=buildBetaProjection(b,{goal:"Semi",ambition:"competitor",today},pair);
+  render(<MemoryRouter><BetaReadingBody projection={projection} view="compass" athleteName="Fictif"/></MemoryRouter>);
+  const result=screen.getByTestId("testing-day-result");
+  expect(result.closest("details")).toBeNull();
+  expect(result).toHaveTextContent("Écart non évalué");
+  expect(result).toHaveTextContent("Signature du bilan avant (30/06/2026)");
+  expect(result).toHaveTextContent("Signature du bilan après (18/12/2026)");
 });

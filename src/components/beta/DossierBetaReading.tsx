@@ -125,6 +125,10 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
         {sameDossierNote ? "Même dossier que TFCL 2.1 : " : ""}<span className="font-medium text-foreground">{athleteName}</span> · {bilanLabel}. {ACTIONS_NOTE}
         <span className="block mt-1" data-testid="dossier-beta-profile-context">{profileContextLabel}. {PROFILE_CONTEXT_NOTE}</span>
       </p>
+      {projection.testingDayPair&&<section data-testid="testing-day-result" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
+        <h4 className="text-sm font-medium">Deux Testing Days choisis · {SPORT_LABEL[projection.testingDayPair.sport]}</h4>
+        <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">{projection.testingDayPair.coachLines.map(l=><li key={l}>{l}</li>)}</ul>
+      </section>}
       <BetaVisualSummary projection={projection}/>
       <HierarchyLadder rows={hierarchy} note={projection.stableNote} rerankNote={projection.rerankNote} />
       <details className="rounded-2xl border border-border/60 p-3 sm:p-4" data-testid="beta-deep-reading"><summary className="cursor-pointer text-sm font-semibold">Analyse détaillée par discipline et provenance</summary><div className="mt-3 space-y-3">
@@ -162,10 +166,6 @@ export function BetaReadingBody({ projection, view, athleteName, sameDossierNote
           )}
         </section>
       ))}
-      {projection.testingDayPair&&<section data-testid="testing-day-result" className="rounded-2xl bg-card p-3 sm:p-4 space-y-2">
-        <h4 className="text-sm font-medium">Deux Testing Days choisis · {SPORT_LABEL[projection.testingDayPair.sport]}</h4>
-        <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">{projection.testingDayPair.coachLines.map(l=><li key={l}>{l}</li>)}</ul>
-      </section>}
       {projection.durabilityEvidence.length>0&&<section data-testid="dossier-beta-durability" className="rounded-2xl bg-card p-3 sm:p-4 space-y-3">
         <h4 className="text-sm font-semibold">Durabilité · sorties longues et deux blocs</h4>
         <p className="text-xs text-muted-foreground">Deux méthodes distinctes, sur les enregistrements existants. Aucun verdict ni nouvelle obligation de test.</p>
